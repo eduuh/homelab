@@ -48,6 +48,10 @@ pages:
                 url: https://overseerr.eduuh.home
                 icon: si:overseerr
                 allow-insecure: true
+              - title: File Browser
+                url: https://files.eduuh.home
+                icon: si:files
+                allow-insecure: true
               - title: Radarr
                 url: https://radarr.eduuh.home
                 icon: si:radarr
