@@ -6,17 +6,41 @@ metadata:
     name: media
 ---
 apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: media-pv-local
+  labels:
+    type: local
+spec:
+  storageClassName: manual
+  capacity:
+    storage: 10Ti
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: "/var/mnt/storage"
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: kubernetes.io/hostname
+          operator: In
+          values:
+          - talos-o1t-vd9
+---
+apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: media-data
   namespace: media
 spec:
+  storageClassName: manual
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
   resources:
     requests:
-      storage: 100Gi
+      storage: 10Ti
+  volumeName: media-pv-local
 ---
 # Jellyfin
 apiVersion: v1
@@ -63,7 +87,7 @@ spec:
         - name: config
           mountPath: /config
         - name: media
-          mountPath: /media
+          mountPath: /data
         resources:
           requests:
             memory: "512Mi"
@@ -170,7 +194,7 @@ spec:
         - name: config
           mountPath: /config
         - name: media
-          mountPath: /media
+          mountPath: /data
         resources:
           requests:
             memory: "512Mi"
@@ -351,6 +375,10 @@ spec:
   template:
     metadata:
       labels:
+        app: radarr
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: talos-o1t-vd9
       containers:
       - name: radarr
         image: linuxserver/radarr:latest
@@ -362,15 +390,11 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
-        volumeMounts:erver/radarr:latest
-        ports:
-        - containerPort: 7878
-          name: http
         volumeMounts:
         - name: config
           mountPath: /config
         - name: media
-          mountPath: /media
+          mountPath: /data
         resources:
           requests:
             memory: "256Mi"
@@ -463,10 +487,10 @@ spec:
       initContainers:
       - name: init-dirs
         image: busybox:latest
-        command: ["sh", "-c", "mkdir -p /media/downloads/qbittorrent/{completed,incomplete,torrents} /media/movies /media/shows && chown -R 1000:1000 /media"]
+        command: ["sh", "-c", "mkdir -p /data/books /data/downloads/qbittorrent/{completed,incomplete,torrents} /data/downloads/nzbget/{completed,intermediate,nzb,queue,tmp} /data/movies /data/music /data/shows /data/youtube && chown -R 1000:1000 /data"]
         volumeMounts:
         - name: media
-          mountPath: /media
+          mountPath: /data
       containers:
       - name: qbittorrent
         image: linuxserver/qbittorrent:latest
@@ -488,7 +512,7 @@ spec:
         - name: config
           mountPath: /config
         - name: media
-          mountPath: /media
+          mountPath: /data
         resources:
           requests:
             memory: "256Mi"
@@ -576,6 +600,16 @@ spec:
   replicas: 1
   selector:
     matchLabels:
+      app: sonarr
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: sonarr
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: talos-o1t-vd9
       containers:
       - name: sonarr
         image: linuxserver/sonarr:latest
@@ -588,20 +622,10 @@ spec:
         - name: PGID
           value: "1000"
         volumeMounts:
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
-      containers:
-      - name: sonarr
-        image: linuxserver/sonarr:latest
-        ports:
-        - containerPort: 8989
-          name: http
-        volumeMounts:
         - name: config
           mountPath: /config
         - name: media
-          mountPath: /media
+          mountPath: /data
         resources:
           requests:
             memory: "256Mi"
