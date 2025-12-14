@@ -14,7 +14,7 @@ metadata:
 spec:
   storageClassName: manual
   capacity:
-    storage: 10Ti
+    storage: 400Gi
   accessModes:
     - ReadWriteOnce
   hostPath:
@@ -39,7 +39,7 @@ spec:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 10Ti
+      storage: 400Gi
   volumeName: media-pv-local
 ---
 # Jellyfin
