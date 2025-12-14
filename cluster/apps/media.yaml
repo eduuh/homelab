@@ -162,6 +162,10 @@ spec:
         env:
         - name: VERSION
           value: docker
+        - name: PUID
+          value: "1000"
+        - name: PGID
+          value: "1000"
         volumeMounts:
         - name: config
           mountPath: /config
@@ -347,13 +351,18 @@ spec:
   template:
     metadata:
       labels:
-        app: radarr
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
       containers:
       - name: radarr
         image: linuxserver/radarr:latest
+        ports:
+        - containerPort: 7878
+          name: http
+        env:
+        - name: PUID
+          value: "1000"
+        - name: PGID
+          value: "1000"
+        volumeMounts:erver/radarr:latest
         ports:
         - containerPort: 7878
           name: http
@@ -446,11 +455,6 @@ spec:
     type: Recreate
   template:
     metadata:
-      labels:
-        app: qbittorrent
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
       containers:
       - name: qbittorrent
         image: linuxserver/qbittorrent:latest
@@ -459,6 +463,16 @@ spec:
           name: http
         - containerPort: 6881
           name: p2p-tcp
+          protocol: TCP
+        - containerPort: 6881
+          name: p2p-udp
+          protocol: UDP
+        env:
+        - name: PUID
+          value: "1000"
+        - name: PGID
+          value: "1000"
+        volumeMounts:cp
           protocol: TCP
         - containerPort: 6881
           name: p2p-udp
@@ -555,13 +569,18 @@ spec:
   replicas: 1
   selector:
     matchLabels:
-      app: sonarr
-  strategy:
-    type: Recreate
-  template:
-    metadata:
-      labels:
-        app: sonarr
+      containers:
+      - name: sonarr
+        image: linuxserver/sonarr:latest
+        ports:
+        - containerPort: 8989
+          name: http
+        env:
+        - name: PUID
+          value: "1000"
+        - name: PGID
+          value: "1000"
+        volumeMounts:
     spec:
       nodeSelector:
         kubernetes.io/hostname: talos-o1t-vd9
