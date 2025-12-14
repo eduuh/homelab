@@ -52,6 +52,10 @@ pages:
                 url: https://radarr.eduuh.home
                 icon: si:radarr
                 allow-insecure: true
+              - title: Sonarr
+                url: https://sonarr.eduuh.home
+                icon: si:sonarr
+                allow-insecure: true
               - title: qBittorrent
                 url: https://qbittorrent.eduuh.home
                 icon: si:qbittorrent
