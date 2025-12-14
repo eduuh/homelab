@@ -455,6 +455,18 @@ spec:
     type: Recreate
   template:
     metadata:
+      labels:
+        app: qbittorrent
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: talos-o1t-vd9
+      initContainers:
+      - name: init-dirs
+        image: busybox:latest
+        command: ["sh", "-c", "mkdir -p /media/downloads/qbittorrent/{completed,incomplete,torrents} /media/movies /media/shows && chown -R 1000:1000 /media"]
+        volumeMounts:
+        - name: media
+          mountPath: /media
       containers:
       - name: qbittorrent
         image: linuxserver/qbittorrent:latest
@@ -472,11 +484,6 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
-        volumeMounts:cp
-          protocol: TCP
-        - containerPort: 6881
-          name: p2p-udp
-          protocol: UDP
         volumeMounts:
         - name: config
           mountPath: /config
