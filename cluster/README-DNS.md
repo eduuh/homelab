@@ -57,7 +57,7 @@ From your local machine (not the Pi-hole), test that the domain resolves:
 dig @<PIHOLE_IP> it-tools.eduuh.home
 ```
 
-It should return an answer (e.g., `10.0.0.24` or your Ingress LoadBalancer IP).
+It should return an answer (e.g., `10.0.0.201` or your Ingress LoadBalancer IP).
 
 ### 3. Client Configuration
 

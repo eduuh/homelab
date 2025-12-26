@@ -49,3 +49,6 @@ This repository manages a high-availability Kubernetes cluster running on Talos 
         *   Archives / cold storage (documents, installers, ISO, snapshots, exports).
         *   Log/file dumps (where you write append-style and read occasionally).
         *   Object storage backing store (MinIO) if your workload is mostly large objects (small-object-heavy workloads will feel slower).
+
+6.  **Node Installation**:
+    *   **Rule**: When adding a new node, always verify the installation disk (e.g., `/dev/nvme0n1` vs `/dev/sda`) in the machine configuration before applying.
