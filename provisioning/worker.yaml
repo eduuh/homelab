@@ -71,7 +71,7 @@ machine:
             #         - 10.0.0.0/8
             #         - '!10.0.0.3/32'
             #         - fdc7::/16
-            node-role.kubernetes.io/worker: ""
+            node-role.kubernetes.io/worker: "true"
     # Provides machine specific network configuration options.
     network: {}
     # disks:
@@ -549,7 +549,7 @@ sops:
             RVN6aG8wNytLZko5VzRsN2VqOEpzRmsK3I2Nci48+HU/PS3r84BgWrUC+kmMoWjp
             DPsR2j+25CoA9Fr4BNkHSEluJNV4ZQ+UmPaqPv29pGNaizhJp1k66g==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2025-12-27T21:59:36Z"
-    mac: ENC[AES256_GCM,data:PfmnJ/fpCbv26ZX9nC3jR/g85uU1edp+iMbe36wMOQnGD962w3ANRCWT0Nd5Xh5hHcPwoFZEDPBoAldEd5saMJ1WrengkXrBtQQr/MxGHJcgVtG+NIbmHmq1QxOE/OEDxNTjPUuLiUbHx/vk6PxRDfXo+epep6Qd1BJrpMsLhd8=,iv:w6VWDSfxqTs4Ae/KaAcfSKh8t2spNrIRvSe/fEGMFRQ=,tag:wxSZ6bjrJf1vUX3ikOSGqQ==,type:str]
+    lastmodified: "2025-12-27T22:01:20Z"
+    mac: ENC[AES256_GCM,data:khyUnYBkd+lc9CSP/oCDBuX9o9BwbcROPGOPUXEG4QsybrmZH7prLnz2rX0Uw+GR27GzVfeh1LkkrDErQe2phH5nYeBR7f6ueIzVwOXqCqd9iNMjA7tFaI5WjMyivqoOxt8FS+SXuc1AlWmBxjl2kU9fuiRRGbMm37no+0mjR/s=,iv:CnLjrEtONTc1iP86qxc23eSR5rxS7Ex+OQ6xRsblOzI=,tag:678FnyJizMGGXwwzkEuRhA==,type:str]
     encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken)$
     version: 3.11.0
