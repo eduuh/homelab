@@ -18,7 +18,6 @@ resources:
 
 - apps/it-tools.yaml
 - apps/glance.yaml
-- apps/n8n.yaml
 
 configMapGenerator:
   - name: glance-config
