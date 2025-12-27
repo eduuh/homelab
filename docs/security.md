@@ -41,10 +41,10 @@ To securely manage the private key, you can store it in 1Password:
 To encrypt a file in place:
 
 ```bash
-sops --encrypt --in-place cluster/controlplane.yaml
-sops --encrypt --in-place cluster/worker.yaml
-sops --encrypt --in-place cluster/talosconfig
-sops --encrypt --in-place cluster/kubeconfig
+sops --encrypt --in-place provisioning/controlplane.yaml
+sops --encrypt --in-place provisioning/worker.yaml
+sops --encrypt --in-place provisioning/talosconfig
+sops --encrypt --in-place provisioning/kubeconfig
 ```
 
 ## Using Encrypted Files

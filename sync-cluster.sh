@@ -30,8 +30,8 @@ done
 # Apply using kustomize
 echo "Applying manifests..."
 if ! kubectl apply -k "$TEMP_DIR"; then
-    echo -e "${YELLOW}Warning: Some manifests failed to apply. This is expected if CRDs (like MetalLB) are not yet installed.${NC}"
-    echo -e "${YELLOW}Flux will reconcile them once the CRDs are ready.${NC}"
+    echo -e "${YELLOW}Warning: Some manifests failed to apply.${NC}"
+    echo -e "${YELLOW}This is expected if CRDs (like MetalLB/Longhorn) are initializing. Re-run the script if needed.${NC}"
 fi
 
 # Cleanup
