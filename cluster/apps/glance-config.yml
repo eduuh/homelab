@@ -16,9 +16,15 @@ pages:
             sites:
               - title: IT Tools
                 url: https://tools.eduuh.home
+                icon: si:it-tools
+                allow-insecure: true
+              - title: Longhorn
+                url: https://longhorn.eduuh.home
+                icon: si:rancher
                 allow-insecure: true
               - title: Nextcloud
                 url: https://nextcloud.eduuh.home
+                icon: si:nextcloud
                 allow-insecure: true
               - title: Glance
                 url: https://glance.eduuh.home
@@ -66,6 +72,7 @@ pages:
                 allow-insecure: true
               - title: Docmost
                 url: https://docmost.eduuh.home
+                icon: si:docmost
                 allow-insecure: true
   - name: Markets
     columns:

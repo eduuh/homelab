@@ -1,219 +1,354 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: nextcloud
-  labels:
     name: nextcloud
+    labels:
+        name: nextcloud
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlL2dybGtkSVNRTVFnOHFO
+            d01jT2dFc2VMQ3dwaGZwVmFMVzNVK1hkWkNvCitRTDRzMlMxSENFV2RvaEl6SmxI
+            YnllY0RPNE55MmtyNVJERms3dDZLeTQKLS0tIC90NUhxT2F1TTFoT1ZSMElEeVFB
+            c012bDM3aDFYQmFpWHlYU0YvZm1XdzAKE74f0IurP1fj69pzPXCQBJ7xPuHABv8I
+            23rImH89Wf05m7B92u/j1zqGyYVtc5GOVrG5KFOO8RXM4IbNR5tfwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2025-12-27T18:26:57Z"
+    mac: ENC[AES256_GCM,data:snHTfvrpxabXJHjD5+SOQE4FAxdXyQMkValj2TAYOIvOjxsjksjrMIKgSK6Y+aUkY4ZXHBBQglzVfDfSmEUXvZPFCs06ivNmEAabxMw4WCFmKsH5dh+tsHpo6XB2tzChON0NAz/BOb6LA/nCrMAJJk9qtLWq9HT1hAYnSNVhink=,iv:N3hqb+ZarFdbwUdISSmd6XkpfgumUlueXgLQVNlSRPY=,tag:E9EL8Xbdy58cBpEf5MwpLA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0
 ---
 apiVersion: v1
 kind: Secret
 metadata:
-  name: nextcloud-db-secret
-  namespace: nextcloud
+    name: nextcloud-db-secret
+    namespace: nextcloud
 type: Opaque
 stringData:
-  postgres-password: REDACTED
-  postgres-user: REDACTED
-  postgres-db: REDACTED
-  postgres-host: REDACTED
+    postgres-password: ENC[AES256_GCM,data:k4Q2ucoFUaY=,iv:yg6viKZ7QomBmdERKkyShDQJXrjnWLQokeP+lPpPKkA=,tag:8BbyYxai+kiJmJC+CoSfGQ==,type:str]
+    postgres-user: ENC[AES256_GCM,data:fYnbmFH0uhs=,iv:aKJ8vc7XnvFLevDcPchoA3y+7w3w4pulKRm/fwFf0kI=,tag:Gkg89R5Cy2wcrQfgqGdWMQ==,type:str]
+    postgres-db: ENC[AES256_GCM,data:hIQW/k0J+7Y=,iv:ekhTUs2uRx7bHM45cvx8IyygYNbDlbRfwT0yskvjUEY=,tag:vFmgQSHizQoG69LdRwM5fQ==,type:str]
+    postgres-host: ENC[AES256_GCM,data:7kNhcJShMqg=,iv:aHg5mWHnSZAEpnptwSwGB8XJyJG/OmfLpDW5Ilqvycs=,tag:7awxl8KyXuaF2nwWjdqmzA==,type:str]
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlL2dybGtkSVNRTVFnOHFO
+            d01jT2dFc2VMQ3dwaGZwVmFMVzNVK1hkWkNvCitRTDRzMlMxSENFV2RvaEl6SmxI
+            YnllY0RPNE55MmtyNVJERms3dDZLeTQKLS0tIC90NUhxT2F1TTFoT1ZSMElEeVFB
+            c012bDM3aDFYQmFpWHlYU0YvZm1XdzAKE74f0IurP1fj69pzPXCQBJ7xPuHABv8I
+            23rImH89Wf05m7B92u/j1zqGyYVtc5GOVrG5KFOO8RXM4IbNR5tfwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2025-12-27T18:26:57Z"
+    mac: ENC[AES256_GCM,data:snHTfvrpxabXJHjD5+SOQE4FAxdXyQMkValj2TAYOIvOjxsjksjrMIKgSK6Y+aUkY4ZXHBBQglzVfDfSmEUXvZPFCs06ivNmEAabxMw4WCFmKsH5dh+tsHpo6XB2tzChON0NAz/BOb6LA/nCrMAJJk9qtLWq9HT1hAYnSNVhink=,iv:N3hqb+ZarFdbwUdISSmd6XkpfgumUlueXgLQVNlSRPY=,tag:E9EL8Xbdy58cBpEf5MwpLA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: nextcloud-data
-  namespace: nextcloud
+    name: nextcloud-data
+    namespace: nextcloud
 spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: longhorn
-  resources:
-    requests:
-      storage: 50Gi
+    accessModes:
+        - ReadWriteOnce
+    storageClassName: longhorn
+    resources:
+        requests:
+            storage: 50Gi
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlL2dybGtkSVNRTVFnOHFO
+            d01jT2dFc2VMQ3dwaGZwVmFMVzNVK1hkWkNvCitRTDRzMlMxSENFV2RvaEl6SmxI
+            YnllY0RPNE55MmtyNVJERms3dDZLeTQKLS0tIC90NUhxT2F1TTFoT1ZSMElEeVFB
+            c012bDM3aDFYQmFpWHlYU0YvZm1XdzAKE74f0IurP1fj69pzPXCQBJ7xPuHABv8I
+            23rImH89Wf05m7B92u/j1zqGyYVtc5GOVrG5KFOO8RXM4IbNR5tfwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2025-12-27T18:26:57Z"
+    mac: ENC[AES256_GCM,data:snHTfvrpxabXJHjD5+SOQE4FAxdXyQMkValj2TAYOIvOjxsjksjrMIKgSK6Y+aUkY4ZXHBBQglzVfDfSmEUXvZPFCs06ivNmEAabxMw4WCFmKsH5dh+tsHpo6XB2tzChON0NAz/BOb6LA/nCrMAJJk9qtLWq9HT1hAYnSNVhink=,iv:N3hqb+ZarFdbwUdISSmd6XkpfgumUlueXgLQVNlSRPY=,tag:E9EL8Xbdy58cBpEf5MwpLA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: nextcloud-postgres-data
-  namespace: nextcloud
+    name: nextcloud-postgres-data
+    namespace: nextcloud
 spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: longhorn
-  resources:
-    requests:
-      storage: 10Gi
+    accessModes:
+        - ReadWriteOnce
+    storageClassName: longhorn
+    resources:
+        requests:
+            storage: 10Gi
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlL2dybGtkSVNRTVFnOHFO
+            d01jT2dFc2VMQ3dwaGZwVmFMVzNVK1hkWkNvCitRTDRzMlMxSENFV2RvaEl6SmxI
+            YnllY0RPNE55MmtyNVJERms3dDZLeTQKLS0tIC90NUhxT2F1TTFoT1ZSMElEeVFB
+            c012bDM3aDFYQmFpWHlYU0YvZm1XdzAKE74f0IurP1fj69pzPXCQBJ7xPuHABv8I
+            23rImH89Wf05m7B92u/j1zqGyYVtc5GOVrG5KFOO8RXM4IbNR5tfwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2025-12-27T18:26:57Z"
+    mac: ENC[AES256_GCM,data:snHTfvrpxabXJHjD5+SOQE4FAxdXyQMkValj2TAYOIvOjxsjksjrMIKgSK6Y+aUkY4ZXHBBQglzVfDfSmEUXvZPFCs06ivNmEAabxMw4WCFmKsH5dh+tsHpo6XB2tzChON0NAz/BOb6LA/nCrMAJJk9qtLWq9HT1hAYnSNVhink=,iv:N3hqb+ZarFdbwUdISSmd6XkpfgumUlueXgLQVNlSRPY=,tag:E9EL8Xbdy58cBpEf5MwpLA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nextcloud
-  namespace: nextcloud
-  labels:
-    app: nextcloud
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: nextcloud
-  strategy:
-    type: Recreate
-  template:
-    metadata:
-      labels:
+    name: nextcloud
+    namespace: nextcloud
+    labels:
         app: nextcloud
-    spec:
-      containers:
-      - name: nextcloud
-        image: nextcloud:stable
-        ports:
-        - containerPort: 80
-          name: http
-        env:
-        - name: POSTGRES_HOST
-          valueFrom:
-            secretKeyRef:
-              name: nextcloud-db-secret
-              key: postgres-host
-        - name: POSTGRES_DB
-          valueFrom:
-            secretKeyRef:
-              name: nextcloud-db-secret
-              key: postgres-db
-        - name: POSTGRES_USER
-          valueFrom:
-            secretKeyRef:
-              name: nextcloud-db-secret
-              key: postgres-user
-        - name: POSTGRES_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: nextcloud-db-secret
-              key: postgres-password
-        volumeMounts:
-        - name: nextcloud-data
-          mountPath: /var/www/html
-        resources:
-          requests:
-            memory: "512Mi"
-            cpu: "200m"
-          limits:
-            memory: "2Gi"
-            cpu: "2000m"
-      volumes:
-      - name: nextcloud-data
-        persistentVolumeClaim:
-          claimName: nextcloud-data
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app: nextcloud
+    strategy:
+        type: Recreate
+    template:
+        metadata:
+            labels:
+                app: nextcloud
+        spec:
+            containers:
+                - name: nextcloud
+                  image: nextcloud:stable
+                  ports:
+                    - containerPort: 80
+                      name: http
+                  env:
+                    - name: POSTGRES_HOST
+                      valueFrom:
+                        secretKeyRef:
+                            name: nextcloud-db-secret
+                            key: postgres-host
+                    - name: POSTGRES_DB
+                      valueFrom:
+                        secretKeyRef:
+                            name: nextcloud-db-secret
+                            key: postgres-db
+                    - name: POSTGRES_USER
+                      valueFrom:
+                        secretKeyRef:
+                            name: nextcloud-db-secret
+                            key: postgres-user
+                    - name: POSTGRES_PASSWORD
+                      valueFrom:
+                        secretKeyRef:
+                            name: nextcloud-db-secret
+                            key: postgres-password
+                  volumeMounts:
+                    - name: nextcloud-data
+                      mountPath: /var/www/html
+                  resources:
+                    requests:
+                        memory: 512Mi
+                        cpu: 200m
+                    limits:
+                        memory: 2Gi
+                        cpu: 2000m
+            volumes:
+                - name: nextcloud-data
+                  persistentVolumeClaim:
+                    claimName: nextcloud-data
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlL2dybGtkSVNRTVFnOHFO
+            d01jT2dFc2VMQ3dwaGZwVmFMVzNVK1hkWkNvCitRTDRzMlMxSENFV2RvaEl6SmxI
+            YnllY0RPNE55MmtyNVJERms3dDZLeTQKLS0tIC90NUhxT2F1TTFoT1ZSMElEeVFB
+            c012bDM3aDFYQmFpWHlYU0YvZm1XdzAKE74f0IurP1fj69pzPXCQBJ7xPuHABv8I
+            23rImH89Wf05m7B92u/j1zqGyYVtc5GOVrG5KFOO8RXM4IbNR5tfwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2025-12-27T18:26:57Z"
+    mac: ENC[AES256_GCM,data:snHTfvrpxabXJHjD5+SOQE4FAxdXyQMkValj2TAYOIvOjxsjksjrMIKgSK6Y+aUkY4ZXHBBQglzVfDfSmEUXvZPFCs06ivNmEAabxMw4WCFmKsH5dh+tsHpo6XB2tzChON0NAz/BOb6LA/nCrMAJJk9qtLWq9HT1hAYnSNVhink=,iv:N3hqb+ZarFdbwUdISSmd6XkpfgumUlueXgLQVNlSRPY=,tag:E9EL8Xbdy58cBpEf5MwpLA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: nextcloud
-  namespace: nextcloud
+    name: nextcloud
+    namespace: nextcloud
 spec:
-  ports:
-  - port: 80
-    targetPort: http
-    protocol: TCP
-    name: http
-  selector:
-    app: nextcloud
+    ports:
+        - port: 80
+          targetPort: http
+          protocol: TCP
+          name: http
+    selector:
+        app: nextcloud
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlL2dybGtkSVNRTVFnOHFO
+            d01jT2dFc2VMQ3dwaGZwVmFMVzNVK1hkWkNvCitRTDRzMlMxSENFV2RvaEl6SmxI
+            YnllY0RPNE55MmtyNVJERms3dDZLeTQKLS0tIC90NUhxT2F1TTFoT1ZSMElEeVFB
+            c012bDM3aDFYQmFpWHlYU0YvZm1XdzAKE74f0IurP1fj69pzPXCQBJ7xPuHABv8I
+            23rImH89Wf05m7B92u/j1zqGyYVtc5GOVrG5KFOO8RXM4IbNR5tfwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2025-12-27T18:26:57Z"
+    mac: ENC[AES256_GCM,data:snHTfvrpxabXJHjD5+SOQE4FAxdXyQMkValj2TAYOIvOjxsjksjrMIKgSK6Y+aUkY4ZXHBBQglzVfDfSmEUXvZPFCs06ivNmEAabxMw4WCFmKsH5dh+tsHpo6XB2tzChON0NAz/BOb6LA/nCrMAJJk9qtLWq9HT1hAYnSNVhink=,iv:N3hqb+ZarFdbwUdISSmd6XkpfgumUlueXgLQVNlSRPY=,tag:E9EL8Xbdy58cBpEf5MwpLA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: nextcloud
-  namespace: nextcloud
-  annotations:
-    cert-manager.io/cluster-issuer: ca-issuer
-    nginx.ingress.kubernetes.io/proxy-body-size: "10g"
-    nginx.ingress.kubernetes.io/proxy-buffering: "off"
-    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    name: nextcloud
+    namespace: nextcloud
+    annotations:
+        cert-manager.io/cluster-issuer: ca-issuer
+        nginx.ingress.kubernetes.io/proxy-body-size: 10g
+        nginx.ingress.kubernetes.io/proxy-buffering: "off"
+        nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
 spec:
-  ingressClassName: nginx
-  tls:
-  - hosts:
-    - nextcloud.eduuh.home
-    secretName: nextcloud-tls
-  rules:
-  - host: nextcloud.eduuh.home
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: nextcloud
-            port:
-              name: http
+    ingressClassName: nginx
+    tls:
+        - hosts:
+            - nextcloud.eduuh.home
+          secretName: nextcloud-tls
+    rules:
+        - host: nextcloud.eduuh.home
+          http:
+            paths:
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                        name: nextcloud
+                        port:
+                            name: http
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlL2dybGtkSVNRTVFnOHFO
+            d01jT2dFc2VMQ3dwaGZwVmFMVzNVK1hkWkNvCitRTDRzMlMxSENFV2RvaEl6SmxI
+            YnllY0RPNE55MmtyNVJERms3dDZLeTQKLS0tIC90NUhxT2F1TTFoT1ZSMElEeVFB
+            c012bDM3aDFYQmFpWHlYU0YvZm1XdzAKE74f0IurP1fj69pzPXCQBJ7xPuHABv8I
+            23rImH89Wf05m7B92u/j1zqGyYVtc5GOVrG5KFOO8RXM4IbNR5tfwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2025-12-27T18:26:57Z"
+    mac: ENC[AES256_GCM,data:snHTfvrpxabXJHjD5+SOQE4FAxdXyQMkValj2TAYOIvOjxsjksjrMIKgSK6Y+aUkY4ZXHBBQglzVfDfSmEUXvZPFCs06ivNmEAabxMw4WCFmKsH5dh+tsHpo6XB2tzChON0NAz/BOb6LA/nCrMAJJk9qtLWq9HT1hAYnSNVhink=,iv:N3hqb+ZarFdbwUdISSmd6XkpfgumUlueXgLQVNlSRPY=,tag:E9EL8Xbdy58cBpEf5MwpLA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: postgres
-  namespace: nextcloud
-  labels:
-    app: postgres
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: postgres
-  strategy:
-    type: Recreate
-  template:
-    metadata:
-      labels:
+    name: postgres
+    namespace: nextcloud
+    labels:
         app: postgres
-    spec:
-      containers:
-      - name: postgres
-        image: postgres:16-alpine
-        ports:
-        - containerPort: 5432
-          name: postgres
-        env:
-        - name: POSTGRES_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: nextcloud-db-secret
-              key: postgres-password
-        - name: POSTGRES_USER
-          valueFrom:
-            secretKeyRef:
-              name: nextcloud-db-secret
-              key: postgres-user
-        - name: POSTGRES_DB
-          valueFrom:
-            secretKeyRef:
-              name: nextcloud-db-secret
-              key: postgres-db
-        - name: PGDATA
-          value: /var/lib/postgresql/data/pgdata
-        volumeMounts:
-        - name: postgres-data
-          mountPath: /var/lib/postgresql/data
-        resources:
-          requests:
-            memory: "256Mi"
-            cpu: "100m"
-          limits:
-            memory: "512Mi"
-            cpu: "500m"
-      volumes:
-      - name: postgres-data
-        persistentVolumeClaim:
-          claimName: nextcloud-postgres-data
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app: postgres
+    strategy:
+        type: Recreate
+    template:
+        metadata:
+            labels:
+                app: postgres
+        spec:
+            containers:
+                - name: postgres
+                  image: postgres:16-alpine
+                  ports:
+                    - containerPort: 5432
+                      name: postgres
+                  env:
+                    - name: POSTGRES_PASSWORD
+                      valueFrom:
+                        secretKeyRef:
+                            name: nextcloud-db-secret
+                            key: postgres-password
+                    - name: POSTGRES_USER
+                      valueFrom:
+                        secretKeyRef:
+                            name: nextcloud-db-secret
+                            key: postgres-user
+                    - name: POSTGRES_DB
+                      valueFrom:
+                        secretKeyRef:
+                            name: nextcloud-db-secret
+                            key: postgres-db
+                    - name: PGDATA
+                      value: /var/lib/postgresql/data/pgdata
+                  volumeMounts:
+                    - name: postgres-data
+                      mountPath: /var/lib/postgresql/data
+                  resources:
+                    requests:
+                        memory: 256Mi
+                        cpu: 100m
+                    limits:
+                        memory: 512Mi
+                        cpu: 500m
+            volumes:
+                - name: postgres-data
+                  persistentVolumeClaim:
+                    claimName: nextcloud-postgres-data
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlL2dybGtkSVNRTVFnOHFO
+            d01jT2dFc2VMQ3dwaGZwVmFMVzNVK1hkWkNvCitRTDRzMlMxSENFV2RvaEl6SmxI
+            YnllY0RPNE55MmtyNVJERms3dDZLeTQKLS0tIC90NUhxT2F1TTFoT1ZSMElEeVFB
+            c012bDM3aDFYQmFpWHlYU0YvZm1XdzAKE74f0IurP1fj69pzPXCQBJ7xPuHABv8I
+            23rImH89Wf05m7B92u/j1zqGyYVtc5GOVrG5KFOO8RXM4IbNR5tfwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2025-12-27T18:26:57Z"
+    mac: ENC[AES256_GCM,data:snHTfvrpxabXJHjD5+SOQE4FAxdXyQMkValj2TAYOIvOjxsjksjrMIKgSK6Y+aUkY4ZXHBBQglzVfDfSmEUXvZPFCs06ivNmEAabxMw4WCFmKsH5dh+tsHpo6XB2tzChON0NAz/BOb6LA/nCrMAJJk9qtLWq9HT1hAYnSNVhink=,iv:N3hqb+ZarFdbwUdISSmd6XkpfgumUlueXgLQVNlSRPY=,tag:E9EL8Xbdy58cBpEf5MwpLA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: postgres
-  namespace: nextcloud
-spec:
-  ports:
-  - port: 5432
-    targetPort: 5432
-    protocol: TCP
     name: postgres
-  selector:
-    app: postgres
+    namespace: nextcloud
+spec:
+    ports:
+        - port: 5432
+          targetPort: 5432
+          protocol: TCP
+          name: postgres
+    selector:
+        app: postgres
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlL2dybGtkSVNRTVFnOHFO
+            d01jT2dFc2VMQ3dwaGZwVmFMVzNVK1hkWkNvCitRTDRzMlMxSENFV2RvaEl6SmxI
+            YnllY0RPNE55MmtyNVJERms3dDZLeTQKLS0tIC90NUhxT2F1TTFoT1ZSMElEeVFB
+            c012bDM3aDFYQmFpWHlYU0YvZm1XdzAKE74f0IurP1fj69pzPXCQBJ7xPuHABv8I
+            23rImH89Wf05m7B92u/j1zqGyYVtc5GOVrG5KFOO8RXM4IbNR5tfwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2025-12-27T18:26:57Z"
+    mac: ENC[AES256_GCM,data:snHTfvrpxabXJHjD5+SOQE4FAxdXyQMkValj2TAYOIvOjxsjksjrMIKgSK6Y+aUkY4ZXHBBQglzVfDfSmEUXvZPFCs06ivNmEAabxMw4WCFmKsH5dh+tsHpo6XB2tzChON0NAz/BOb6LA/nCrMAJJk9qtLWq9HT1hAYnSNVhink=,iv:N3hqb+ZarFdbwUdISSmd6XkpfgumUlueXgLQVNlSRPY=,tag:E9EL8Xbdy58cBpEf5MwpLA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0

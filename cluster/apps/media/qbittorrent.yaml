@@ -1,0 +1,197 @@
+# qBittorrent
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qbittorrent-config
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: qbittorrent-scripts
+  namespace: media
+data:
+  setup.sh: |
+    #!/bin/sh
+    set -e
+    echo "Setting up folders..."
+    # Clean up old brace-expanded folders if they exist
+    rm -rf '/data/downloads/qbittorrent/{completed,incomplete,torrents}' '/data/downloads/nzbget/{completed,intermediate,nzb,queue,tmp}' || true
+    
+    mkdir -p /data/books \
+             /data/downloads/qbittorrent/completed \
+             /data/downloads/qbittorrent/incomplete \
+             /data/downloads/qbittorrent/torrents \
+             /data/downloads/nzbget/completed \
+             /data/downloads/nzbget/intermediate \
+             /data/downloads/nzbget/nzb \
+             /data/downloads/nzbget/queue \
+             /data/downloads/nzbget/tmp \
+             /data/movies \
+             /data/music \
+             /data/shows \
+             /data/youtube
+    
+    echo "Setting permissions..."
+    chown -R 1000:1000 /data
+    
+    echo "Configuring qBittorrent..."
+    CONF_FILE="/config/qBittorrent/qBittorrent.conf"
+    mkdir -p $(dirname "$CONF_FILE")
+    
+    # Ensure file exists
+    if [ ! -f "$CONF_FILE" ]; then
+        echo "[Preferences]" > "$CONF_FILE"
+        chown 1000:1000 "$CONF_FILE"
+    fi
+    
+    # Function to update or add a key in [Preferences] section
+    update_config() {
+        key=$1
+        value=$2
+        # Escape backslashes for sed
+        escaped_key=$(echo "$key" | sed 's/\\/\\\\/g')
+        escaped_value=$(echo "$value" | sed 's/\//\\\//g')
+        
+        if grep -Fq "$key=" "$CONF_FILE"; then
+            sed -i "s|^$escaped_key=.*|$escaped_key=$escaped_value|" "$CONF_FILE"
+        else
+            # Append to [Preferences] section
+            if ! grep -Fq "[Preferences]" "$CONF_FILE"; then
+                echo "" >> "$CONF_FILE"
+                echo "[Preferences]" >> "$CONF_FILE"
+            fi
+            sed -i "/\[Preferences\]/a $escaped_key=$escaped_value" "$CONF_FILE"
+        fi
+    }
+    
+    update_config 'Downloads\SavePath' '/data/downloads/qbittorrent/completed'
+    update_config 'Downloads\TempPath' '/data/downloads/qbittorrent/incomplete'
+    update_config 'Downloads\TempPathEnabled' 'true'
+    
+    echo "Done."
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qbittorrent
+  namespace: media
+  labels:
+    app: qbittorrent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qbittorrent
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: qbittorrent
+    spec:
+      initContainers:
+      - name: init-dirs
+        image: busybox:latest
+        command: ["sh", "/scripts/setup.sh"]
+        volumeMounts:
+        - name: media
+          mountPath: /data
+        - name: config
+          mountPath: /config
+        - name: scripts
+          mountPath: /scripts
+      containers:
+      - name: qbittorrent
+        image: linuxserver/qbittorrent:latest
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 6881
+          name: p2p-tcp
+          protocol: TCP
+        - containerPort: 6881
+          name: p2p-udp
+          protocol: UDP
+        env:
+        - name: PUID
+          value: "1000"
+        - name: PGID
+          value: "1000"
+        volumeMounts:
+        - name: config
+          mountPath: /config
+        - name: media
+          mountPath: /data
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+      volumes:
+      - name: config
+        persistentVolumeClaim:
+          claimName: qbittorrent-config
+      - name: media
+        persistentVolumeClaim:
+          claimName: media-data
+      - name: scripts
+        configMap:
+          name: qbittorrent-scripts
+          defaultMode: 0777
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qbittorrent
+  namespace: media
+spec:
+  ports:
+  - port: 80
+    targetPort: http
+    protocol: TCP
+    name: http
+  - port: 6881
+    targetPort: p2p-tcp
+    protocol: TCP
+    name: p2p-tcp
+  - port: 6881
+    targetPort: p2p-udp
+    protocol: UDP
+    name: p2p-udp
+  selector:
+    app: qbittorrent
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: qbittorrent
+  namespace: media
+  annotations:
+    cert-manager.io/cluster-issuer: ca-issuer
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - qbittorrent.eduuh.home
+    secretName: qbittorrent-tls
+  rules:
+  - host: qbittorrent.eduuh.home
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: qbittorrent
+            port:
+              name: http

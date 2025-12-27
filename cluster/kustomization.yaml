@@ -17,15 +17,15 @@ resources:
 - flux-system/gotk-components.yaml
 - flux-system/gotk-sync.yaml
 - storage/longhorn.yaml
+- storage/longhorn-ingress.yaml
 
 
 - apps/it-tools.yaml
 - apps/glance.yaml
 - apps/nextcloud.yaml
-- apps/postgres.yaml
 - apps/n8n.yaml
 - apps/syncthing.yaml
-- apps/media.yaml
+- apps/media/
 - apps/docmost.yaml
 
 - monitoring/namespace.yaml
