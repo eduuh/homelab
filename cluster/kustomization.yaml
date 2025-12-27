@@ -12,8 +12,6 @@ resources:
 - networking/metallb-config.yaml
 - networking/coredns-configmap.yaml
 - networking/coredns-service.yaml
-- flux-system/gotk-components.yaml
-- flux-system/gotk-sync.yaml
 - storage/longhorn.yaml
 - storage/longhorn-ingress.yaml
 
