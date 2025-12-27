@@ -16,8 +16,8 @@ This repository manages the configuration and state of my home laboratory Kubern
 
 * **Kubernetes:** `v1.34.1`
 * **Talos Linux:** `v1.11.5`
-* **Nodes:** 2 (1 Control Plane, 1 Worker)
-* **Resources:** 20 CPU Cores, ~19GB RAM, ~1.1TB Storage
+* **Nodes:** 3 (1 Control Plane, 2 Workers)
+* **Resources:** 24 CPU Cores, ~35GB RAM, ~2.1TB Storage
 * **Networking:** Flannel CNI, Default Pod/Service CIDRs
 
 ## 📂 Repository Structure
@@ -25,7 +25,8 @@ This repository manages the configuration and state of my home laboratory Kubern
 * `provisioning/`: Talos machine configuration (Control Plane, Workers, Kubeconfig). These files are used to bootstrap the nodes.
 * `cluster/`: Kubernetes manifests managed by Flux. This is the source of truth for the cluster state.
 * `docs/`: Detailed operational documentation.
-* `export-kubeconfig.sh`: Helper script to decrypt and load the kubeconfig.
+* `export-kubeconfig.sh`: Helper script to decrypt and load the kubeconfig for the current session.
+* `setup-local-kubeconfig.sh`: Helper script to install the decrypted kubeconfig globally to `~/.kube/config`.
 
 ## 🔄 GitOps & Flux
 
@@ -51,30 +52,24 @@ Ensure you have the following tools installed:
 * [kubectl](https://kubernetes.io/docs/tasks/tools/)
 * [sops](https://github.com/getsops/sops)
 * [age](https://github.com/FiloSottile/age)
-* [1Password CLI](https://developer.1password.com/docs/cli/) (`op`)
 
-### 🔐 Secrets & Access
+### Accessing the Cluster
 
-This repository uses **SOPS** with **Age** encryption. The private key is stored securely in 1Password.
+**Option 1: Temporary Session (Recommended for security)**
+Source the helper script to decrypt the kubeconfig into a temporary file for your current shell session:
 
-1. **Authenticate with 1Password:**
+```bash
+source ./export-kubeconfig.sh
+```
 
-    ```bash
-    eval $(op signin)
-    ```
+**Option 2: Permanent Installation**
+Install the decrypted kubeconfig to `~/.kube/config` for global access:
 
-2. **Load the Decryption Key:**
+```bash
+./setup-local-kubeconfig.sh
+```
 
-    ```bash
-    export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
-    ```
-
-3. **Access the Cluster:**
-
-    ```bash
-    source ./export-kubeconfig.sh
-    kubectl get nodes
-    ```
+*Note: This will backup your existing config if one exists.*
 
 ## 📚 Documentation
 

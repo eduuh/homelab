@@ -16,13 +16,14 @@ This document provides a snapshot of the current cluster configuration and statu
 |--------------------|-------------------|--------------|-----|--------|----------------|--------------------|-----------------|--------|
 | `intel-c-firewall` | **Control Plane** | `10.0.0.201` | 4   | 6GB    | 100GB (VirtIO) | -                  | Talos (v1.11.5) | Ready  |
 | `amd-w-minipc`     | Worker            | `10.0.0.200` | 16  | 13GB   | 1TB (NVMe)     | -                  | Talos (v1.11.5) | Ready  |
+| `intel-w-acemagic` | Worker            | `10.0.0.202` | 4   | 16GB   | 1TB (NVMe)     | -                  | Talos (v1.11.5) | Ready  |
 
 ## 📊 Resource Capacity
 
-* **Total CPU**: 20 Cores
-* **Total Memory**: ~19 GB
-* **Total Storage**: ~1.1 TB (Raw)
-* **Max Pods**: 220 (110 per node)
+* **Total CPU**: 24 Cores
+* **Total Memory**: ~35 GB
+* **Total Storage**: ~2.1 TB (Raw)
+* **Max Pods**: 330 (110 per node)
 
 ## 🔄 GitOps Status (Flux)
 

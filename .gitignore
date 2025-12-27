@@ -1,1 +1,4 @@
 keys.txt
+*.dec
+*.dec.yaml
+*.dec.yml
