@@ -10,6 +10,14 @@ If you need to load it manually:
 export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
 ```
 
+## Accessing Applications
+
+The cluster hosts several applications accessible via Ingress. Ensure your DNS is configured correctly (see `cluster/README-DNS.md`).
+
+* **Glance Dashboard**: `https://glance.eduuh.home`
+* **IT-Tools**: `https://tools.eduuh.home`
+* **Longhorn UI**: `https://longhorn.eduuh.home`
+
 ## Talos Dashboard
 
 Start by accessing the Talos dashboard (using process substitution to decrypt the config on the fly):

@@ -10,6 +10,9 @@ This repository manages the configuration and state of my home laboratory Kubern
 
 * **OS:** Talos Linux (Immutable, API-managed)
 * **Orchestration:** Kubernetes
+* **GitOps:** Flux v2 (via SSH)
+* **Networking:** MetalLB (Layer 2), Ingress-Nginx, CoreDNS
+* **Storage:** Longhorn (Distributed Block Storage)
 * **Secret Management:** SOPS + Age + 1Password
 
 ## 📊 Cluster Status
@@ -18,7 +21,8 @@ This repository manages the configuration and state of my home laboratory Kubern
 * **Talos Linux:** `v1.11.5`
 * **Nodes:** 3 (1 Control Plane, 2 Workers)
 * **Resources:** 24 CPU Cores, ~35GB RAM, ~2.1TB Storage
-* **Networking:** Flannel CNI, Default Pod/Service CIDRs
+* **Networking:** Flannel CNI, MetalLB, Ingress-Nginx
+* **Applications:** Glance (Dashboard), IT-Tools, Longhorn UI
 
 ## 📂 Repository Structure
 
@@ -32,7 +36,7 @@ This repository manages the configuration and state of my home laboratory Kubern
 
 This cluster uses [Flux](https://fluxcd.io) for GitOps.
 
-* **Sync:** Flux watches the `cluster/` directory and automatically applies changes to the cluster.
+* **Sync:** Flux watches the `cluster/` directory (via SSH) and automatically applies changes to the cluster.
 * **Encryption:** Secrets in the `cluster/` directory are encrypted with SOPS. Flux is configured with the Age key to decrypt them automatically.
 
 ### Verification (Podinfo)

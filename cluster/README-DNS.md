@@ -9,7 +9,10 @@ This cluster uses multiple methods for DNS resolution:
 ## Current Services with DNS Names
 
 | Service | Internal DNS | External DNS |
-|---------|--------------|--------------|
+| ------- | ------------ | ------------ |
+| **Glance** | `glance.glance.svc.cluster.local` | `glance.eduuh.home` |
+| **IT-Tools** | `it-tools.it-tools.svc.cluster.local` | `tools.eduuh.home` |
+| **Longhorn** | `longhorn-frontend.longhorn-system.svc.cluster.local` | `longhorn.eduuh.home` |
 
 
 ## Setup Requirements

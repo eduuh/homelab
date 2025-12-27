@@ -41,3 +41,19 @@ The cluster is managed by Flux v2.
 * **Service CIDR**: `10.96.0.0/12` (Default)
 * **Pod CIDR**: `10.244.0.0/16` (Default)
 * **Inter-node Throughput**: ~909 Mbits/sec (Measured via iperf3 between `intel-c-firewall` and `amd-w-minipc` on 2025-12-26)
+* **Load Balancer**: MetalLB (Layer 2 Mode)
+* **Ingress Controller**: Ingress-Nginx
+
+## 💾 Storage
+
+* **Provider**: Longhorn (v1.5.x)
+* **Type**: Distributed Block Storage
+* **Replicas**: 3 (Default)
+
+## 📱 Applications
+
+| Application | URL | Description |
+| ----------- | --- | ----------- |
+| **Glance** | `https://glance.eduuh.home` | Main Dashboard |
+| **IT-Tools** | `https://tools.eduuh.home` | Developer Utilities |
+| **Longhorn** | `https://longhorn.eduuh.home` | Storage Management |
