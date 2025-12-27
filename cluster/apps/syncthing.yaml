@@ -13,7 +13,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 100Gi
@@ -37,8 +37,6 @@ spec:
       labels:
         app: syncthing
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-nst-2ck
       containers:
       - name: syncthing
         image: syncthing/syncthing:latest

@@ -25,7 +25,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 50Gi
@@ -49,8 +49,6 @@ spec:
       labels:
         app: nextcloud
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-nst-2ck
       containers:
       - name: nextcloud
         image: nextcloud:stable

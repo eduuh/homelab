@@ -22,23 +22,21 @@ spec:
       labels:
         app: glance
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-nst-2ck
       containers:
-        - name: glance
-          image: glanceapp/glance:v0.8.4
-          ports:
-            - containerPort: 8080
-          volumeMounts:
-            - name: config
-              mountPath: /app/config/glance.yml
-              subPath: glance.yml
-          resources:
-            requests:
-              cpu: 10m
-              memory: 64Mi
-            limits:
-              memory: 256Mi
+      - name: glance
+        image: glanceapp/glance:v0.8.4
+        ports:
+          - containerPort: 8080
+        volumeMounts:
+          - name: config
+            mountPath: /app/config/glance.yml
+            subPath: glance.yml
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
       volumes:
         - name: config
           configMap:

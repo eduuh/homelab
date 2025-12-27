@@ -27,7 +27,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 10Gi
@@ -51,8 +51,6 @@ spec:
       labels:
         app: jellyfin
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
       containers:
       - name: jellyfin
         image: jellyfin/jellyfin:latest
@@ -127,7 +125,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 20Gi
@@ -151,8 +149,6 @@ spec:
       labels:
         app: plex
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
       containers:
       - name: plex
         image: linuxserver/plex:latest
@@ -234,7 +230,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 5Gi
@@ -258,8 +254,6 @@ spec:
       labels:
         app: overseerr
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
       containers:
       - name: overseerr
         image: sctx/overseerr:latest
@@ -329,7 +323,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 5Gi
@@ -353,8 +347,6 @@ spec:
       labels:
         app: radarr
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
       containers:
       - name: radarr
         image: linuxserver/radarr:latest
@@ -434,7 +426,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 5Gi
@@ -524,8 +516,6 @@ spec:
       labels:
         app: qbittorrent
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
       initContainers:
       - name: init-dirs
         image: busybox:latest
@@ -634,7 +624,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 5Gi
@@ -658,8 +648,6 @@ spec:
       labels:
         app: sonarr
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
       containers:
       - name: sonarr
         image: linuxserver/sonarr:latest
@@ -739,7 +727,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 1Gi
@@ -763,8 +751,6 @@ spec:
       labels:
         app: filebrowser
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: talos-o1t-vd9
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
