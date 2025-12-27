@@ -40,3 +40,15 @@ spec:
     defaultSettings:
       createDefaultDiskLabeledNodes: true
       defaultDataPath: /var/lib/longhorn
+    longhornManager:
+      nodeSelector:
+        node-role.kubernetes.io/worker: ""
+    longhornUI:
+      nodeSelector:
+        node-role.kubernetes.io/worker: ""
+    longhornDriver:
+      nodeSelector:
+        node-role.kubernetes.io/worker: ""
+    longhornDriverDeployer:
+      nodeSelector:
+        node-role.kubernetes.io/worker: ""

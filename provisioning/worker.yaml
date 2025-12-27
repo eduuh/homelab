@@ -30,6 +30,7 @@ machine:
         # Node labels to apply to the kubelet.
         nodeLabels:
             node.longhorn.io/create-default-disk: "true"
+            node-role.kubernetes.io/worker: ""
             # # The `ClusterDNS` field is an optional reference to an alternative kubelet clusterDNS ip list.
             # clusterDNS:
             #     - 10.96.0.10
@@ -186,6 +187,8 @@ machine:
         image: ghcr.io/siderolabs/installer:v1.11.5
         # Indicates if the installation disk should be wiped at installation time.
         wipe: true
+        extensions:
+            - image: ghcr.io/siderolabs/iscsi-tools:v0.2.0
         # # Look up disk using disk attributes like model, size, serial and others.
         # diskSelector:
         #     size: 4GB # Disk size.
