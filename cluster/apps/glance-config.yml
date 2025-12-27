@@ -200,4 +200,3 @@ pages:
               - glanceapp/glance
               - go-gitea/gitea
               - immich-app/immich
-              - syncthing/syncthing
