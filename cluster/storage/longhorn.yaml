@@ -1,0 +1,30 @@
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: HelmRepository
+metadata:
+  name: longhorn
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  url: https://charts.longhorn.io
+---
+apiVersion: helm.toolkit.fluxcd.io/v2beta1
+kind: HelmRelease
+metadata:
+  name: longhorn
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  chart:
+    spec:
+      chart: longhorn
+      version: "1.5.x"
+      sourceRef:
+        kind: HelmRepository
+        name: longhorn
+      interval: 1h0m0s
+  values:
+    persistence:
+      defaultClassReplicaCount: 2
+    defaultSettings:
+      createDefaultDiskLabeledNodes: true
+      defaultDataPath: /var/lib/longhorn

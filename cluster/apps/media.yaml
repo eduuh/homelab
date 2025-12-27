@@ -6,41 +6,17 @@ metadata:
     name: media
 ---
 apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: media-pv-local
-  labels:
-    type: local
-spec:
-  storageClassName: manual
-  capacity:
-    storage: 400Gi
-  accessModes:
-    - ReadWriteOnce
-  hostPath:
-    path: "/var/mnt/storage"
-  nodeAffinity:
-    required:
-      nodeSelectorTerms:
-      - matchExpressions:
-        - key: kubernetes.io/hostname
-          operator: In
-          values:
-          - talos-o1t-vd9
----
-apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: media-data
   namespace: media
 spec:
-  storageClassName: manual
+  storageClassName: longhorn
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
       storage: 400Gi
-  volumeName: media-pv-local
 ---
 # Jellyfin
 apiVersion: v1
