@@ -37,8 +37,20 @@ spec:
       labels:
         app: syncthing
     spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: syncthing
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
         image: syncthing/syncthing:latest
         ports:
         - containerPort: 8384
