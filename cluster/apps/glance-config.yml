@@ -22,10 +22,6 @@ pages:
                 url: https://longhorn.eduuh.home
                 icon: si:rancher
                 allow-insecure: true
-              - title: Nextcloud
-                url: https://nextcloud.eduuh.home
-                icon: si:nextcloud
-                allow-insecure: true
               - title: Glance
                 url: https://glance.eduuh.home
                 icon: si:glance
@@ -33,14 +29,6 @@ pages:
               - title: n8n
                 url: https://n8n.eduuh.home
                 icon: si:n8n
-                allow-insecure: true
-              - title: Syncthing
-                url: https://syncthing.eduuh.home
-                icon: si:syncthing
-                allow-insecure: true
-              - title: Docmost
-                url: https://docmost.eduuh.home
-                icon: si:docmost
                 allow-insecure: true
   - name: Markets
     columns:
