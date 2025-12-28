@@ -59,8 +59,14 @@ kind: Ingress
 metadata:
   name: glance
   namespace: glance
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
+  tls:
+  - hosts:
+    - glance.eduuh.com
+    secretName: glance-tls
   rules:
     - host: glance.eduuh.com
       http:
