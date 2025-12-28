@@ -16,7 +16,7 @@ data:
         }
         prometheus :9153
 
-        etcd eduuh.home {
+        etcd eduuh.com {
             stubzones
             path /skydns
             endpoint http://10.96.0.20:2379

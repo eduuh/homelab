@@ -54,6 +54,6 @@ The cluster is managed by Flux v2.
 
 | Application | URL | Description |
 | ----------- | --- | ----------- |
-| **Glance** | `https://glance.eduuh.home` | Main Dashboard |
-| **IT-Tools** | `https://tools.eduuh.home` | Developer Utilities |
-| **Longhorn** | `https://longhorn.eduuh.home` | Storage Management |
+| **Glance** | `https://glance.eduuh.com` | Main Dashboard |
+| **IT-Tools** | `https://tools.eduuh.com` | Developer Utilities |
+| **Longhorn** | `https://longhorn.eduuh.com` | Storage Management |

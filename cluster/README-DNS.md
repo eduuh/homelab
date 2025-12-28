@@ -10,16 +10,16 @@ This cluster uses multiple methods for DNS resolution:
 
 | Service | Internal DNS | External DNS |
 | ------- | ------------ | ------------ |
-| **Glance** | `glance.glance.svc.cluster.local` | `glance.eduuh.home` |
-| **IT-Tools** | `it-tools.it-tools.svc.cluster.local` | `tools.eduuh.home` |
-| **Longhorn** | `longhorn-frontend.longhorn-system.svc.cluster.local` | `longhorn.eduuh.home` |
+| **Glance** | `glance.glance.svc.cluster.local` | `glance.eduuh.com` |
+| **IT-Tools** | `it-tools.it-tools.svc.cluster.local` | `tools.eduuh.com` |
+| **Longhorn** | `longhorn-frontend.longhorn-system.svc.cluster.local` | `longhorn.eduuh.com` |
 
 
 ## Setup Requirements
 
 ### 1. Configure Pi-hole (Conditional Forwarding)
 
-Instead of manually adding records for every service, we configure Pi-hole to forward all `*.eduuh.home` queries to our Kubernetes cluster's DNS server (MetalLB IP).
+Instead of manually adding records for every service, we configure Pi-hole to forward all `*.eduuh.com` queries to our Kubernetes cluster's DNS server (MetalLB IP).
 
 #### Option A: SSH Access
 
@@ -34,7 +34,7 @@ Instead of manually adding records for every service, we configure Pi-hole to fo
    *Alternatively, create it manually:*
 
    ```bash
-   echo "server=/eduuh.home/10.0.0.53" | sudo tee /etc/dnsmasq.d/99-k8s-cluster.conf
+   echo "server=/eduuh.com/10.0.0.53" | sudo tee /etc/dnsmasq.d/99-k8s-cluster.conf
    ```
 
 3. Restart Pi-hole DNS:
@@ -48,7 +48,7 @@ Instead of manually adding records for every service, we configure Pi-hole to fo
 If running Pi-hole in Docker:
 
 ```bash
-docker exec -it pihole bash -c 'echo "server=/eduuh.home/10.0.0.53" > /etc/dnsmasq.d/99-k8s-cluster.conf'
+docker exec -it pihole bash -c 'echo "server=/eduuh.com/10.0.0.53" > /etc/dnsmasq.d/99-k8s-cluster.conf'
 docker exec -it pihole pihole restartdns
 ```
 
@@ -57,7 +57,7 @@ docker exec -it pihole pihole restartdns
 From your local machine (not the Pi-hole), test that the domain resolves:
 
 ```bash
-dig @<PIHOLE_IP> it-tools.eduuh.home
+dig @<PIHOLE_IP> it-tools.eduuh.com
 ```
 
 It should return an answer (e.g., `10.0.0.201` or your Ingress LoadBalancer IP).
@@ -78,7 +78,7 @@ Ensure your local machines are using your Pi-hole as their DNS server. No local 
 
 ```bash
 # Test external DNS
-nslookup it-tools.eduuh.home
+nslookup it-tools.eduuh.com
 
 # Test from within cluster
 kubectl run -it --rm debug --image=nicolaka/netshoot --restart=Never -- nslookup it-tools.it-tools.svc.cluster.local

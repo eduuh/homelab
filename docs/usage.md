@@ -14,9 +14,9 @@ export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
 
 The cluster hosts several applications accessible via Ingress. Ensure your DNS is configured correctly (see `cluster/README-DNS.md`).
 
-* **Glance Dashboard**: `https://glance.eduuh.home`
-* **IT-Tools**: `https://tools.eduuh.home`
-* **Longhorn UI**: `https://longhorn.eduuh.home`
+* **Glance Dashboard**: `https://glance.eduuh.com`
+* **IT-Tools**: `https://tools.eduuh.com`
+* **Longhorn UI**: `https://longhorn.eduuh.com`
 
 ## Talos Dashboard
 

@@ -67,7 +67,7 @@ spec:
         - --source=ingress
         # For home lab with local DNS (e.g., Pi-hole, CoreDNS)
         - --provider=coredns
-        - --domain-filter=eduuh.home  # Your domain
+        - --domain-filter=eduuh.com  # Your domain
         - --policy=sync  # or 'upsert-only' to prevent deletion
         - --registry=txt
         - --txt-owner-id=k8s-cluster
