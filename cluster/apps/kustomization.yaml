@@ -4,6 +4,7 @@ resources:
   - firewall.yaml
   - glance.yaml
   - it-tools.yaml
+  - pihole.yaml
 
 configMapGenerator:
   - name: glance-config
