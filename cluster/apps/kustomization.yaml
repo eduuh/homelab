@@ -4,6 +4,8 @@ resources:
   - firewall.yaml
   - glance.yaml
   - it-tools.yaml
+  - immich-secret.yaml
+  - immich.yaml
   - pihole.yaml
 
 configMapGenerator:

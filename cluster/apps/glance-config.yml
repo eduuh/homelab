@@ -26,6 +26,10 @@ pages:
                 url: https://glance.eduuh.com
                 icon: si:glance
                 allow-insecure: true
+              - title: Immich
+                url: https://images.eduuh.com
+                icon: si:immich
+                allow-insecure: true
   - name: Markets
     columns:
       - size: small
