@@ -15,15 +15,15 @@ pages:
             title: Status
             sites:
               - title: IT Tools
-                url: https://tools.eduuh.home
+                url: https://tools.eduuh.com
                 icon: si:it-tools
                 allow-insecure: true
               - title: Longhorn
-                url: https://longhorn.eduuh.home
+                url: https://longhorn.eduuh.com
                 icon: si:rancher
                 allow-insecure: true
               - title: Glance
-                url: https://glance.eduuh.home
+                url: https://glance.eduuh.com
                 icon: si:glance
                 allow-insecure: true
   - name: Markets

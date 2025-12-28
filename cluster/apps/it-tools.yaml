@@ -63,7 +63,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-  - host: tools.eduuh.home
+  - host: tools.eduuh.com
     http:
       paths:
       - path: /

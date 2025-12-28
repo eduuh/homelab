@@ -62,7 +62,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: glance.eduuh.home
+    - host: glance.eduuh.com
       http:
         paths:
           - path: /
