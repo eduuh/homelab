@@ -57,32 +57,6 @@ spec:
     matchLabels:
       app: pihole
 ---
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: pihole-etc
-  namespace: pihole
-spec:
-  storageClassName: longhorn
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 1Gi
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: pihole-dnsmasq
-  namespace: pihole
-spec:
-  storageClassName: longhorn
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 1Gi
----
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
