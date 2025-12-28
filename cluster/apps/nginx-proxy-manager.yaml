@@ -76,6 +76,8 @@ kind: Service
 metadata:
   name: nginx-proxy-manager
   namespace: nginx-proxy-manager
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: "*.eduuh.com"
 spec:
   type: LoadBalancer
   selector:
