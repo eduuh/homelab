@@ -82,11 +82,20 @@ Install the decrypted kubeconfig to `~/.kube/config` for global access:
 
 ## 🛠️ Maintenance
 
-To apply changes to the cluster nodes:
+To apply changes to the cluster nodes, use the base configuration combined with the node-specific patch:
 
 ```bash
-# Example: Apply configuration to a worker node
-talosctl apply-config --insecure --nodes <NODE_IP> --file <(sops -d cluster/worker.yaml)
+# Example: Apply configuration to a worker node (e.g., amd-w-minipc)
+talosctl apply-config --insecure --nodes <NODE_IP> \
+  --file <(sops -d provisioning/worker.yaml) \
+  --config-patch @provisioning/nodes/amd-w-minipc.yaml
+```
+
+```bash
+# Example: Apply configuration to the control plane
+talosctl apply-config --insecure --nodes <NODE_IP> \
+  --file <(sops -d provisioning/controlplane.yaml) \
+  --config-patch @provisioning/nodes/intel-c-firewall.yaml
 ```
 
 ---
