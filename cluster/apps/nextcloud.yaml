@@ -206,7 +206,7 @@ spec:
         usernameKey: DB_USERNAME
         passwordKey: DB_PASSWORD
     redis:
-      enabled: true
+      enabled: false
       host: nextcloud-redis
       port: 6379
       existingSecret:
