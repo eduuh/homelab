@@ -60,8 +60,14 @@ kind: Ingress
 metadata:
   name: it-tools
   namespace: it-tools
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
+  tls:
+  - hosts:
+    - tools.eduuh.com
+    secretName: it-tools-tls
   rules:
   - host: tools.eduuh.com
     http:
