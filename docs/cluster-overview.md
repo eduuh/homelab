@@ -33,7 +33,9 @@ The cluster is managed by Flux v2.
 * **Sync Status**: ✅ Ready
 * **Managed Resources**:
   * `flux-system` (Core components)
-  * `podinfo` (Smoke test application)
+  * `networking` (Ingress, MetalLB, ExternalDNS, Cert-Manager)
+  * `storage` (Longhorn)
+  * `apps` (Glance, IT-Tools)
 
 ## 🛠️ Network
 
@@ -48,6 +50,7 @@ The cluster is managed by Flux v2.
 
 * **Provider**: Longhorn (v1.5.x)
 * **Type**: Distributed Block Storage
+* **Dashboard**: `https://longhorn.eduuh.com`
 * **Replicas**: 3 (Default)
 
 ## 📱 Applications

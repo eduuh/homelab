@@ -2,6 +2,17 @@
 
 ## Prerequisites
 
+### Required Tools
+
+Ensure you have the following tools installed:
+
+* [talosctl](https://www.talos.dev/latest/learn-more/talosctl/)
+* [kubectl](https://kubernetes.io/docs/tasks/tools/)
+* [sops](https://github.com/getsops/sops)
+* [age](https://github.com/FiloSottile/age)
+
+### Encryption Keys
+
 Ensure your SOPS key is available. The helper script will attempt to load it from 1Password automatically.
 
 If you need to load it manually:
@@ -28,11 +39,25 @@ talosctl dashboard -n 10.0.0.201 -e 10.0.0.201 --talosconfig <(sops -d ./cluster
 
 ## Accessing the Cluster (kubectl)
 
-To interact with the cluster using `kubectl`, you can use the provided helper script. This script will decrypt the `kubeconfig` using your loaded key and set the `KUBECONFIG` environment variable.
+To interact with the cluster using `kubectl`, you have two options:
+
+### Option 1: Temporary Session (Recommended)
+
+Source the helper script to decrypt the `kubeconfig` into a temporary file for your current shell session:
 
 ```bash
 source ./export-kubeconfig.sh
 ```
+
+### Option 2: Permanent Installation
+
+Install the decrypted kubeconfig to `~/.kube/config` for global access:
+
+```bash
+./setup-local-kubeconfig.sh
+```
+
+*Note: This will backup your existing config if one exists.*
 
 Then you can run kubectl commands:
 
@@ -75,6 +100,24 @@ To remove a node from the cluster:
     ```bash
     talosctl reset --nodes <NODE_IP> --talosconfig <(sops -d cluster/talosconfig)
     ```
+
+## Flux Operations
+
+Flux automatically syncs changes from the git repository. However, you can trigger manual reconciliations or check status.
+
+### Check Status
+
+```bash
+flux get kustomization
+```
+
+### Trigger Sync
+
+To force Flux to pull the latest changes from git immediately:
+
+```bash
+flux reconcile source git flux-system
+```
 
 ## Generating SSL Certificates
 

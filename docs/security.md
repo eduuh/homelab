@@ -47,6 +47,20 @@ sops --encrypt --in-place provisioning/talosconfig
 sops --encrypt --in-place provisioning/kubeconfig
 ```
 
+## Flux Authentication
+
+Flux requires a Deploy Key to authenticate with the GitHub repository.
+
+1. Get the public key from the cluster:
+
+    ```bash
+    kubectl get secret flux-system -n flux-system -o jsonpath='{.data.identity\.pub}' | base64 -d
+    ```
+
+2. Add this key to your GitHub Repository under **Settings > Deploy keys**.
+    * **Title**: `flux-system`
+    * **Allow write access**: Yes (required for image automation)
+
 ## Using Encrypted Files
 
 Since `talosctl` doesn't natively support sops, use process substitution to decrypt on the fly:

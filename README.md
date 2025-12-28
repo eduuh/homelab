@@ -15,14 +15,9 @@ This repository manages the configuration and state of my home laboratory Kubern
 * **Storage:** Longhorn (Distributed Block Storage)
 * **Secret Management:** SOPS + Age + 1Password
 
-## 📊 Cluster Status
+## 📊 Cluster Status & Applications
 
-* **Kubernetes:** `v1.34.1`
-* **Talos Linux:** `v1.11.5`
-* **Nodes:** 3 (1 Control Plane, 2 Workers)
-* **Resources:** 24 CPU Cores, ~35GB RAM, ~2.1TB Storage
-* **Networking:** Flannel CNI, MetalLB, Ingress-Nginx
-* **Applications:** Glance (Dashboard), IT-Tools, Longhorn UI
+For detailed node status, resource capacity, and deployed applications, see **[Cluster Overview](docs/cluster-overview.md)**.
 
 ## 📂 Repository Structure
 
@@ -48,37 +43,20 @@ A `podinfo` deployment is included in `cluster/podinfo.yaml` to verify the GitOp
 
 ## 🚀 Getting Started
 
-### Prerequisites
+1. **Prerequisites**: Install `talosctl`, `kubectl`, `sops`, and `age`.
+2. **Access**: Source the helper script to load the kubeconfig:
 
-Ensure you have the following tools installed:
+    ```bash
+    source ./export-kubeconfig.sh
+    ```
 
-* [talosctl](https://www.talos.dev/latest/learn-more/talosctl/)
-* [kubectl](https://kubernetes.io/docs/tasks/tools/)
-* [sops](https://github.com/getsops/sops)
-* [age](https://github.com/FiloSottile/age)
-
-### Accessing the Cluster
-
-**Option 1: Temporary Session (Recommended for security)**
-Source the helper script to decrypt the kubeconfig into a temporary file for your current shell session:
-
-```bash
-source ./export-kubeconfig.sh
-```
-
-**Option 2: Permanent Installation**
-Install the decrypted kubeconfig to `~/.kube/config` for global access:
-
-```bash
-./setup-local-kubeconfig.sh
-```
-
-*Note: This will backup your existing config if one exists.*
+3. **Operations**: See **[Cluster Operations](docs/usage.md)** for detailed guides on managing nodes, accessing dashboards, and troubleshooting.
 
 ## 📚 Documentation
 
-* **[Security Guide](docs/security.md)**: Detailed setup for encryption keys and secret management.
-* **[Cluster Operations](docs/usage.md)**: How to access the dashboard, manage nodes, and perform maintenance.
+* **[Cluster Overview](docs/cluster-overview.md)**: Hardware specs, network layout, and resource usage.
+* **[Security Guide](docs/security.md)**: Encryption keys, secret management, and Flux authentication.
+* **[Cluster Operations](docs/usage.md)**: Day-to-day tasks and maintenance.
 
 ## 🛠️ Maintenance
 
@@ -86,17 +64,18 @@ To apply changes to the cluster nodes, use the base configuration combined with 
 
 ```bash
 # Example: Apply configuration to a worker node (e.g., amd-w-minipc)
-talosctl apply-config --insecure --nodes <NODE_IP> \
-  --file <(sops -d provisioning/worker.yaml) \
+talosctl apply-config --insecure --nodes <NODE_IP> 
+  --file <(sops -d provisioning/worker.yaml) 
   --config-patch @provisioning/nodes/amd-w-minipc.yaml
 ```
 
 ```bash
 # Example: Apply configuration to the control plane
-talosctl apply-config --insecure --nodes <NODE_IP> \
-  --file <(sops -d provisioning/controlplane.yaml) \
+talosctl apply-config --insecure --nodes <NODE_IP> 
+  --file <(sops -d provisioning/controlplane.yaml) 
   --config-patch @provisioning/nodes/intel-c-firewall.yaml
 ```
+
 
 ---
 Managed with ❤️ and Talos Linux
