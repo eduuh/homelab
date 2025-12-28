@@ -7,6 +7,11 @@ persist: true
 machine:
     # Defines the role of the machine within the cluster.
     type: controlplane
+    # Configures the watchdog timer to reboot the node if it becomes unresponsive.
+    watchdog:
+        timers:
+            - device: /dev/watchdog0
+              timeout: 5s
     # The `token` is used by a machine to join the PKI of the cluster.
     token: ENC[AES256_GCM,data:vIsEENb+upq00EaXCY6a3Ov1eppsdD8=,iv:NGLmod2RjWjpxMY0q2jPqUBWsyvZkxa0GGOk0zDSgtw=,tag:+gJ9qkfj1pxgKUH6sUCxzg==,type:str]
     # The root certificate authority of the PKI.
@@ -483,11 +488,6 @@ cluster:
         # The `ca` is the root certificate authority of the PKI.
         ca:
             crt: ENC[AES256_GCM,data:KgumLcnbQGg7UhVverm1B9KK8UDzjJCHXImBKSGIyNTRD7jXsuNbcKmFaqz/dLyxQRvkcksFLOSlzutOT0hZEq5hJPYO+kf2x3DHVYvlffPcwzEchyDZ8r3kyZBHizhk8MlqLfiYUif/FapF+INNwDJ+hA5Lf3lrg3vjdV1R0mjRgwrpnz2bP2abP/Vb6YDGQ2FXL9nWSzpxP+WUBrKC7KaQ8YNchdCdc+IF4RW4+rXKkxtNNAEQl1w4HVWjjo26OMTOSXIcXysvKXXwY5wSNaElJvWMmtDyq/2nfKqwSMDK6hrychhQ9GcBnkCB0D3iOMOKok/VMiUi0j6NtaW38CtEw1bHKq3xVjOoyf+K2hTP8UpQ2byIiZubeUN8fNmku/T2mEUEes9SOfD2l3MGHkGoL6mdtvaepxVaJPjmenYH1+70kPiH/j24UsoW5JxEJlOkR+B/mut87Cog+uKyGgt29i4eCOq5jlap9tZbVbNxkkzKB7Iy+qspmRVqCfjpOn1Jq+MAJlQxC0gs4qexftq8D98ljSJuYXbsP69QFH6hJ2mrb1EpiAR5WjpqXUqNN6CJJCXiEggCWUco9cab9enk1hEY6S0Do49HVbciLHu6fwNQqRxX3Hnxf2kGMSKIzB3wxLgDV3kU6p9JvhzNPCYqrT+lmNmh9/VDcKU6yMGx67R2lXUUxvdPAby76tShTZXnaOWnpt6rd8shjy+ue+pi2AyURBqGXe4KHl2uS5380fiQzsndjV6kbpNcJkpn04tBArYOyPE6mKPK4MiiwVr61QyclLk7aHW6iydHgIYKnc/bY3Tmdl3GMOp9p2mCD++XvBWfgCpmTrq8unY2nKEUd2ptGSyREFpWZ6IyfMwS4Zrr0/CnL70IQBQafsqVMlNKXuj4pBOzkbxV5f73YJeqMGfYkRLRuavrFvldnFVtu/AfANNNJOaw1kyxPu2T69LIsraFeROdwXG1hqWQlhs4V/mVab41PwNHLYMA0P3FSeD3MPRRq3wIDKZYKIQkliYwtQ==,iv:l7ZU6G9GWitEesmS5kyzMnmWcN5nSvYayftTXTYeVNE=,tag:0K52EqjNDEOcEt8/Dnxi8g==,type:str]
-            key: ENC[AES256_GCM,data:HoEzQvSNjTBkuD0ZgfHQ0nPVMa+PzyzEbVvI9aM00cPo5ZFzJtOFor2d7jBN/gZ3KBZn6Ry3H9b9nM4o5eK86udhiX+ZzbswMH5QkH4jflIAY6t54UkPntB5IpK0z90Y+oxfyEwOWbuiYEbmzt5gHhnAZqqoqbLAiQ+W3LRMJtPe9JHFd74MkpBzncUNlKvb3POi/l+okcjElSxCgvMHmV1DDODNUl6SDS//GOY3F5kNpZmT8KalvAQgMYc+dC7tfGBxAhDP6xKPBhQ4ZfHNERuc+wrYG76gwk5qgB32ZdyqsafXTKLvgkBk0tCNXVlsxneAkbrOO2SmoG/UOnctx3kRiVnAZ5KNE5khFSORsrnHl4OUVF3hd+4FtyAXPhNaW2oB4TAkgRE1g0R4JcEeSg==,iv:GSpv7N9Qufm1oxiYfMQt7prCmsdq9IMRzbcIVQ582+E=,tag:Wuqqe3Js6QAuOXwx6NabIA==,type:str]
-            #ENC[AES256_GCM,data:79/SPq8NKhnOsZiVH0FMZ1XYxlVlh3LCmtSpIvddg023mO0OO4zC7mu1EBo4YeQlOaSyh4irCg==,iv:Jo+ShOxCjguLowIv1Yc7vGhvo0ou2vkR5BATLR2MauE=,tag:zKPQkKvEyCLSakZ0a+/7pQ==,type:comment]
-            #ENC[AES256_GCM,data:F8kY8oalF87Gtw5Bf0Ow6UHBhvp2InpPUZE4SQALciMfYU3wxTRF+eocRg==,iv:6NQFVDmAi2Jp6mZqf3GXgDIua9ksxOyZNO6Ycc55Hsc=,tag:T8f0asukgKo4OpCTyuw6jA==,type:comment]
-            #ENC[AES256_GCM,data:aR6nE/AHZC+qaHo72kIKI/GOPYfefH5Ek4cH0HKbulPyKt9oVHqUajjdDDThXu9TAhuxxH/kKhsn0yaZklR68rP8UO/gtyoRuEO6x9W4+caaJFNqLBiaCFs=,iv:dX6BqRwBaIY6MmCT1k8KWg/vZYLtpdCkaDfyH7oTCrQ=,tag:xTWVDYw5RLdLPJuIWlWlLg==,type:comment]
-            #ENC[AES256_GCM,data:ifE1WEdl1IpTghv+ySZfNmaL0g==,iv:yN7Mn99VoxgBLUyjCpxPRYO8QFuw+5fqcIdU9D4fwAE=,tag:BJoM9Y+22INBzUL/aqEOTQ==,type:comment]
             #ENC[AES256_GCM,data:3w1jyzlhLUjIb50bPtDVaiw=,iv:r6TPpEqvsyuTf1DAv+pCnCDn6EhW9vZu0wFgSDW7HiU=,tag:UfKmAyGKZY4kAPvfunT8iQ==,type:comment]
     # A list of urls that point to additional manifests.
     extraManifests:

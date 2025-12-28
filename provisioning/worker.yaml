@@ -7,6 +7,11 @@ persist: true
 machine:
     # Defines the role of the machine within the cluster.
     type: worker
+    # Configures the watchdog timer to reboot the node if it becomes unresponsive.
+    watchdog:
+      timers:
+        - device: /dev/watchdog0
+          timeout: 5s
     # The `token` is used by a machine to join the PKI of the cluster.
     token: ENC[AES256_GCM,data:wBWQyBWSpp9gjlhfAeSZMIJeZAP9QKA=,iv:YAZl5uE+Gf8Nf+yEplILHMd8jpDMZlvzoMnQfcE6pyc=,tag:0OCh7BKJPTRsSEhiSMP9EA==,type:str]
     # The root certificate authority of the PKI.

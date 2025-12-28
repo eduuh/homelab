@@ -178,6 +178,16 @@ spec:
                     key: DB_DATABASE_NAME
               REDIS_HOSTNAME: immich-valkey
               REDIS_PORT: "6379"
+            probes:
+              liveness:
+                enabled: true
+              readiness:
+                enabled: true
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 10
     immich:
       persistence:
         library:
