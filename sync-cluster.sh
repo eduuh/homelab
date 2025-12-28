@@ -29,10 +29,15 @@ done
 
 # Apply using kustomize
 echo "Applying manifests..."
-if ! kubectl apply -k "$TEMP_DIR"; then
-    echo -e "${YELLOW}Warning: Some manifests failed to apply.${NC}"
-    echo -e "${YELLOW}This is expected if CRDs (like MetalLB/Longhorn) are initializing. Re-run the script if needed.${NC}"
-fi
+# Apply directories individually to avoid dependency issues
+for dir in networking cert-manager storage apps; do
+    if [ -d "$TEMP_DIR/$dir" ]; then
+        echo "Applying $dir..."
+        if ! kubectl apply -k "$TEMP_DIR/$dir"; then
+            echo -e "${YELLOW}Warning: Some manifests in $dir failed to apply.${NC}"
+        fi
+    fi
+done
 
 # Cleanup
 rm -rf "$TEMP_DIR"
