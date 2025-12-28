@@ -8,6 +8,7 @@ resources:
   - networking/metallb-namespace.yaml
   - networking/metallb.yaml
   - networking/metallb-config.yaml
+  - cert-manager/kustomization.yaml
   - networking/coredns-configmap.yaml
   - networking/coredns-service.yaml
   - storage/longhorn.yaml
