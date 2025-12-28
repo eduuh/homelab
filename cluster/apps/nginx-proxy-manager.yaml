@@ -98,8 +98,14 @@ kind: Ingress
 metadata:
   name: nginx-proxy-manager
   namespace: nginx-proxy-manager
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
+  tls:
+  - hosts:
+    - npm.eduuh.com
+    secretName: npm-tls
   rules:
     - host: npm.eduuh.com
       http:
