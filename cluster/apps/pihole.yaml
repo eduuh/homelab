@@ -80,6 +80,10 @@ spec:
                   key: WEBPASSWORD
             - name: DNSMASQ_LISTENING
               value: "all"
+          lifecycle:
+            postStart:
+              exec:
+                command: ["/bin/bash", "-c", "pihole -a -p ''"]
           ports:
             - containerPort: 53
               name: dns
