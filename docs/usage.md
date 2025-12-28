@@ -75,3 +75,55 @@ To remove a node from the cluster:
     ```bash
     talosctl reset --nodes <NODE_IP> --talosconfig <(sops -d cluster/talosconfig)
     ```
+
+## Generating SSL Certificates
+
+The cluster uses `cert-manager` with Let's Encrypt to automatically provision SSL certificates for Ingress resources.
+
+To enable SSL for an application:
+
+1. Ensure your `Ingress` resource has the following annotation:
+
+    ```yaml
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    ```
+
+2. Define the `tls` section in your `Ingress` spec, specifying the hostname and the secret name where the certificate will be stored:
+
+    ```yaml
+    spec:
+      tls:
+      - hosts:
+        - app.example.com
+        secretName: app-tls-secret
+    ```
+
+Example `Ingress` configuration:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: my-app
+  namespace: my-namespace
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - my-app.eduuh.com
+    secretName: my-app-tls
+  rules:
+  - host: my-app.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: my-app
+            port:
+              number: 80
+```
