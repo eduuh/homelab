@@ -27,6 +27,14 @@ spec:
         image: glanceapp/glance:v0.8.4
         ports:
           - containerPort: 8080
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
         volumeMounts:
           - name: config
             mountPath: /app/config/glance.yml
