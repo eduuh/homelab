@@ -145,6 +145,12 @@ To force Flux to pull the latest changes from git immediately:
 flux reconcile source git flux-system
 ```
 
+To also immediately apply the pulled revision:
+
+```bash
+flux reconcile kustomization flux-system --with-source
+```
+
 ## Generating SSL Certificates
 
 The cluster uses `cert-manager` with Let's Encrypt to automatically provision SSL certificates for Ingress resources.
