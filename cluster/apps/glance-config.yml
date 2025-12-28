@@ -30,6 +30,10 @@ pages:
                 url: https://images.eduuh.com
                 icon: si:immich
                 allow-insecure: true
+              - title: Nextcloud
+                url: https://nextcloud.eduuh.com
+                icon: si:nextcloud
+                allow-insecure: true
   - name: Markets
     columns:
       - size: small

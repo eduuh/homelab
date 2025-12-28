@@ -6,6 +6,8 @@ resources:
   - it-tools.yaml
   - immich-secret.yaml
   - immich.yaml
+  - nextcloud-secret.yaml
+  - nextcloud.yaml
   - pihole.yaml
 
 configMapGenerator:
