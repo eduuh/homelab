@@ -14,6 +14,7 @@ resources:
   - storage/longhorn-ingress.yaml
   - apps/it-tools.yaml
   - apps/glance.yaml
+  - apps/nginx-proxy-manager.yaml
 
 configMapGenerator:
   - name: glance-config
