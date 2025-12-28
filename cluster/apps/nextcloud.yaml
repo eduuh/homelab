@@ -14,7 +14,7 @@ spec:
     - ReadWriteMany
   resources:
     requests:
-      storage: 100Gi
+      storage: 50Gi
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -152,16 +152,11 @@ spec:
   values:
     nextcloud:
       host: nextcloud.eduuh.com
-      username:
-        valueFrom:
-          secretKeyRef:
-            name: nextcloud-secret
-            key: NEXTCLOUD_USERNAME
-      password:
-        valueFrom:
-          secretKeyRef:
-            name: nextcloud-secret
-            key: NEXTCLOUD_PASSWORD
+      existingSecret:
+        enabled: true
+        secretName: nextcloud-secret
+        usernameKey: NEXTCLOUD_USERNAME
+        passwordKey: NEXTCLOUD_PASSWORD
       datadir: /var/www/html/data
     ingress:
       enabled: true
@@ -205,16 +200,11 @@ spec:
       type: postgresql
       host: nextcloud-postgres
       database: nextcloud
-      user:
-        valueFrom:
-          secretKeyRef:
-            name: nextcloud-secret
-            key: DB_USERNAME
-      password:
-        valueFrom:
-          secretKeyRef:
-            name: nextcloud-secret
-            key: DB_PASSWORD
+      existingSecret:
+        enabled: true
+        secretName: nextcloud-secret
+        usernameKey: DB_USERNAME
+        passwordKey: DB_PASSWORD
     redis:
       enabled: true
       host: nextcloud-redis
