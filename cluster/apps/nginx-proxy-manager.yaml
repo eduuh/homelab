@@ -80,6 +80,7 @@ metadata:
     external-dns.alpha.kubernetes.io/hostname: "*.eduuh.com"
 spec:
   type: LoadBalancer
+  loadBalancerIP: 10.0.0.55
   selector:
     app: nginx-proxy-manager
   ports:
