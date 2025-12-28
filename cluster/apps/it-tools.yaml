@@ -22,6 +22,31 @@ spec:
       labels:
         app: it-tools
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: fix-permissions
+        image: busybox:1.36
+        command: ["/bin/sh", "-c", "mkdir -p /var/cache/nginx /var/run; chown -R 101:101 /var/cache/nginx /var/run"]
+        securityContext:
+          runAsUser: 0
+          runAsGroup: 0
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        volumeMounts:
+        - name: nginx-cache
+          mountPath: /var/cache/nginx
+        - name: nginx-run
+          mountPath: /var/run
       containers:
       - name: it-tools
         image: corentinth/it-tools:latest
@@ -35,11 +60,11 @@ spec:
             - ALL
             add:
             - NET_BIND_SERVICE
-            - CHOWN
-            - SETGID
-            - SETUID
           seccompProfile:
             type: RuntimeDefault
+          runAsNonRoot: true
+          runAsUser: 101
+          runAsGroup: 101
         resources:
           requests:
             memory: "64Mi"
@@ -52,6 +77,16 @@ spec:
             path: /
             port: http
           initialDelaySeconds: 10
+        volumeMounts:
+        - name: nginx-cache
+          mountPath: /var/cache/nginx
+        - name: nginx-run
+          mountPath: /var/run
+      volumes:
+      - name: nginx-cache
+        emptyDir: {}
+      - name: nginx-run
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

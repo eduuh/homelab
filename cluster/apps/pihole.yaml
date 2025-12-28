@@ -83,7 +83,7 @@ spec:
           lifecycle:
             postStart:
               exec:
-                command: ["/bin/bash", "-c", "pihole -a -p ''"]
+                command: ["/bin/bash", "-c", "sleep 10; pihole setpassword ''"]
           ports:
             - containerPort: 53
               name: dns

@@ -65,6 +65,32 @@ Then you can run kubectl commands:
 kubectl get nodes
 ```
 
+## Deploying Manifests (Kustomize)
+
+This repo is GitOps-first (Flux applies `cluster/`), but you can also apply Kustomizations manually for faster iteration.
+
+### Apply in order
+
+```bash
+source ./export-kubeconfig.sh
+
+kubectl apply --server-side -k cluster/networking
+kubectl apply --server-side -k cluster/cert-manager
+kubectl apply --server-side -k cluster/storage
+kubectl apply --server-side -k cluster/apps
+```
+
+### Notes about SOPS Secrets
+
+* `kubectl apply -k ...` will apply SOPS-encrypted Secrets *as-is* (it does not decrypt them).
+* If you changed encrypted Secrets, prefer GitOps:
+
+```bash
+git push
+source ./export-kubeconfig.sh
+flux reconcile source git flux-system
+```
+
 ## Adding a Worker Node
 
 To add a new worker node to the cluster, apply the `worker.yaml` configuration to the new node's IP address:
