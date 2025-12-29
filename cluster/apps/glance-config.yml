@@ -38,124 +38,55 @@ pages:
                 url: https://n8n.eduuh.com
                 icon: si:n8n
                 allow-insecure: true
-  - name: Markets
+  - name: Tech
     columns:
       - size: small
         widgets:
-          - type: markets
-            title: Indices
-            markets:
-              - symbol: SPY
-                name: S&P 500
-              - symbol: DX-Y.NYB
-                name: Dollar Index
-
-          - type: markets
-            title: Crypto
-            markets:
-              - symbol: BTC-USD
-                name: Bitcoin
-              - symbol: ETH-USD
-                name: Ethereum
-
-          - type: markets
-            title: Stocks
-            sort-by: absolute-change
-            markets:
-              - symbol: NVDA
-                name: NVIDIA
-              - symbol: AAPL
-                name: Apple
-              - symbol: MSFT
-                name: Microsoft
-              - symbol: GOOGL
-                name: Google
-              - symbol: AMD
-                name: AMD
-              - symbol: RDDT
-                name: Reddit
-              - symbol: AMZN
-                name: Amazon
-              - symbol: TSLA
-                name: Tesla
-              - symbol: INTC
-                name: Intel
-              - symbol: META
-                name: Meta
-
-      - size: full
-        widgets:
           - type: rss
-            title: News
-            style: horizontal-cards
-            feeds:
-              - url: https://feeds.bloomberg.com/markets/news.rss
-                title: Bloomberg
-              - url: https://moxie.foxbusiness.com/google-publisher/markets.xml
-                title: Fox Business
-              - url: https://moxie.foxbusiness.com/google-publisher/technology.xml
-                title: Fox Business
-
-          - type: group
-            widgets:
-              - type: reddit
-                show-thumbnails: true
-                subreddit: technology
-              - type: reddit
-                show-thumbnails: true
-                subreddit: wallstreetbets
-
-          - type: videos
-            style: grid-cards
-            collapse-after-rows: 3
-            channels:
-              - UCvSXMi2LebwJEM1s4bz5IBA # New Money
-              - UCV6KDgJskWaEckne5aPA0aQ # Graham Stephan
-              - UCAzhpt9DmG6PnHXjmJTvRGQ # Federal Reserve
-
-      - size: small
-        widgets:
-          - type: rss
-            title: News
-            limit: 30
-            collapse-after: 13
-            feeds:
-              - url: https://www.ft.com/technology?format=rss
-                title: Financial Times
-              - url: https://feeds.a.dj.com/rss/RSSMarketsMain.xml
-                title: Wall Street Journal
-  - name: Home
-    # Optionally, if you only have a single page you can hide the desktop navigation for a cleaner look
-    # hide-desktop-navigation: true
-    columns:
-      - size: small
-        widgets:
-          - type: calendar
-            first-day-of-week: monday
-
-          - type: rss
+            title: JS & TS
             limit: 10
-            collapse-after: 3
-            cache: 12h
+            collapse-after: 5
             feeds:
-              - url: https://selfh.st/rss/
-                title: selfh.st
-                limit: 4
-              - url: https://ciechanow.ski/atom.xml
+              - url: https://v8.dev/blog.atom
+                title: V8
+              - url: https://devblogs.microsoft.com/typescript/feed/
+                title: TypeScript
+              - url: https://overreacted.io/rss.xml
+                title: Overreacted
+              - url: https://kentcdodds.com/blog/rss.xml
+                title: Kent C. Dodds
               - url: https://www.joshwcomeau.com/rss.xml
                 title: Josh Comeau
+
+          - type: rss
+            title: AI & Engineering
+            limit: 10
+            collapse-after: 5
+            feeds:
+              - url: https://openai.com/news/rss.xml
+                title: OpenAI
+              - url: https://huggingface.co/blog/feed.xml
+                title: Hugging Face
+              - url: https://simonwillison.net/atom/
+                title: Simon Willison
+              - url: https://blog.pragmaticengineer.com/rss/
+                title: Pragmatic Engineer
+              - url: https://staffeng.com/rss
+                title: StaffEng
+
+          - type: rss
+            title: General Tech
+            limit: 10
+            collapse-after: 5
+            feeds:
+              - url: https://ciechanow.ski/atom.xml
+                title: Bartosz Ciechanowski
               - url: https://samwho.dev/rss.xml
+                title: Sam Rose
               - url: https://ishadeed.com/feed.xml
                 title: Ahmad Shadeed
-
-          - type: twitch-channels
-            channels:
-              - theprimeagen
-              - j_blow
-              - giantwaffle
-              - cohhcarnage
-              - christitustech
-              - EJ_SA
+              - url: https://css-tricks.com/feed/
+                title: CSS-Tricks
 
       - size: full
         widgets:
@@ -164,51 +95,34 @@ pages:
               - type: hacker-news
               - type: lobsters
 
-          - type: videos
-            channels:
-              - UCXuqSBlHAE6Xw-yeJA0Tunw # Linus Tech Tips
-              - UCR-DXc1voovS8nhAvccRZhg # Jeff Geerling
-              - UCsBjURrPoezykLs9EqgamOA # Fireship
-              - UCBJycsmduvYEL83R_U4JriQ # Marques Brownlee
-              - UCHnyfMqiRRG1u-2MsSQLbXA # Veritasium
-
           - type: group
             widgets:
               - type: reddit
-                subreddit: technology
+                subreddit: javascript
                 show-thumbnails: true
               - type: reddit
-                subreddit: selfhosted
+                subreddit: typescript
+                show-thumbnails: true
+              - type: reddit
+                subreddit: programming
                 show-thumbnails: true
 
       - size: small
         widgets:
-          - type: weather
-            location: London, United Kingdom
-            units: metric # alternatively "imperial"
-            hour-format: 12h # alternatively "24h"
-            # Optionally hide the location from being displayed in the widget
-            # hide-location: true
-
-          - type: markets
-            markets:
-              - symbol: SPY
-                name: S&P 500
-              - symbol: BTC-USD
-                name: Bitcoin
-              - symbol: NVDA
-                name: NVIDIA
-              - symbol: AAPL
-                name: Apple
-              - symbol: MSFT
-                name: Microsoft
+          - type: videos
+            title: Tech Channels
+            channels:
+              - UCsBjURrPoezykLs9EqgamOA # Fireship
+              - UCXuqSBlHAE6Xw-yeJA0Tunw # Linus Tech Tips
+              - UCR-DXc1voovS8nhAvccRZhg # Jeff Geerling
+              - UCBJycsmduvYEL83R_U4JriQ # Marques Brownlee
+              - UCHnyfMqiRRG1u-2MsSQLbXA # Veritasium
 
           - type: releases
-            cache: 1d
-            # Without authentication the Github API allows for up to 60 requests per hour. You can create a
-            # read-only token from your Github account settings and use it here to increase the limit.
-            # token: ...
+            title: Releases
             repositories:
-              - glanceapp/glance
-              - go-gitea/gitea
-              - immich-app/immich
+              - facebook/react
+              - microsoft/TypeScript
+              - nodejs/node
+              - denoland/deno
+              - oven-sh/bun
