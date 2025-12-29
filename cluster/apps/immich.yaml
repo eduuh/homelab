@@ -36,6 +36,12 @@ spec:
         - name: postgres
           image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
           imagePullPolicy: IfNotPresent
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 4Gi
           ports:
             - name: postgres
               containerPort: 5432
@@ -107,6 +113,12 @@ spec:
         - name: valkey
           image: docker.io/valkey/valkey:9.0-alpine
           imagePullPolicy: IfNotPresent
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
           ports:
             - name: redis
               containerPort: 6379
@@ -156,8 +168,16 @@ spec:
   values:
     controllers:
       main:
+        replicas: 2
+        strategy: RollingUpdate
         containers:
           main:
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 4Gi
             env:
               HOST: "0.0.0.0"
               DB_HOSTNAME: immich-postgres
