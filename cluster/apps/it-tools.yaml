@@ -65,9 +65,6 @@ spec:
           runAsGroup: 0
           runAsNonRoot: false
           allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-            - ALL
           seccompProfile:
             type: RuntimeDefault
         volumeMounts:
