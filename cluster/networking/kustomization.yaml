@@ -10,3 +10,7 @@ resources:
   - metallb-config.yaml
   - metallb-namespace.yaml
   - metallb.yaml
+  - tailscale-namespace.yaml
+  - tailscale-secret.yaml
+  - tailscale.yaml
+
