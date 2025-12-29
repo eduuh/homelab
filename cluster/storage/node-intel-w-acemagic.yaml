@@ -1,0 +1,28 @@
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: intel-w-acemagic
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    default-disk-1030800000000:
+      allowScheduling: true
+      diskDriver: ""
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/lib/longhorn
+      storageReserved: 299222062694
+      tags: []
+    extra-disk-sdb:
+      allowScheduling: false
+      diskDriver: ""
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/mnt/sdb
+      storageReserved: 0
+      tags: []
+  evictionRequested: false
+  instanceManagerCPURequest: 0
+  name: intel-w-acemagic
+  tags: []
