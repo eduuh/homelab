@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: netbird
-  namespace: networking
+  namespace: netbird
 spec:
   selector:
     matchLabels:
