@@ -43,6 +43,20 @@ pages:
       - size: small
         widgets:
           - type: rss
+            title: General Tech
+            limit: 10
+            collapse-after: 5
+            feeds:
+              - url: https://ciechanow.ski/atom.xml
+                title: Bartosz Ciechanowski
+              - url: https://samwho.dev/rss.xml
+                title: Sam Rose
+              - url: https://ishadeed.com/feed.xml
+                title: Ahmad Shadeed
+              - url: https://css-tricks.com/feed/
+                title: CSS-Tricks
+
+          - type: rss
             title: JS & TS
             limit: 10
             collapse-after: 5
@@ -74,20 +88,6 @@ pages:
               - url: https://staffeng.com/rss
                 title: StaffEng
 
-          - type: rss
-            title: General Tech
-            limit: 10
-            collapse-after: 5
-            feeds:
-              - url: https://ciechanow.ski/atom.xml
-                title: Bartosz Ciechanowski
-              - url: https://samwho.dev/rss.xml
-                title: Sam Rose
-              - url: https://ishadeed.com/feed.xml
-                title: Ahmad Shadeed
-              - url: https://css-tricks.com/feed/
-                title: CSS-Tricks
-
       - size: full
         widgets:
           - type: group
@@ -95,28 +95,51 @@ pages:
               - type: hacker-news
               - type: lobsters
 
-          - type: group
-            widgets:
-              - type: reddit
-                subreddit: javascript
-                show-thumbnails: true
-              - type: reddit
-                subreddit: typescript
-                show-thumbnails: true
-              - type: reddit
-                subreddit: programming
-                show-thumbnails: true
+          - type: rss
+            title: Reddit
+            limit: 15
+            collapse-after: 5
+            feeds:
+              - url: https://www.reddit.com/r/javascript/.rss
+                title: r/javascript
+              - url: https://www.reddit.com/r/typescript/.rss
+                title: r/typescript
+              - url: https://www.reddit.com/r/programming/.rss
+                title: r/programming
+
+          - type: rss
+            title: Tech Challenges & Concepts
+            limit: 10
+            collapse-after: 5
+            feeds:
+              - url: https://codingchallenges.fyi/index.xml
+                title: Coding Challenges
+              - url: https://blog.bytebytego.com/feed
+                title: ByteByteGo
+              - url: https://github.com/donnemartin/system-design-primer/commits/master.atom
+                title: System Design Primer
+              - url: http://feeds.feedburner.com/HighScalability
+                title: High Scalability
+              - url: https://newsletter.systemdesign.one/feed
+                title: System Design Newsletter
 
       - size: small
         widgets:
-          - type: videos
+          - type: rss
             title: Tech Channels
-            channels:
-              - UCsBjURrPoezykLs9EqgamOA # Fireship
-              - UCXuqSBlHAE6Xw-yeJA0Tunw # Linus Tech Tips
-              - UCR-DXc1voovS8nhAvccRZhg # Jeff Geerling
-              - UCBJycsmduvYEL83R_U4JriQ # Marques Brownlee
-              - UCHnyfMqiRRG1u-2MsSQLbXA # Veritasium
+            limit: 10
+            collapse-after: 5
+            feeds:
+              - url: https://www.youtube.com/feeds/videos.xml?channel_id=UCsBjURrPoezykLs9EqgamOA
+                title: Fireship
+              - url: https://www.youtube.com/feeds/videos.xml?channel_id=UCXuqSBlHAE6Xw-yeJA0Tunw
+                title: Linus Tech Tips
+              - url: https://www.youtube.com/feeds/videos.xml?channel_id=UCR-DXc1voovS8nhAvccRZhg
+                title: Jeff Geerling
+              - url: https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ
+                title: MKBHD
+              - url: https://www.youtube.com/feeds/videos.xml?channel_id=UCHnyfMqiRRG1u-2MsSQLbXA
+                title: Veritasium
 
           - type: releases
             title: Releases
