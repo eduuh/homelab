@@ -108,20 +108,18 @@ pages:
                 title: r/programming
 
           - type: rss
-            title: Tech Challenges & Concepts
+            title: Software Building
             limit: 10
             collapse-after: 5
             feeds:
               - url: https://codingchallenges.fyi/index.xml
                 title: Coding Challenges
-              - url: https://blog.bytebytego.com/feed
-                title: ByteByteGo
-              - url: https://github.com/donnemartin/system-design-primer/commits/master.atom
-                title: System Design Primer
-              - url: http://feeds.feedburner.com/HighScalability
-                title: High Scalability
-              - url: https://newsletter.systemdesign.one/feed
-                title: System Design Newsletter
+              - url: https://github.com/danistefanovic/build-your-own-x/commits/master.atom
+                title: Build Your Own X
+              - url: https://arpitbhayani.me/rss.xml
+                title: Arpit Bhayani
+              - url: https://www.quastor.org/feed.xml
+                title: Quastor
 
       - size: small
         widgets:
