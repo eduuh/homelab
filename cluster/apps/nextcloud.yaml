@@ -186,9 +186,7 @@ spec:
       host: nextcloud-redis
       port: 6379
       existingSecret:
-        enabled: true
-        secretName: nextcloud-secret
-        passwordKey: NEXTCLOUD_PASSWORD
+        enabled: false
     internalDatabase:
       enabled: false
     startupProbe:
