@@ -4,33 +4,6 @@ metadata:
   name: it-tools
   labels:
     name: it-tools
-    pod-security.kubernetes.io/enforce: privileged
-    pod-security.kubernetes.io/audit: privileged
-    pod-security.kubernetes.io/warn: privileged
----
-apiVersion: v1
-kind: Secret
-metadata:
-    name: netbird-secret
-    namespace: it-tools
-type: Opaque
-stringData:
-    NB_SETUP_KEY: ENC[AES256_GCM,data:RYzGYN0RADWFjIFlfnzz0K4kgmEvLFDPw88bwWhZX6O9/5xw,iv:loJcCm7a/6Hr93B5fh/HtYjBAyhGqJ5Yr732ZU33YXY=,tag:TTKJTUIgqOjBStlNYYOdxA==,type:str]
-sops:
-    age:
-        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
-          enc: |
-            -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBaQWZ3OTQ2YWsvK1lUU2px
-            djlOQktpUms5VDlWQVRxOFltU252U3hWUWpBCnpoS2V0T2Z3d0hLeURmTG9ydWtT
-            WjZ1ejlXMHlpRE9mODJDaXdCR0E2Tk0KLS0tIE93THg2WmJOS3djWmhhM2hKbzQv
-            TmVQTDhCL0UrWjhibTQrSlI2aFh2MjQKXZSIAL44NQ2zcg+JNqAmRRNU0byvN0WL
-            PFRBSbwqqi8zvGXLqPa+kg+qUCv0Bp8cFItNxwAUCWRHNdoqvYcEpw==
-            -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2025-12-29T17:51:18Z"
-    mac: ENC[AES256_GCM,data:TFoLlxATng4K5T1oQD7tt2QObhLhUXxw2ShrScunXxUf1u0Aon2rE84pT/W4Nwx8987Nv9DBIatOs4e1GAz8mQubDxkT2wvgObc3ilnZBNTBUrkxWyCBb2Oo2PHd7AsT3LkEb4Kl+Dp0kxv4LgLZkA19BMrsfhyjX+rEso6Pqy8=,iv:l9Zdg5jd8TRLYOsZfv9JkDwSW184p/bmts+mQstMoJ4=,tag:aQFl64Ipi2Go4hZtGooRBw==,type:str]
-    encrypted_regex: ^(data|stringData)$
-    version: 3.11.0
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -59,12 +32,14 @@ spec:
       initContainers:
       - name: fix-permissions
         image: busybox:1.36
-        command: ["/bin/sh", "-c", "mkdir -p /var/cache/nginx /var/run; chown -R 101:101 /var/cache/nginx; chown 101:101 /var/run"]
+        command: ["/bin/sh", "-c", "mkdir -p /var/cache/nginx /var/run; chown -R 101:101 /var/cache/nginx /var/run"]
         securityContext:
           runAsUser: 0
           runAsGroup: 0
-          runAsNonRoot: false
           allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
           seccompProfile:
             type: RuntimeDefault
         volumeMounts:
@@ -73,22 +48,6 @@ spec:
         - name: nginx-run
           mountPath: /var/run
       containers:
-      - name: netbird
-        image: netbirdio/netbird:latest
-        securityContext:
-          privileged: true
-          runAsUser: 0
-          runAsNonRoot: false
-          capabilities:
-            add: ["NET_ADMIN", "SYS_ADMIN"]
-        env:
-          - name: NB_SETUP_KEY
-            valueFrom:
-              secretKeyRef:
-                name: netbird-secret
-                key: NB_SETUP_KEY
-          - name: NB_HOSTNAME
-            value: "it-tools-pod"
       - name: it-tools
         image: corentinth/it-tools:latest
         ports:

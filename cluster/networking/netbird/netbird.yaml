@@ -26,6 +26,8 @@ spec:
               value: "kube-homelab"
             - name: NB_LOG_LEVEL
               value: "info"
+            - name: NB_ROSENPASS_PERMISSIVE
+              value: "true"
           volumeMounts:
             - name: netbird-client
               mountPath: /etc/netbird
