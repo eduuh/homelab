@@ -25,7 +25,7 @@ spec:
   targetNamespace: tailscale
   values:
     oauth:
-      secret: tailscale-oauth
-    # If you want to use the operator to manage the subnet router as well:
-    # operatorConfig:
+      secret: operator-oauth
+    operatorConfig:
+      initialTags: "tag:k8s"
     #   hostname: k8s-operator
