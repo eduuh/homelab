@@ -16,7 +16,7 @@ pages:
             sites:
               - title: IT Tools
                 url: https://tools.eduuh.com
-                icon: si:it-tools
+                icon: fa:solid:toolbox
                 allow-insecure: true
               - title: Longhorn
                 url: https://longhorn.eduuh.com
