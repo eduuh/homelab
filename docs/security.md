@@ -74,3 +74,14 @@ To edit an encrypted file:
 ```bash
 sops cluster/controlplane.yaml
 ```
+
+## Bootstrapping Secrets
+
+To ensure Flux can decrypt secrets, you must create the `sops-age` secret in the cluster. We have a helper script for this:
+
+```bash
+source ./export-kubeconfig.sh
+./setup-flux-secrets.sh
+```
+
+This script reads your local Age key (from environment or file) and creates the necessary Kubernetes secret.
