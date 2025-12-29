@@ -27,5 +27,6 @@ spec:
     oauth:
       secret: operator-oauth
     operatorConfig:
-      initialTags: "tag:k8s"
+      defaultTags:
+        - tag:k8s
     #   hostname: k8s-operator
