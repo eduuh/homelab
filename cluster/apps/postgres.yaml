@@ -20,10 +20,10 @@ spec:
           imagePullPolicy: IfNotPresent
           resources:
             requests:
-              cpu: 2000m
-              memory: 2Gi
+              cpu: 4000m
+              memory: 4Gi
             limits:
-              memory: 8Gi
+              memory: 10Gi
           ports:
             - name: postgres
               containerPort: 5432
