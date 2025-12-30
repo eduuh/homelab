@@ -42,8 +42,12 @@ spec:
           runAsNonRoot: false
           allowPrivilegeEscalation: false
           capabilities:
+            add:
+              - CHOWN
+              - DAC_OVERRIDE
+              - FOWNER
             drop:
-            - ALL
+              - ALL
           seccompProfile:
             type: RuntimeDefault
         volumeMounts:

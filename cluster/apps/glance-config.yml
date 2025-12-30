@@ -42,6 +42,7 @@ pages:
                 url: https://pihole.eduuh.com
                 icon: si:pihole
                 allow-insecure: true
+
   - name: Tech
     columns:
       - size: small
