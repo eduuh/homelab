@@ -1,10 +1,18 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
+  # CRITICAL: This name MUST remain 'immich-postgres' to ensure it binds to the existing
+  # PersistentVolumeClaim (data-immich-postgres-0). Changing this name will create a new
+  # PVC and result in data loss/detachment from the existing database.
   name: immich-postgres
   namespace: immich
 spec:
   serviceName: immich-postgres
+  # This is a shared database instance used by:
+  # 1. Immich (Main application)
+  # 2. Nextcloud (External database)
+  # Do not scale down or delete without considering impact on all dependent services.
+  # Kubernetes will automatically restart this pod if it crashes (Always restart policy).
   replicas: 1
   selector:
     matchLabels:
@@ -27,6 +35,26 @@ spec:
           ports:
             - name: postgres
               containerPort: 5432
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - $(POSTGRES_USER)
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - $(POSTGRES_USER)
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           env:
             - name: POSTGRES_USER
               valueFrom:
