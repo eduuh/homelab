@@ -15,74 +15,7 @@ spec:
   resources:
     requests:
       storage: 50Gi
----
-apiVersion: apps/v1
-kind: StatefulSet
-metadata:
-  name: nextcloud-postgres
-  namespace: nextcloud
-spec:
-  serviceName: nextcloud-postgres
-  replicas: 1
-  selector:
-    matchLabels:
-      app: nextcloud-postgres
-  template:
-    metadata:
-      labels:
-        app: nextcloud-postgres
-    spec:
-      containers:
-        - name: postgres
-          image: postgres:16-alpine
-          imagePullPolicy: IfNotPresent
-          ports:
-            - name: postgres
-              containerPort: 5432
-          env:
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  name: nextcloud-secret
-                  key: DB_USERNAME
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: nextcloud-secret
-                  key: DB_PASSWORD
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  name: nextcloud-secret
-                  key: DB_DATABASE_NAME
-            - name: PGDATA
-              value: "/var/lib/postgresql/data/pgdata"
-          volumeMounts:
-            - name: data
-              mountPath: /var/lib/postgresql/data
-  volumeClaimTemplates:
-    - metadata:
-        name: data
-      spec:
-        storageClassName: longhorn
-        accessModes:
-          - ReadWriteOnce
-        resources:
-          requests:
-            storage: 20Gi
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: nextcloud-postgres
-  namespace: nextcloud
-spec:
-  selector:
-    app: nextcloud-postgres
-  ports:
-    - name: postgres
-      port: 5432
-      targetPort: postgres
+
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -174,7 +107,7 @@ spec:
     externalDatabase:
       enabled: true
       type: postgresql
-      host: nextcloud-postgres
+      host: immich-postgres.immich.svc.cluster.local
       database: nextcloud
       existingSecret:
         enabled: true
