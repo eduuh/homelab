@@ -10,6 +10,7 @@ resources:
   - nextcloud-secret.yaml
   - nextcloud.yaml
   - pihole.yaml
+  - postgres.yaml
 
 configMapGenerator:
   - name: glance-config
