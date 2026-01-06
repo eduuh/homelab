@@ -25,6 +25,9 @@ spec:
       containers:
       - name: memos
         image: neosmemo/memos:stable
+        env:
+        - name: MEMOS_PORT
+          value: "5230"
         ports:
         - containerPort: 5230
           name: http
