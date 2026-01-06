@@ -6,6 +6,7 @@ resources:
   - it-tools.yaml
   - immich-secret.yaml
   - immich.yaml
+  - memos.yaml
   - n8n.yaml
   - nextcloud-secret.yaml
   - nextcloud.yaml
