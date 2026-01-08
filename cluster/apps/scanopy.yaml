@@ -35,37 +35,59 @@ spec:
       labels:
         app: scanopy
     spec:
+      hostNetwork: true
       nodeSelector:
         node-role.kubernetes.io/control-plane: ""
       tolerations:
         - key: node-role.kubernetes.io/control-plane
           operator: Exists
           effect: NoSchedule
-      hostNetwork: true
       containers:
-        - name: scanopy
-          image: nicolaka/netshoot:latest
-          imagePullPolicy: IfNotPresent
-          command: ["/bin/bash"]
-          args: ["-c", "while true; do sleep 3600; done"]
+        - name: server
+          image: ghcr.io/scanopy/scanopy/server:latest
+          ports:
+            - containerPort: 60072
+          env:
+            - name: SCANOPY_SERVER_PORT
+              value: "60072"
+            - name: SCANOPY_DAEMON_PORT
+              value: "60073"
+            - name: SCANOPY_DATABASE_URL
+              value: "postgresql://scanopy:scanopy@immich-postgres.immich.svc.cluster.local:5432/scanopy"
+            - name: SCANOPY_PUBLIC_URL
+              value: "https://scanopy.eduuh.com"
+            # Since we are using host network, we point the daemon URL to localhost
+            - name: SCANOPY_INTEGRATED_DAEMON_URL
+              value: "http://127.0.0.1:60073"
           volumeMounts:
             - name: data
               mountPath: /data
+        - name: daemon
+          image: ghcr.io/scanopy/scanopy/daemon:latest
           securityContext:
-            capabilities:
-              add:
-                - NET_ADMIN
-                - NET_RAW
-          resources:
-            requests:
-              cpu: 100m
-              memory: 256Mi
-            limits:
-              memory: 512Mi
+            privileged: true
+          ports:
+            - containerPort: 60073
+          env:
+            - name: SCANOPY_SERVER_URL
+              value: "http://127.0.0.1:60072"
+            - name: SCANOPY_PORT
+              value: "60073"
+            - name: SCANOPY_BIND_ADDRESS
+              value: "0.0.0.0"
+            - name: SCANOPY_MODE
+              value: "Push"
+          volumeMounts:
+            - name: docker-socket
+              mountPath: /var/run/docker.sock
+              readOnly: true
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: scanopy-data
+        - name: docker-socket
+          hostPath:
+            path: /var/run/docker.sock
 ---
 apiVersion: v1
 kind: Service
@@ -73,9 +95,12 @@ metadata:
   name: scanopy
   namespace: scanopy
 spec:
-  clusterIP: None
   selector:
     app: scanopy
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 60072
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
