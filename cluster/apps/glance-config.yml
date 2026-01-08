@@ -46,10 +46,6 @@ pages:
                 url: https://uptime.eduuh.com
                 icon: si:uptimekuma
                 allow-insecure: true
-              - title: Netdata
-                url: https://netdata.eduuh.com
-                icon: si:netdata
-                allow-insecure: true
               - title: Glance
                 url: https://glance.eduuh.com
                 icon: si:glance
@@ -61,14 +57,6 @@ pages:
               - title: Longhorn
                 url: https://longhorn.eduuh.com
                 icon: si:rancher
-                allow-insecure: true
-              - title: Netbox
-                url: https://netbox.eduuh.com
-                icon: https://raw.githubusercontent.com/netbox-community/netbox/develop/docs/netbox_logo.svg
-                allow-insecure: true
-              - title: Scanopy
-                url: https://scanopy.eduuh.com
-                icon: https://api.iconify.design/mdi/network-outline.svg
                 allow-insecure: true
               - title: Proxmox
                 url: https://192.168.1.254:8006
