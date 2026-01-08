@@ -68,7 +68,8 @@ spec:
     redis:
       enabled: true
       image:
-        repository: docker.io/bitnami/redis
+        registry: docker.io
+        repository: bitnami/redis
         tag: 7.2.3-debian-11-r0
       master:
         persistence:
