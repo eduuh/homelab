@@ -42,6 +42,38 @@ pages:
                 url: https://memos.eduuh.com
                 icon: si:googlekeep
                 allow-insecure: true
+              - title: Uptime Kuma
+                url: https://uptime.eduuh.com
+                icon: si:uptimekuma
+                allow-insecure: true
+              - title: Netdata
+                url: https://netdata.eduuh.com
+                icon: si:netdata
+                allow-insecure: true
+              - title: Bitwarden
+                url: https://bitwarden.eduuh.com
+                icon: si:bitwarden
+                allow-insecure: true
+              - title: Netbox
+                url: https://netbox.eduuh.com
+                icon: si:netbox
+                allow-insecure: true
+              - title: Scanopy
+                url: https://scanopy.eduuh.com
+                icon: fa:solid:network-wired
+                allow-insecure: true
+              - title: Solar Assistant
+                url: https://eduuh.za.solar-assistant.io/
+                icon: fa:solid:solar-panel
+                allow-insecure: true
+              - title: Pi-hole
+                url: http://192.168.1.10
+                icon: si:pihole
+                allow-insecure: true
+              - title: Proxmox
+                url: https://192.168.1.254:8006
+                icon: si:proxmox
+                allow-insecure: true
 
   - name: Tech
     columns:

@@ -1,0 +1,58 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: netdata
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: netdata
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  url: https://netdata.github.io/helmchart/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: netdata
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  chart:
+    spec:
+      chart: netdata
+      version: "3.7.63" # Pinning a recent version is good practice
+      sourceRef:
+        kind: HelmRepository
+        name: netdata
+        namespace: flux-system
+  targetNamespace: netdata
+  install:
+    createNamespace: false
+  values:
+    ingress:
+      enabled: true
+      className: nginx
+      annotations:
+        cert-manager.io/cluster-issuer: letsencrypt-prod
+      hosts:
+        - netdata.eduuh.com
+      tls:
+        - secretName: netdata-tls
+          hosts:
+            - netdata.eduuh.com
+    parent:
+      database:
+        persistence:
+          enabled: true
+          storageClassName: longhorn
+          size: 2Gi
+      alarms:
+        persistence:
+          enabled: true
+          storageClassName: longhorn
+          size: 1Gi
+    child:
+      claiming:
+        enabled: false # Set to true if linking to Netdata Cloud

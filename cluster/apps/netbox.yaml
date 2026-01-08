@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: netbox
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: netbox
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  url: https://charts.boo.tc
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: netbox
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  chart:
+    spec:
+      chart: netbox
+      version: "5.0.0-beta.133"
+      sourceRef:
+        kind: HelmRepository
+        name: netbox
+        namespace: flux-system
+  targetNamespace: netbox
+  install:
+    createNamespace: false
+  values:
+    image:
+      repository: docker.io/netboxcommunity/netbox
+      tag: v4.1-3.0.3
+    
+    # Secret key for Django - In production, use SOPS to encrypt this
+    secretKey: "changeme-generate-random-50-char-secret-key-here"
+    
+    ingress:
+      enabled: true
+      className: nginx
+      annotations:
+        cert-manager.io/cluster-issuer: letsencrypt-prod
+        nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+      hosts:
+        - host: netbox.eduuh.com
+          paths:
+            - /
+      tls:
+        - secretName: netbox-tls
+          hosts:
+            - netbox.eduuh.com
+    
+    postgresql:
+      enabled: true
+      auth:
+        username: netbox
+        password: netbox
+        database: netbox
+      primary:
+        persistence:
+          enabled: true
+          storageClass: longhorn
+          size: 10Gi
+    
+    redis:
+      enabled: true
+      master:
+        persistence:
+          enabled: false
+    
+    persistence:
+      enabled: true
+      storageClass: longhorn
+      size: 5Gi
+    
+    # You can optionally add superuser credentials here
+    # superuser:
+    #   name: admin
+    #   email: admin@eduuh.com
+    #   password: admin

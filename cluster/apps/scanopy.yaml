@@ -1,0 +1,99 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: scanopy
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: scanopy-data
+  namespace: scanopy
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scanopy
+  namespace: scanopy
+  labels:
+    app: scanopy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scanopy
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: scanopy
+    spec:
+      containers:
+        - name: scanopy
+          image: ghcr.io/scanopy/scanopy:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          env:
+            - name: SCANOPY_DATA_DIR
+              value: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: scanopy-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scanopy
+  namespace: scanopy
+spec:
+  selector:
+    app: scanopy
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: scanopy
+  namespace: scanopy
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - scanopy.eduuh.com
+      secretName: scanopy-tls
+  rules:
+    - host: scanopy.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: scanopy
+                port:
+                  number: 8080

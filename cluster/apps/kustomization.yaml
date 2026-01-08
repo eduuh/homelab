@@ -8,8 +8,13 @@ resources:
   - immich.yaml
   - memos.yaml
   - n8n.yaml
+  - netbox.yaml
+  - netdata.yaml
   - nextcloud-secret.yaml
   - nextcloud.yaml
+  - scanopy.yaml
+  - uptime-kuma.yaml
+  - vaultwarden.yaml
   - postgres.yaml
 
 configMapGenerator:
