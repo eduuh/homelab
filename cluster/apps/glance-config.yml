@@ -12,19 +12,11 @@ pages:
       - size: full
         widgets:
           - type: monitor
-            title: Status
+            title: Applications
             sites:
               - title: IT Tools
                 url: https://tools.eduuh.com
-                icon: fa:solid:toolbox
-                allow-insecure: true
-              - title: Longhorn
-                url: https://longhorn.eduuh.com
-                icon: si:rancher
-                allow-insecure: true
-              - title: Glance
-                url: https://glance.eduuh.com
-                icon: si:glance
+                icon: https://raw.githubusercontent.com/CorentinTh/it-tools/main/public/logo.svg
                 allow-insecure: true
               - title: Immich
                 url: https://images.eduuh.com
@@ -42,6 +34,14 @@ pages:
                 url: https://memos.eduuh.com
                 icon: si:googlekeep
                 allow-insecure: true
+              - title: Bitwarden
+                url: https://bitwarden.eduuh.com
+                icon: si:bitwarden
+                allow-insecure: true
+          
+          - type: monitor
+            title: Monitoring
+            sites:
               - title: Uptime Kuma
                 url: https://uptime.eduuh.com
                 icon: si:uptimekuma
@@ -50,29 +50,37 @@ pages:
                 url: https://netdata.eduuh.com
                 icon: si:netdata
                 allow-insecure: true
-              - title: Bitwarden
-                url: https://bitwarden.eduuh.com
-                icon: si:bitwarden
+              - title: Glance
+                url: https://glance.eduuh.com
+                icon: si:glance
+                allow-insecure: true
+          
+          - type: monitor
+            title: Infrastructure
+            sites:
+              - title: Longhorn
+                url: https://longhorn.eduuh.com
+                icon: si:rancher
                 allow-insecure: true
               - title: Netbox
                 url: https://netbox.eduuh.com
-                icon: si:netbox
+                icon: https://raw.githubusercontent.com/netbox-community/netbox/develop/docs/netbox_logo.svg
                 allow-insecure: true
               - title: Scanopy
                 url: https://scanopy.eduuh.com
-                icon: fa:solid:network-wired
-                allow-insecure: true
-              - title: Solar Assistant
-                url: https://eduuh.za.solar-assistant.io/
-                icon: fa:solid:solar-panel
-                allow-insecure: true
-              - title: Pi-hole
-                url: http://192.168.1.10
-                icon: si:pihole
+                icon: https://api.iconify.design/mdi/network-outline.svg
                 allow-insecure: true
               - title: Proxmox
                 url: https://192.168.1.254:8006
                 icon: si:proxmox
+                allow-insecure: true
+              - title: Pi-hole
+                url: http://192.168.1.10/admin/
+                icon: si:pihole
+                allow-insecure: true
+              - title: Solar Assistant
+                url: https://eduuh.za.solar-assistant.io/
+                icon: https://www.solar-assistant.io/images/logo.svg
                 allow-insecure: true
 
   - name: Tech
