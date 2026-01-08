@@ -54,16 +54,16 @@ spec:
             - netbox.eduuh.com
     
     postgresql:
-      enabled: true
-      auth:
-        username: netbox
-        password: netbox
-        database: netbox
-      primary:
-        persistence:
-          enabled: true
-          storageClass: longhorn
-          size: 10Gi
+      enabled: false
+    
+    externalDatabase:
+      host: immich-postgres.immich.svc.cluster.local
+      port: 5432
+      database: netbox
+      username: netbox
+      password: netbox
+      existingSecretName: ""
+      existingSecretKey: ""
     
     redis:
       enabled: true

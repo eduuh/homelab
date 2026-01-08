@@ -16,7 +16,7 @@ pages:
             sites:
               - title: IT Tools
                 url: https://tools.eduuh.com
-                icon: https://raw.githubusercontent.com/CorentinTh/it-tools/main/public/logo.svg
+                icon: https://api.iconify.design/mdi/tools.svg
                 allow-insecure: true
               - title: Immich
                 url: https://images.eduuh.com

@@ -73,12 +73,9 @@ metadata:
   name: scanopy
   namespace: scanopy
 spec:
+  clusterIP: None
   selector:
     app: scanopy
-  ports:
-    - protocol: TCP
-      port: 8080
-      targetPort: 8080
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress

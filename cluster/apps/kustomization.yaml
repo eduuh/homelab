@@ -9,6 +9,7 @@ resources:
   - memos.yaml
   - n8n.yaml
   - netbox.yaml
+  - netbox-db-init.yaml
   - netdata.yaml
   - nextcloud-secret.yaml
   - nextcloud.yaml
