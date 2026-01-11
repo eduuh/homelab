@@ -62,7 +62,11 @@ pages:
                 url: https://192.168.1.254:8006
                 icon: si:proxmox
                 allow-insecure: true
-              - title: Pi-hole
+              - title: Pi-hole (Cluster)
+                url: https://pihole.eduuh.com
+                icon: si:pihole
+                allow-insecure: true
+              - title: Pi-hole (Home)
                 url: http://192.168.1.10/admin/
                 icon: si:pihole
                 allow-insecure: true
