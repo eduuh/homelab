@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: memos
-        image: neosmemo/memos:0.24.0
+        image: neosmemo/memos:stable
         env:
         - name: MEMOS_PORT
           value: "5230"
