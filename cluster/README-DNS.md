@@ -1,85 +1,125 @@
 # DNS Configuration for Services
 
 ## Overview
-This cluster uses multiple methods for DNS resolution:
-1. **Internal DNS**: Kubernetes CoreDNS for service discovery
-2. **External DNS**: Ingress with NGINX for external access
-3. **Automatic DNS**: Optional External-DNS for automatic record management
+
+This cluster runs Pi-hole for DNS with ad-blocking and uses CoreDNS for internal service discovery:
+
+1. **Pi-hole** (`10.0.0.55`): Primary DNS server with ad-blocking
+2. **CoreDNS** (`10.0.0.53`): Serves `*.eduuh.com` internal services from etcd
+3. **External-DNS**: Automatically creates DNS records for ingresses in etcd
+4. **Cloudflare** (`1.1.1.1`): Fallback for public domains and general DNS
+
+## Architecture
+
+```
+Client DNS Query
+       │
+       ▼
+  Pi-hole (10.0.0.55)
+       │
+       ├── *.eduuh.com ──────► CoreDNS (10.0.0.53)
+       │                            │
+       │                            ├── etcd (internal services)
+       │                            │   └── glance.eduuh.com → 10.0.0.54
+       │                            │
+       │                            └── fallthrough → Cloudflare
+       │                                └── eduuh.com → public IP
+       │
+       └── other domains ──────► Cloudflare (1.1.1.1)
+                                  (with ad-blocking applied)
+```
 
 ## Current Services with DNS Names
 
-| Service | Internal DNS | External DNS |
-| ------- | ------------ | ------------ |
-| **Glance** | `glance.glance.svc.cluster.local` | `glance.eduuh.com` |
-| **IT-Tools** | `it-tools.it-tools.svc.cluster.local` | `tools.eduuh.com` |
-| **Longhorn** | `longhorn-frontend.longhorn-system.svc.cluster.local` | `longhorn.eduuh.com` |
+| Service | External DNS | Notes |
+| ------- | ------------ | ----- |
+| **Pi-hole** | `pihole.eduuh.com` | DNS admin interface |
+| **Glance** | `glance.eduuh.com` | Dashboard |
+| **IT-Tools** | `tools.eduuh.com` | Developer tools |
+| **Longhorn** | `longhorn.eduuh.com` | Storage UI |
+| **Immich** | `images.eduuh.com` | Photo management |
+| **Memos** | `memos.eduuh.com` | Notes |
+| **n8n** | `n8n.eduuh.com` | Automation |
+| **Nextcloud** | `nextcloud.eduuh.com` | File sync |
+| **Uptime Kuma** | `uptime.eduuh.com` | Monitoring |
+| **Vaultwarden** | `bitwarden.eduuh.com` | Password manager |
 
+## Key IPs
 
-## Setup Requirements
+| Service | IP | Purpose |
+| ------- | -- | ------- |
+| Pi-hole DNS | `10.0.0.55` | Primary DNS for all clients |
+| CoreDNS | `10.0.0.53` | Internal eduuh.com resolution |
+| Ingress | `10.0.0.54` | All HTTP/HTTPS services |
 
-### 1. Configure Pi-hole (Conditional Forwarding)
+## Client Configuration
 
-Instead of manually adding records for every service, we configure Pi-hole to forward all `*.eduuh.com` queries to our Kubernetes cluster's DNS server (MetalLB IP).
+Point your router or devices to use `10.0.0.55` as the DNS server.
 
-#### Option A: SSH Access
+### Router Configuration
+Set your router's DHCP to distribute `10.0.0.55` as the DNS server to all clients.
 
-1. SSH into your Pi-hole.
+### Manual Configuration
+On individual devices, set DNS to `10.0.0.55`.
 
-2. Copy the configuration file `docs/99-k8s-cluster.conf` to `/etc/dnsmasq.d/`:
+## Split DNS: Internal vs Public Domains
 
-   ```bash
-   sudo cp 99-k8s-cluster.conf /etc/dnsmasq.d/
-   ```
+The setup handles both internal cluster services and public domains under `eduuh.com`:
 
-   *Alternatively, create it manually:*
+- **Internal services** (e.g., `glance.eduuh.com`): Resolved by CoreDNS via etcd → cluster IP
+- **Public domains** (e.g., `eduuh.com`, `staging.eduuh.com`): CoreDNS falls through to Cloudflare → public IP
 
-   ```bash
-   echo "server=/eduuh.com/10.0.0.53" | sudo tee /etc/dnsmasq.d/99-k8s-cluster.conf
-   ```
+This is configured in CoreDNS with the `fallthrough` directive in the etcd plugin.
 
-3. Restart Pi-hole DNS:
+## Adding New Services
 
-   ```bash
-   pihole restartdns
-   ```
-
-#### Option B: Docker
-
-If running Pi-hole in Docker:
-
-```bash
-docker exec -it pihole bash -c 'echo "server=/eduuh.com/10.0.0.53" > /etc/dnsmasq.d/99-k8s-cluster.conf'
-docker exec -it pihole pihole restartdns
-```
-
-### 2. Verify Configuration
-
-From your local machine (not the Pi-hole), test that the domain resolves:
-
-```bash
-dig @<PIHOLE_IP> it-tools.eduuh.com
-```
-
-It should return an answer (e.g., `10.0.0.201` or your Ingress LoadBalancer IP).
-
-### 3. Client Configuration
-
-Ensure your local machines are using your Pi-hole as their DNS server. No local `/etc/hosts` entries are needed!
-
-## Adding New Services with DNS
-
-1. Create an Ingress with the desired hostname
-2. Add cert-manager annotations for TLS
-3. Either:
-   - Manually add DNS record to your DNS server
-   - Use External-DNS for automatic management
+1. Create a Deployment, Service, and Ingress with the desired hostname
+2. Add cert-manager annotation: `cert-manager.io/cluster-issuer: letsencrypt-prod`
+3. External-DNS automatically creates the DNS record in etcd
+4. The service is immediately accessible at `<name>.eduuh.com`
 
 ## Testing DNS Resolution
 
 ```bash
-# Test external DNS
-nslookup it-tools.eduuh.com
+# Test internal service (should return 10.0.0.54)
+dig @10.0.0.55 glance.eduuh.com
+
+# Test public domain fallthrough (should return Cloudflare public IP)
+dig @10.0.0.55 eduuh.com
+
+# Test ad-blocking (should return 0.0.0.0)
+dig @10.0.0.55 ads.google.com
 
 # Test from within cluster
-kubectl run -it --rm debug --image=nicolaka/netshoot --restart=Never -- nslookup it-tools.it-tools.svc.cluster.local
+kubectl run -it --rm debug --image=nicolaka/netshoot --restart=Never -- nslookup glance.glance.svc.cluster.local
+```
+
+## Pi-hole Admin
+
+Access the Pi-hole admin interface at: https://pihole.eduuh.com/admin
+
+Default password is set in the `pihole-secret` Secret. Change it after first login.
+
+## Troubleshooting
+
+### DNS not resolving
+```bash
+# Check Pi-hole pod
+kubectl get pods -n pihole
+kubectl logs -n pihole -l app=pihole
+
+# Check CoreDNS
+kubectl logs -n kube-system -l k8s-app=kube-dns
+
+# Check external-dns
+kubectl logs -n external-dns -l app=external-dns
+```
+
+### Service not in DNS
+```bash
+# Verify ingress has an address
+kubectl get ingress -A
+
+# Check etcd for the record
+kubectl exec -n kube-system etcd-0 -- etcdctl get /skydns --prefix
 ```
