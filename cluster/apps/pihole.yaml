@@ -47,6 +47,15 @@ data:
     # These are Cloudflare proxy IPs and are stable
     host-record=eduuh.com,104.21.68.157
     host-record=eduuh.com,172.67.196.168
+  # Conditional forwarding for local network
+  03-conditional-forwarding.conf: |
+    # Forward reverse DNS lookups for local network to router
+    # This allows Pi-hole to resolve local hostnames (e.g., 10.0.0.50 -> mydevice.lan)
+    rev-server=10.0.0.0/24,10.0.0.1
+    # Local domain configuration
+    local=/lan/
+    domain=lan
+    expand-hosts
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -122,6 +131,9 @@ spec:
             - name: dnsmasq-custom-apex
               mountPath: /etc/dnsmasq.d/02-apex-override.conf
               subPath: 02-apex-override.conf
+            - name: dnsmasq-conditional-forwarding
+              mountPath: /etc/dnsmasq.d/03-conditional-forwarding.conf
+              subPath: 03-conditional-forwarding.conf
           resources:
             requests:
               cpu: 100m
@@ -147,6 +159,12 @@ spec:
             items:
               - key: 02-apex-override.conf
                 path: 02-apex-override.conf
+        - name: dnsmasq-conditional-forwarding
+          configMap:
+            name: pihole-dnsmasq-config
+            items:
+              - key: 03-conditional-forwarding.conf
+                path: 03-conditional-forwarding.conf
 ---
 apiVersion: v1
 kind: Service
