@@ -55,7 +55,7 @@ metadata:
   namespace: pihole
 type: Opaque
 stringData:
-  password: "changeme"
+  password: REDACTED
 ---
 apiVersion: apps/v1
 kind: Deployment
