@@ -41,7 +41,7 @@ spec:
         runAsGroup: 1000
       containers:
       - name: n8n
-        image: n8nio/n8n:latest
+        image: n8nio/n8n:1.70.3
         ports:
         - containerPort: 5678
         env:
@@ -53,6 +53,25 @@ spec:
           value: "https"
         - name: WEBHOOK_URL
           value: "https://n8n.eduuh.com/"
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 5678
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 5678
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 2
         volumeMounts:
         - name: storage
           mountPath: /home/node/.n8n

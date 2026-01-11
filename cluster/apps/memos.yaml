@@ -22,15 +22,41 @@ spec:
       labels:
         app: memos
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: memos
-        image: neosmemo/memos:stable
+        image: neosmemo/memos:0.24.0
         env:
         - name: MEMOS_PORT
           value: "5230"
         ports:
         - containerPort: 5230
           name: http
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 5230
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 5230
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          failureThreshold: 2
         volumeMounts:
         - name: memos-data
           mountPath: /var/opt/memos

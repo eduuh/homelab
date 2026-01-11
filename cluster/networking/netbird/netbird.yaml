@@ -29,7 +29,7 @@ spec:
     spec:
       containers:
         - name: netbird
-          image: netbirdio/netbird:latest
+          image: netbirdio/netbird:0.31.1
           env:
             - name: NB_SETUP_KEY
               valueFrom:
@@ -48,16 +48,29 @@ spec:
           resources:
             requests:
               memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
               cpu: "500m"
           securityContext:
-            privileged: true
+            privileged: false
             runAsUser: 0
             runAsGroup: 0
             capabilities:
               add:
                 - NET_ADMIN
-                - NET_RESOURCE
+                - NET_RAW
                 - SYS_ADMIN
+              drop:
+                - ALL
+          livenessProbe:
+            exec:
+              command:
+                - netbird
+                - status
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 3
       volumes:
         - name: netbird-client
           persistentVolumeClaim:
