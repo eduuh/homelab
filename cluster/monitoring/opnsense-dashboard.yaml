@@ -63,7 +63,7 @@ data:
               "unit": "bytes"
             }
           },
-          "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+          "gridPos": { "h": 4, "w": 6, "x": 12, "y": 1 },
           "options": { "colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
           "targets": [
             { "expr": "increase(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[30d]) + increase(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[30d])", "refId": "A" }
@@ -76,30 +76,11 @@ data:
           "fieldConfig": {
             "defaults": {
               "color": { "mode": "thresholds" },
-              "max": 100,
-              "min": 0,
-              "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "orange", "value": 85 }, { "color": "red", "value": 95 }] },
-              "unit": "percent"
-            }
-          },
-          "gridPos": { "h": 7, "w": 8, "x": 16, "y": 1 },
-          "options": { "minVizHeight": 75, "minVizWidth": 75, "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "showThresholdLabels": true, "showThresholdMarkers": true, "sizing": "auto", "text": {} },
-          "targets": [
-            { "expr": "(increase(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[30d]) + increase(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[30d])) / 1000000000000 * 100", "refId": "A" }
-          ],
-          "title": "Monthly Cap (1TB)",
-          "type": "gauge"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": {
-            "defaults": {
-              "color": { "mode": "thresholds" },
               "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
               "unit": "bps"
             }
           },
-          "gridPos": { "h": 3, "w": 4, "x": 12, "y": 5 },
+          "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
           "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
           "targets": [
             { "expr": "rate(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[5m]) * 8 + rate(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[5m]) * 8", "refId": "A" }
