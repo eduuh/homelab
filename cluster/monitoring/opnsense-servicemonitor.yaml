@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: opnsense-exporter
+  namespace: monitoring
+  labels:
+    app: opnsense-exporter
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: opnsense-exporter
+  endpoints:
+    - port: metrics
+      interval: 30s
+      scrapeTimeout: 10s
