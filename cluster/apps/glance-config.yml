@@ -40,6 +40,30 @@ pages:
                 allow-insecure: true
           
           - type: monitor
+            title: Media
+            sites:
+              - title: Jellyfin
+                url: https://jellyfin.eduuh.com
+                icon: si:jellyfin
+                allow-insecure: true
+              - title: qBittorrent
+                url: https://qbittorrent.eduuh.com
+                icon: si:qbittorrent
+                allow-insecure: true
+              - title: Sonarr
+                url: https://sonarr.eduuh.com
+                icon: si:sonarr
+                allow-insecure: true
+              - title: Radarr
+                url: https://radarr.eduuh.com
+                icon: si:radarr
+                allow-insecure: true
+              - title: Prowlarr
+                url: https://prowlarr.eduuh.com
+                icon: si:prowlarr
+                allow-insecure: true
+
+          - type: monitor
             title: Monitoring
             sites:
               - title: Uptime Kuma
