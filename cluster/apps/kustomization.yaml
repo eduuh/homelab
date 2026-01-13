@@ -15,6 +15,7 @@ resources:
   - uptime-kuma.yaml
   - vaultwarden.yaml
   - postgres.yaml
+  - media.yaml
 
 configMapGenerator:
   - name: glance-config
