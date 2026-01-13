@@ -154,6 +154,6 @@ spec:
       app: speedtest-tracker
   endpoints:
     - port: http
-      path: /api/prometheus
+      path: /prometheus
       interval: 60s
       scrapeTimeout: 30s
