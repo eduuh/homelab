@@ -65,6 +65,10 @@ spec:
               value: "365"
             - name: DISPLAY_TIMEZONE
               value: "Africa/Nairobi"
+            - name: SPEEDTEST_SERVERS
+              value: ""
+            - name: PROMETHEUS_ENABLED
+              value: "true"
           volumeMounts:
             - name: config
               mountPath: /config
@@ -96,11 +100,14 @@ kind: Service
 metadata:
   name: speedtest-tracker
   namespace: speedtest-tracker
+  labels:
+    app: speedtest-tracker
 spec:
   selector:
     app: speedtest-tracker
   ports:
-    - protocol: TCP
+    - name: http
+      protocol: TCP
       port: 80
       targetPort: 80
 ---
@@ -129,3 +136,24 @@ spec:
                 name: speedtest-tracker
                 port:
                   number: 80
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: speedtest-tracker
+  namespace: monitoring
+  labels:
+    app: speedtest-tracker
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - speedtest-tracker
+  selector:
+    matchLabels:
+      app: speedtest-tracker
+  endpoints:
+    - port: http
+      path: /api/prometheus
+      interval: 60s
+      scrapeTimeout: 30s
