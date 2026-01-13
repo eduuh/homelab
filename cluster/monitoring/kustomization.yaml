@@ -7,3 +7,4 @@ resources:
   - speedtest-tracker-secret.yaml
   - opnsense-exporter.yaml
   - opnsense-exporter-secret.yaml
+  - opnsense-servicemonitor.yaml
