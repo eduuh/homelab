@@ -50,6 +50,18 @@ pages:
                 url: https://glance.eduuh.com
                 icon: si:glance
                 allow-insecure: true
+              - title: Grafana
+                url: https://grafana.eduuh.com
+                icon: si:grafana
+                allow-insecure: true
+              - title: Prometheus
+                url: https://prometheus.eduuh.com
+                icon: si:prometheus
+                allow-insecure: true
+              - title: Speedtest
+                url: https://speedtest.eduuh.com
+                icon: si:speedtest
+                allow-insecure: true
           
           - type: monitor
             title: Infrastructure
