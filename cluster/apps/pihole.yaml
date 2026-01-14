@@ -41,12 +41,6 @@ data:
   99-k8s-cluster.conf: |
     # Forward *.eduuh.com to cluster CoreDNS for internal services
     server=/eduuh.com/10.0.0.53
-  # Static DNS for apex domain (bypasses CoreDNS which synthesizes wrong response)
-  02-apex-override.conf: |
-    # eduuh.com apex - resolve directly to Cloudflare IPs
-    # These are Cloudflare proxy IPs and are stable
-    host-record=eduuh.com,104.21.68.157
-    host-record=eduuh.com,172.67.196.168
   # Conditional forwarding for local network
   03-conditional-forwarding.conf: |
     # Forward reverse DNS lookups for local network to router
@@ -128,9 +122,6 @@ spec:
             - name: dnsmasq-custom-forward
               mountPath: /etc/dnsmasq.d/99-k8s-cluster.conf
               subPath: 99-k8s-cluster.conf
-            - name: dnsmasq-custom-apex
-              mountPath: /etc/dnsmasq.d/02-apex-override.conf
-              subPath: 02-apex-override.conf
             - name: dnsmasq-conditional-forwarding
               mountPath: /etc/dnsmasq.d/03-conditional-forwarding.conf
               subPath: 03-conditional-forwarding.conf
@@ -153,12 +144,6 @@ spec:
             items:
               - key: 99-k8s-cluster.conf
                 path: 99-k8s-cluster.conf
-        - name: dnsmasq-custom-apex
-          configMap:
-            name: pihole-dnsmasq-config
-            items:
-              - key: 02-apex-override.conf
-                path: 02-apex-override.conf
         - name: dnsmasq-conditional-forwarding
           configMap:
             name: pihole-dnsmasq-config
