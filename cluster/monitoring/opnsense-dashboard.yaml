@@ -24,68 +24,42 @@ data:
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "fieldConfig": {
             "defaults": {
-              "color": { "mode": "thresholds" },
-              "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] },
+              "color": { "mode": "palette-classic" },
               "unit": "bytes"
-            }
+            },
+            "overrides": [
+              { "matcher": { "id": "byName", "options": "Download" }, "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }] },
+              { "matcher": { "id": "byName", "options": "Upload" }, "properties": [{ "id": "color", "value": { "fixedColor": "purple", "mode": "fixed" } }] }
+            ]
           },
-          "gridPos": { "h": 3, "w": 6, "x": 0, "y": 1 },
-          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+          "gridPos": { "h": 4, "w": 12, "x": 0, "y": 1 },
+          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
           "targets": [
-            { "expr": "increase(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[24h])", "refId": "A" }
+            { "expr": "increase(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[24h])", "legendFormat": "Download", "refId": "A" },
+            { "expr": "increase(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[24h])", "legendFormat": "Upload", "refId": "B" }
           ],
-          "title": "Today Download",
+          "title": "Today",
           "type": "stat"
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "fieldConfig": {
             "defaults": {
-              "color": { "mode": "thresholds" },
-              "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] },
+              "color": { "mode": "palette-classic" },
               "unit": "bytes"
-            }
+            },
+            "overrides": [
+              { "matcher": { "id": "byName", "options": "Download" }, "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }] },
+              { "matcher": { "id": "byName", "options": "Upload" }, "properties": [{ "id": "color", "value": { "fixedColor": "purple", "mode": "fixed" } }] }
+            ]
           },
-          "gridPos": { "h": 3, "w": 6, "x": 6, "y": 1 },
-          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+          "gridPos": { "h": 4, "w": 12, "x": 12, "y": 1 },
+          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
           "targets": [
-            { "expr": "increase(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[24h])", "refId": "A" }
+            { "expr": "increase(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[30d])", "legendFormat": "Download", "refId": "A" },
+            { "expr": "increase(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[30d])", "legendFormat": "Upload", "refId": "B" }
           ],
-          "title": "Today Upload",
-          "type": "stat"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": {
-            "defaults": {
-              "color": { "mode": "thresholds" },
-              "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] },
-              "unit": "bytes"
-            }
-          },
-          "gridPos": { "h": 3, "w": 6, "x": 12, "y": 1 },
-          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [
-            { "expr": "increase(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[30d])", "refId": "A" }
-          ],
-          "title": "Month Download",
-          "type": "stat"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": {
-            "defaults": {
-              "color": { "mode": "thresholds" },
-              "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] },
-              "unit": "bytes"
-            }
-          },
-          "gridPos": { "h": 3, "w": 6, "x": 18, "y": 1 },
-          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [
-            { "expr": "increase(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[30d])", "refId": "A" }
-          ],
-          "title": "Month Upload",
+          "title": "This Month",
           "type": "stat"
         },
         {
@@ -101,7 +75,7 @@ data:
               { "matcher": { "id": "byName", "options": "Upload" }, "properties": [{ "id": "color", "value": { "fixedColor": "purple", "mode": "fixed" } }] }
             ]
           },
-          "gridPos": { "h": 7, "w": 24, "x": 0, "y": 4 },
+          "gridPos": { "h": 7, "w": 24, "x": 0, "y": 5 },
           "options": { "legend": { "calcs": ["sum"], "displayMode": "table", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
             { "expr": "increase(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[1d])", "legendFormat": "Download", "refId": "A", "interval": "1d" },
@@ -123,7 +97,7 @@ data:
               { "matcher": { "id": "byName", "options": "Upload" }, "properties": [{ "id": "color", "value": { "fixedColor": "purple", "mode": "fixed" } }] }
             ]
           },
-          "gridPos": { "h": 6, "w": 24, "x": 0, "y": 11 },
+          "gridPos": { "h": 6, "w": 24, "x": 0, "y": 12 },
           "options": { "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
             { "expr": "rate(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[5m]) * 8", "legendFormat": "Download", "refId": "A" },
