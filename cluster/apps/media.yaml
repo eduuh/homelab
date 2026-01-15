@@ -99,6 +99,52 @@ spec:
       labels:
         app: qbittorrent
     spec:
+      initContainers:
+        - name: config-init
+          image: busybox:latest
+          command:
+            - sh
+            - -c
+            - |
+              CONFIG_DIR="/config/qBittorrent"
+              CONFIG_FILE="${CONFIG_DIR}/qBittorrent.conf"
+              mkdir -p "${CONFIG_DIR}"
+              if [ ! -f "${CONFIG_FILE}" ]; then
+                echo "Creating initial qBittorrent config..."
+                cat > "${CONFIG_FILE}" << 'EOF'
+              [AutoRun]
+              enabled=false
+
+              [BitTorrent]
+              Session\DefaultSavePath=/media/downloads
+              Session\TempPath=/media/downloads/incomplete
+              Session\TempPathEnabled=true
+
+              [Preferences]
+              General\Locale=en
+              WebUI\Address=*
+              WebUI\Port=8080
+              WebUI\LocalHostAuth=false
+              WebUI\AuthSubnetWhitelistEnabled=true
+              WebUI\AuthSubnetWhitelist=10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+              WebUI\CSRFProtection=false
+              Downloads\SavePath=/media/downloads
+              Downloads\TempPath=/media/downloads/incomplete
+              Downloads\TempPathEnabled=true
+              EOF
+                chown -R 1000:1000 "${CONFIG_DIR}"
+                echo "Config created."
+              else
+                # Ensure auth bypass is configured for existing configs
+                if ! grep -q "AuthSubnetWhitelistEnabled=true" "${CONFIG_FILE}"; then
+                  echo "Updating existing config with auth bypass..."
+                  sed -i '/\[Preferences\]/a WebUI\\AuthSubnetWhitelistEnabled=true\nWebUI\\AuthSubnetWhitelist=10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16\nWebUI\\CSRFProtection=false' "${CONFIG_FILE}"
+                fi
+                echo "Config already exists."
+              fi
+          volumeMounts:
+            - name: config
+              mountPath: /config
       containers:
         - name: qbittorrent
           image: lscr.io/linuxserver/qbittorrent:latest
@@ -196,6 +242,20 @@ spec:
       labels:
         app: sonarr
     spec:
+      initContainers:
+        - name: media-setup
+          image: busybox:latest
+          command:
+            - sh
+            - -c
+            - |
+              echo "Creating media directory structure..."
+              mkdir -p /media/tv /media/movies /media/downloads /media/downloads/incomplete
+              chown -R 1000:1000 /media/tv /media/movies /media/downloads
+              echo "Media directories created."
+          volumeMounts:
+            - name: media
+              mountPath: /media
       containers:
         - name: sonarr
           image: lscr.io/linuxserver/sonarr:latest
@@ -763,14 +823,38 @@ data:
     SONARR_URL="http://sonarr.media.svc.cluster.local:8989"
     RADARR_URL="http://radarr.media.svc.cluster.local:7878"
     PROWLARR_URL="http://prowlarr.media.svc.cluster.local:9696"
+    QBITTORRENT_URL="http://qbittorrent.media.svc.cluster.local:8080"
     QBITTORRENT_HOST="qbittorrent.media.svc.cluster.local"
     QBITTORRENT_PORT="8080"
 
+    # Wait for a service to be ready
+    wait_for_service() {
+      local url=$1
+      local name=$2
+      local max_attempts=30
+      local attempt=1
+
+      echo "Waiting for ${name}..."
+      while [ $attempt -le $max_attempts ]; do
+        if curl -sf "${url}" > /dev/null 2>&1; then
+          echo "  ${name} is ready"
+          return 0
+        fi
+        echo "  Attempt ${attempt}/${max_attempts} - ${name} not ready, waiting..."
+        sleep 5
+        attempt=$((attempt + 1))
+      done
+      echo "  ERROR: ${name} did not become ready"
+      return 1
+    }
+
     echo "=== Media Stack Init ==="
 
-    # Wait for services to be ready
-    echo "Waiting for services..."
-    sleep 10
+    # Wait for all services to be ready
+    wait_for_service "${QBITTORRENT_URL}/api/v2/app/version" "qBittorrent"
+    wait_for_service "${SONARR_URL}/api/v3/system/status" "Sonarr" || wait_for_service "${SONARR_URL}/ping" "Sonarr"
+    wait_for_service "${RADARR_URL}/api/v3/system/status" "Radarr" || wait_for_service "${RADARR_URL}/ping" "Radarr"
+    wait_for_service "${PROWLARR_URL}/api/v1/system/status" "Prowlarr" || wait_for_service "${PROWLARR_URL}/ping" "Prowlarr"
 
     # --- Configure Sonarr ---
     echo "Configuring Sonarr..."
@@ -779,7 +863,7 @@ data:
     EXISTING_DC=$(curl -s "${SONARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${SONARR_API_KEY}" | grep -c "qBittorrent" || true)
     if [ "$EXISTING_DC" = "0" ]; then
       echo "  Adding qBittorrent download client to Sonarr..."
-      curl -s -X POST "${SONARR_URL}/api/v3/downloadclient" \
+      RESULT=$(curl -s -X POST "${SONARR_URL}/api/v3/downloadclient" \
         -H "X-Api-Key: ${SONARR_API_KEY}" \
         -H "Content-Type: application/json" \
         -d '{
@@ -793,8 +877,8 @@ data:
             {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
             {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
             {"name": "useSsl", "value": false},
-            {"name": "username", "value": "admin"},
-            {"name": "password", "value": "adminadmin"},
+            {"name": "username", "value": ""},
+            {"name": "password", "value": ""},
             {"name": "tvCategory", "value": "tv"},
             {"name": "tvImportedCategory", "value": ""},
             {"name": "recentTvPriority", "value": 0},
@@ -804,8 +888,12 @@ data:
             {"name": "firstAndLast", "value": false}
           ],
           "tags": []
-        }' > /dev/null
-      echo "  qBittorrent added to Sonarr"
+        }')
+      if echo "$RESULT" | grep -q '"id"'; then
+        echo "  qBittorrent added to Sonarr"
+      else
+        echo "  WARNING: Failed to add qBittorrent to Sonarr: $RESULT"
+      fi
     else
       echo "  qBittorrent already configured in Sonarr"
     fi
@@ -830,7 +918,7 @@ data:
     EXISTING_DC=$(curl -s "${RADARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${RADARR_API_KEY}" | grep -c "qBittorrent" || true)
     if [ "$EXISTING_DC" = "0" ]; then
       echo "  Adding qBittorrent download client to Radarr..."
-      curl -s -X POST "${RADARR_URL}/api/v3/downloadclient" \
+      RESULT=$(curl -s -X POST "${RADARR_URL}/api/v3/downloadclient" \
         -H "X-Api-Key: ${RADARR_API_KEY}" \
         -H "Content-Type: application/json" \
         -d '{
@@ -844,8 +932,8 @@ data:
             {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
             {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
             {"name": "useSsl", "value": false},
-            {"name": "username", "value": "admin"},
-            {"name": "password", "value": "adminadmin"},
+            {"name": "username", "value": ""},
+            {"name": "password", "value": ""},
             {"name": "movieCategory", "value": "movies"},
             {"name": "movieImportedCategory", "value": ""},
             {"name": "recentMoviePriority", "value": 0},
@@ -855,8 +943,12 @@ data:
             {"name": "firstAndLast", "value": false}
           ],
           "tags": []
-        }' > /dev/null
-      echo "  qBittorrent added to Radarr"
+        }')
+      if echo "$RESULT" | grep -q '"id"'; then
+        echo "  qBittorrent added to Radarr"
+      else
+        echo "  WARNING: Failed to add qBittorrent to Radarr: $RESULT"
+      fi
     else
       echo "  qBittorrent already configured in Radarr"
     fi
@@ -934,6 +1026,9 @@ kind: Job
 metadata:
   name: media-init
   namespace: media
+  annotations:
+    # Change this value to force job recreation
+    media-init/version: "2"
 spec:
   ttlSecondsAfterFinished: 300
   template:
