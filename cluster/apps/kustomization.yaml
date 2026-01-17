@@ -19,7 +19,6 @@ resources:
   - home-assistant-secret.yaml
   - home-assistant.yaml
   - mosquitto.yaml
-  - zigbee2mqtt.yaml
 
 configMapGenerator:
   - name: glance-config
