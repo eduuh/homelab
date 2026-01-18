@@ -16,9 +16,6 @@ resources:
   - vaultwarden.yaml
   - postgres.yaml
   - media.yaml
-  - home-assistant-secret.yaml
-  - home-assistant.yaml
-  - mosquitto.yaml
 
 configMapGenerator:
   - name: glance-config
