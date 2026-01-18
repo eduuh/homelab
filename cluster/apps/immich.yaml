@@ -89,6 +89,8 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
+    image:
+      tag: v2.4.1
     controllers:
       main:
         replicas: 1
