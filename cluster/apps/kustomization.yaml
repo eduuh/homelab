@@ -16,6 +16,7 @@ resources:
   - vaultwarden.yaml
   - postgres.yaml
   - media.yaml
+  - syncthing.yaml
 
 configMapGenerator:
   - name: glance-config
