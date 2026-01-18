@@ -89,14 +89,14 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
-    image:
-      tag: v2.4.1
     controllers:
       main:
         replicas: 1
         strategy: Recreate
         containers:
           main:
+            image:
+              tag: v2.4.1
             resources:
               requests:
                 cpu: 1000m
