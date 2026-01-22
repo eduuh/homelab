@@ -7,16 +7,11 @@ persist: true
 machine:
     # Defines the role of the machine within the cluster.
     type: worker
-    # Configures the watchdog timer to reboot the node if it becomes unresponsive.
-    watchdog:
-      timers:
-        - device: /dev/watchdog0
-          timeout: 5s
     # The `token` is used by a machine to join the PKI of the cluster.
-    token: ENC[AES256_GCM,data:wBWQyBWSpp9gjlhfAeSZMIJeZAP9QKA=,iv:YAZl5uE+Gf8Nf+yEplILHMd8jpDMZlvzoMnQfcE6pyc=,tag:0OCh7BKJPTRsSEhiSMP9EA==,type:str]
+    token: ENC[AES256_GCM,data:/ZHyw9g6ljFinOQk08lsOiKrUmcS8Cc=,iv:FkukhVoslwVwfu0gth8t1wT1yshoEf6om9NTFk3BdFM=,tag:m1jNjjPIh0QiJrk8RpqSPA==,type:str]
     # The root certificate authority of the PKI.
     ca:
-        crt: ENC[AES256_GCM,data:VxYPF3ck2rXF4Qn/MCg56b3S/0cEglh1REsg+v1/X2KAY8ZjougynHxVfGTLz/NrLdL4h86zDnOKjLcKJShJ2cdMmRV0h503zevJqrluMzgydAPq4fjocsYhLzusKRDhBsMOiDisJTEfYxSxBmU6C61T5I+6G3G7vM1OZTzYb11R7g9t9I8hWvSEO+ncCrphzSPY4GoqTJPRAedV7wz0L4+nuZDL3lCfVyZc95GF9yM5ZtVvWUTif0vyYPOjfGfZ2U3INrEb2vZN1n8klUbdCGt+90xh3nCgTCB15cT59mkCgD42rXI+odBta+8yw4Y8Fu8siIsY9rvyiyueCCFrrFN1PQPxEX8Lb9aio3zBJzIyNdovhLk+GYFHz5DwwiySKNALWdVmYIn8yXVm+mars1rf0GilODPVMtPFLUwBl50DZMd3ra+PA24XxaGJgdXARXrI6v174K2TfTJBPDYhBjErWrUVwyPEp8GvDxMKpfO5Kp4Bwua8qWIPM9gsBF/wNMeLELgnwDY9DnK2U3jwZBVklJ3NFVm6zMeeSvAKQtwU6m0OhHdphvqD2vcHWssAzI+vCgJUFY9YUW249MI82zZ5w3tj/mPWsAGUmzpx24dkudtWWYeXeCv9opD0nrZFmIXWO9XNNUF2/uYelE2DITyCzGjt18SBHanK+dZjd+jQy4ORdtDnZJSmdvpGvuFGj1UaXLmuto40I19hmiA5uJK7FGFGlyCk3u9d2Cha7KQyORDGpcsxQm5KKsQ6VCbbZeIphWBTV/7z+gxjYw02dLIZVR4IssnKevWuWCZK1vFz7UIrbkUjLqWhN9vbdYXZRjT6WxWc3mJIR7IhEGqu+jyPLtv/pqdkQWyuackB7RTmdiQU,iv:NVAMycCjvv2ZfQflW7O6R46A1xx3xueO6lbOQWVSHCE=,tag:8/ldOFgo1zZX0NiNj3s7og==,type:str]
+        crt: ENC[AES256_GCM,data:bqXxx6nOKNU2bndOXX6dJmx5RgyM44bND6JtULZnyvSd5VC4G6SCHdCl8dnqZH1iuA5iX+InBzGYqkbgnq7BpjNiA9uPcdPiQw8HJ2NfofzNMBoWd6umdtWAPT5Qe4PErbNse1OqVB+GRP7BYPF6I0WCoXgoGbd4WNigz4KVILQ+pV6so7EePXYmiv432W4/Ju/BT/5D5HW6x/VwoXoKLBlOF0KSUVJ0Hnj2RY7wvZ5RrH4dg/Ax2Dk1A2l9fb7PzgJ6KQT9vn1hHiM3HgJvDKGFcLv+KQID9KhuUqjzcu/VJwbUXdHMsk7VRbmh9sYPs7ai/3tMCdx+V4hvjN228fERgFs9zjmXJ8YWNoe20vZldNpz3QB4wqbotqamwyAB9iLToZEB3hSNUwpItYT7o2m6JqtB+yR3BI/Y1AEDw0eVYNd6VcNwUK0ZjL1RSLsiaINctyAl3fYIZRXMROUWn91j23ZpUQgdF+HeQdT75PV5Z70N6n0w55Kl5fJwm1AOPEyhBj2AIAUnqxPVblPQf1zF/ILFtDNAKRbDktzVK/lL3nLcemDze0XphAYpu6HCb/UOUxNuzx4n7DKaQA/w3nlN7ueF6BQszCTQB6uazNt4T6c3XtV/1Ez5xBG/hrHXRJWcHXTHAfxckmwV3dAcx5A0GLaEKGnU9P6xlYABelLyoBAwvnCc5uR4K4Pu8LZKyJKSY8BIkios/y8RZN0cH/CE2E3sRCj6QLfqOkihtfVzkgJIdlQMGWrsFMhaHshyETae1oMbPHF/fA29NNNVfyzhWvzm3vO4uHl42G+pe22WKWsMCOo0wPpMgTW0nD624ur74dV2d2bt8D5vgYQ6RlqD9ac16Y7vrBvoquMRrL4pe4+K,iv:lvhI//mDPLSzoEgwj2Fw27ksRuOcGdXGniDYMETbQAk=,tag:gAB3ITgFkhE1t/ohQ1c7fg==,type:str]
         key: ""
     # Extra certificate subject alternative names for the machine's certificate.
     certSANs: []
@@ -32,50 +27,10 @@ machine:
         defaultRuntimeSeccompProfileEnabled: true
         # The `disableManifestsDirectory` field configures the kubelet to get static pod manifests from the /etc/kubernetes/manifests directory.
         disableManifestsDirectory: true
-        # Node labels to apply to the kubelet.
-        nodeLabels:
-            node.longhorn.io/create-default-disk: "true"
-            # # The `ClusterDNS` field is an optional reference to an alternative kubelet clusterDNS ip list.
-            # clusterDNS:
-            #     - 10.96.0.10
-            #     - 169.254.2.53
-            # # The `extraArgs` field is used to provide additional flags to the kubelet.
-            # extraArgs:
-            #     key: value
-            # # The `extraMounts` field is used to add additional mounts to the kubelet container.
-            # extraMounts:
-            #     - destination: /var/lib/example # Destination is the absolute path where the mount will be placed in the container.
-            #       type: bind # Type specifies the mount kind.
-            #       source: /var/lib/example # Source specifies the source path of the mount.
-            #       # Options are fstab style mount options.
-            #       options:
-            #         - bind
-            #         - rshared
-            #         - rw
-            # # The `extraConfig` field is used to provide kubelet configuration overrides.
-            # extraConfig:
-            #     serverTLSBootstrap: true
-            # # The `KubeletCredentialProviderConfig` field is used to provide kubelet credential configuration.
-            # credentialProviderConfig:
-            #     apiVersion: kubelet.config.k8s.io/v1
-            #     kind: CredentialProviderConfig
-            #     providers:
-            #         - apiVersion: credentialprovider.kubelet.k8s.io/v1
-            #           defaultCacheDuration: 12h
-            #           matchImages:
-            #             - '*.dkr.ecr.*.amazonaws.com'
-            #             - '*.dkr.ecr.*.amazonaws.com.cn'
-            #             - '*.dkr.ecr-fips.*.amazonaws.com'
-            #             - '*.dkr.ecr.us-iso-east-1.c2s.ic.gov'
-            #             - '*.dkr.ecr.us-isob-east-1.sc2s.sgov.gov'
-            #           name: ecr-credential-provider
-            # # The `nodeIP` field is used to configure `--node-ip` flag for the kubelet.
-            # nodeIP:
-            #     # The `validSubnets` field configures the networks to pick kubelet node IP from.
-            #     validSubnets:
-            #         - 10.0.0.0/8
-            #         - '!10.0.0.3/32'
-            #         - fdc7::/16
+    # Node labels for the machine
+    nodeLabels:
+        node.longhorn.io/create-default-disk: "true"
+        node-role.kubernetes.io/worker: ""
     # Provides machine specific network configuration options.
     network: {}
     # disks:
@@ -185,8 +140,6 @@ machine:
     #     enabled: true # Enable the KubeSpan feature.
     # Used to provide instructions for installations.
     install:
-        extensions:
-            - image: ghcr.io/siderolabs/iscsi-tools:v0.2.0
         # The disk used for installations.
         disk: /dev/nvme0n1
         # Allows for supplying the image used to perform the installation.
@@ -359,9 +312,9 @@ machine:
 # Provides cluster specific configuration options.
 cluster:
     # Globally unique identifier for this cluster (base64 encoded random 32 bytes).
-    id: ENC[AES256_GCM,data:4fyoyNUi4xxmeW39tX7xtZH9zcfjfwnv6yIDoconI/tw7kimNtQ8vLVXQjI=,iv:+Wy0EfbEuSi/UPOmmDv3mrHoshUu6IhWm7e6Xvu9Kv8=,tag:cEVubq53n5ApvZL4EbeLLA==,type:str]
+    id: ENC[AES256_GCM,data:FLChz/OsMPytIxqlm6DaEnCEtCQc3x+fFdROJJW2c8RCNDs17X0/19/u8Hw=,iv:Klm0F/tPF0bfoxKcFmEnFFh0DhnmoJOChQqoVKZyBus=,tag:gYaKwHB5FZLSNxEO8NsN8Q==,type:str]
     # Shared secret of cluster (base64 encoded random 32 bytes).
-    secret: ENC[AES256_GCM,data:BAryfovsSCmaQ1/3VXch8STCHzOrhFGEdfuoV0InuWYwS9u9enL5Xz9oniE=,iv:2rVWqEqnSuDpKytALqDZKTQ5TjcsQgVPr2qj8MQRVtI=,tag:Zq6Gsdmbd8Mz4b9dQ0oWLQ==,type:str]
+    secret: ENC[AES256_GCM,data:rKgjtlYi9oYHfFKuzyIm2cIdmhIIHZtK35RhPHsFebcmVsLpza4RNyPTS7I=,iv:CxPDzEN5phb4lSmBxd0nRzDoA50ecyRSDBwecK8v/V0=,tag:oWR9tRtjzTAO5sdxPyyu1Q==,type:str]
     # Provides control plane specific configuration options.
     controlPlane:
         # Endpoint is the canonical controlplane endpoint, which can be an IP address or a DNS hostname.
@@ -385,10 +338,10 @@ cluster:
             #     urls:
             #         - https://docs.projectcalico.org/archive/v3.20/manifests/canal.yaml
     # The [bootstrap token](https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/) used to join the cluster.
-    token: ENC[AES256_GCM,data:pohXWjnD4h2CAcFgm2kTvaa9rvKIGBg=,iv:JDDcg+2z06l8nXBEosarhinWEm4QkFKUVQ39Fzwt5FQ=,tag:Ww207RJXpngRy8HKCoIEXA==,type:str]
+    token: ENC[AES256_GCM,data:RZNJqJejzY/cf8DjHHvus2uy+nespJ4=,iv:GDmgK6pXbvxdn31whBgW0CK652EJFj3nK7l0boKk4mM=,tag:q34Kk2c9mr25NMX5N8GGHg==,type:str]
     # The base64 encoded root certificate authority used by Kubernetes.
     ca:
-        crt: ENC[AES256_GCM,data:bYWdu43fpG8IqqVjBsGnmiHK3FQt2opHLatgMoOck+FYx5iabsyELZhE3y6P9AthhNjVW3SInlMwQixcOiT9WPaqYSVc3z7rsY9cgdelVD5nsOM8qvAGudHkYBTrxwv3WCcyGpJGEFX7iS34CAmFRV+IZcb4KsL7AZOixASYgkHzhPyZjJjv7lcFq+es4Hlfbr9X7c0zN4fUjMs9dU4BIMiNUBI2oQ4VlSVak5W7csRXI3Fq2+FJ1GQ4uroMQ2QLIeAAmXnWOBVUrFRs1w3orD96lDvth73eLN0a3LXCqFJLgsygkg1eauk9o/YaQIIo73TB5Y7d/JqbtxnjVjpql4Oov3JrLLmmXZO1LkyIG7Lp7xGAv0we4DaLTc0b89XNz244JKNPkp9zpl/5pe7jnZb9DmilB4qw4OlQb1o3QEjo7xC0e43hqa79oq7mrFS0aRlRd05wlaQ3jW7tv5jbBzff4f+rRyPRf82yqx8kzkv1dvClMHoSqZ8xczog/k8ZW/n7YNT784BVxkwSY3bIvPd629KBseED1wXl+yG7P28zNkeJMfLp2cU26G0mikxEz7ejteJOPEG+M8ZtWsoB7sqPmN+telD5H5OFmapF5oXcnxEL2tpM4t1+DXICdQZ8S9GHB7bZawdRLeEuNgtQ46B05xvTla6aZKp+ok6Ezx4zLxDlmj+tz/ff0FyFNVhpz6BufA+q/mbwcLdYrXmRf/oQsNY7/sBJaexYWg7BUcV43ckANaLcB4PN7kuP8I4gkQ7XAAoBonQ5rs7k11mgfQFIH4f0MRcL0uzFuEwxt5spbYOtCMoM0lKg6v7qubNuKuXFWtjFdAAx2hdU5VF6BKTGf0tSROPa4fV7WgXSrBhxpZs6cFNKHqERQsOmdVNqMCdikLgrI7biMz9cqkQD2rsz92iSuC5d+u7ejcfkCqipSGfarkQFsxQfdUhn6LGlvPXHs4HpGss0H/4xFl4JcjFJBqkD0rnxtmfVWPCMNpOV4+51NbngHmbvzaW/s4quxkRTSohMYRTjnWxLKetT+nQwUIP34aOj64rcfQ==,iv:VMDZmHGsDwQN2YXQVMWpRy+bl6IrtYnLqA6oFjt9KbE=,tag:aVln4q9h/sL5vZIvk8hBGA==,type:str]
+        crt: ENC[AES256_GCM,data:0LvdM2w+BGMQ472BKnfo3UA/IjaWb68w7Wt+bpSEBIDMonRENkH7Txla53C5NsUluJ5REiSNwVpvfbxluaJdibCcIOqd7I1yU/DmXb24YVtjIhAO1/CzSK3RroCtjjlfvyZuVrawhK0zJgCDwm+3HOOo3G/clizcyr5JMR+atCut1Sb9sOlwlsO7zifmpRywKMfcxySyAe9pItraV7UPsy7V3r5emlSCku5vOMgVrHGMWUNZrAZdtYXz+AGr3ImCbg5LJiK4OW+ohwkZt9NiYrmcD/Tu8Dw8x0mJfgYFuDSsxAz2uq2HsnXdolamaW2qhQV9MfTgzPW3m5zKyTDL4VsWO/sRDePC5Tf0kuM3jDjFv9nDge6BBwXcDHSAP0GhozuiTLbsDNtwElzasxavW/s219HbOO19yrI4THSyNR6u3tz4GMAHfyV9ECWgO0USd9/2q6zGlN5MRMW4Y8zJql9QO/mvekYfriGKKfCII+dYiOKAADOU5RZLKs5KTlwA8Yq6DGH+PBs69FW7fCk5rSc8S0zSqkV+e39W+ooyBPhM4B3XKdML/jm70uDMTL+8fSGYkTHdzZ18oDZHu4VEYmZbbNwMZe/X8iBgJqM+UQvkT9t3/g2PjnkAid7f1pIOLU3RaHb6z4y2GyZvkt62PtvJvlSrqIZ+vpOBgBbCdR41oZLVRRgXzImfnmyINuP1Rj9yOVqeMs9Nj+LtCVbfXCkf/MQ3AecfKEdkkjsqh5t5DG1jwDgkGeThmyuJXdJuTZAA3UppnMDUlfWP/GnOVqnjhwPkcKmQ26ZV/sco4QUMB5CbVczId6vVqOwEEVfY/GRi1wQmb4YKIVFTw4Ouo6qXkXxhO2T6NNBFTpht9G/StoQUU277GT6IancKTvwxTvh3bST2bbupuoSi/JINoEkkn0Yzy7IqIYzdsSg8wec142HurpLNqeL3yH7And8Q3DCS80aGA654BmQUAnVBUvEtHzKJA0E7qOzErz6DSz72TR6ckxp6ypUn9Vk9j9mHSJGxVTK6ocokV87687NMrD07kWsnxFcs9IeqFw==,iv:GNcjv4mXmACQR1yi2mNvEy66YTMu8lGPLBISqvA7bx8=,tag:I/9B8suV/qwD8X+rhfXRaQ==,type:str]
         key: ""
     # Configures cluster member discovery.
     discovery:
@@ -549,13 +502,13 @@ sops:
         - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
           enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBRNzRaRFRUa2dYVlBUZW1R
-            NldvaGl4ZkZBWCszQzVpd0NMUjhwRE9ieUV3CnlTQi9zS0l0Y2lXTloyeUZxSkNp
-            ekVuRWgxM1N2ZzBVcnVpc1VvZEZyYjQKLS0tIDVzSHJFZzVWODRqY2FnZEEvZDhk
-            K1dYRGhHUTNhcDVFdkNKZVVrdU56MXMKJxTcf6aZzyZisU/Qa1OmeYnj+puZTSJK
-            KQC/j6R6ciXq7MBdh2VPBePXQlyDkzTYXGmcYvUB+69PP1nIi1YK2w==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA4ZWlRVkZtTkFhZGNyZ254
+            QTRzcFhtbFYyM3lDL2wwNDNib1p0ai9QMEN3CndDQnQzcndVTUJuSG1aVlRISk1Y
+            U05tVzlPTExqVFV1S09pS0MrZU0wd0UKLS0tIEFJMzZ1RllydHNZS1VpcmNKSVFB
+            UGRWNklCTzlJSFBLZXkvTS9NV09lYWMKe7yeilPS91hyhezbawv7CSSv5Z6w8zWL
+            X6663W3MuSAxksveoaM7+mtyuo06vKSRdnoNWV1zNGr1DYuBZOlbEA==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2025-12-28T08:47:05Z"
-    mac: ENC[AES256_GCM,data:fiQPvYjooFdxilVOEbcLolLqa5F44gVo2e8WS/Dw8AylyLXYk8DL0Zsya43L6ojzFgY5uzFi4M92x9QCXlxV6cr0yAdc2ZYHXQLMylHgDb8/1U6gipgPfNLqQnsMWr9U9nn9CZaewizZx4l62NzASWa/nr4Uo9M8+DhKE4PUj+s=,iv:ZqjIBSOyZExVGRYt1W8qqZv9Ey7gG/qjsiCG0WDg3I8=,tag:a+0MmeWwY/cS6BCZ97haAA==,type:str]
+    lastmodified: "2026-01-22T21:24:53Z"
+    mac: ENC[AES256_GCM,data:7zuYEFMwB/09+6YYhaqcYu3OtSAE6mzv4WvLgfGe/nHLE1MP2uuD5eW7+/r002oTo5mTIw5JC3zHDsGlbi4GKVVva7hFp8PEJqaa0tM7utB/vZrCOUTtEKEGu3OPIV9R6+47F4R10n8CMCwBVLT2hTQ2Vf4Q8HcSOh+aOODBa58=,iv:xY0Z2Xsr5VlOkNoQu23kTXusOlrmCyJjPXKziUG7IgM=,tag:NYP41aDP2tejsmg07YnHFQ==,type:str]
     encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken)$
     version: 3.11.0
