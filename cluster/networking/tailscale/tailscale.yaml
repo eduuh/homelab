@@ -26,13 +26,6 @@ spec:
   install:
     createNamespace: false
   values:
-    oauth:
-      clientId:
-        name: tailscale-operator
-        key: client_id
-      clientSecret:
-        name: tailscale-operator
-        key: client_secret
     operatorConfig:
       hostname: "kube-homelab-operator"
     apiServerProxyConfig:
