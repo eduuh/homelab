@@ -171,6 +171,7 @@ metadata:
   namespace: immich
   annotations:
     tailscale.com/hostname: "immich"
+    tailscale.com/tls-terminate: "true"
 spec:
   type: LoadBalancer
   loadBalancerClass: tailscale
@@ -178,5 +179,5 @@ spec:
     app.kubernetes.io/instance: immich-immich
     app.kubernetes.io/name: server
   ports:
-    - port: 80
+    - port: 443
       targetPort: 2283

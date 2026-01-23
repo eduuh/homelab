@@ -105,11 +105,12 @@ metadata:
   namespace: uptime-kuma
   annotations:
     tailscale.com/hostname: "uptime"
+    tailscale.com/tls-terminate: "true"
 spec:
   type: LoadBalancer
   loadBalancerClass: tailscale
   selector:
     app: uptime-kuma
   ports:
-    - port: 80
+    - port: 443
       targetPort: 3001

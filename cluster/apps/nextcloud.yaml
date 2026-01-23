@@ -152,11 +152,12 @@ metadata:
   namespace: nextcloud
   annotations:
     tailscale.com/hostname: "nextcloud"
+    tailscale.com/tls-terminate: "true"
 spec:
   type: LoadBalancer
   loadBalancerClass: tailscale
   selector:
     app.kubernetes.io/name: nextcloud
   ports:
-    - port: 80
+    - port: 443
       targetPort: 80

@@ -1064,11 +1064,12 @@ metadata:
   namespace: media
   annotations:
     tailscale.com/hostname: "jellyfin"
+    tailscale.com/tls-terminate: "true"
 spec:
   type: LoadBalancer
   loadBalancerClass: tailscale
   selector:
     app: jellyfin
   ports:
-    - port: 80
+    - port: 443
       targetPort: 8096
