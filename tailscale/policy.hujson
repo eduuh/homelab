@@ -1,0 +1,31 @@
+{
+  // Tailscale ACL policy for eduuh.me tailnet
+  // Managed via GitOps - do not edit in admin console
+
+  // Define tag owners
+  "tagOwners": {
+    // Kubernetes operator tags
+    "tag:k8s-operator": [],
+    "tag:k8s": ["tag:k8s-operator"],
+  },
+
+  // ACL rules
+  "acls": [
+    // Allow all users to access all devices
+    {
+      "action": "accept",
+      "src": ["*"],
+      "dst": ["*:*"],
+    },
+  ],
+
+  // SSH access rules
+  "ssh": [
+    {
+      "action": "check",
+      "src": ["autogroup:member"],
+      "dst": ["autogroup:self"],
+      "users": ["autogroup:nonroot", "root"],
+    },
+  ],
+}
