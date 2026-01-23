@@ -27,18 +27,13 @@ spec:
     createNamespace: false
   values:
     oauth:
-      clientIdSecretKey: client_id
-      clientSecretSecretKey: client_secret
+      clientId:
+        name: tailscale-operator
+        key: client_id
+      clientSecret:
+        name: tailscale-operator
+        key: client_secret
     operatorConfig:
       hostname: "kube-homelab-operator"
     apiServerProxyConfig:
       mode: "noauth"
-  valuesFrom:
-    - kind: Secret
-      name: tailscale-operator
-      targetPath: oauth.clientId
-      valuesKey: client_id
-    - kind: Secret
-      name: tailscale-operator
-      targetPath: oauth.clientSecret
-      valuesKey: client_secret
