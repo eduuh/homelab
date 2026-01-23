@@ -151,9 +151,10 @@ metadata:
   name: nextcloud-tailscale
   namespace: nextcloud
   annotations:
-    tailscale.com/expose: "true"
     tailscale.com/hostname: "nextcloud"
 spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
   selector:
     app.kubernetes.io/name: nextcloud
   ports:

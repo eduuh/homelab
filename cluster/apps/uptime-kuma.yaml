@@ -104,9 +104,10 @@ metadata:
   name: uptime-kuma-tailscale
   namespace: uptime-kuma
   annotations:
-    tailscale.com/expose: "true"
     tailscale.com/hostname: "uptime"
 spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
   selector:
     app: uptime-kuma
   ports:

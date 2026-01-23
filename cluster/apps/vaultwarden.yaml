@@ -137,9 +137,10 @@ metadata:
   name: vaultwarden-tailscale
   namespace: vaultwarden
   annotations:
-    tailscale.com/expose: "true"
     tailscale.com/hostname: "vaultwarden"
 spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
   selector:
     app: vaultwarden
   ports:

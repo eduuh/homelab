@@ -1063,9 +1063,10 @@ metadata:
   name: jellyfin-tailscale
   namespace: media
   annotations:
-    tailscale.com/expose: "true"
     tailscale.com/hostname: "jellyfin"
 spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
   selector:
     app: jellyfin
   ports:

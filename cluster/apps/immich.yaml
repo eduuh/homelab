@@ -170,9 +170,10 @@ metadata:
   name: immich-tailscale
   namespace: immich
   annotations:
-    tailscale.com/expose: "true"
     tailscale.com/hostname: "immich"
 spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
   selector:
     app.kubernetes.io/instance: immich-immich
     app.kubernetes.io/name: server
