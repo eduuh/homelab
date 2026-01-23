@@ -174,7 +174,7 @@ metadata:
     tailscale.com/hostname: "immich"
 spec:
   selector:
-    app.kubernetes.io/instance: immich
+    app.kubernetes.io/instance: immich-immich
     app.kubernetes.io/name: server
   ports:
     - port: 80
