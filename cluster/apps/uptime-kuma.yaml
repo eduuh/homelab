@@ -96,3 +96,19 @@ spec:
                 name: uptime-kuma
                 port:
                   number: 3001
+---
+# Tailscale service for VPN access
+apiVersion: v1
+kind: Service
+metadata:
+  name: uptime-kuma-tailscale
+  namespace: uptime-kuma
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: "uptime"
+spec:
+  selector:
+    app: uptime-kuma
+  ports:
+    - port: 80
+      targetPort: 3001

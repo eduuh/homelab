@@ -1,0 +1,69 @@
+{
+  // Tailscale ACL Policy for Kubernetes Homelab
+  // Docs: https://tailscale.com/kb/1018/acls
+  //
+  // To use:
+  // 1. Go to https://login.tailscale.com/admin/acls
+  // 2. Paste this content, or
+  // 3. Use GitOps: https://tailscale.com/kb/1204/gitops-acls
+
+  "tagOwners": {
+    // Kubernetes operator can manage k8s-tagged devices
+    "tag:k8s-operator": ["autogroup:admin"],
+    "tag:k8s": ["tag:k8s-operator"]
+  },
+
+  "groups": {
+    // Add your Tailscale user email(s)
+    "group:admins": ["<email>"]
+  },
+
+  "acls": [
+    // Admins can access everything
+    {
+      "action": "accept",
+      "src": ["group:admins"],
+      "dst": ["*:*"]
+    },
+
+    // All users can access k8s-exposed services (HTTP/HTTPS)
+    {
+      "action": "accept",
+      "src": ["autogroup:member"],
+      "dst": ["tag:k8s:80,443"]
+    },
+
+    // Allow k8s operator to communicate with k8s nodes
+    {
+      "action": "accept",
+      "src": ["tag:k8s-operator"],
+      "dst": ["tag:k8s:*"]
+    }
+  ],
+
+  // Auto-approve routes advertised by k8s operator (optional)
+  "autoApprovers": {
+    "routes": {
+      "10.96.0.0/12": ["tag:k8s-operator"],   // Service CIDR
+      "10.244.0.0/16": ["tag:k8s-operator"]   // Pod CIDR
+    }
+  },
+
+  // SSH access (optional - enable if needed)
+  "ssh": [
+    {
+      "action": "accept",
+      "src": ["group:admins"],
+      "dst": ["tag:k8s"],
+      "users": ["autogroup:nonroot"]
+    }
+  ],
+
+  // Node attributes for features
+  "nodeAttrs": [
+    {
+      "target": ["tag:k8s"],
+      "attr": ["funnel:off"]  // Disable funnel for k8s services
+    }
+  ]
+}

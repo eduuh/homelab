@@ -101,7 +101,7 @@ spec:
     spec:
       initContainers:
         - name: config-init
-          image: busybox:latest
+          image: busybox:1.37
           command:
             - sh
             - -c
@@ -147,7 +147,7 @@ spec:
               mountPath: /config
       containers:
         - name: qbittorrent
-          image: lscr.io/linuxserver/qbittorrent:latest
+          image: lscr.io/linuxserver/qbittorrent:5.0.4
           imagePullPolicy: IfNotPresent
           env:
             - name: PUID
@@ -244,7 +244,7 @@ spec:
     spec:
       initContainers:
         - name: media-setup
-          image: busybox:latest
+          image: busybox:1.37
           command:
             - sh
             - -c
@@ -258,7 +258,7 @@ spec:
               mountPath: /media
       containers:
         - name: sonarr
-          image: lscr.io/linuxserver/sonarr:latest
+          image: lscr.io/linuxserver/sonarr:4.0.14
           imagePullPolicy: IfNotPresent
           env:
             - name: PUID
@@ -347,7 +347,7 @@ spec:
     spec:
       containers:
         - name: radarr
-          image: lscr.io/linuxserver/radarr:latest
+          image: lscr.io/linuxserver/radarr:5.19.1
           imagePullPolicy: IfNotPresent
           env:
             - name: PUID
@@ -436,7 +436,7 @@ spec:
     spec:
       containers:
         - name: prowlarr
-          image: lscr.io/linuxserver/prowlarr:latest
+          image: lscr.io/linuxserver/prowlarr:1.32.2
           imagePullPolicy: IfNotPresent
           env:
             - name: PUID
@@ -520,7 +520,7 @@ spec:
     spec:
       containers:
         - name: jellyfin
-          image: jellyfin/jellyfin:latest
+          image: jellyfin/jellyfin:10.10.6
           imagePullPolicy: IfNotPresent
           env:
             - name: JELLYFIN_PublishedServerUrl
@@ -788,7 +788,7 @@ spec:
           restartPolicy: OnFailure
           containers:
             - name: recyclarr
-              image: ghcr.io/recyclarr/recyclarr:latest
+              image: ghcr.io/recyclarr/recyclarr:7.4.1
               imagePullPolicy: IfNotPresent
               args: ["sync"]
               envFrom:
@@ -1036,7 +1036,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: init
-          image: curlimages/curl:latest
+          image: curlimages/curl:8.12.0
           command: ["/bin/sh", "/scripts/init.sh"]
           envFrom:
             - secretRef:
@@ -1055,3 +1055,19 @@ spec:
           configMap:
             name: media-init-script
             defaultMode: 0755
+---
+# Tailscale service for VPN access to Jellyfin
+apiVersion: v1
+kind: Service
+metadata:
+  name: jellyfin-tailscale
+  namespace: media
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: "jellyfin"
+spec:
+  selector:
+    app: jellyfin
+  ports:
+    - port: 80
+      targetPort: 8096

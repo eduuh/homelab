@@ -162,3 +162,20 @@ spec:
             - secretName: immich-tls
               hosts:
                 - images.eduuh.com
+---
+# Tailscale service for VPN access
+apiVersion: v1
+kind: Service
+metadata:
+  name: immich-tailscale
+  namespace: immich
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: "immich"
+spec:
+  selector:
+    app.kubernetes.io/instance: immich
+    app.kubernetes.io/name: server
+  ports:
+    - port: 80
+      targetPort: 2283

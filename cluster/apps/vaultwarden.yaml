@@ -129,3 +129,19 @@ spec:
                 name: vaultwarden
                 port:
                   number: 80
+---
+# Tailscale service for VPN access
+apiVersion: v1
+kind: Service
+metadata:
+  name: vaultwarden-tailscale
+  namespace: vaultwarden
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: "vaultwarden"
+spec:
+  selector:
+    app: vaultwarden
+  ports:
+    - port: 80
+      targetPort: 80

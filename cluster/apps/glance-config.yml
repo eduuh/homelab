@@ -111,6 +111,30 @@ pages:
                 icon: https://www.solar-assistant.io/images/logo.svg
                 allow-insecure: true
 
+          - type: monitor
+            title: Tailscale VPN
+            sites:
+              - title: Immich
+                url: http://immich.tail1a310.ts.net
+                icon: si:immich
+                allow-insecure: true
+              - title: Jellyfin
+                url: http://jellyfin.tail1a310.ts.net
+                icon: si:jellyfin
+                allow-insecure: true
+              - title: Nextcloud
+                url: http://nextcloud.tail1a310.ts.net
+                icon: si:nextcloud
+                allow-insecure: true
+              - title: Vaultwarden
+                url: http://vaultwarden.tail1a310.ts.net
+                icon: si:bitwarden
+                allow-insecure: true
+              - title: Uptime Kuma
+                url: http://uptime.tail1a310.ts.net
+                icon: si:uptimekuma
+                allow-insecure: true
+
   - name: Tech
     columns:
       - size: small

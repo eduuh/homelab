@@ -10,5 +10,5 @@ resources:
   - metallb-config.yaml
   - metallb-namespace.yaml
   - metallb.yaml
-  - netbird/
+  - tailscale/
 

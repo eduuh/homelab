@@ -57,7 +57,7 @@ spec:
           mountPath: /var/run
       containers:
       - name: it-tools
-        image: corentinth/it-tools:latest
+        image: corentinth/it-tools:2023.11.2-7d94e11
         ports:
         - containerPort: 80
           name: http

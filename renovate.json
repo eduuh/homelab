@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard"],
+  "flux": {
+    "fileMatch": ["cluster/.+\\.yaml$"]
+  },
+  "kubernetes": {
+    "fileMatch": ["cluster/.+\\.yaml$"]
+  },
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["patch"],
+      "matchPackagePatterns": ["vaultwarden", "cert-manager", "ingress-nginx"],
+      "automerge": true
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "labels": ["major-update"],
+      "automerge": false
+    },
+    {
+      "matchPackagePatterns": ["sonarr", "radarr", "prowlarr", "jellyfin", "qbittorrent"],
+      "groupName": "media-stack",
+      "schedule": ["before 6am on monday"]
+    }
+  ],
+  "schedule": ["before 6am every weekday"],
+  "prConcurrentLimit": 5
+}
