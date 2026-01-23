@@ -130,20 +130,19 @@ spec:
                 port:
                   number: 80
 ---
-# Tailscale service for VPN access
-apiVersion: v1
-kind: Service
+# Tailscale Ingress for VPN access with HTTPS
+apiVersion: networking.k8s.io/v1
+kind: Ingress
 metadata:
   name: vaultwarden-tailscale
   namespace: vaultwarden
-  annotations:
-    tailscale.com/hostname: "vaultwarden"
-    tailscale.com/tls-terminate: "true"
 spec:
-  type: LoadBalancer
-  loadBalancerClass: tailscale
-  selector:
-    app: vaultwarden
-  ports:
-    - port: 443
-      targetPort: 80
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: vaultwarden
+      port:
+        number: 80
+  tls:
+    - hosts:
+        - vaultwarden

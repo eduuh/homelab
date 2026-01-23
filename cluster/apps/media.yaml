@@ -1056,20 +1056,19 @@ spec:
             name: media-init-script
             defaultMode: 0755
 ---
-# Tailscale service for VPN access to Jellyfin
-apiVersion: v1
-kind: Service
+# Tailscale Ingress for VPN access to Jellyfin with HTTPS
+apiVersion: networking.k8s.io/v1
+kind: Ingress
 metadata:
   name: jellyfin-tailscale
   namespace: media
-  annotations:
-    tailscale.com/hostname: "jellyfin"
-    tailscale.com/tls-terminate: "true"
 spec:
-  type: LoadBalancer
-  loadBalancerClass: tailscale
-  selector:
-    app: jellyfin
-  ports:
-    - port: 443
-      targetPort: 8096
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: jellyfin
+      port:
+        number: 8096
+  tls:
+    - hosts:
+        - jellyfin
