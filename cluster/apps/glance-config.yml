@@ -122,48 +122,25 @@ pages:
 
       - size: full
         widgets:
-          - type: monitor
-            title: Applications
-            sites:
-              - title: Immich
-                url: https://immich.pig-logarithm.ts.net
-                icon: si:immich
-              - title: Nextcloud
-                url: https://nextcloud.pig-logarithm.ts.net
-                icon: si:nextcloud
-              - title: Vaultwarden
-                url: https://vaultwarden.pig-logarithm.ts.net
-                icon: si:bitwarden
-
-          - type: monitor
-            title: Media
-            sites:
-              - title: Jellyfin
-                url: https://jellyfin.pig-logarithm.ts.net
-                icon: si:jellyfin
-
-          - type: monitor
-            title: Monitoring
-            sites:
-              - title: Uptime Kuma
-                url: https://uptime.pig-logarithm.ts.net
-                icon: si:uptimekuma
-
-      - size: small
-        widgets:
           - type: bookmarks
             groups:
-              - title: Quick Links
-                color: "240 80 60"
+              - title: Applications
+                color: "200 80 60"
                 links:
                   - title: Immich
                     url: https://immich.pig-logarithm.ts.net
-                  - title: Jellyfin
-                    url: https://jellyfin.pig-logarithm.ts.net
                   - title: Nextcloud
                     url: https://nextcloud.pig-logarithm.ts.net
                   - title: Vaultwarden
                     url: https://vaultwarden.pig-logarithm.ts.net
+              - title: Media
+                color: "280 80 60"
+                links:
+                  - title: Jellyfin
+                    url: https://jellyfin.pig-logarithm.ts.net
+              - title: Monitoring
+                color: "120 80 60"
+                links:
                   - title: Uptime Kuma
                     url: https://uptime.pig-logarithm.ts.net
 
