@@ -28,5 +28,7 @@ spec:
   values:
     operatorConfig:
       hostname: "kube-homelab-operator"
+      defaultTags:
+        - "tag:k8s"
     apiServerProxyConfig:
       mode: "noauth"
