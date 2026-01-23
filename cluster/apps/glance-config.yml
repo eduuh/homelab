@@ -111,29 +111,61 @@ pages:
                 icon: https://www.solar-assistant.io/images/logo.svg
                 allow-insecure: true
 
+  - name: Tailscale
+    columns:
+      - size: small
+        widgets:
+          - type: clock
+            hour-format: 24h
+          - type: weather
+            location: Nairobi, Kenya
+
+      - size: full
+        widgets:
           - type: monitor
-            title: Tailscale VPN
+            title: Applications
             sites:
               - title: Immich
                 url: http://immich.pig-logarithm.ts.net
                 icon: si:immich
-                allow-insecure: true
-              - title: Jellyfin
-                url: http://jellyfin.pig-logarithm.ts.net
-                icon: si:jellyfin
-                allow-insecure: true
               - title: Nextcloud
                 url: http://nextcloud.pig-logarithm.ts.net
                 icon: si:nextcloud
-                allow-insecure: true
               - title: Vaultwarden
                 url: http://vaultwarden.pig-logarithm.ts.net
                 icon: si:bitwarden
-                allow-insecure: true
+
+          - type: monitor
+            title: Media
+            sites:
+              - title: Jellyfin
+                url: http://jellyfin.pig-logarithm.ts.net
+                icon: si:jellyfin
+
+          - type: monitor
+            title: Monitoring
+            sites:
               - title: Uptime Kuma
                 url: http://uptime.pig-logarithm.ts.net
                 icon: si:uptimekuma
-                allow-insecure: true
+
+      - size: small
+        widgets:
+          - type: bookmarks
+            groups:
+              - title: Quick Links
+                color: "99 102 241"
+                links:
+                  - title: Immich
+                    url: http://immich.pig-logarithm.ts.net
+                  - title: Jellyfin
+                    url: http://jellyfin.pig-logarithm.ts.net
+                  - title: Nextcloud
+                    url: http://nextcloud.pig-logarithm.ts.net
+                  - title: Vaultwarden
+                    url: http://vaultwarden.pig-logarithm.ts.net
+                  - title: Uptime Kuma
+                    url: http://uptime.pig-logarithm.ts.net
 
   - name: Tech
     columns:
