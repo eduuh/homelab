@@ -154,7 +154,7 @@ pages:
           - type: bookmarks
             groups:
               - title: Quick Links
-                color: "99 102 241"
+                color: "240 80 60"
                 links:
                   - title: Immich
                     url: http://immich.pig-logarithm.ts.net
