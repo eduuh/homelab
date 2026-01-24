@@ -39,12 +39,18 @@ EXPECTED_LEVELS[backup]="privileged"
 # Get all namespaces
 echo "Namespace Configuration:"
 echo "------------------------"
-kubectl get namespaces -o json | jq -r '.items[] | 
-  .metadata.name as $name | 
-  (.metadata.labels["pod-security.kubernetes.io/enforce"] // "none") as $enforce |
-  (.metadata.labels["pod-security.kubernetes.io/audit"] // "none") as $audit |
-  (.metadata.labels["pod-security.kubernetes.io/warn"] // "none") as $warn |
-  "\($name): enforce=\($enforce), audit=\($audit), warn=\($warn)"' | while read line; do
+
+# Query namespaces and format output
+get_ns_pss_labels() {
+  kubectl get namespaces -o json | jq -r '.items[] | 
+    .metadata.name as $name | 
+    (.metadata.labels["pod-security.kubernetes.io/enforce"] // "none") as $enforce |
+    (.metadata.labels["pod-security.kubernetes.io/audit"] // "none") as $audit |
+    (.metadata.labels["pod-security.kubernetes.io/warn"] // "none") as $warn |
+    "\($name): enforce=\($enforce), audit=\($audit), warn=\($warn)"'
+}
+
+get_ns_pss_labels | while read line; do
   
   ns=$(echo "$line" | cut -d: -f1)
   config=$(echo "$line" | cut -d: -f2-)
@@ -84,7 +90,9 @@ for ns in "${!EXPECTED_LEVELS[@]}"; do
   pod_count=$(kubectl get pods -n "$ns" 2>/dev/null | grep -v NAME | wc -l)
   if [ "$pod_count" -gt 0 ]; then
     # Check pod statuses
-    failed_pods=$(kubectl get pods -n "$ns" --field-selector=status.phase!=Running,status.phase!=Succeeded 2>/dev/null | grep -v NAME || true)
+    failed_pods=$(kubectl get pods -n "$ns" \
+      --field-selector=status.phase!=Running,status.phase!=Succeeded 2>/dev/null \
+      | grep -v NAME || true)
     if [ -n "$failed_pods" ]; then
       echo "  ⚠ Found non-running pods:"
       echo "$failed_pods" | sed 's/^/    /'
@@ -99,7 +107,10 @@ done
 echo ""
 echo "=== Pod Security Warnings/Violations ==="
 echo "Looking for restricted policy violations in audit-mode namespaces..."
-kubectl get events --all-namespaces --field-selector reason=FailedCreate -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name,REASON:.reason,MESSAGE:.message 2>/dev/null | grep -i "podsecurity" || echo "No PodSecurity-related failures found"
+kubectl get events --all-namespaces \
+  --field-selector reason=FailedCreate \
+  -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name,REASON:.reason,MESSAGE:.message 2>/dev/null \
+  | grep -i "podsecurity" || echo "No PodSecurity-related failures found"
 
 echo ""
 echo "=== Audit Complete ==="
@@ -108,4 +119,6 @@ echo "Next Steps:"
 echo "1. Review any warnings or violations above"
 echo "2. Fix workloads that violate restricted policy (see docs/pod-security-standards.md)"
 echo "3. Once all violations are fixed, update namespaces to enforce restricted policy"
+
+exit 0
 
