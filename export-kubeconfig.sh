@@ -14,9 +14,11 @@ fi
 # Try to get key from 1Password if not set
 if [ -z "$SOPS_AGE_KEY" ] && [ -z "$SOPS_AGE_KEY_FILE" ]; then
     if command -v op &> /dev/null; then
-        echo "Attempting to retrieve key from 1Password..."
+        echo "Retrieving SOPS_AGE_KEY from 1Password..."
         export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
     fi
+else
+    echo "Using cached SOPS credentials"
 fi
 
 # Check if SOPS keys are available
