@@ -18,7 +18,7 @@ if [ -z "$SOPS_AGE_KEY" ] && [ -z "$SOPS_AGE_KEY_FILE" ]; then
         export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
     fi
 else
-    echo "Using cached SOPS_AGE_KEY"
+    echo "Using cached SOPS credentials"
 fi
 
 # Check if SOPS keys are available
