@@ -25,7 +25,7 @@ spec:
     spec:
       containers:
         - name: excalidraw
-          image: excalidraw/excalidraw:latest
+          image: excalidraw/excalidraw:v0.17.3
           ports:
             - containerPort: 80
               name: http
