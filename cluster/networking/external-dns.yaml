@@ -7,6 +7,9 @@ metadata:
   name: external-dns
   labels:
     name: external-dns
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
 ---
 apiVersion: v1
 kind: ServiceAccount
