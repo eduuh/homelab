@@ -38,6 +38,10 @@ pages:
                 url: https://bitwarden.eduuh.com
                 icon: si:bitwarden
                 allow-insecure: true
+              - title: Stalwart Mail
+                url: https://mail.eduuh.com
+                icon: si:mailbox
+                allow-insecure: true
           
           - type: monitor
             title: Media
@@ -133,6 +137,8 @@ pages:
                     url: https://nextcloud.pig-logarithm.ts.net
                   - title: Vaultwarden
                     url: https://vaultwarden.pig-logarithm.ts.net
+                  - title: Stalwart Mail
+                    url: https://stalwart.pig-logarithm.ts.net
               - title: Media
                 color: "280 80 60"
                 links:

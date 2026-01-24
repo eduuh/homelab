@@ -17,6 +17,8 @@ resources:
   - postgres.yaml
   - media.yaml
   - syncthing.yaml
+  - stalwart-secret.yaml
+  - stalwart.yaml
 
 configMapGenerator:
   - name: glance-config
