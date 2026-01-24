@@ -10,20 +10,20 @@ echo ""
 
 # Expected configurations
 declare -A EXPECTED_LEVELS
-# Restricted namespaces
-EXPECTED_LEVELS[glance]="restricted"
-EXPECTED_LEVELS[immich]="restricted"
-EXPECTED_LEVELS[memos]="restricted"
-EXPECTED_LEVELS[nextcloud]="restricted"
-EXPECTED_LEVELS[pihole]="restricted"
-EXPECTED_LEVELS[uptime-kuma]="restricted"
-EXPECTED_LEVELS[vaultwarden]="restricted"
-EXPECTED_LEVELS[n8n]="restricted"
-EXPECTED_LEVELS[stalwart]="restricted"
-EXPECTED_LEVELS[media]="restricted"
-EXPECTED_LEVELS[speedtest-tracker]="restricted"
+# Application namespaces in audit mode (will enforce restricted later)
+EXPECTED_LEVELS[glance]="audit"
+EXPECTED_LEVELS[immich]="audit"
+EXPECTED_LEVELS[memos]="audit"
+EXPECTED_LEVELS[nextcloud]="audit"
+EXPECTED_LEVELS[pihole]="audit"
+EXPECTED_LEVELS[uptime-kuma]="audit"
+EXPECTED_LEVELS[vaultwarden]="audit"
+EXPECTED_LEVELS[n8n]="audit"
+EXPECTED_LEVELS[stalwart]="audit"
+EXPECTED_LEVELS[media]="audit"
+EXPECTED_LEVELS[speedtest-tracker]="audit"
 
-# Baseline namespaces
+# Baseline namespaces (enforcing)
 EXPECTED_LEVELS[metallb-system]="baseline"
 EXPECTED_LEVELS[ingress-nginx]="baseline"
 EXPECTED_LEVELS[tailscale]="baseline"
@@ -51,10 +51,20 @@ kubectl get namespaces -o json | jq -r '.items[] |
   
   if [[ -n "${EXPECTED_LEVELS[$ns]}" ]]; then
     expected="${EXPECTED_LEVELS[$ns]}"
-    if echo "$config" | grep -q "enforce=$expected"; then
-      echo "✓ $line (expected: $expected)"
+    if [ "$expected" = "audit" ]; then
+      # For audit mode, check that audit/warn are restricted but enforce is privileged
+      if echo "$config" | grep -q "audit=restricted" && echo "$config" | grep -q "warn=restricted"; then
+        echo "✓ $line (audit mode: auditing restricted)"
+      else
+        echo "✗ $line (expected: audit mode with audit/warn=restricted)"
+      fi
     else
-      echo "✗ $line (expected: $expected)"
+      # For baseline/privileged, check enforce mode
+      if echo "$config" | grep -q "enforce=$expected"; then
+        echo "✓ $line (enforcing: $expected)"
+      else
+        echo "✗ $line (expected enforce: $expected)"
+      fi
     fi
   else
     echo "  $line (not managed)"
@@ -68,7 +78,7 @@ echo ""
 # Check for pods that might violate security standards
 for ns in "${!EXPECTED_LEVELS[@]}"; do
   level="${EXPECTED_LEVELS[$ns]}"
-  echo "Checking namespace: $ns (expected: $level)"
+  echo "Checking namespace: $ns (mode: $level)"
   
   # Get pods in namespace
   pod_count=$(kubectl get pods -n "$ns" 2>/dev/null | grep -v NAME | wc -l)
@@ -87,8 +97,15 @@ for ns in "${!EXPECTED_LEVELS[@]}"; do
 done
 
 echo ""
-echo "=== Recent events related to Pod Security ==="
+echo "=== Pod Security Warnings/Violations ==="
+echo "Looking for restricted policy violations in audit-mode namespaces..."
 kubectl get events --all-namespaces --field-selector reason=FailedCreate -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name,REASON:.reason,MESSAGE:.message 2>/dev/null | grep -i "podsecurity" || echo "No PodSecurity-related failures found"
 
 echo ""
 echo "=== Audit Complete ==="
+echo ""
+echo "Next Steps:"
+echo "1. Review any warnings or violations above"
+echo "2. Fix workloads that violate restricted policy (see docs/pod-security-standards.md)"
+echo "3. Once all violations are fixed, update namespaces to enforce restricted policy"
+

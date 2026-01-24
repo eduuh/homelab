@@ -6,13 +6,40 @@ This document describes the Pod Security Standards (PSS) implementation for the 
 
 Pod Security Standards are Kubernetes built-in policies that enforce security best practices at the namespace level. They prevent common misconfigurations like running containers as root, using privileged mode, or accessing host namespaces.
 
+## Current Implementation Status
+
+### Phase 1: Audit Mode (Current Phase)
+
+Application namespaces are currently in **audit mode** - they do not enforce restrictions but log violations:
+
+- `glance`, `immich`, `memos`, `nextcloud`, `pihole`, `uptime-kuma`, `vaultwarden`, `n8n`, `stalwart`, `media`, `speedtest-tracker`
+  - **Enforce**: `privileged` (no blocking)
+  - **Audit**: `restricted` (log violations)
+  - **Warn**: `restricted` (warn on violations)
+
+This allows us to identify which workloads need security context adjustments before enforcing the policy.
+
+### Phase 2: Infrastructure Enforcement (Active)
+
+Infrastructure namespaces already enforce **baseline** policy:
+
+- `metallb-system` - Load balancer (needs NET_RAW capability)
+- `ingress-nginx` - Ingress controller (needs NET_BIND_SERVICE)
+- `tailscale` - VPN networking (needs TUN/TAP device access)
+- `external-dns` - DNS automation (needs cluster resource access)
+- `monitoring` - Prometheus/Grafana (needs to scrape cluster metrics)
+- `cert-manager` - TLS certificate management (needs cluster-wide access)
+- `it-tools` - Developer tools (has initContainer needing brief root access)
+
+### Phase 3: Full Enforcement (To Be Implemented)
+
+Once all workloads are verified and fixed, application namespaces will enforce **restricted** policy.
+
 ## Implementation Summary
 
-All namespaces in the cluster now enforce Pod Security Standards at three levels:
+### Restricted (Most Secure) - Target for Application Namespaces
 
-### Restricted (Most Secure) - Applied to Application Namespaces
-
-The following application namespaces enforce the **restricted** policy, which implements the most hardened security requirements:
+The **restricted** policy will be enforced on application namespaces after fixing any violations:
 
 - `glance` - Dashboard application
 - `immich` - Photo management
@@ -25,6 +52,8 @@ The following application namespaces enforce the **restricted** policy, which im
 - `stalwart` - Email server
 - `media` - Media server stack
 - `speedtest-tracker` - Network speed testing
+
+**Status**: Currently in audit/warn mode. Enforcement will be enabled after workloads are verified compliant.
 
 **Restricted policy requirements:**
 - Containers must run as non-root user
@@ -64,6 +93,38 @@ The following namespaces use **privileged** policy due to requiring low-level sy
 **Privileged policy:**
 - No restrictions applied
 - Should be used sparingly and only when absolutely necessary
+
+## Migration Path to Full Enforcement
+
+### Step 1: Identify Violations (Current)
+
+With audit/warn mode enabled, check for policy violations:
+
+```bash
+# Run the audit script
+./scripts/audit-pod-security.sh
+
+# Check Kubernetes events for warnings
+kubectl get events --all-namespaces | grep -i "podsecurity"
+
+# Check specific namespace
+kubectl get events -n <namespace> --field-selector reason=FailedCreate
+```
+
+### Step 2: Fix Workloads
+
+For each workload that violates the restricted policy, add appropriate security contexts. See the "Troubleshooting" section below for common fixes.
+
+### Step 3: Enable Enforcement
+
+Once all workloads are compliant, update the namespace labels to enforce the policy:
+
+```yaml
+labels:
+  pod-security.kubernetes.io/enforce: restricted  # Enable enforcement
+  pod-security.kubernetes.io/audit: restricted
+  pod-security.kubernetes.io/warn: restricted
+```
 
 ## Verification
 
