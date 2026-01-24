@@ -39,7 +39,7 @@ Longhorn supports only a single configured backup target at a time. The primary 
 |-----|----------|-----------|-------------|
 | `daily-backup` | 2 AM daily | 7 | Full backup to NFS |
 | `weekly-backup` | 3 AM Sunday | 4 | Weekly full backup |
-| `daily-snapshot` | Every 6 hours | 8 | Local snapshots |
+| `frequent-snapshot` | Every 6 hours | 8 | Local snapshots |
 
 ### Enabling Backups on Volumes
 
@@ -60,7 +60,7 @@ kubectl label volumes.longhorn.io <volume-name> -n longhorn-system \
 # Enable snapshots
 kubectl label volumes.longhorn.io <volume-name> -n longhorn-system \
   recurring-job.longhorn.io/source=enabled \
-  recurring-job-group.longhorn.io/daily-snapshot=enabled
+  recurring-job-group.longhorn.io/frequent-snapshot=enabled
 ```
 
 ### Bulk Apply to All Volumes
