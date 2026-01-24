@@ -34,4 +34,10 @@ spec:
         type: LoadBalancer
         externalTrafficPolicy: Local
       kind: DaemonSet
+      metrics:
+        enabled: true
+        serviceMonitor:
+          enabled: true
+          additionalLabels:
+            release: kube-prometheus-stack
 
