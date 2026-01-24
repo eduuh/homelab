@@ -1,3 +1,16 @@
 machine:
   network:
     hostname: intel-w-acemagic
+  disks:
+    - device: /dev/sdb
+      partitions:
+        - mountpoint: /var/mnt/sdb
+  kubelet:
+    extraMounts:
+      - destination: /var/mnt/sdb
+        type: bind
+        source: /var/mnt/sdb
+        options:
+          - bind
+          - rshared
+          - rw

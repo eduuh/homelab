@@ -16,14 +16,13 @@ spec:
         - nvme
         - fast
     extra-disk-sdb:
-      allowScheduling: true
+      allowScheduling: false  # Reserved for NFS backup server only
       diskType: filesystem
       evictionRequested: false
       path: /var/mnt/sdb
       storageReserved: 53687091200  # 50GB reserved
       tags:
-        - hdd
-        - bulk
+        - backup
   evictionRequested: false
   name: intel-w-acemagic
   tags: []
