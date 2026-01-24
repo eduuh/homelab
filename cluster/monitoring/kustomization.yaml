@@ -9,3 +9,8 @@ resources:
   - opnsense-exporter-secret.yaml
   - opnsense-servicemonitor.yaml
   - opnsense-dashboard.yaml
+  - longhorn-servicemonitor.yaml
+  - longhorn-dashboard.yaml
+  - ingress-nginx-dashboard.yaml
+  - cluster-overview-dashboard.yaml
+  - cluster-alerts.yaml

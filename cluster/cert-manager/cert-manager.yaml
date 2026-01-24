@@ -31,7 +31,11 @@ spec:
   values:
     installCRDs: true
     prometheus:
-      enabled: false
+      enabled: true
+      servicemonitor:
+        enabled: true
+        labels:
+          release: kube-prometheus-stack
     webhook:
       timeoutSeconds: 4
     extraArgs:
