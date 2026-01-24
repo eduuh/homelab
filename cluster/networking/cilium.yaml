@@ -1,0 +1,170 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: cilium
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  url: https://helm.cilium.io/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cilium
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  chart:
+    spec:
+      chart: cilium
+      version: "1.16.x"
+      sourceRef:
+        kind: HelmRepository
+        name: cilium
+        namespace: flux-system
+  targetNamespace: kube-system
+  install:
+    createNamespace: false
+    # Skip wait to avoid timeout during CNI installation
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    # Operator configuration
+    operator:
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+    
+    # Cilium agent configuration
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    
+    # Enable Hubble for network observability
+    hubble:
+      enabled: true
+      
+      # Hubble Relay for API access
+      relay:
+        enabled: true
+        replicas: 1
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+      
+      # Hubble UI for visual service maps
+      ui:
+        enabled: true
+        replicas: 1
+        ingress:
+          enabled: true
+          className: nginx
+          annotations:
+            cert-manager.io/cluster-issuer: letsencrypt-prod
+            nginx.ingress.kubernetes.io/ssl-redirect: "true"
+          hosts:
+            - hubble.eduuh.com
+          tls:
+            - secretName: hubble-tls
+              hosts:
+                - hubble.eduuh.com
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+      
+      # Hubble metrics for Prometheus
+      metrics:
+        enabled:
+          - dns:query;ignoreAAAA
+          - drop
+          - tcp
+          - flow
+          - icmp
+          - http
+        serviceMonitor:
+          enabled: true
+          labels:
+            release: kube-prometheus-stack
+    
+    # BGP control plane (optional, for advanced routing)
+    bgpControlPlane:
+      enabled: false
+    
+    # Enable Prometheus metrics for Cilium agent
+    prometheus:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        labels:
+          release: kube-prometheus-stack
+    
+    # Network configuration
+    ipam:
+      mode: kubernetes
+    
+    # Tunnel mode (vxlan is compatible with most setups)
+    tunnel: vxlan
+    
+    # Enable IPv4
+    ipv4:
+      enabled: true
+    
+    # Disable IPv6 (not used in homelab)
+    ipv6:
+      enabled: false
+    
+    # Enable host firewall
+    hostFirewall:
+      enabled: true
+    
+    # Enable bandwidth manager
+    bandwidthManager:
+      enabled: true
+      bbr: true
+    
+    # Enable local redirect policy
+    localRedirectPolicy: true
+    
+    # Kube-proxy replacement (better performance)
+    kubeProxyReplacement: true
+    k8sServiceHost: 10.0.0.201  # Control plane IP
+    k8sServicePort: 6443
+    
+    # Security
+    policyEnforcementMode: default
+    
+    # Enable monitoring
+    monitor:
+      enabled: true
+    
+    # Talos-specific settings
+    cgroup:
+      autoMount:
+        enabled: false
+      hostRoot: /sys/fs/cgroup
+    
+    # Disable Cilium from managing the firewall (Talos handles this)
+    installNoConntrackIptablesRules: false
+    
+    # Wait for CRDs
+    waitForKubeProxy: false

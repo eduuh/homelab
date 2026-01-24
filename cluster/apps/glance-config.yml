@@ -86,9 +86,25 @@ pages:
                 url: https://prometheus.eduuh.com
                 icon: si:prometheus
                 allow-insecure: true
+              - title: Alertmanager
+                url: https://alertmanager.eduuh.com
+                icon: si:prometheus
+                allow-insecure: true
               - title: Speedtest
                 url: https://speedtest.eduuh.com
                 icon: si:speedtest
+                allow-insecure: true
+          
+          - type: monitor
+            title: Security
+            sites:
+              - title: Falco UI
+                url: https://falco.eduuh.com
+                icon: https://api.iconify.design/simple-icons/falco.svg
+                allow-insecure: true
+              - title: Hubble UI
+                url: https://hubble.eduuh.com
+                icon: https://api.iconify.design/simple-icons/cilium.svg
                 allow-insecure: true
           
           - type: monitor

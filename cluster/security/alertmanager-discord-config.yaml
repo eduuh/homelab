@@ -1,0 +1,24 @@
+# This ConfigMap will be referenced by the kube-prometheus-stack HelmRelease
+# to configure Discord webhook receivers for Alertmanager
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-discord-templates
+  namespace: monitoring
+data:
+  discord.tmpl: |
+    {{ define "discord.title" }}
+    {{ if eq .Status "firing" }}🔴 {{ .Alerts.Firing | len }} Alert(s) Firing{{ else }}✅ {{ .Alerts.Resolved | len }} Alert(s) Resolved{{ end }}
+    {{ end }}
+
+    {{ define "discord.description" }}
+    {{ range .Alerts }}
+    **Alert:** {{ .Labels.alertname }}
+    **Severity:** {{ .Labels.severity }}
+    **Summary:** {{ .Annotations.summary }}
+    **Description:** {{ .Annotations.description }}
+    **Details:**
+    {{ range .Labels.SortedPairs }}  • {{ .Name }}: {{ .Value }}
+    {{ end }}
+    {{ end }}
+    {{ end }}
