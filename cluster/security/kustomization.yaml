@@ -16,3 +16,7 @@ resources:
   
   # Network Policies - Microsegmentation
   - network-policies-baseline.yaml
+  
+  # Prometheus Rules for Security and Network Monitoring
+  - prometheus-rules-security.yaml
+  - prometheus-rules-network.yaml

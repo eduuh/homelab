@@ -1,0 +1,97 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: network-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: cilium-network
+      interval: 1m
+      rules:
+        - alert: CiliumAgentDown
+          expr: up{job="cilium-agent"} == 0
+          for: 5m
+          labels:
+            severity: critical
+            category: network
+          annotations:
+            summary: "Cilium agent is down on {{ $labels.instance }}"
+            description: "Cilium agent has been down for more than 5 minutes. Network connectivity may be affected."
+        
+        - alert: CiliumEndpointNotReady
+          expr: cilium_endpoint_state{endpoint_state!="ready"} > 0
+          for: 5m
+          labels:
+            severity: warning
+            category: network
+          annotations:
+            summary: "Cilium endpoints not ready"
+            description: "{{ $value }} endpoints are not in ready state"
+        
+        - alert: CiliumPolicyDenials
+          expr: rate(cilium_policy_l3_l4_denied[5m]) > 1
+          for: 5m
+          labels:
+            severity: warning
+            category: network
+          annotations:
+            summary: "High rate of network policy denials"
+            description: "{{ $value }} policy denials per second on {{ $labels.instance }}"
+    
+    - name: hubble-observability
+      interval: 1m
+      rules:
+        - alert: HighNetworkDropRate
+          expr: rate(hubble_drop_total[5m]) > 10
+          for: 5m
+          labels:
+            severity: warning
+            category: network
+          annotations:
+            summary: "High network packet drop rate"
+            description: "{{ $value }} packets per second are being dropped"
+        
+        - alert: DNSResolutionFailures
+          expr: rate(hubble_dns_responses_total{rcode!="No Error"}[5m]) > 5
+          for: 5m
+          labels:
+            severity: warning
+            category: network
+          annotations:
+            summary: "High DNS resolution failure rate"
+            description: "{{ $value }} DNS failures per second. Response code: {{ $labels.rcode }}"
+    
+    - name: ingress-network
+      interval: 1m
+      rules:
+        - alert: IngressHighRequestRate
+          expr: rate(nginx_ingress_controller_requests[5m]) > 100
+          for: 5m
+          labels:
+            severity: warning
+            category: network
+          annotations:
+            summary: "High request rate on Ingress controller"
+            description: "Request rate is {{ $value }} requests/sec"
+        
+        - alert: IngressHigh5xxErrorRate
+          expr: rate(nginx_ingress_controller_requests{status=~"5.."}[5m]) > 5
+          for: 5m
+          labels:
+            severity: critical
+            category: network
+          annotations:
+            summary: "High 5xx error rate on Ingress"
+            description: "5xx error rate is {{ $value }} errors/sec for {{ $labels.ingress }}"
+        
+        - alert: IngressCertificateExpiring
+          expr: (nginx_ingress_controller_ssl_expire_time_seconds - time()) < (7 * 24 * 60 * 60)
+          for: 1h
+          labels:
+            severity: warning
+            category: network
+          annotations:
+            summary: "TLS certificate expiring soon"
+            description: "Certificate for {{ $labels.host }} expires in less than 7 days"
