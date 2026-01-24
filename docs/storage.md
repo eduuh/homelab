@@ -24,6 +24,49 @@ Use these tags in StorageClasses or volume selectors:
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 | `backup` | `/var/mnt/sdb` on intel-w-acemagic | Secondary backup location |
 
+## Storage Classes
+
+| StorageClass | Replicas | Use Case |
+|--------------|----------|----------|
+| `longhorn` | 2 | Default - critical data (databases, configs) |
+| `longhorn-single` | 1 | Non-critical data (media, downloads, caches) |
+
+### Changing Replica Count on Existing Volumes
+
+PVC `storageClassName` is **immutable after creation**. To change replicas on existing volumes, patch the Longhorn volume directly:
+
+```bash
+# Reduce single volume to 1 replica
+kubectl patch volumes.longhorn.io <VOLUME_NAME> -n longhorn-system \
+  --type='merge' -p '{"spec":{"numberOfReplicas":1}}'
+
+# Reduce all volumes in a namespace to 1 replica
+for vol in $(kubectl get pvc -n <NAMESPACE> -o jsonpath='{range .items[*]}{.spec.volumeName}{" "}{end}'); do
+  echo "Reducing replicas for $vol"
+  kubectl patch volumes.longhorn.io $vol -n longhorn-system \
+    --type='merge' -p '{"spec":{"numberOfReplicas":1}}'
+done
+
+# Example: Reduce all media volumes to 1 replica
+for vol in $(kubectl get pvc -n media -o jsonpath='{range .items[*]}{.spec.volumeName}{" "}{end}'); do
+  kubectl patch volumes.longhorn.io $vol -n longhorn-system \
+    --type='merge' -p '{"spec":{"numberOfReplicas":1}}'
+done
+```
+
+### Verify Replica Count
+
+```bash
+# Check replica count for all volumes
+kubectl get volumes.longhorn.io -n longhorn-system \
+  -o custom-columns='NAME:.metadata.name,REPLICAS:.spec.numberOfReplicas'
+
+# Check specific namespace volumes
+kubectl get pvc -n media -o jsonpath='{range .items[*]}{.spec.volumeName}{"\n"}{end}' | \
+  xargs -I {} kubectl get volumes.longhorn.io {} -n longhorn-system \
+  -o custom-columns='NAME:.metadata.name,REPLICAS:.spec.numberOfReplicas'
+```
+
 ## Backup Configuration
 
 ### Backup Targets
@@ -194,6 +237,7 @@ kubectl get svc -n backup
 | File | Description |
 |------|-------------|
 | `cluster/storage/longhorn.yaml` | Longhorn Helm release & settings |
+| `cluster/storage/longhorn-storageclass-single.yaml` | Single-replica StorageClass for non-critical data |
 | `cluster/storage/longhorn-backup.yaml` | Primary NFS server (control plane) |
 | `cluster/storage/longhorn-backup-secondary.yaml` | Secondary NFS server (intel-w-acemagic) |
 | `cluster/storage/longhorn-recurring-jobs.yaml` | Recurring backup/snapshot jobs |
