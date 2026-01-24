@@ -2,6 +2,17 @@
 
 > Last updated: 2026-01-24
 
+## Longhorn Disk Tags
+
+Use these tags in StorageClasses or volume selectors for workload placement:
+
+| Tag | Disks | Use Case |
+|-----|-------|----------|
+| `nvme` | System NVMe on both workers | Fast storage |
+| `fast` | Same as `nvme` | Databases, apps needing low latency |
+| `hdd` | `/var/mnt/sdb` on intel-w-acemagic | Bulk storage |
+| `bulk` | Same as `hdd` | Media, backups, large files |
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project Overview
