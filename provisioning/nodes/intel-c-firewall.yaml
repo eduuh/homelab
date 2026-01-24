@@ -1,3 +1,16 @@
 machine:
   network:
     hostname: intel-c-firewall
+  disks:
+    - device: /dev/sdb
+      partitions:
+        - mountpoint: /var/mnt/backup
+  kubelet:
+    extraMounts:
+      - destination: /var/mnt/backup
+        type: bind
+        source: /var/mnt/backup
+        options:
+          - bind
+          - rshared
+          - rw

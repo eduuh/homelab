@@ -3,4 +3,5 @@ kind: Kustomization
 resources:
   - longhorn.yaml
   - longhorn-ingress.yaml
+  - longhorn-backup.yaml
   - node-intel-w-acemagic.yaml
