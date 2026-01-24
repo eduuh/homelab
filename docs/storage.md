@@ -31,7 +31,7 @@ Use these tags in StorageClasses or volume selectors:
 - **Primary**: `nfs://nfs-backup.backup.svc.cluster.local:/` (control plane)
 - **Secondary**: `nfs://nfs-backup-secondary.backup.svc.cluster.local:/` (intel-w-acemagic)
 
-The primary backup target is configured in Longhorn settings. The secondary NFS server provides redundancy.
+Longhorn supports only a single configured backup target at a time. The primary NFS server is set as the global backup target in Longhorn settings; the secondary NFS server is available for redundancy but must be manually configured as the backup target (or used for manual backup operations) if the primary becomes unavailable.
 
 ### Recurring Jobs
 
