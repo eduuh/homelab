@@ -6,10 +6,10 @@ resources:
   - coredns-service.yaml
   - etcd.yaml
   - external-dns.yaml
+  - hubble.yaml
   - ingress-nginx-namespace.yaml
   - ingress-nginx.yaml
   - metallb-config.yaml
   - metallb-namespace.yaml
   - metallb.yaml
   - tailscale/
-

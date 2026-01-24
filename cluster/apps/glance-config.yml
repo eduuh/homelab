@@ -118,6 +118,10 @@ pages:
                 url: https://longhorn.eduuh.com
                 icon: si:rancher
                 allow-insecure: true
+              - title: Hubble UI
+                url: https://hubble.eduuh.com
+                icon: https://api.iconify.design/simple-icons/cilium.svg
+                allow-insecure: true
               - title: Proxmox
                 url: https://192.168.1.254:8006
                 icon: si:proxmox
