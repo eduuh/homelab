@@ -23,7 +23,7 @@ metadata:
 spec:
   name: weekly-backup
   task: backup
-  cron: "0 3 * * 0" # 3 AM Sunday
+  cron: "0 4 * * 0" # 4 AM Sunday, staggered from daily 2 AM backup
   retain: 4
   concurrency: 2
   labels:
