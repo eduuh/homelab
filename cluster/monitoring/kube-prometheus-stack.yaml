@@ -4,6 +4,9 @@ metadata:
   name: monitoring
   labels:
     name: monitoring
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository

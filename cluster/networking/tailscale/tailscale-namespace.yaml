@@ -4,4 +4,6 @@ metadata:
   name: tailscale
   labels:
     name: tailscale
-    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
