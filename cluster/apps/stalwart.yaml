@@ -39,7 +39,7 @@ spec:
     spec:
       containers:
         - name: stalwart
-          image: stalwartlabs/mail-server:v0.11.8
+          image: stalwartlabs/stalwart:v0.15.4
           env:
             - name: STALWART_ADMIN_PASSWORD
               valueFrom:
