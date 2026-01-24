@@ -1,0 +1,20 @@
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: amd-w-minipc
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    default-disk-nvme:
+      allowScheduling: true
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/lib/longhorn
+      storageReserved: 107374182400  # 100GB reserved (10%)
+      tags:
+        - nvme
+        - fast
+  evictionRequested: false
+  name: amd-w-minipc
+  tags: []

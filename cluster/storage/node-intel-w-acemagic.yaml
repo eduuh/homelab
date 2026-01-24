@@ -6,23 +6,24 @@ metadata:
 spec:
   allowScheduling: true
   disks:
-    default-disk-1030800000000:
+    default-disk-nvme:
       allowScheduling: true
-      diskDriver: ""
       diskType: filesystem
       evictionRequested: false
       path: /var/lib/longhorn
-      storageReserved: 299222062694
-      tags: []
+      storageReserved: 107374182400  # 100GB reserved (10%)
+      tags:
+        - nvme
+        - fast
     extra-disk-sdb:
-      allowScheduling: false
-      diskDriver: ""
+      allowScheduling: true
       diskType: filesystem
       evictionRequested: false
       path: /var/mnt/sdb
-      storageReserved: 0
-      tags: []
+      storageReserved: 53687091200  # 50GB reserved
+      tags:
+        - hdd
+        - bulk
   evictionRequested: false
-  instanceManagerCPURequest: 0
   name: intel-w-acemagic
   tags: []
