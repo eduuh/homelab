@@ -87,3 +87,20 @@ spec:
                 name: glance
                 port:
                   number: 80
+---
+# Tailscale Ingress for VPN access with HTTPS
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: glance-tailscale
+  namespace: glance
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: glance
+      port:
+        number: 80
+  tls:
+    - hosts:
+        - glance

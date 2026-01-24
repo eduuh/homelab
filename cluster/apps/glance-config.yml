@@ -141,6 +141,10 @@ pages:
               - title: Monitoring
                 color: "120 80 60"
                 links:
+                  - title: Glance
+                    url: https://glance.pig-logarithm.ts.net
+                  - title: Grafana
+                    url: https://grafana.pig-logarithm.ts.net
                   - title: Uptime Kuma
                     url: https://uptime.pig-logarithm.ts.net
 

@@ -128,3 +128,20 @@ spec:
 
     prometheusOperator:
       enabled: true
+---
+# Tailscale Ingress for VPN access with HTTPS
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-tailscale
+  namespace: monitoring
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: monitoring-kube-prometheus-stack-grafana
+      port:
+        number: 80
+  tls:
+    - hosts:
+        - grafana
