@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: trivy-system
+  labels:
+    name: trivy-system
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: aqua
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  url: https://aquasecurity.github.io/helm-charts/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: trivy-operator
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  chart:
+    spec:
+      chart: trivy-operator
+      version: "0.27.x"
+      sourceRef:
+        kind: HelmRepository
+        name: aqua
+        namespace: flux-system
+  targetNamespace: trivy-system
+  install:
+    createNamespace: false
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    # Trivy Operator scans workloads for vulnerabilities
+    trivy:
+      # Scan images for CVEs
+      ignoreUnfixed: false
+      severity: CRITICAL,HIGH,MEDIUM
+      
+    # ServiceMonitor for Prometheus metrics
+    serviceMonitor:
+      enabled: true
+      namespace: trivy-system
+      labels:
+        release: kube-prometheus-stack
+    
+    # Resource limits
+    resources:
+      requests:
+        cpu: 100m
+        memory: 100Mi
+      limits:
+        cpu: 500m
+        memory: 500Mi
+    
+    # Scan configuration
+    operator:
+      scanJobTimeout: 5m
+      scanJobsConcurrentLimit: 3
+      vulnerabilityScannerScanOnlyCurrentRevisions: true
+      
+    # Compliance and RBAC scanning
+    compliance:
+      enabled: true
+    rbacAssessment:
+      enabled: true
+    configAuditScanner:
+      enabled: true
+    
+    # Node affinity to prefer running on worker nodes with more resources
+    nodeSelector:
+      node-role.kubernetes.io/worker: ""
+    
+    tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule

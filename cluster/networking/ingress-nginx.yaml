@@ -34,10 +34,43 @@ spec:
         type: LoadBalancer
         externalTrafficPolicy: Local
       kind: DaemonSet
+      
+      # Enhanced metrics configuration
       metrics:
         enabled: true
         serviceMonitor:
           enabled: true
           additionalLabels:
             release: kube-prometheus-stack
+        prometheusRule:
+          enabled: true
+          additionalLabels:
+            release: kube-prometheus-stack
+          rules:
+            - alert: NginxHighRequestRate
+              expr: rate(nginx_ingress_controller_requests[5m]) > 100
+              for: 5m
+              labels:
+                severity: warning
+                category: network
+              annotations:
+                summary: "High request rate on Nginx Ingress"
+                description: "Request rate is {{ $value }} requests/sec"
+            
+            - alert: NginxHighErrorRate
+              expr: rate(nginx_ingress_controller_requests{status=~"5.."}[5m]) > 5
+              for: 5m
+              labels:
+                severity: critical
+                category: network
+              annotations:
+                summary: "High 5xx error rate on Nginx Ingress"
+                description: "5xx error rate is {{ $value }} errors/sec"
+      
+      # Enable access logs for better observability
+      config:
+        log-format-upstream: '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_length $request_time [$proxy_upstream_name] [$proxy_alternative_upstream_name] $upstream_addr $upstream_response_length $upstream_response_time $upstream_status $req_id'
+        enable-real-ip: "true"
+        proxy-real-ip-cidr: "10.244.0.0/16"  # Pod CIDR
+        use-forwarded-headers: "true"
 

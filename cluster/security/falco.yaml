@@ -1,0 +1,174 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: falco-system
+  labels:
+    name: falco-system
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: falcosecurity
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  url: https://falcosecurity.github.io/charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: falco
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  chart:
+    spec:
+      chart: falco
+      version: "4.x.x"
+      sourceRef:
+        kind: HelmRepository
+        name: falcosecurity
+        namespace: flux-system
+  targetNamespace: falco-system
+  install:
+    createNamespace: false
+  upgrade:
+    crds: CreateReplace
+  values:
+    # Use eBPF driver (modern, no kernel module needed)
+    driver:
+      kind: ebpf
+      ebpf:
+        hostNetwork: true
+    
+    # Resource limits for Falco pods
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+    
+    # Deploy as DaemonSet on all nodes
+    tolerations:
+      - effect: NoSchedule
+        key: node-role.kubernetes.io/control-plane
+    
+    # Falco configuration
+    falco:
+      # Rule priority level (debug, informational, notice, warning, error, critical, alert, emergency)
+      priority: warning
+      
+      # JSON output for better parsing
+      json_output: true
+      json_include_output_property: true
+      json_include_tags_property: true
+      
+      # Buffered output
+      buffered_outputs: true
+      
+      # Syscall event drop alerts
+      syscall_event_drops:
+        actions:
+          - log
+          - alert
+        rate: 0.03333
+        max_burst: 1
+      
+      # HTTP output to Falcosidekick
+      http_output:
+        enabled: true
+        url: "http://falcosidekick:2801/"
+    
+    # Custom rules configuration
+    customRules:
+      rules-custom.yaml: |-
+        # Custom rules for homelab
+        - rule: Unauthorized Process in Container
+          desc: Detect unauthorized process execution in containers
+          condition: >
+            spawned_process and container
+            and not proc.name in (known_processes)
+          output: >
+            Unauthorized process started in container
+            (user=%user.name command=%proc.cmdline container_id=%container.id image=%container.image.repository)
+          priority: WARNING
+          tags: [container, process]
+        
+        - macro: known_processes
+          condition: >
+            (proc.name in (sh, bash, dash, ash, zsh, node, python, python3, java, nginx, 
+            postgres, redis, mysql, plex, sonarr, radarr, prowlarr, qbittorrent))
+    
+    # Enable Prometheus metrics
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        labels:
+          release: kube-prometheus-stack
+    
+    # Falco sidekick integration
+    falcosidekick:
+      enabled: true
+      webui:
+        enabled: true
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: falcosidekick
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  chart:
+    spec:
+      chart: falcosidekick
+      version: "0.9.x"
+      sourceRef:
+        kind: HelmRepository
+        name: falcosecurity
+        namespace: flux-system
+  targetNamespace: falco-system
+  install:
+    createNamespace: false
+  values:
+    # Falcosidekick routes Falco alerts to various outputs
+    config:
+      webhook:
+        address: "DISCORD_SECURITY_WEBHOOK_URL_PLACEHOLDER"
+        minimumpriority: "warning"
+      
+      customfields: "cluster:homelab"
+    
+    # Web UI for viewing alerts
+    webui:
+      enabled: true
+      ingress:
+        enabled: true
+        ingressClassName: nginx
+        annotations:
+          cert-manager.io/cluster-issuer: letsencrypt-prod
+          nginx.ingress.kubernetes.io/ssl-redirect: "true"
+        hosts:
+          - host: falco.eduuh.com
+            paths:
+              - path: /
+                pathType: Prefix
+        tls:
+          - secretName: falco-tls
+            hosts:
+              - falco.eduuh.com
+    
+    # Resource limits
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
