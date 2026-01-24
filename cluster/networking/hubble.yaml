@@ -33,22 +33,6 @@ subjects:
     name: hubble-relay
     namespace: kube-system
 ---
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: hubble-relay-config
-  namespace: kube-system
-data:
-  config.yaml: |
-    cluster-name: homelab
-    peer-service: "hubble-peer.kube-system.svc.cluster.local:443"
-    listen-address: ":4245"
-    dial-timeout: 5s
-    retry-timeout: 5s
-    sort-buffer-len-max: 100
-    sort-buffer-drain-timeout: 1s
-    disable-server-tls: true
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -83,7 +67,11 @@ spec:
             - hubble-relay
           args:
             - serve
-            - --config=/etc/hubble-relay/config.yaml
+            - --peer-service=hubble-peer.kube-system.svc.cluster.local:443
+            - --listen-address=:4245
+            - --dial-timeout=5s
+            - --retry-timeout=5s
+            - --disable-server-tls=true
           ports:
             - name: grpc
               containerPort: 4245
@@ -96,10 +84,6 @@ spec:
             grpc:
               port: 4245
             timeoutSeconds: 3
-          volumeMounts:
-            - name: config
-              mountPath: /etc/hubble-relay
-              readOnly: true
           resources:
             requests:
               cpu: 10m
@@ -115,13 +99,6 @@ spec:
             runAsUser: 65532
             seccompProfile:
               type: RuntimeDefault
-      volumes:
-        - name: config
-          configMap:
-            name: hubble-relay-config
-            items:
-              - key: config.yaml
-                path: config.yaml
       restartPolicy: Always
       priorityClassName: system-cluster-critical
 ---
