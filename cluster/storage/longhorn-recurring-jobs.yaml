@@ -32,10 +32,10 @@ spec:
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
-  name: daily-snapshot
+  name: frequent-snapshot
   namespace: longhorn-system
 spec:
-  name: daily-snapshot
+  name: frequent-snapshot
   task: snapshot
   cron: "0 */6 * * *" # Every 6 hours
   retain: 8
