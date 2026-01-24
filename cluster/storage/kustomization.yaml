@@ -4,5 +4,7 @@ resources:
   - longhorn.yaml
   - longhorn-ingress.yaml
   - longhorn-backup.yaml
+  - longhorn-backup-secondary.yaml
+  - longhorn-recurring-jobs.yaml
   - node-amd-w-minipc.yaml
   - node-intel-w-acemagic.yaml

@@ -42,6 +42,9 @@ spec:
       defaultDataPath: /var/lib/longhorn
       taintToleration: "node-role.kubernetes.io/control-plane:NoSchedule;node-role.kubernetes.io/master:NoSchedule"
       backupTarget: "nfs://nfs-backup.backup.svc.cluster.local:/"
+      storageMinimalAvailablePercentage: 15
+      recurringSuccessfulJobsHistoryLimit: 1
+      recurringFailedJobsHistoryLimit: 3
     longhornManager:
       tolerations:
       - key: "node-role.kubernetes.io/control-plane"
