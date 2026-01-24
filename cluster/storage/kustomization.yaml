@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - longhorn.yaml
   - longhorn-ingress.yaml
+  - longhorn-storageclass-single.yaml
   - longhorn-backup.yaml
   - longhorn-backup-secondary.yaml
   - longhorn-recurring-jobs.yaml
