@@ -41,6 +41,7 @@ spec:
       createDefaultDiskLabeledNodes: false
       defaultDataPath: /var/lib/longhorn
       taintToleration: "node-role.kubernetes.io/control-plane:NoSchedule;node-role.kubernetes.io/master:NoSchedule"
+      backupTarget: "nfs://nfs-backup.backup.svc.cluster.local:/"
     longhornManager:
       tolerations:
       - key: "node-role.kubernetes.io/control-plane"
