@@ -47,9 +47,6 @@ data:
     retry-timeout: 5s
     sort-buffer-len-max: 100
     sort-buffer-drain-timeout: 1s
-    tls-hubble-client-cert-file: /var/lib/hubble-relay/tls/client.crt
-    tls-hubble-client-key-file: /var/lib/hubble-relay/tls/client.key
-    tls-hubble-server-ca-files: /var/lib/hubble-relay/tls/hubble-server-ca.crt
     disable-server-tls: true
 ---
 apiVersion: apps/v1
@@ -103,9 +100,6 @@ spec:
             - name: config
               mountPath: /etc/hubble-relay
               readOnly: true
-            - name: tls
-              mountPath: /var/lib/hubble-relay/tls
-              readOnly: true
           resources:
             requests:
               cpu: 10m
@@ -128,20 +122,6 @@ spec:
             items:
               - key: config.yaml
                 path: config.yaml
-        - name: tls
-          projected:
-            defaultMode: 0400
-            sources:
-              - secret:
-                  name: hubble-relay-client-certs
-                  items:
-                    - key: tls.crt
-                      path: client.crt
-                    - key: tls.key
-                      path: client.key
-                    - key: ca.crt
-                      path: hubble-server-ca.crt
-                  optional: true
       restartPolicy: Always
       priorityClassName: system-cluster-critical
 ---
@@ -320,7 +300,7 @@ data:
             }
 
             location / {
-                try_files $uri $uri/ /index.html /index.html;
+                try_files $uri $uri/ /index.html;
             }
 
             # Liveness probe endpoint
