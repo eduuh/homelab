@@ -14,6 +14,10 @@ pages:
           - type: monitor
             title: Applications
             sites:
+              - title: Excalidraw
+                url: https://draw.eduuh.com
+                icon: si:excalidraw
+                allow-insecure: true
               - title: IT Tools
                 url: https://tools.eduuh.com
                 icon: https://api.iconify.design/mdi/tools.svg
@@ -131,6 +135,8 @@ pages:
               - title: Applications
                 color: "200 80 60"
                 links:
+                  - title: Excalidraw
+                    url: https://excalidraw.pig-logarithm.ts.net
                   - title: Immich
                     url: https://immich.pig-logarithm.ts.net
                   - title: Nextcloud
