@@ -13,7 +13,7 @@ metadata:
   name: media-storage
   namespace: media
 spec:
-  storageClassName: longhorn-single
+  storageClassName: longhorn
   accessModes:
     - ReadWriteMany
   resources:
@@ -26,7 +26,7 @@ metadata:
   name: qbittorrent-config
   namespace: media
 spec:
-  storageClassName: longhorn-single
+  storageClassName: longhorn
   accessModes:
     - ReadWriteOnce
   resources:
@@ -39,7 +39,7 @@ metadata:
   name: sonarr-config
   namespace: media
 spec:
-  storageClassName: longhorn-single
+  storageClassName: longhorn
   accessModes:
     - ReadWriteOnce
   resources:
@@ -52,7 +52,7 @@ metadata:
   name: radarr-config
   namespace: media
 spec:
-  storageClassName: longhorn-single
+  storageClassName: longhorn
   accessModes:
     - ReadWriteOnce
   resources:
@@ -65,7 +65,7 @@ metadata:
   name: prowlarr-config
   namespace: media
 spec:
-  storageClassName: longhorn-single
+  storageClassName: longhorn
   accessModes:
     - ReadWriteOnce
   resources:
@@ -78,7 +78,7 @@ metadata:
   name: jellyfin-config
   namespace: media
 spec:
-  storageClassName: longhorn-single
+  storageClassName: longhorn
   accessModes:
     - ReadWriteOnce
   resources:
