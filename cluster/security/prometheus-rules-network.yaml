@@ -87,7 +87,7 @@ spec:
             description: "5xx error rate is {{ $value }} errors/sec for {{ $labels.ingress }}"
         
         - alert: IngressCertificateExpiring
-          expr: (nginx_ingress_controller_ssl_expire_time_seconds - time()) < (7 * 24 * 60 * 60)
+          expr: (nginx_ingress_controller_ssl_expire_time_seconds - time()) < 604800  # 7 days in seconds
           for: 1h
           labels:
             severity: warning

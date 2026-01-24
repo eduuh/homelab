@@ -147,7 +147,7 @@ spec:
     
     # Kube-proxy replacement (better performance)
     kubeProxyReplacement: true
-    k8sServiceHost: 10.0.0.201  # Control plane IP
+    k8sServiceHost: 10.0.0.201  # Control plane endpoint IP (see docs/cluster-overview.md)
     k8sServicePort: 6443
     
     # Security

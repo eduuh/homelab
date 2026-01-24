@@ -165,8 +165,7 @@ if [ ! -f cluster/security/falco.yaml.bak ]; then
 fi
 
 # Replace webhook placeholder in Falco config
-sed -i.tmp "s|DISCORD_SECURITY_WEBHOOK_URL_PLACEHOLDER|${SECURITY_WEBHOOK}|g" cluster/security/falco.yaml
-rm -f cluster/security/falco.yaml.tmp
+sed -i "s|DISCORD_SECURITY_WEBHOOK_URL_PLACEHOLDER|${SECURITY_WEBHOOK}|g" cluster/security/falco.yaml
 
 echo -e "${GREEN}✓ Updated cluster/security/falco.yaml${NC}"
 
