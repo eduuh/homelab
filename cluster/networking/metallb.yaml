@@ -30,4 +30,6 @@ spec:
     crds: CreateReplace
   values:
     controller:
+      enabled: true
     speaker:
+      enabled: true

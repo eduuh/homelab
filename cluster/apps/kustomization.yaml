@@ -13,13 +13,10 @@ resources:
   - nextcloud.yaml
   - pihole-secret.yaml
   - pihole.yaml
-  - uptime-kuma.yaml
   - vaultwarden.yaml
   - postgres.yaml
   - media.yaml
   - syncthing.yaml
-  - stalwart-secret.yaml
-  - stalwart.yaml
 
 configMapGenerator:
   - name: glance-config
