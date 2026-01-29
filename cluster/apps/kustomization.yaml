@@ -11,8 +11,6 @@ resources:
   - n8n.yaml
   - nextcloud-secret.yaml
   - nextcloud.yaml
-  - pihole-secret.yaml
-  - pihole.yaml
   - vaultwarden.yaml
   - postgres.yaml
   - media.yaml
