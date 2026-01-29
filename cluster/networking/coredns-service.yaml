@@ -9,7 +9,7 @@ spec:
   selector:
     k8s-app: kube-dns
   type: LoadBalancer
-  loadBalancerIP: 10.0.0.53
+  loadBalancerIP: 10.0.0.54
   ports:
     - name: dns
       port: 53
