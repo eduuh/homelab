@@ -16,3 +16,7 @@ metadata:
 spec:
   ipAddressPools:
   - first-pool
+  interfaces:
+  - enp1s0
+  - ens18
+  - bond0

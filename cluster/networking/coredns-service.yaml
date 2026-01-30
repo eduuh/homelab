@@ -10,6 +10,7 @@ spec:
     k8s-app: kube-dns
   type: LoadBalancer
   loadBalancerIP: 10.0.0.54
+  externalTrafficPolicy: Local
   ports:
     - name: dns
       port: 53
