@@ -156,6 +156,11 @@ spec:
                 secretKeyRef:
                   name: matrix-secrets
                   key: postgres-password
+            - name: REGISTRATION_SHARED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: matrix-secrets
+                  key: registration-shared-secret
           volumeMounts:
             - name: data
               mountPath: /data

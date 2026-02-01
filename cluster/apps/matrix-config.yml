@@ -64,6 +64,9 @@ data:
     # Suppress key server warnings
     suppress_key_server_warning: true
 
+    # Registration shared secret (for admin user creation)
+    registration_shared_secret: "${REGISTRATION_SHARED_SECRET}"
+
   log.config.yaml: |
     version: 1
     formatters:
