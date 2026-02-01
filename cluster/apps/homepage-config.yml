@@ -1,0 +1,145 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-config
+  namespace: homepage
+data:
+  settings.yaml: |
+    title: Homelab
+    favicon: https://api.iconify.design/mdi/kubernetes.svg
+    theme: dark
+    color: slate
+    headerStyle: clean
+    layout:
+      Applications:
+        style: row
+        columns: 4
+      Media:
+        style: row
+        columns: 3
+      Monitoring:
+        style: row
+        columns: 3
+      Infrastructure:
+        style: row
+        columns: 2
+      Local Network:
+        style: row
+        columns: 3
+
+  services.yaml: |
+    - Applications:
+        - Excalidraw:
+            href: https://excalidraw.pig-logarithm.ts.net
+            ping: http://excalidraw.excalidraw.svc.cluster.local:80
+            icon: excalidraw
+        - IT Tools:
+            href: https://it-tools.pig-logarithm.ts.net
+            ping: http://it-tools.it-tools.svc.cluster.local:80
+            icon: it-tools
+        - Immich:
+            href: https://immich.pig-logarithm.ts.net
+            ping: http://immich-immich-server.immich.svc.cluster.local:2283
+            icon: immich
+        - Nextcloud:
+            href: https://nextcloud.pig-logarithm.ts.net
+            ping: http://nextcloud-nextcloud.nextcloud.svc.cluster.local:8080
+            icon: nextcloud
+        - n8n:
+            href: https://n8n.pig-logarithm.ts.net
+            ping: http://n8n.n8n.svc.cluster.local:80
+            icon: n8n
+        - Memos:
+            href: https://memos.pig-logarithm.ts.net
+            ping: http://memos.memos.svc.cluster.local:80
+            icon: memos
+        - Bitwarden:
+            href: https://vaultwarden.pig-logarithm.ts.net
+            ping: http://vaultwarden.vaultwarden.svc.cluster.local:80
+            icon: bitwarden
+
+    - Media:
+        - Jellyfin:
+            href: https://jellyfin.pig-logarithm.ts.net
+            ping: http://jellyfin.media.svc.cluster.local:8096
+            icon: jellyfin
+        - qBittorrent:
+            href: https://qbittorrent.pig-logarithm.ts.net
+            ping: http://qbittorrent.media.svc.cluster.local:8080
+            icon: qbittorrent
+        - Sonarr:
+            href: https://sonarr.pig-logarithm.ts.net
+            ping: http://sonarr.media.svc.cluster.local:8989
+            icon: sonarr
+        - Radarr:
+            href: https://radarr.pig-logarithm.ts.net
+            ping: http://radarr.media.svc.cluster.local:7878
+            icon: radarr
+        - Prowlarr:
+            href: https://prowlarr.pig-logarithm.ts.net
+            ping: http://prowlarr.media.svc.cluster.local:9696
+            icon: prowlarr
+
+    - Monitoring:
+        - Homepage:
+            href: https://homepage.pig-logarithm.ts.net
+            ping: http://homepage.homepage.svc.cluster.local:80
+            icon: homepage
+        - Grafana:
+            href: https://grafana.pig-logarithm.ts.net
+            ping: http://monitoring-kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80
+            icon: grafana
+        - Prometheus:
+            href: https://prometheus.pig-logarithm.ts.net
+            ping: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+            icon: prometheus
+        - Alertmanager:
+            href: https://alertmanager.pig-logarithm.ts.net
+            ping: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
+            icon: prometheus
+        - Speedtest:
+            href: https://speedtest.pig-logarithm.ts.net
+            ping: http://speedtest-tracker.speedtest-tracker.svc.cluster.local:80
+            icon: speedtest-tracker
+
+    - Infrastructure:
+        - Longhorn:
+            href: https://longhorn.pig-logarithm.ts.net
+            ping: http://longhorn-frontend.longhorn-system.svc.cluster.local:80
+            icon: longhorn
+
+    - Local Network:
+        - Proxmox:
+            href: https://192.168.1.254:8006
+            icon: proxmox
+        - Pi-hole:
+            href: http://192.168.1.10/admin/
+            icon: pi-hole
+        - Solar Assistant:
+            href: https://eduuh.za.solar-assistant.io/
+            icon: mdi-solar-power
+
+  bookmarks.yaml: |
+    []
+
+  widgets.yaml: |
+    - search:
+        provider: google
+        target: _blank
+    - kubernetes:
+        cluster:
+          show: true
+          cpu: true
+          memory: true
+          showLabel: true
+        nodes:
+          show: true
+          cpu: true
+          memory: true
+          showLabel: true
+
+  kubernetes.yaml: |
+    mode: cluster
+
+  docker.yaml: |
+    # Docker integration disabled
