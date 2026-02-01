@@ -54,8 +54,8 @@ data:
     # Federation (set to false for private server)
     federation_domain_whitelist: []
 
-    # Disable file logging, use stdout
-    no_redirect_stdio: true
+    # Use custom log config (console only)
+    log_config: "/config-overlay/log.config.yaml"
 
     # Trusted key servers
     trusted_key_servers:
@@ -63,6 +63,23 @@ data:
 
     # Suppress key server warnings
     suppress_key_server_warning: true
+
+  log.config.yaml: |
+    version: 1
+    formatters:
+      precise:
+        format: '%(asctime)s - %(name)s - %(lineno)d - %(levelname)s - %(request)s - %(message)s'
+    handlers:
+      console:
+        class: logging.StreamHandler
+        formatter: precise
+    loggers:
+      synapse.storage.SQL:
+        level: INFO
+    root:
+      level: INFO
+      handlers: [console]
+    disable_existing_loggers: false
 ---
 apiVersion: v1
 kind: ConfigMap
