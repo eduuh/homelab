@@ -4,6 +4,7 @@ resources:
   - excalidraw.yaml
   - firewall.yaml
   - dashy.yaml
+  - dashy-config.yml
   - it-tools.yaml
   - immich-secret.yaml
   - immich.yaml
