@@ -98,11 +98,15 @@ pages:
                 url: https://longhorn.pig-logarithm.ts.net
                 icon: si:rancher
                 allow-insecure: true
+
+          - type: monitor
+            title: Local Network
+            sites:
               - title: Proxmox
                 url: https://192.168.1.254:8006
                 icon: si:proxmox
                 allow-insecure: true
-              - title: Pi-hole (Home)
+              - title: Pi-hole
                 url: http://192.168.1.10/admin/
                 icon: si:pihole
                 allow-insecure: true
