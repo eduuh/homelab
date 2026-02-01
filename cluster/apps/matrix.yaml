@@ -132,6 +132,8 @@ spec:
               else
                 echo "Config already exists."
               fi
+              # Fix permissions for synapse user (uid 991)
+              chown -R 991:991 /data
           volumeMounts:
             - name: data
               mountPath: /data
@@ -143,6 +145,8 @@ spec:
             - |
               # Copy the custom config overlay
               cp /config-overlay/homeserver.override.yaml /data/homeserver.override.yaml
+              # Fix permissions
+              chown -R 991:991 /data
               echo "Config overlay copied."
           volumeMounts:
             - name: data
