@@ -60,6 +60,15 @@ spec:
         app: homepage
     spec:
       serviceAccountName: homepage
+      initContainers:
+      - name: copy-config
+        image: busybox:1.37
+        command: ['sh', '-c', 'cp /config-source/* /app/config/']
+        volumeMounts:
+          - name: config-source
+            mountPath: /config-source
+          - name: config
+            mountPath: /app/config
       containers:
       - name: homepage
         image: ghcr.io/gethomepage/homepage:v0.9.13
@@ -87,9 +96,11 @@ spec:
           initialDelaySeconds: 5
           periodSeconds: 5
       volumes:
-        - name: config
+        - name: config-source
           configMap:
             name: homepage-config
+        - name: config
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
