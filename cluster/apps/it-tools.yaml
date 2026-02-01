@@ -134,3 +134,19 @@ spec:
             name: it-tools
             port:
               name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: it-tools-tailscale
+  namespace: it-tools
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: it-tools
+      port:
+        number: 80
+  tls:
+    - hosts:
+        - it-tools

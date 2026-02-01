@@ -14,3 +14,4 @@ resources:
   - ingress-nginx-dashboard.yaml
   - cluster-overview-dashboard.yaml
   - cluster-alerts.yaml
+  - prometheus-tailscale-ingress.yaml

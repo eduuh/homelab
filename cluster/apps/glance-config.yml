@@ -15,120 +15,92 @@ pages:
             title: Applications
             sites:
               - title: Excalidraw
-                url: https://draw.eduuh.com
+                url: https://excalidraw.pig-logarithm.ts.net
                 icon: si:excalidraw
                 allow-insecure: true
               - title: IT Tools
-                url: https://tools.eduuh.com
+                url: https://it-tools.pig-logarithm.ts.net
                 icon: https://api.iconify.design/mdi/tools.svg
                 allow-insecure: true
               - title: Immich
-                url: https://images.eduuh.com
+                url: https://immich.pig-logarithm.ts.net
                 icon: si:immich
                 allow-insecure: true
               - title: Nextcloud
-                url: https://nextcloud.eduuh.com
+                url: https://nextcloud.pig-logarithm.ts.net
                 icon: si:nextcloud
                 allow-insecure: true
               - title: n8n
-                url: https://n8n.eduuh.com
+                url: https://n8n.pig-logarithm.ts.net
                 icon: si:n8n
                 allow-insecure: true
               - title: Memos
-                url: https://memos.eduuh.com
+                url: https://memos.pig-logarithm.ts.net
                 icon: si:googlekeep
                 allow-insecure: true
               - title: Bitwarden
-                url: https://bitwarden.eduuh.com
+                url: https://vaultwarden.pig-logarithm.ts.net
                 icon: si:bitwarden
                 allow-insecure: true
-              - title: Stalwart Mail
-                url: https://mail.eduuh.com
-                icon: si:mailbox
-                allow-insecure: true
-          
+
           - type: monitor
             title: Media
             sites:
               - title: Jellyfin
-                url: https://jellyfin.eduuh.com
+                url: https://jellyfin.pig-logarithm.ts.net
                 icon: si:jellyfin
                 allow-insecure: true
               - title: qBittorrent
-                url: https://qbittorrent.eduuh.com
+                url: https://qbittorrent.pig-logarithm.ts.net
                 icon: si:qbittorrent
                 allow-insecure: true
               - title: Sonarr
-                url: https://sonarr.eduuh.com
+                url: https://sonarr.pig-logarithm.ts.net
                 icon: si:sonarr
                 allow-insecure: true
               - title: Radarr
-                url: https://radarr.eduuh.com
+                url: https://radarr.pig-logarithm.ts.net
                 icon: si:radarr
                 allow-insecure: true
               - title: Prowlarr
-                url: https://prowlarr.eduuh.com
+                url: https://prowlarr.pig-logarithm.ts.net
                 icon: si:prowlarr
                 allow-insecure: true
 
           - type: monitor
             title: Monitoring
             sites:
-              - title: Uptime Kuma
-                url: https://uptime.eduuh.com
-                icon: si:uptimekuma
-                allow-insecure: true
               - title: Glance
-                url: https://glance.eduuh.com
+                url: https://glance.pig-logarithm.ts.net
                 icon: si:glance
                 allow-insecure: true
               - title: Grafana
-                url: https://grafana.eduuh.com
+                url: https://grafana.pig-logarithm.ts.net
                 icon: si:grafana
                 allow-insecure: true
               - title: Prometheus
-                url: https://prometheus.eduuh.com
+                url: https://prometheus.pig-logarithm.ts.net
                 icon: si:prometheus
                 allow-insecure: true
               - title: Alertmanager
-                url: https://alertmanager.eduuh.com
+                url: https://alertmanager.pig-logarithm.ts.net
                 icon: si:prometheus
                 allow-insecure: true
               - title: Speedtest
-                url: https://speedtest.eduuh.com
+                url: https://speedtest.pig-logarithm.ts.net
                 icon: si:speedtest
                 allow-insecure: true
-          
-          - type: monitor
-            title: Security
-            sites:
-              - title: Falco UI
-                url: https://falco.eduuh.com
-                icon: https://api.iconify.design/simple-icons/falco.svg
-                allow-insecure: true
-              - title: Hubble UI
-                url: https://hubble.eduuh.com
-                icon: https://api.iconify.design/simple-icons/cilium.svg
-                allow-insecure: true
-          
+
           - type: monitor
             title: Infrastructure
             sites:
               - title: Longhorn
-                url: https://longhorn.eduuh.com
+                url: https://longhorn.pig-logarithm.ts.net
                 icon: si:rancher
-                allow-insecure: true
-              - title: Hubble UI
-                url: https://hubble.eduuh.com
-                icon: https://api.iconify.design/simple-icons/cilium.svg
                 allow-insecure: true
               - title: Proxmox
                 url: https://192.168.1.254:8006
                 icon: si:proxmox
-                allow-insecure: true
-              - title: Pi-hole (Cluster)
-                url: https://pihole.eduuh.com
-                icon: si:pihole
                 allow-insecure: true
               - title: Pi-hole (Home)
                 url: http://192.168.1.10/admin/
@@ -138,47 +110,6 @@ pages:
                 url: https://eduuh.za.solar-assistant.io/
                 icon: https://www.solar-assistant.io/images/logo.svg
                 allow-insecure: true
-
-  - name: Tailscale
-    columns:
-      - size: small
-        widgets:
-          - type: clock
-            hour-format: 24h
-          - type: weather
-            location: Nairobi, Kenya
-
-      - size: full
-        widgets:
-          - type: bookmarks
-            groups:
-              - title: Applications
-                color: "200 80 60"
-                links:
-                  - title: Excalidraw
-                    url: https://excalidraw.pig-logarithm.ts.net
-                  - title: Immich
-                    url: https://immich.pig-logarithm.ts.net
-                  - title: Nextcloud
-                    url: https://nextcloud.pig-logarithm.ts.net
-                  - title: Vaultwarden
-                    url: https://vaultwarden.pig-logarithm.ts.net
-                  - title: Stalwart Mail
-                    url: https://stalwart.pig-logarithm.ts.net
-              - title: Media
-                color: "280 80 60"
-                links:
-                  - title: Jellyfin
-                    url: https://jellyfin.pig-logarithm.ts.net
-              - title: Monitoring
-                color: "120 80 60"
-                links:
-                  - title: Glance
-                    url: https://glance.pig-logarithm.ts.net
-                  - title: Grafana
-                    url: https://grafana.pig-logarithm.ts.net
-                  - title: Uptime Kuma
-                    url: https://uptime.pig-logarithm.ts.net
 
   - name: Tech
     columns:
