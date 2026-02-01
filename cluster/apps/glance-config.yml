@@ -15,89 +15,71 @@ pages:
             title: Applications
             sites:
               - title: Excalidraw
-                url: https://excalidraw.pig-logarithm.ts.net
+                url: http://excalidraw.excalidraw.svc.cluster.local:80
                 icon: si:excalidraw
-                allow-insecure: true
               - title: IT Tools
-                url: https://it-tools.pig-logarithm.ts.net
+                url: http://it-tools.it-tools.svc.cluster.local:80
                 icon: https://api.iconify.design/mdi/tools.svg
-                allow-insecure: true
               - title: Immich
-                url: https://immich.pig-logarithm.ts.net
+                url: http://immich-immich-server.immich.svc.cluster.local:2283
                 icon: si:immich
-                allow-insecure: true
               - title: Nextcloud
-                url: https://nextcloud.pig-logarithm.ts.net
+                url: http://nextcloud-nextcloud.nextcloud.svc.cluster.local:8080
                 icon: si:nextcloud
-                allow-insecure: true
               - title: n8n
-                url: https://n8n.pig-logarithm.ts.net
+                url: http://n8n.n8n.svc.cluster.local:80
                 icon: si:n8n
-                allow-insecure: true
               - title: Memos
-                url: https://memos.pig-logarithm.ts.net
+                url: http://memos.memos.svc.cluster.local:80
                 icon: si:googlekeep
-                allow-insecure: true
               - title: Bitwarden
-                url: https://vaultwarden.pig-logarithm.ts.net
+                url: http://vaultwarden.vaultwarden.svc.cluster.local:80
                 icon: si:bitwarden
-                allow-insecure: true
 
           - type: monitor
             title: Media
             sites:
               - title: Jellyfin
-                url: https://jellyfin.pig-logarithm.ts.net
+                url: http://jellyfin.media.svc.cluster.local:8096
                 icon: si:jellyfin
-                allow-insecure: true
               - title: qBittorrent
-                url: https://qbittorrent.pig-logarithm.ts.net
+                url: http://qbittorrent.media.svc.cluster.local:8080
                 icon: si:qbittorrent
-                allow-insecure: true
               - title: Sonarr
-                url: https://sonarr.pig-logarithm.ts.net
+                url: http://sonarr.media.svc.cluster.local:8989
                 icon: si:sonarr
-                allow-insecure: true
               - title: Radarr
-                url: https://radarr.pig-logarithm.ts.net
+                url: http://radarr.media.svc.cluster.local:7878
                 icon: si:radarr
-                allow-insecure: true
               - title: Prowlarr
-                url: https://prowlarr.pig-logarithm.ts.net
+                url: http://prowlarr.media.svc.cluster.local:9696
                 icon: si:prowlarr
-                allow-insecure: true
 
           - type: monitor
             title: Monitoring
             sites:
               - title: Glance
-                url: https://glance.pig-logarithm.ts.net
+                url: http://glance.glance.svc.cluster.local:80
                 icon: si:glance
-                allow-insecure: true
               - title: Grafana
-                url: https://grafana.pig-logarithm.ts.net
+                url: http://monitoring-kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80
                 icon: si:grafana
-                allow-insecure: true
               - title: Prometheus
-                url: https://prometheus.pig-logarithm.ts.net
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
                 icon: si:prometheus
-                allow-insecure: true
               - title: Alertmanager
-                url: https://alertmanager.pig-logarithm.ts.net
+                url: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
                 icon: si:prometheus
-                allow-insecure: true
               - title: Speedtest
-                url: https://speedtest.pig-logarithm.ts.net
+                url: http://speedtest-tracker.speedtest-tracker.svc.cluster.local:80
                 icon: si:speedtest
-                allow-insecure: true
 
           - type: monitor
             title: Infrastructure
             sites:
               - title: Longhorn
-                url: https://longhorn.pig-logarithm.ts.net
+                url: http://longhorn-frontend.longhorn-system.svc.cluster.local:80
                 icon: si:rancher
-                allow-insecure: true
 
           - type: monitor
             title: Local Network
@@ -109,11 +91,9 @@ pages:
               - title: Pi-hole
                 url: http://192.168.1.10/admin/
                 icon: si:pihole
-                allow-insecure: true
               - title: Solar Assistant
                 url: https://eduuh.za.solar-assistant.io/
                 icon: https://www.solar-assistant.io/images/logo.svg
-                allow-insecure: true
 
   - name: Tech
     columns:
