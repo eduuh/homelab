@@ -57,6 +57,14 @@ data:
             href: https://vaultwarden.pig-logarithm.ts.net
             siteMonitor: http://vaultwarden.vaultwarden.svc.cluster.local:80
             icon: bitwarden
+        - Matrix:
+            href: https://matrix.pig-logarithm.ts.net
+            siteMonitor: http://synapse.matrix.svc.cluster.local:8008/health
+            icon: matrix
+        - Element:
+            href: https://element.pig-logarithm.ts.net
+            siteMonitor: http://element.matrix.svc.cluster.local:80
+            icon: element
 
     - Media:
         - Jellyfin:

@@ -16,3 +16,6 @@ resources:
   - postgres.yaml
   - media.yaml
   - syncthing.yaml
+  - matrix.yaml
+  - matrix-config.yml
+  - matrix-secret.yaml
