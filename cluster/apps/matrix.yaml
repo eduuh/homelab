@@ -138,16 +138,24 @@ spec:
             - name: data
               mountPath: /data
         - name: configure-synapse
-          image: busybox:1.37
+          image: bhgedigital/envsubst:latest
           command:
             - sh
             - -c
             - |
-              # Copy the custom config overlay
-              cp /config-overlay/homeserver.override.yaml /data/homeserver.override.yaml
+              # Substitute environment variables in config overlay
+              envsubst < /config-overlay/homeserver.override.yaml > /data/homeserver.override.yaml
+              # Copy log config
+              cp /config-overlay/log.config.yaml /data/log.config.yaml
               # Fix permissions
               chown -R 991:991 /data
-              echo "Config overlay copied."
+              echo "Config overlay processed."
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: matrix-secrets
+                  key: postgres-password
           volumeMounts:
             - name: data
               mountPath: /data

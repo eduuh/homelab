@@ -55,7 +55,7 @@ data:
     federation_domain_whitelist: []
 
     # Use custom log config (console only)
-    log_config: "/config-overlay/log.config.yaml"
+    log_config: "/data/log.config.yaml"
 
     # Trusted key servers
     trusted_key_servers:
