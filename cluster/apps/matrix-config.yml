@@ -54,8 +54,8 @@ data:
     # Federation (set to false for private server)
     federation_domain_whitelist: []
 
-    # Logging
-    log_config: "/data/matrix.pig-logarithm.ts.net.log.config"
+    # Disable file logging, use stdout
+    no_redirect_stdio: true
 
     # Trusted key servers
     trusted_key_servers:
