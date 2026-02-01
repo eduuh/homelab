@@ -97,4 +97,4 @@ spec:
     limits.cpu: "4"
     limits.memory: 8Gi
     persistentvolumeclaims: "5"
-    requests.storage: 20Gi
+    requests.storage: 100Gi
