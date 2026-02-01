@@ -36,22 +36,22 @@ spec:
             subPath: conf.yml
         resources:
           requests:
-            cpu: 10m
-            memory: 64Mi
-          limits:
+            cpu: 100m
             memory: 256Mi
+          limits:
+            memory: 1Gi
         livenessProbe:
           httpGet:
             path: /
             port: 8080
-          initialDelaySeconds: 30
-          periodSeconds: 10
+          initialDelaySeconds: 120
+          periodSeconds: 30
         readinessProbe:
           httpGet:
             path: /
             port: 8080
-          initialDelaySeconds: 10
-          periodSeconds: 5
+          initialDelaySeconds: 60
+          periodSeconds: 10
       volumes:
         - name: config
           configMap:
