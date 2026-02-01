@@ -1,0 +1,124 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashy-config
+  namespace: dashy
+data:
+  conf.yml: |
+    appConfig:
+      theme: dark
+      statusCheck: true
+      statusCheckInterval: 60
+      layout: auto
+      iconSize: medium
+      language: en
+
+    pageInfo:
+      title: Homelab
+      description: Home Kubernetes Cluster
+      logo: https://api.iconify.design/mdi/kubernetes.svg
+
+    sections:
+      - name: Applications
+        icon: fas fa-rocket
+        items:
+          - title: Excalidraw
+            url: https://excalidraw.pig-logarithm.ts.net
+            statusCheckUrl: http://excalidraw.excalidraw.svc.cluster.local:80
+            icon: si-excalidraw
+          - title: IT Tools
+            url: https://it-tools.pig-logarithm.ts.net
+            statusCheckUrl: http://it-tools.it-tools.svc.cluster.local:80
+            icon: fas fa-tools
+          - title: Immich
+            url: https://immich.pig-logarithm.ts.net
+            statusCheckUrl: http://immich-immich-server.immich.svc.cluster.local:2283
+            icon: si-immich
+          - title: Nextcloud
+            url: https://nextcloud.pig-logarithm.ts.net
+            statusCheckUrl: http://nextcloud-nextcloud.nextcloud.svc.cluster.local:8080
+            icon: si-nextcloud
+          - title: n8n
+            url: https://n8n.pig-logarithm.ts.net
+            statusCheckUrl: http://n8n.n8n.svc.cluster.local:80
+            icon: si-n8n
+          - title: Memos
+            url: https://memos.pig-logarithm.ts.net
+            statusCheckUrl: http://memos.memos.svc.cluster.local:80
+            icon: fas fa-sticky-note
+          - title: Bitwarden
+            url: https://vaultwarden.pig-logarithm.ts.net
+            statusCheckUrl: http://vaultwarden.vaultwarden.svc.cluster.local:80
+            icon: si-bitwarden
+
+      - name: Media
+        icon: fas fa-film
+        items:
+          - title: Jellyfin
+            url: https://jellyfin.pig-logarithm.ts.net
+            statusCheckUrl: http://jellyfin.media.svc.cluster.local:8096
+            icon: si-jellyfin
+          - title: qBittorrent
+            url: https://qbittorrent.pig-logarithm.ts.net
+            statusCheckUrl: http://qbittorrent.media.svc.cluster.local:8080
+            icon: si-qbittorrent
+          - title: Sonarr
+            url: https://sonarr.pig-logarithm.ts.net
+            statusCheckUrl: http://sonarr.media.svc.cluster.local:8989
+            icon: si-sonarr
+          - title: Radarr
+            url: https://radarr.pig-logarithm.ts.net
+            statusCheckUrl: http://radarr.media.svc.cluster.local:7878
+            icon: si-radarr
+          - title: Prowlarr
+            url: https://prowlarr.pig-logarithm.ts.net
+            statusCheckUrl: http://prowlarr.media.svc.cluster.local:9696
+            icon: si-prowlarr
+
+      - name: Monitoring
+        icon: fas fa-chart-line
+        items:
+          - title: Dashy
+            url: https://dashy.pig-logarithm.ts.net
+            statusCheckUrl: http://dashy.dashy.svc.cluster.local:80
+            icon: si-dashy
+          - title: Grafana
+            url: https://grafana.pig-logarithm.ts.net
+            statusCheckUrl: http://monitoring-kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80
+            icon: si-grafana
+          - title: Prometheus
+            url: https://prometheus.pig-logarithm.ts.net
+            statusCheckUrl: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+            icon: si-prometheus
+          - title: Alertmanager
+            url: https://alertmanager.pig-logarithm.ts.net
+            statusCheckUrl: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
+            icon: si-prometheus
+          - title: Speedtest
+            url: https://speedtest.pig-logarithm.ts.net
+            statusCheckUrl: http://speedtest-tracker.speedtest-tracker.svc.cluster.local:80
+            icon: fas fa-tachometer-alt
+
+      - name: Infrastructure
+        icon: fas fa-server
+        items:
+          - title: Longhorn
+            url: https://longhorn.pig-logarithm.ts.net
+            statusCheckUrl: http://longhorn-frontend.longhorn-system.svc.cluster.local:80
+            icon: si-rancher
+
+      - name: Local Network
+        icon: fas fa-network-wired
+        items:
+          - title: Proxmox
+            url: https://192.168.1.254:8006
+            icon: si-proxmox
+            statusCheck: false
+          - title: Pi-hole
+            url: http://192.168.1.10/admin/
+            icon: si-pihole
+            statusCheck: false
+          - title: Solar Assistant
+            url: https://eduuh.za.solar-assistant.io/
+            icon: fas fa-solar-panel
+            statusCheck: false

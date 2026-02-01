@@ -3,7 +3,7 @@ kind: Kustomization
 resources:
   - excalidraw.yaml
   - firewall.yaml
-  - glance.yaml
+  - dashy.yaml
   - it-tools.yaml
   - immich-secret.yaml
   - immich.yaml
@@ -15,9 +15,3 @@ resources:
   - postgres.yaml
   - media.yaml
   - syncthing.yaml
-
-configMapGenerator:
-  - name: glance-config
-    namespace: glance
-    files:
-      - glance.yml=glance-config.yml
