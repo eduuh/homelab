@@ -113,6 +113,9 @@ spec:
             hosts:
               - alertmanager.eduuh.com
       alertmanagerSpec:
+        # Use external secret for Alertmanager config (Discord webhooks)
+        useExistingSecret: true
+        configSecret: alertmanager-config
         storage:
           volumeClaimTemplate:
             spec:

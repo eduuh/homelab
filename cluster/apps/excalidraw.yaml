@@ -5,6 +5,10 @@ metadata:
   name: excalidraw
   labels:
     name: excalidraw
+    # Privileged required for initContainer that fixes permissions as root
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
 ---
 apiVersion: apps/v1
 kind: Deployment

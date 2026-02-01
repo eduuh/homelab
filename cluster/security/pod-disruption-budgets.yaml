@@ -1,0 +1,75 @@
+# Pod Disruption Budgets for critical workloads
+# Ensures minimum availability during voluntary disruptions (node drains, upgrades)
+# Note: Helm-managed workloads (Immich, kube-prometheus-stack) have PDBs configured via Helm values
+---
+# Immich PostgreSQL - shared database for Immich and Nextcloud
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: immich-postgres-pdb
+  namespace: immich
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: immich-postgres
+---
+# Matrix PostgreSQL - database for Synapse
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: matrix-postgres-pdb
+  namespace: matrix
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: matrix-postgres
+---
+# Synapse Matrix Server
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: synapse-pdb
+  namespace: matrix
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: synapse
+---
+# Element Web Client
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: element-pdb
+  namespace: matrix
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: element
+---
+# Vaultwarden - password manager (critical)
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vaultwarden-pdb
+  namespace: vaultwarden
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: vaultwarden
+---
+# Immich Valkey (Redis) - caching layer for Immich
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: immich-valkey-pdb
+  namespace: immich
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: immich-valkey

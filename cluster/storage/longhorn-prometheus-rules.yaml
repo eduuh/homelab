@@ -1,0 +1,113 @@
+# Longhorn Storage Alerts
+# Monitors disk space, volume health, and node status
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: longhorn-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: longhorn-storage
+      interval: 1m
+      rules:
+        # Disk space alerts
+        - alert: LonghornNodeDiskSpaceWarning
+          expr: |
+            (longhorn_node_storage_capacity_bytes - longhorn_node_storage_usage_bytes)
+            / longhorn_node_storage_capacity_bytes * 100 < 20
+          for: 5m
+          labels:
+            severity: warning
+            category: storage
+          annotations:
+            summary: "Longhorn node {{ $labels.node }} disk space below 20%"
+            description: "Node {{ $labels.node }} has only {{ $value | printf \"%.1f\" }}% disk space remaining."
+
+        - alert: LonghornNodeDiskSpaceCritical
+          expr: |
+            (longhorn_node_storage_capacity_bytes - longhorn_node_storage_usage_bytes)
+            / longhorn_node_storage_capacity_bytes * 100 < 10
+          for: 2m
+          labels:
+            severity: critical
+            category: storage
+          annotations:
+            summary: "Longhorn node {{ $labels.node }} disk space critical (<10%)"
+            description: "Node {{ $labels.node }} has only {{ $value | printf \"%.1f\" }}% disk space remaining. Immediate action required."
+
+        # Volume health alerts
+        - alert: LonghornVolumeDegraded
+          expr: longhorn_volume_robustness == 2
+          for: 5m
+          labels:
+            severity: warning
+            category: storage
+          annotations:
+            summary: "Longhorn volume {{ $labels.volume }} is degraded"
+            description: "Volume {{ $labels.volume }} in namespace {{ $labels.namespace }} is degraded. Replica count may be below desired."
+
+        - alert: LonghornVolumeFaulted
+          expr: longhorn_volume_robustness == 3
+          for: 1m
+          labels:
+            severity: critical
+            category: storage
+          annotations:
+            summary: "Longhorn volume {{ $labels.volume }} is faulted"
+            description: "Volume {{ $labels.volume }} in namespace {{ $labels.namespace }} is faulted. Data may be at risk."
+
+        - alert: LonghornVolumeDetached
+          expr: longhorn_volume_state == 2
+          for: 10m
+          labels:
+            severity: warning
+            category: storage
+          annotations:
+            summary: "Longhorn volume {{ $labels.volume }} detached for >10min"
+            description: "Volume {{ $labels.volume }} has been detached. Check if the workload is running."
+
+        # Disk health alerts
+        - alert: LonghornDiskNotSchedulable
+          expr: longhorn_disk_schedulable == 0
+          for: 5m
+          labels:
+            severity: warning
+            category: storage
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} not schedulable"
+            description: "Disk {{ $labels.disk }} on node {{ $labels.node }} is not schedulable. New volumes cannot be created on this disk."
+
+        # Node alerts
+        - alert: LonghornNodeNotSchedulable
+          expr: longhorn_node_schedulable == 0
+          for: 5m
+          labels:
+            severity: warning
+            category: storage
+          annotations:
+            summary: "Longhorn node {{ $labels.node }} not schedulable"
+            description: "Node {{ $labels.node }} is not schedulable for Longhorn volumes."
+
+        # Backup alerts
+        - alert: LonghornBackupFailed
+          expr: increase(longhorn_backup_error_total[1h]) > 0
+          for: 5m
+          labels:
+            severity: warning
+            category: storage
+          annotations:
+            summary: "Longhorn backup failures detected"
+            description: "Backup errors have occurred in the last hour. Check Longhorn UI for details."
+
+        # Replica rebuild alerts
+        - alert: LonghornReplicaRebuildSlowly
+          expr: longhorn_volume_actual_size_bytes > 0 and longhorn_volume_robustness == 2 and time() - longhorn_volume_last_degraded_at > 1800
+          for: 5m
+          labels:
+            severity: warning
+            category: storage
+          annotations:
+            summary: "Longhorn volume {{ $labels.volume }} rebuild taking >30min"
+            description: "Volume {{ $labels.volume }} has been rebuilding for over 30 minutes."

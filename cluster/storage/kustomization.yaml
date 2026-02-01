@@ -7,5 +7,6 @@ resources:
   - longhorn-backup.yaml
   - longhorn-backup-secondary.yaml
   - longhorn-recurring-jobs.yaml
+  - longhorn-prometheus-rules.yaml
   - node-amd-w-minipc.yaml
   - node-intel-w-acemagic.yaml

@@ -14,3 +14,9 @@ resources:
   # Prometheus Rules for Security and Network Monitoring
   - prometheus-rules-security.yaml
   - prometheus-rules-network.yaml
+
+  # Pod Disruption Budgets for critical workloads
+  - pod-disruption-budgets.yaml
+
+  # Resource Quotas per namespace
+  - resource-quotas.yaml
