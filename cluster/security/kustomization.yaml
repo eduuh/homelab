@@ -17,6 +17,3 @@ resources:
 
   # Pod Disruption Budgets for critical workloads
   - pod-disruption-budgets.yaml
-
-  # Resource Quotas per namespace
-  - resource-quotas.yaml
