@@ -1,10 +1,11 @@
 #!/bin/zsh
 
-# Cache directory for persistent credentials
+# Cache directory for decrypted kubeconfig
 KUBE_CACHE_DIR="${HOME}/.cache/kube-homelab"
-SOPS_KEY_CACHE="${KUBE_CACHE_DIR}/sops-age-key"
 KUBECONFIG_CACHE="${KUBE_CACHE_DIR}/kubeconfig"
-CACHE_MAX_AGE=3600  # 1 hour in seconds
+CACHE_MAX_AGE=86400  # 24 hours in seconds
+
+SOPS_AGE_KEY_DEFAULT="${HOME}/.config/sops/age/keys.txt"
 
 # Create cache directory with secure permissions
 mkdir -p "$KUBE_CACHE_DIR"
@@ -16,9 +17,17 @@ if ! command -v sops &> /dev/null; then
     return 1
 fi
 
-# Unset SOPS_AGE_KEY_FILE if the file doesn't exist to avoid sops errors
-if [ -n "$SOPS_AGE_KEY_FILE" ] && [ ! -f "$SOPS_AGE_KEY_FILE" ]; then
-    unset SOPS_AGE_KEY_FILE
+# Check that an age key is available (env var or standard file location)
+if [ -z "$SOPS_AGE_KEY" ] && [ -z "$SOPS_AGE_KEY_FILE" ]; then
+    if [ -f "$SOPS_AGE_KEY_DEFAULT" ]; then
+        export SOPS_AGE_KEY_FILE="$SOPS_AGE_KEY_DEFAULT"
+    else
+        echo "Error: No SOPS age key found."
+        echo ""
+        echo "Run ./setup-sops-key.sh to pull the key from 1Password, or manually place it at:"
+        echo "  $SOPS_AGE_KEY_DEFAULT"
+        return 1
+    fi
 fi
 
 # Function to check if cache file is valid (exists and not too old)
@@ -28,7 +37,6 @@ cache_valid() {
     if [ ! -f "$file" ]; then
         return 1
     fi
-    # Get file modification time (try macOS syntax first, then Linux)
     local file_mtime
     file_mtime=$(stat -f %m "$file" 2>/dev/null) || file_mtime=$(stat -c %Y "$file" 2>/dev/null)
     if [ -z "$file_mtime" ]; then
@@ -38,31 +46,6 @@ cache_valid() {
     local file_age=$((current_time - file_mtime))
     [ "$file_age" -lt "$max_age" ]
 }
-
-# Try to get SOPS key from cache, then 1Password
-if [ -z "$SOPS_AGE_KEY" ] && [ -z "$SOPS_AGE_KEY_FILE" ]; then
-    if cache_valid "$SOPS_KEY_CACHE" "$CACHE_MAX_AGE"; then
-        export SOPS_AGE_KEY=$(cat "$SOPS_KEY_CACHE")
-        echo "Using cached SOPS credentials"
-    elif command -v op &> /dev/null; then
-        echo "Retrieving SOPS_AGE_KEY from 1Password..."
-        SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
-        if [ -n "$SOPS_AGE_KEY" ]; then
-            echo "$SOPS_AGE_KEY" > "$SOPS_KEY_CACHE"
-            chmod 600 "$SOPS_KEY_CACHE"
-            export SOPS_AGE_KEY
-        fi
-    fi
-else
-    echo "Using cached SOPS credentials"
-fi
-
-# Check if SOPS keys are available
-if [ -z "$SOPS_AGE_KEY" ] && [ -z "$SOPS_AGE_KEY_FILE" ]; then
-    echo "Error: SOPS_AGE_KEY or SOPS_AGE_KEY_FILE is not set."
-    echo "Please set up your keys first (see docs/security.md)."
-    return 1
-fi
 
 # Check if encrypted kubeconfig exists
 if [ ! -f "$(pwd)/provisioning/kubeconfig" ]; then

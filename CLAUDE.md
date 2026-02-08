@@ -88,10 +88,12 @@ Configured in `.sops.yaml`:
 - kubeconfig/talosconfig: encrypts entire file
 - Kubernetes Secrets in `cluster/`: encrypts `data` and `stringData` fields
 
-Load key from 1Password:
+One-time setup (pulls age key from 1Password and stores locally):
 ```bash
-export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
+./setup-sops-key.sh
 ```
+
+This writes the key to `~/.config/sops/age/keys.txt`, which sops checks automatically.
 
 ## Network Layout
 
