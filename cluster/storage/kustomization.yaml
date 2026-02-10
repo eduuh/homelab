@@ -9,4 +9,5 @@ resources:
   - longhorn-recurring-jobs.yaml
   - longhorn-prometheus-rules.yaml
   - node-amd-w-minipc.yaml
+  - node-intel-c-firewall.yaml
   - node-intel-w-acemagic.yaml

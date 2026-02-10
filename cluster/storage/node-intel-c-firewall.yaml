@@ -1,0 +1,20 @@
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: intel-c-firewall
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    extra-disk-sdb:
+      allowScheduling: true
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/mnt/backup
+      storageReserved: 107374182400  # 100GB reserved for NFS backups
+      tags:
+        - nvme
+        - fast
+  evictionRequested: false
+  name: intel-c-firewall
+  tags: []

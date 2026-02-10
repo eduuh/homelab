@@ -24,12 +24,12 @@ spec:
         kubernetes.io/hostname: intel-w-acemagic
       containers:
         - name: nfs-server
-          image: itsthenetwork/nfs-server-alpine:12
+          image: erichough/nfs-server:2.2.1
           securityContext:
             privileged: true
           env:
-            - name: SHARED_DIRECTORY
-              value: /backup
+            - name: NFS_EXPORT_0
+              value: "/backup *(rw,no_subtree_check,no_root_squash,fsid=0)"
           ports:
             - containerPort: 2049
               name: nfs
@@ -39,9 +39,9 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 128Mi
             limits:
-              memory: 256Mi
+              memory: 512Mi
       volumes:
         - name: backup-storage
           hostPath:

@@ -36,10 +36,12 @@ spec:
     createNamespace: true
   values:
     persistence:
-      defaultClassReplicaCount: 2
+      defaultClassReplicaCount: 3
     defaultSettings:
       createDefaultDiskLabeledNodes: false
       defaultDataPath: /var/lib/longhorn
+      defaultReplicaCount: 3
+      nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
       taintToleration: "node-role.kubernetes.io/control-plane:NoSchedule;node-role.kubernetes.io/master:NoSchedule"
       backupTarget: "nfs://nfs-backup.backup.svc.cluster.local:/"
       storageMinimalAvailablePercentage: 15
