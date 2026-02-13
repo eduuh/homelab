@@ -30,6 +30,14 @@ spec:
       labels:
         app: syncthing
     spec:
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: immich-immich
+                  app.kubernetes.io/name: server
+              topologyKey: kubernetes.io/hostname
       securityContext:
         fsGroup: 1000
       initContainers:

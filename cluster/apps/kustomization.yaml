@@ -19,3 +19,6 @@ resources:
   - matrix.yaml
   - matrix-config.yml
   - matrix-secret.yaml
+  - sokoni.yaml
+  - sokoni-secret.yaml
+  - sokoni-monitoring.yaml
