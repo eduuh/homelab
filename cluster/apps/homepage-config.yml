@@ -14,9 +14,6 @@ data:
       Applications:
         style: row
         columns: 4
-      Media:
-        style: row
-        columns: 3
       Monitoring:
         style: row
         columns: 3
@@ -41,10 +38,6 @@ data:
             href: https://immich.pig-logarithm.ts.net
             siteMonitor: http://immich-immich-server.immich.svc.cluster.local:2283
             icon: immich
-        - Nextcloud:
-            href: https://nextcloud.pig-logarithm.ts.net
-            siteMonitor: http://nextcloud-nextcloud.nextcloud.svc.cluster.local:8080
-            icon: nextcloud
         - n8n:
             href: https://n8n.pig-logarithm.ts.net
             siteMonitor: http://n8n.n8n.svc.cluster.local:80
@@ -57,36 +50,14 @@ data:
             href: https://vaultwarden.pig-logarithm.ts.net
             siteMonitor: http://vaultwarden.vaultwarden.svc.cluster.local:80
             icon: bitwarden
-        - Matrix:
-            href: https://matrix.pig-logarithm.ts.net
-            siteMonitor: http://synapse.matrix.svc.cluster.local:8008/health
-            icon: matrix
-        - Element:
-            href: https://element.pig-logarithm.ts.net
-            siteMonitor: http://element.matrix.svc.cluster.local:80
-            icon: element
-
-    - Media:
-        - Jellyfin:
-            href: https://jellyfin.pig-logarithm.ts.net
-            siteMonitor: http://jellyfin.media.svc.cluster.local:8096
-            icon: jellyfin
-        - qBittorrent:
-            href: https://qbittorrent.pig-logarithm.ts.net
-            siteMonitor: http://qbittorrent.media.svc.cluster.local:8080
-            icon: qbittorrent
-        - Sonarr:
-            href: https://sonarr.pig-logarithm.ts.net
-            siteMonitor: http://sonarr.media.svc.cluster.local:8989
-            icon: sonarr
-        - Radarr:
-            href: https://radarr.pig-logarithm.ts.net
-            siteMonitor: http://radarr.media.svc.cluster.local:7878
-            icon: radarr
-        - Prowlarr:
-            href: https://prowlarr.pig-logarithm.ts.net
-            siteMonitor: http://prowlarr.media.svc.cluster.local:9696
-            icon: prowlarr
+        - Syncthing:
+            href: https://sync.eduuh.com
+            siteMonitor: http://syncthing.immich.svc.cluster.local:8384
+            icon: syncthing
+        - Sokoni:
+            href: https://sokoni.pig-logarithm.ts.net
+            siteMonitor: http://sokoni.sokoni.svc.cluster.local:80
+            icon: mdi-storefront
 
     - Monitoring:
         - Homepage:
