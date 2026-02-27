@@ -10,15 +10,10 @@ resources:
   - immich.yaml
   - memos.yaml
   - n8n.yaml
-  # - nextcloud-secret.yaml
-  # - nextcloud.yaml
   - vaultwarden.yaml
   - postgres.yaml
   # - media.yaml
   - syncthing.yaml
-  # - matrix.yaml
-  # - matrix-config.yml
-  # - matrix-secret.yaml
   - acr-pull-secret.yaml
   - sokoni.yaml
   - sokoni-secret.yaml

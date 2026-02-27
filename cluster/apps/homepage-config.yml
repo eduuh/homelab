@@ -76,10 +76,6 @@ data:
             href: https://alertmanager.pig-logarithm.ts.net
             siteMonitor: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
             icon: prometheus
-        - Speedtest:
-            href: https://speedtest.pig-logarithm.ts.net
-            siteMonitor: http://speedtest-tracker.speedtest-tracker.svc.cluster.local:80
-            icon: speedtest-tracker
 
     - Infrastructure:
         - Longhorn:
