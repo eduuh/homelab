@@ -18,3 +18,7 @@ resources:
   - sokoni.yaml
   - sokoni-secret.yaml
   - sokoni-monitoring.yaml
+  # admin-web: add these three once secrets are SOPS-encrypted and committed:
+  #   - admin-web.yaml
+  #   - admin-secret.yaml
+  #   - admin-acr-pull-secret.yaml
