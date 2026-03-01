@@ -1,0 +1,56 @@
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: sokoni-api
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: sokoni-api
+  filterTags:
+    pattern: '^staging$'
+  policy:
+    alphabetical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: sokoni-web
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: sokoni-web
+  filterTags:
+    pattern: '^staging$'
+  policy:
+    alphabetical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: admin-web
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: admin-web
+  filterTags:
+    pattern: '^staging$'
+  policy:
+    alphabetical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: payments-api
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: payments-api
+  filterTags:
+    pattern: '^staging$'
+  policy:
+    alphabetical:
+      order: asc

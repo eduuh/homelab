@@ -29,7 +29,7 @@ spec:
         - name: acr-pull-secret
       containers:
         - name: admin-web
-          image: wira360.azurecr.io/admin-web:staging
+          image: wira360.azurecr.io/admin-web:staging # {"$imagepolicy": "flux-system:admin-web"}
           imagePullPolicy: Always
           ports:
             - containerPort: 80

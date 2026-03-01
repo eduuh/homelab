@@ -77,7 +77,7 @@ spec:
             periodSeconds: 5
 
         - name: api
-          image: wira360.azurecr.io/sokoni-api:staging
+          image: wira360.azurecr.io/sokoni-api:staging # {"$imagepolicy": "flux-system:sokoni-api"}
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
@@ -116,7 +116,7 @@ spec:
             periodSeconds: 5
 
         - name: web
-          image: wira360.azurecr.io/sokoni-web:staging
+          image: wira360.azurecr.io/sokoni-web:staging # {"$imagepolicy": "flux-system:sokoni-web"}
           imagePullPolicy: Always
           ports:
             - containerPort: 80
