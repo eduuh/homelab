@@ -42,3 +42,14 @@ spec:
   interval: 5m
   secretRef:
     name: acr-image-pull-secret
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: trading
+  namespace: flux-system
+spec:
+  image: wira360.azurecr.io/trading
+  interval: 5m
+  secretRef:
+    name: acr-image-pull-secret
