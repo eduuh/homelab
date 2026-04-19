@@ -12,8 +12,9 @@ resources:
   - network-policies-baseline.yaml
 
   # Prometheus Rules for Security and Network Monitoring
-  - prometheus-rules-security.yaml
-  - prometheus-rules-network.yaml
+  # Re-enable after kube-prometheus-stack HelmRelease installs monitoring.coreos.com CRDs
+  # - prometheus-rules-security.yaml
+  # - prometheus-rules-network.yaml
 
   # Pod Disruption Budgets for critical workloads
   - pod-disruption-budgets.yaml
