@@ -1,16 +1,6 @@
 machine:
   network:
     hostname: intel-w-acemagic
-  disks:
-    - device: /dev/sdb
-      partitions:
-        - mountpoint: /var/mnt/sdb
-  kubelet:
-    extraMounts:
-      - destination: /var/mnt/sdb
-        type: bind
-        source: /var/mnt/sdb
-        options:
-          - bind
-          - rshared
-          - rw
+  # NOTE: /dev/sdb user disk removed 2026-04-19 — physical HDD not detected on
+  # this node (get disks shows only nvme0n1). Re-add once the drive is
+  # reattached and enumerated. Longhorn `hdd`/`bulk` tags depend on this.

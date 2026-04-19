@@ -1,0 +1,73 @@
+---
+# Daily Talos control-plane etcd snapshot -> NFS backup share.
+#
+# Prereqs before Flux can run this successfully:
+#   1. Cluster healthy, workers rejoined, NFS backup server running
+#      (cluster/storage/longhorn-backup.yaml).
+#   2. Scoped talosconfig committed as a SOPS-encrypted Secret named
+#      `etcd-snapshot-talosconfig` in namespace `kube-system`, with key
+#      `config` containing the talosconfig YAML. See
+#      docs/reboot-resilience.md for the generation recipe.
+#
+# The manifest itself is safe to commit now — the CronJob will error on
+# missing Secret until step 2 is done, but nothing else is impacted.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-snapshot
+  namespace: kube-system
+  labels:
+    app: etcd-snapshot
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          containers:
+            - name: snapshot
+              image: ghcr.io/siderolabs/talosctl:v1.12.4
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -euo pipefail
+                  ts=$(date -u +%Y%m%d-%H%M%S)
+                  mkdir -p /snapshots/etcd
+                  /talosctl --talosconfig /talos/config -n 10.0.0.201 \
+                    etcd snapshot /snapshots/etcd/etcd-${ts}.db
+                  find /snapshots/etcd -name 'etcd-*.db' -mtime +7 -delete
+                  ls -lh /snapshots/etcd
+              volumeMounts:
+                - name: talosconfig
+                  mountPath: /talos
+                  readOnly: true
+                - name: snapshots
+                  mountPath: /snapshots
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+          volumes:
+            - name: talosconfig
+              secret:
+                secretName: etcd-snapshot-talosconfig
+                items:
+                  - key: config
+                    path: config
+            - name: snapshots
+              nfs:
+                server: nfs-backup.backup.svc.cluster.local
+                path: /

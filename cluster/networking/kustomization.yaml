@@ -5,11 +5,11 @@ resources:
   - coredns-configmap.yaml
   - coredns-service.yaml
   - etcd.yaml
+  - etcd-snapshot.yaml
   - external-dns.yaml
   - ingress-nginx-namespace.yaml
   - ingress-nginx.yaml
   - metallb-namespace.yaml
   - metallb.yaml
-  # Re-enable after metallb HelmRelease installs CRDs (IPAddressPool, L2Advertisement)
-  # - metallb-config.yaml
+  - metallb-config.yaml
   - tailscale/
