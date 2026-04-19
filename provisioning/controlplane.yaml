@@ -7,17 +7,15 @@ persist: true
 machine:
     # Defines the role of the machine within the cluster.
     type: controlplane
-    # Configures the watchdog timer to reboot the node if it becomes unresponsive.
-    watchdog:
-        timers:
-            - device: /dev/watchdog0
-              timeout: 5s
+    # Taints to apply to the node (moved from kubelet.nodeTaints in v1.12).
+    nodeTaints:
+        node-role.kubernetes.io/control-plane: NoSchedule
     # The `token` is used by a machine to join the PKI of the cluster.
-    token: ENC[AES256_GCM,data:vIsEENb+upq00EaXCY6a3Ov1eppsdD8=,iv:NGLmod2RjWjpxMY0q2jPqUBWsyvZkxa0GGOk0zDSgtw=,tag:+gJ9qkfj1pxgKUH6sUCxzg==,type:str]
+    token: ENC[AES256_GCM,data:1hBvvujUOosPbU9jC024NU/shJbv71M=,iv:Dy+4JZHsy2f0jKUYv0B7lrsAU2Lsm3udcJ6bYq29fTo=,tag:bEZCgmY+cCsAjdLdJLvTnQ==,type:str]
     # The root certificate authority of the PKI.
     ca:
-        crt: ENC[AES256_GCM,data:u3PCB9Z9tzVs+9jWwtVAFQy31YFLbDeW3bbvG1WMqo3nX59iTa0VrlZjC9rWtuQc/BmQ+9E+ADGRVvgZEb/aHc+wWxFzd0cm2TT8WEZQX4eh9P0u5ZNzJR7Z8tLWZ0aBUiheoPIfM5jV3bB7uEnHFr/PaQlDWTGPdQ7oKywDDvIdw/gM96cCQek/iGJxDx6SY+2cspjlF8FmKWKnRJTAXeXxDihHt8GMDp3QJyk8zZZvA3EkaUqSJ+xJM9rQS0mpUIlipjei5xdpFHUlwnaV9c/bifkK4FzEqKp3iPo0XnwO/Y9eMteh0FYl+3RDIBdFyn/R/WMAihG2w17Lk7fhOZhIlkJnueXKybSHs1R82nqj04eqzZ1u7ayIguySG0MjDo5YHaPG4bVFrJIadwnOPKC+Z/db6alQ/E/JrjuOLqGJ7EQxdI0+mhU9rRI2A9/rcjeRHcNLW/A6N1lIl+Osbl3H8y05Z4QMddhe8mxHJiMhZNMGrgorQm6LtjHotZEkdtBGTUAQG9xpCYFlU/fpHgIi5o2KaO9Ld1YPVMDsKA5Z/gdgZAxyly/R2tbYcjshTUPl/WuigJVlVMETA5bD5I0liKXreyBjV5qfg8746Zcjj1pBTs167isJ57Tp23w5uqtfn9wMUJYcSPcEuM0H6EYT4s/OClMLTGU5MubZekD59erDt7nijD7olWL0nKPBzdEk8FirqhTxxf9zPXvSL85+ZRsr+VDce8PCOsxRTjAacez6LkXPRjtt+bvBIEUGq8POE5PrIGZb+BbZ41WqT9yJusE0Q2nCzT3wUc499SiT2tb25xIKvF4rT4Jx42Nymn165sijdNtxO/4FJBwNZ5Qckv7n+BzAHYPDzl6pa6Y9Ez1U,iv:1e/+QoyQ+pMkObczud7y+QpLq/jMUPiqI8SErunlpvo=,tag:zTT1qhrKqKsaEdVsV6a5Hg==,type:str]
-        key: ENC[AES256_GCM,data:4FG+zEcBcXVc/4WUV+tv7GzcrEqCr9ffFcc5x5jpuaTGqR+Pk31XBpaWcMS1TyIfsu/sU5ok2MXyIR4b2iX8gSd1oEPb0XmJvlqk+ry/S/JURApF8CRG9atJlb7kCsLbmAjAcf4nWgfB9lgeFDFkqOChxdKcCs3ngF5HtoGwBzlOzt7UV9RArRqqXDhgunv0D9BwdxKTyolWtSdplHu26Hn5hTcJ0GNitBko/eGM0S8C4lcj,iv:7bC76Hi22GHFzc5ml0GcAaG/kjrUWYR05C0j7gD0VB4=,tag:pU7Oza+jX4UZl9BkAOsEqw==,type:str]
+        crt: ENC[AES256_GCM,data:0XS05haFbCoNMMTUw4V2LwAuwEwRNqIXDJGzB9AzjF8yvJ0IrxwSdBGoN7bN5KYVamNsrjCRawAZtt5cWrtdHEAdR7S4hICoQf7rsj8Ti5UW+tamTjXvRkKtOEkwMkU5QhNS5/WDYpQx2FLQ3pdDXRtGxsl1prddRYN5dDBfnnaHnCD8P0CWkZRVVasHrjjRpmPaj92N147YwCToDnP9ophI7TX3+0Q7m26wZCVIqttTreBHHgGjpMwRTJtOqbfnr0016dAUoICpB9cxb/KXjhZzFexfR6s7CZ5oELtVv1Q3LSmTR27cRO23Yo5y9pEsEjx+J4K6ojN+f5Sr0ctVGtDpfdggN5vm7oPJ3UiTuhWMBkeB3L4UPYDo2rkPZpYGBcYTsUkDTq76ZJW9BB6Zf5oOH0R/taPyl8/vVrwED4xnwKsyjp4uPW4C89awsdi5Vsa2l9J2EzCKqia6oVwVuAAlURBJBKh9BxMn75iH8qGuZUD50BZPZ7dCQdk2/QetHDITI5wIV+timT0zRLwkWflfPZ2SwSVY984mZexzM8bYD7sGpDq1RXbseE7AtvcWMeyNonTv3UZcmeAlQZV874gBc0RQLa9+GHXAqwzGvH7OfjvzCXpoISUqCpAx5IicBEFOxhw56PFpS9IXNgOEAH73ZznFk2XjEIRa8AHmBTieQdf5nRiC6qvuMcT6itzi8iRKkvAb4LV6v41m1gC3JRWC0r0l/9QhdtVEIRRcdeAgS9RHklODnu3K9L0jYO5buPFMjqz9UHYqdaxWThUCioClxOZd/DT1ACxvC+9d4QiHgZHz6UbZv3dv7jA4vi+bABScFEocQQ1swXuLWEGL5ShJkd/tYNQGU1QDs6kCfUV0lx+W,iv:b54LpctwKlAQiZGSG2p2S3cQm7PL8/wZpRvkhAuC/IM=,tag:IpaoN6NJ7VqMC8Nep030nQ==,type:str]
+        key: ENC[AES256_GCM,data:qGZrQ3RoKVY2T/Q8agYNfDtHCg2uSgdVGddDCVPNYAw/RO/vwoa7p9BjG5PTZ8ViVhh0jC/Sja6Bnn8eb4hZPwXp8JTrR9WdpsurIOucsEGyp67ec7w7hPshC5beooeVR+E9DOJ2SgO4rtz+Yui9WXFRq3t+BSF9S+uy/7/iiiGW+smNZXZ7ORhaxf30stdQT7GbnhA1moKLNhBTcuz62qeXfmf4w41oCSKEAAhmV7DFcSJH,iv:BT02JfJRsnzKiqqUw/+B4NZgSdWbneP92RlSvxpccvk=,tag:kLZubBT7rjQ3wonzrTb0Cg==,type:str]
     # Extra certificate subject alternative names for the machine's certificate.
     certSANs: []
     #   # Uncomment this to enable SANs.
@@ -32,50 +30,47 @@ machine:
         defaultRuntimeSeccompProfileEnabled: true
         # The `disableManifestsDirectory` field configures the kubelet to get static pod manifests from the /etc/kubernetes/manifests directory.
         disableManifestsDirectory: true
-        # Taints to apply to the node.
-        nodeTaints:
-            node-role.kubernetes.io/control-plane: NoSchedule
-            # # The `ClusterDNS` field is an optional reference to an alternative kubelet clusterDNS ip list.
-            # clusterDNS:
-            #     - 10.96.0.10
-            #     - 169.254.2.53
-            # # The `extraArgs` field is used to provide additional flags to the kubelet.
-            # extraArgs:
-            #     key: value
-            # # The `extraMounts` field is used to add additional mounts to the kubelet container.
-            # extraMounts:
-            #     - destination: /var/lib/example # Destination is the absolute path where the mount will be placed in the container.
-            #       type: bind # Type specifies the mount kind.
-            #       source: /var/lib/example # Source specifies the source path of the mount.
-            #       # Options are fstab style mount options.
-            #       options:
-            #         - bind
-            #         - rshared
-            #         - rw
-            # # The `extraConfig` field is used to provide kubelet configuration overrides.
-            # extraConfig:
-            #     serverTLSBootstrap: true
-            # # The `KubeletCredentialProviderConfig` field is used to provide kubelet credential configuration.
-            # credentialProviderConfig:
-            #     apiVersion: kubelet.config.k8s.io/v1
-            #     kind: CredentialProviderConfig
-            #     providers:
-            #         - apiVersion: credentialprovider.kubelet.k8s.io/v1
-            #           defaultCacheDuration: 12h
-            #           matchImages:
-            #             - '*.dkr.ecr.*.amazonaws.com'
-            #             - '*.dkr.ecr.*.amazonaws.com.cn'
-            #             - '*.dkr.ecr-fips.*.amazonaws.com'
-            #             - '*.dkr.ecr.us-iso-east-1.c2s.ic.gov'
-            #             - '*.dkr.ecr.us-isob-east-1.sc2s.sgov.gov'
-            #           name: ecr-credential-provider
-            # # The `nodeIP` field is used to configure `--node-ip` flag for the kubelet.
-            # nodeIP:
-            #     # The `validSubnets` field configures the networks to pick kubelet node IP from.
-            #     validSubnets:
-            #         - 10.0.0.0/8
-            #         - '!10.0.0.3/32'
-            #         - fdc7::/16
+        # # The `ClusterDNS` field is an optional reference to an alternative kubelet clusterDNS ip list.
+        # clusterDNS:
+        #     - 10.96.0.10
+        #     - 169.254.2.53
+        # # The `extraArgs` field is used to provide additional flags to the kubelet.
+        # extraArgs:
+        #     key: value
+        # # The `extraMounts` field is used to add additional mounts to the kubelet container.
+        # extraMounts:
+        #     - destination: /var/lib/example # Destination is the absolute path where the mount will be placed in the container.
+        #       type: bind # Type specifies the mount kind.
+        #       source: /var/lib/example # Source specifies the source path of the mount.
+        #       # Options are fstab style mount options.
+        #       options:
+        #         - bind
+        #         - rshared
+        #         - rw
+        # # The `extraConfig` field is used to provide kubelet configuration overrides.
+        # extraConfig:
+        #     serverTLSBootstrap: true
+        # # The `KubeletCredentialProviderConfig` field is used to provide kubelet credential configuration.
+        # credentialProviderConfig:
+        #     apiVersion: kubelet.config.k8s.io/v1
+        #     kind: CredentialProviderConfig
+        #     providers:
+        #         - apiVersion: credentialprovider.kubelet.k8s.io/v1
+        #           defaultCacheDuration: 12h
+        #           matchImages:
+        #             - '*.dkr.ecr.*.amazonaws.com'
+        #             - '*.dkr.ecr.*.amazonaws.com.cn'
+        #             - '*.dkr.ecr-fips.*.amazonaws.com'
+        #             - '*.dkr.ecr.us-iso-east-1.c2s.ic.gov'
+        #             - '*.dkr.ecr.us-isob-east-1.sc2s.sgov.gov'
+        #           name: ecr-credential-provider
+        # # The `nodeIP` field is used to configure `--node-ip` flag for the kubelet.
+        # nodeIP:
+        #     # The `validSubnets` field configures the networks to pick kubelet node IP from.
+        #     validSubnets:
+        #         - 10.0.0.0/8
+        #         - '!10.0.0.3/32'
+        #         - fdc7::/16
     # Provides machine specific network configuration options.
     network: {}
     # # `interfaces` is used to define the network interface configuration.
@@ -186,7 +181,7 @@ machine:
         # The disk used for installations.
         disk: /dev/sda
         # Allows for supplying the image used to perform the installation.
-        image: ghcr.io/siderolabs/installer:v1.11.5
+        image: ghcr.io/siderolabs/installer:v1.12.4
         # Indicates if the installation disk should be wiped at installation time.
         wipe: true
         # # Look up disk using disk attributes like model, size, serial and others.
@@ -355,9 +350,9 @@ machine:
 cluster:
     allowSchedulingOnControlPlanes: true
     # Globally unique identifier for this cluster (base64 encoded random 32 bytes).
-    id: ENC[AES256_GCM,data:yvcW5haMsDdmHlCeNl7M5cHC7i+D27Qv0cAR0zx/mVvOEij0wYrCm+GMxcQ=,iv:0jaAcrggYSWOiu5e2tIRIgJJER6CItC7wuSgWjUZ7s8=,tag:XWCd4qZFHeO/4XUp4mWTOQ==,type:str]
+    id: ENC[AES256_GCM,data:JDCnoef8Z6Ehq4Hf9EtXm8Oj1LNrMnTuVpkbhWF80VuWIN877FQ/yfOL3U8=,iv:W+1/pgI7QN9AmwlkxWFzuvG9iXgzIR9eNgO1j/SytOE=,tag:HHwKZ+XHV1MECIUWMWGK6A==,type:str]
     # Shared secret of cluster (base64 encoded random 32 bytes).
-    secret: ENC[AES256_GCM,data:tGAi77IvdyOT2VI4e10HaJA2nZjp0HkAyIyKwhgfE7+EIvNn1oonQ98L2fU=,iv:n2n2HFkqagZWtm/9ATY58WSUpQj/RO5rK/ROFe+GVp0=,tag:HRzER5iaVgKwP262qPhzVQ==,type:str]
+    secret: ENC[AES256_GCM,data:uEhyXJ1b1ez9a0i/ZHqkg8MgSqkc2AVbVOvl6tPVaidks5kmmSSU7KuuV7M=,iv:7VqfPLdfmUGY6+81eBxur2bm8T7Xmi2PD1zgy0Fol2A=,tag:cXsZtKrUTuvy+0bZ2DdZGQ==,type:str]
     # Provides control plane specific configuration options.
     controlPlane:
         # Endpoint is the canonical controlplane endpoint, which can be an IP address or a DNS hostname.
@@ -381,20 +376,20 @@ cluster:
             #     urls:
             #         - https://docs.projectcalico.org/archive/v3.20/manifests/canal.yaml
     # The [bootstrap token](https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/) used to join the cluster.
-    token: ENC[AES256_GCM,data:cKdVJPAh8i4K8MukxSyqYwS1fCFmAXc=,iv:hlKvraqFH75eDaG/nbwNnsLE0wYsVS8xLLx58swTUh4=,tag:S6w6x189NTzPCeoAey8UbA==,type:str]
+    token: ENC[AES256_GCM,data:LnBgWhM+BMIuWhdCbIx5sVeOvhN0LWo=,iv:4rjsVjV2+aaVGnOob20lXoh/A36ql8kMQGHPbXdRU28=,tag:M8Oy1QYs9fRj/MBI2GCIXA==,type:str]
     # A key used for the [encryption of secret data at rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/).
     secretboxEncryptionSecret: HvL2RBwQvY93qAjy/WmallwOCx1WNtUb39hqMH94NZc=
     # The base64 encoded root certificate authority used by Kubernetes.
     ca:
-        crt: ENC[AES256_GCM,data:4ilzLqQxxzYceIragHPGTSGulOzfrmvVMBKHIpUYD4ybJJ8XPtFJVrXUDHsTL734UqAEi0dxYAbZ5XUylBTj31KQVMDJBUBTU4/Q0qB68TYJjBHSseIyiW9W2X23Akn8mBI2p6cccytsWWojn4pF+FoRWh0Tnc7BH8QTbddMR+f0mik5GQ9ME6nMUrnRqx58elWNZHeBX5128DCOVeRlt7/lXvWNQ9p0LmXMd1dC/WmYvS7biDaeLkwQ9SvYCt7YMcaQAcUdIQf+yvMreMpfwP0tePg6/7vkXu68PknWkKDi6xWPLui1ZMbCt+gV0RboCjqtAFRoColrOOWSu7F4LhVkxVfY2slXANCowUT2Spj2Lnrigbk0c+sOVLNL3EPT/Dw9Qiu65Le96PLzwnAPiAW5mQJ0ZRjuJOwsE+GhNxaF7brIpKVmcgL7gmXPX9iGRURRPr8cvwlHEJ05TUYcAVeNXGIYl/S+Yr5Z3RQrLniU03oI+FRXb4uXu2gn0dlobG1VY06T49t9oolc71Q3kxDe33PztE/Vik8vr8qcVa+FR8GJ4VBSOVN8hq7JyH/LyWprTwEQqaOJPN1cF1+1JSId/M5V2D8Tep/XZKBoqXjH9HqV9HcD7zfGwwLgfX/pQ8NmMYYRW9XGoxhqs1LQv56u2ggY1KTq6iscd/VSjyIr24BNYImJjZ3+OaQGX3cBvn4FxG78YF8F7NV2g4lKj887TJKRsCGJ0ESuKkCw00103AJ9m//TSFLkDbP5bgQJbSJoZ7zpHNJxA0QTK6n6YoaNSrNEr+Fpv4co5jzYIxmjbyG39T2cOsx/HmKyQNvFcOziB+4UazxAyCkk1JamKj719x0NEJwSlj1NXXSrbLpVbJWUf/xzyiYwZ6jU+sIvZcsUIsVGSO2azHJRVDZwTm6ZBQsudXnHVjof4fR/333Zx+ew3412ODFJMcZHcyx3fbRXuJ3LA7EgKA5HyZfjTPmemY2aLMjCDWbYjWWqy7g7MrXHYLvRbhKgd9YYvCxe3/qUv30aJhP8EhUKA7DytxkFWHzfDNueM6ATIw==,iv:u0kUUPklISzjsf+8DcHBlXK5C9RWntQlo6Zxhrye0LE=,tag:0cgMBO1yytYt3T7UJye5CA==,type:str]
-        key: ENC[AES256_GCM,data:Uif735IHe/aU134DuRvz4XBAxry2SksBfvAnKqSsf/vmx7hmZszo7zhHAUEQEQ3BCYkMufp7xMP813DV8ZBaTneBgm4uk+7CtB8JPzjlNoS/MQfWWRLGAT2wC3/GjEgiof7CuPuhIw/qd4jEsJpLzStWPmummR1rYjGCYGPsxYtD7t/Jv6StnA3Ui5VvRiLAw+RcgwToogxfg8I/yettoxfH/oWFQpf7is58xjTEOkhHI6uG1FikP+6p1/uJrlC9h0yc0rTTLNtU4hEzTqQKfqKqtC2L4XNJPHejKS43Q122Y68qE6YRnXyGiz/ecObBXd5xJjs2+/8IbGh353xSfYzQhs4T5zI6X07l6G5diTt5a4itUlhzHjff4fxWK4sEbQcBXp2xJPn3+GSbCX5X/g==,iv:KrOZuDJBjhzpIsDZjQwn/GGItfRYiaXLSL3CmBC/b5s=,tag:UTJqcLkEKm5Jx53cqPeqQQ==,type:str]
+        crt: ENC[AES256_GCM,data:W1BzakNajKeG0bme058rZ3diq39g1wYiqJ7NujR5PO52U0KBRoNhXUoSoXdQBT5TZJZIjmZgGwJUbiXhLGI2M9RQmShQEPyR8vVI1uBQRhm+okURVrYB9WyN8e70nZ7njHJ2IAP7R/bw7T88pcxkdCnifCZyBiplZqLoThLe7MxNs8WeQYJ1TQacrNU9Brfds55TLvN8TKHqR4JshAj4lt74LxQseI6mugr4OIcLNb07S47e6XvLCqr2GpezoCJQbcEH3ifEAWQ9n96syhrUgFI/igkkEX3J2OMSzKr54TL2X/sQuzySjiEMXxbKlipEZDTMahjtd+bsBfOihnTYnnP2uu+VxZtjMFBfxufRksv37Xdce7inIFIrLL1iseOxCptFxzsFn7zo/5nGRu+R+0zSktuRsALqJ6JS/o8HAcDo9P/5l206RpAp3a8umRBfWuAhW+yMn90Q+qaBj/A9Dtr4sLMsj5J6AWIT8U2EfbkXEtOaohyxaA/fVgK75lwaqyoIBfcFaUMwD/cqKEDcj2DgEiUL8rcTk9wAwqxkzsWQH8j1iG3mDEj4qypwCqqrnfljfYftBYmwj5/1ALfz+QffTZkEC9tNkaw45dsIcj4L4wW9X/ID254OAnYQDpRtv3C0dNObAx/CIYS+vHF3QdGhfkpAkFIfehs2Z68GUpQtc4zoKNZPG2Sq0osqPli0mkoXs8rBB60uSY/z7cTsfnWWwFFH8InY1+LX/fORXlqeL3ARtydfMumvgfKvUfixxuT8v2EL0xOEYlYw/x8h34AqKT29ChN+OS9imqtWUjLCtZI/1SvA0wpVfubjM0CR2drdVlRv78ddGXschAiVnnZqBA1QChmYpu+EA5hIubHplIuKigy+IaHUqmTBfDkqFGUR8xSqQqXm1BqkvbQdKmEvP2h0jIzQhTKpdma2U3AHEtk7x+05IBLye77EUQj+9aAxo8RBrghTse3jtWNejOyNiIRfrNo37gAQLAki8/TYudRwYuFFX8uDQp7A0d6OBO0LHx2UJR5NbBQnS1SwQHOnqncT7A4r63BUPA==,iv:x5Dn4CDtOjCUqrd7W2+YGyMWwqIy9sSzM4PTWB43YvY=,tag:NYPSsWCXuaryDMlBUAfwCg==,type:str]
+        key: ENC[AES256_GCM,data:8RaB1NgYHDi6iGD75zfjLNhH6rfFQ13DYZUutZNkwqa6/3af0kwx9kLqm88GJnhwycwvYZoriiXMvnKH1J0ik8P5zn9Q7FZcwyqLsa6NiuFSuxhUPBwLi/mMd+POkRLZr5aqFV5drl4C/IssB10YfWfCVgiRZU8GOPGNH5DkrY/IaKPGARI7/7bHJ9W1pPxP8S+DlvEcPv67h7KF6HDGnLBSH9wPq4y4blXGVPACH2zZo1hRh/nK9UerhTkR+3Vsqu7Eq9BFoljGOE+zozyKs9qRMj26GkgvaREQvO6aFWqsZdmryxStUPk6JKg2MPvoHmNapvydRJYaSgu1ElwIVsA+91gtmOaRLCGmMfPIfa1/z3EvsQghmQL8kvhZmHTRxqkhHW44O0vVamvzt9fIhQ==,iv:AQKuwxErjSXaC0i+YEjXfGPKlmw5MpIBWNLx0YjzlLk=,tag:z4Ae9K452eiTl4kS3n8e8g==,type:str]
     # The base64 encoded aggregator certificate authority used by Kubernetes for front-proxy certificate generation.
     aggregatorCA:
-        crt: ENC[AES256_GCM,data:W0h61i4ibtCnR/XsKT3dP2lW1YurLZn9Ng8mNX3Bix7ItyChxASzh4T+sXOUGt7BCl5LghqRkNzKXM2NpM02t+j+qKIcOjR3M44fI5X2UHAr4fKSQTM19nD77sNNL6txjcVhWyFLpi1w25h5cGqUKxc5kvlVSUmB/jnOE3ejZ17Dv7abuPAGHGXbkbb79EOWGSPFLfpLXlEZV8a6HU1hrTwKEJydVmXcWKzHMH8xcWy7WUxB0NbOOG0EW5h6E6xgdQFHSIa8put3yZfyh7dnBXawJzaPhvdZgF+hdtznWd/8NWykpWSpBYHlsl1cOaeI/257F/RwgGiwuMCuj3PFI0ua+iAJqX6ltuGCbGLhovCZTmVhXbhOpQ4wRXuDAXDmm4KAj4G5dwS5W5kVATYxogSHfLxfY3WEc0KimYPReJotlw+iAguZZMwgH2dNFMZKODNo8wRPxhV/mZTaYOdQrozDS0x+d8ev/eLhiXuKPXP8MoULjdJ+IGQY1TkZMucJmhj4AfTIPLMpk0WvYyviWMRtyJ4x1BeOIKscwNSBffQpylgs6XvqCgp0BdP78tYtqtJPeUxjiYfFtA4hc+8yavL1wmHJfXfmf39v8yTP0+teGGw30kfoRjRTdQaXSKN5Iv/TFV1IKumg+gbCqSzWOQN4EenFKLHcV5Z8LxsCIYLeFtNFix6uaNN8jX+txEJc/CZaVtsYG/HcjRRAZXOC+CxaF+5f7qvT5ZAXgEbN14w65sVIqqO3j9ViIZCV08lJlC7uQF+rm/O84cxbH/LksBgyOCaiHGbHjP8KRqLOQrTtN1A4AALRIG9G7xNVU9bbia4+e18d/Kmq3IphQdyusEZM0SZ245cFl+JoekmVdLAbJ0meen5QC6qyham3AbCszx5gF2Y6gOYrYgR7XET7JuiP8X2aGR0f4c3xyOjX61jtQTMqMs/LjU93FszGNUp8,iv:Ioh3UOzY2iDiYfaTVgucA039/79IVIYCcvnPV1V3MuM=,tag:NasnnEZDRkp4ZqSfdiU2og==,type:str]
-        key: ENC[AES256_GCM,data:THGxwXgxGPMONL2+2EqzMlhJCthNEfu9eXETe7N6FDmgVl5IY+kJJ14erHNYWaRomW5d1cLjKczNatTiuWq+K2We8PyWCWUh1rcpu+ign6Dw6Q0H0yn8OcHvrzUH7xpJxmo9Eh6L5bky8D7HOog8p4i12BwfqBTa2S+i582lD5tGmrYmBkavS4lLCgFEqsx0VC+DCEvEZ/+vUln05ieF4Mxin7WcqV0wtOOKIieeco/290JUPlbzmCRo+2LPQ2azmcM/J1KAMc128/Xvf/QRh3EGcmos1ueY8NapcHKf5/qXXRdjsWZ2HLg5VW8VLo3NsLBehEE1++Lz72nlIMaQXbTTCK4BkpJs+rHMj3riGmdWlZ6WJf9pxEkqq9gUCgUkvAuIE+z0ckP9hBu3NNo8jQ==,iv:Pw5ZgvLEwfL1yuxLO1xSDGVidnoAzASka4mlIy0hyRY=,tag:L0uklpX5tQZPOD6oiwL//g==,type:str]
+        crt: ENC[AES256_GCM,data:03H4VNAiVMa2ixaVQVfB3oI5r2s4eSZ878pJ1kZONLoAILLrCY9u7ZuLuXB6s9d3CkrjUd1jy6Hup0E/zzLeva9wDauzBs8+doxKyMBSKfAesUgdriOitIW+SoamrQBYr73rtd5UG92CMnTWDC+lwAolIviZteZHDlgHVevx+tiWi8EZXKmQsG/xbu9a7ikG7hXHmOnIxrTvMj/F/PKd9yOYqJSquQiV2WAUgVHjvOMbOkaNft9FEG/6JdJ62pjXQxN+cb6++MUqXuapZYTmnXUowJyiQj+LFwfCSg6cUJWIw2d6AFS+egbycQ/ie+A1ohyz65fRNdWjan1m1HRHe8wKAGjAwZ/cEH28t5ITSFqVhnq8oVr2HzvR3RTRyxCZMWonn4qmMCexZnO86+AQ68zZTxl0nARotcxDgFX7HwSTmBmSjX4SM7hAlFlKr8Qs86eMFLHkUKvLCYAncl20yFxkziSGPClLZK92WhG651LKX4klhYwGV6JeL5nh87IZkendITlkUMurPGsG1mSoGrU4Ft2muYgEtqInMRhHh/+5d02rk/vpONwR0WAiKyzR2v9YlwaS3Xmj2VHfWPGMMs3TIgPkx94KChGgvNv+4BOGfr1qzDyhz5o85JskOr4yr9YiN1+dY1JL/VQ8kQRnLI75pGzm+Z9N8v2xrB4ZnQvJAtBMaV96vwq5yt2WGwjeqyLN45dqTJU1oTaaMYIDA9SB4dVy+bE5lIUDU3hmujzV8bEsq1gU1mggIvcc4PRedBHsQJDVRpe2VWLUQ5D2cj9NPzx9kC47Mn0DMzz5Usq1JZHy4Wr01pd3H6/3EREmPcW2OtTON48CKirUPYJMwodcCO6XE6Ny9HV5A7ivBtJc/YcqWBhd6kJ64odpBBC9NjpNlBWbtswvwOOTXF18KqC2Mqjv7W6NigAbPJviSfQ4INUDmitZgembqrRhyeNi,iv:g0glI36m4IAo+KvAGqyD0WSt37CCQXzJl0pnHRdgt7I=,tag:+v+WATjlvpKouPqmt6tuTQ==,type:str]
+        key: ENC[AES256_GCM,data:PFRuqI8lfs3QIiYnkeVWQ/ximp09JbG43GD7ZpvAECBG07wDR8iJ8Hfs0eqbcfXUEe8W8zr7yUi+6utxwSpq42js7KK5+Pim1ckk3+NYGGJHjYNXBjvznUERghYYi4wZtcXNA/1n4qFdYQ2puT4ljXOv8Il0mSty6GHJMrO28aDMRNBZMHxnhcaFGjPNl+w9Oya7mfu5HaqfjXXYU0g7ibhrR6nNnwU7bhOlXdU56aiOwCzMQvFxWdHU36zY5heAY94+6I51NlsO5KwmrCUCMuLOHz0f1cca/G/ni5f6xPwr/rgfqvGfw35/9PNYCBpGUAgL73ZSCvxo90VTHFpe3Dqzeb6aEWpQIVbJdysPCXYnqw1BhpmtnZ1Ep1BiR/Qox/hVDfuXHSOa5VukJzdOYg==,iv:+FAUnS/Glo3NtJT6+U88XdV3opLDt7+/Jyql6h6WBbw=,tag:y5JR4dh1dVcXOfozt98zng==,type:str]
     # The base64 encoded private key for service account token generation.
     serviceAccount:
-        key: ENC[AES256_GCM,data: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,iv:pN2F0PJ2yN1ZDNN8yPbLV8dzeLAbHPUUQChhgN3F1uQ=,tag:ggtU/f6rKgqOWkp6q1L6Xg==,type:str]
+        key: ENC[AES256_GCM,data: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,iv:5LWqhuB8jfnrRKVAKT3nrfSdnrXmDo03vGH06Gk3l7k=,tag:S9DgbnZrksTgcK40GsAbrQ==,type:str]
     # API server specific configuration options.
     apiServer:
         # The container image used in the API server manifest.
@@ -487,8 +482,9 @@ cluster:
     etcd:
         # The `ca` is the root certificate authority of the PKI.
         ca:
-            crt: ENC[AES256_GCM,data:KgumLcnbQGg7UhVverm1B9KK8UDzjJCHXImBKSGIyNTRD7jXsuNbcKmFaqz/dLyxQRvkcksFLOSlzutOT0hZEq5hJPYO+kf2x3DHVYvlffPcwzEchyDZ8r3kyZBHizhk8MlqLfiYUif/FapF+INNwDJ+hA5Lf3lrg3vjdV1R0mjRgwrpnz2bP2abP/Vb6YDGQ2FXL9nWSzpxP+WUBrKC7KaQ8YNchdCdc+IF4RW4+rXKkxtNNAEQl1w4HVWjjo26OMTOSXIcXysvKXXwY5wSNaElJvWMmtDyq/2nfKqwSMDK6hrychhQ9GcBnkCB0D3iOMOKok/VMiUi0j6NtaW38CtEw1bHKq3xVjOoyf+K2hTP8UpQ2byIiZubeUN8fNmku/T2mEUEes9SOfD2l3MGHkGoL6mdtvaepxVaJPjmenYH1+70kPiH/j24UsoW5JxEJlOkR+B/mut87Cog+uKyGgt29i4eCOq5jlap9tZbVbNxkkzKB7Iy+qspmRVqCfjpOn1Jq+MAJlQxC0gs4qexftq8D98ljSJuYXbsP69QFH6hJ2mrb1EpiAR5WjpqXUqNN6CJJCXiEggCWUco9cab9enk1hEY6S0Do49HVbciLHu6fwNQqRxX3Hnxf2kGMSKIzB3wxLgDV3kU6p9JvhzNPCYqrT+lmNmh9/VDcKU6yMGx67R2lXUUxvdPAby76tShTZXnaOWnpt6rd8shjy+ue+pi2AyURBqGXe4KHl2uS5380fiQzsndjV6kbpNcJkpn04tBArYOyPE6mKPK4MiiwVr61QyclLk7aHW6iydHgIYKnc/bY3Tmdl3GMOp9p2mCD++XvBWfgCpmTrq8unY2nKEUd2ptGSyREFpWZ6IyfMwS4Zrr0/CnL70IQBQafsqVMlNKXuj4pBOzkbxV5f73YJeqMGfYkRLRuavrFvldnFVtu/AfANNNJOaw1kyxPu2T69LIsraFeROdwXG1hqWQlhs4V/mVab41PwNHLYMA0P3FSeD3MPRRq3wIDKZYKIQkliYwtQ==,iv:l7ZU6G9GWitEesmS5kyzMnmWcN5nSvYayftTXTYeVNE=,tag:0K52EqjNDEOcEt8/Dnxi8g==,type:str]
-            #ENC[AES256_GCM,data:3w1jyzlhLUjIb50bPtDVaiw=,iv:r6TPpEqvsyuTf1DAv+pCnCDn6EhW9vZu0wFgSDW7HiU=,tag:UfKmAyGKZY4kAPvfunT8iQ==,type:comment]
+            crt: ENC[AES256_GCM,data:eK0t57ANQ3XTLA1DvVXFEHYHG8AxuIV151GRYy93sEg84TWqwR0VxnzIGuA/a7OLcQEqdr/LAR6cnEds05CFPBi7QHhbKXdOgrWdcmsClVVE2MypdLC5rs2Qi2I0SZsej8BVk3lmwQsY0KLAVVpcYb5zX2coBjTrVEdSvzvjPRNqT58nSNhYAe3yZTPQTLF69dgMJiu4Vby4oTucqBW077o6VReYAfUmT6836Q7VyUodHsjVc1LQWg/sVgu+d1c5ZnVqotgOXhsYMM3ErGfFRAiwRjpXOzcA440qlt8W8DNByq8EBCMYKLEO1D+kqsnAH9YBrTNCHRiJYm78WjpSpds0FAHfELWwl3SSCsCeCoZ1ELEocUnTXx42V4sEsbCXqwbWQw/oILXf9sDCQi2DCUUdOdhG3fenc/FwwX3jTR1fumd5oOkY6wi7sGIU1eq7FMwSXiL6QShw1Zkg4FOrqMWiFQMIzY7M8sWHijghsa8Y1FGsvHEj6VZxqL5s2ZpuzglvnwyIvXWYOqSmtYaekoZYU2bm2dOYon0ZHZJ6TtbzAT0xmQ3SiiCzCJ7V/J9EaShgt/L11kmtGQ+kOFUkuANCh3Rbt4IM+8xXCr5BO4geEhcS7k34+sXH5hFnK6cL1MYe+N7ln2svRQKhNlGq+p4OMT+qjQIdQgjymLi4h/4uqipsIVgDvTV48hwFvwxKakPxMcu3Rmgl1a/dxD8bq3F3dROmacbFXPjIIi+ZaH3HbkjINj2YmZ4qoP1k5HFKHKKNtIDCpIVrZFOuUQ8GgpGu9mrczPKOMqrKiTn3Dho/Xi4+QGSHsZj9ogQ5hvEJX7tfTUwRQ+iWA+m0ynUeluaxOd6AtCUGm/htDTiHGys4vNAhtJRU4jlZi4sbbSstEFGAiiG/DA4126wA7GG1XO56hMgloYXqaAmPvKPKYUJlT5dXwxfeEKZ/XzMP0XrZuatJPNAP4pvCzt1reWBnnxp7c23GP9ADy0wJ4OeC0kancHv4lvgLO8+3/Z6bq9KgXdaOxFm6CtV7yIEU06zcmNFnWC+aUIeF9SvTYWYqa9nWZdzw5sgpNqV2ZquGmawAn/vlfY1lUsZVRGJ+UOoa4/II4W2YvZ9aPO1ZnA==,iv:UfSzzcryFMzAzjmOvu8HnahMEtUUhQJLoZfHyiJJly8=,tag:1y6++AmYNXIfEEKKXC6Tmg==,type:str]
+            key: ENC[AES256_GCM,data:hFO1rn+nVZ5X06fBwAqzUN2Jy61Es6mGpBflzvg4DKwK2MhPTBpKed8fQ5KlNf+G9hp9kSKspaQMtu8mHH7ab8izH1ph7U5ocLGxxRKpZMsDvWXbQqJnl0/dswPCFciPOQrV50H8v6ha9huXZEp1Yy/NRTfiyigRGO9uE8y5Ksd5gOy/KY+kR/1YeswCoSgMgI5o2vTOoIeS16S1oL35XasQAvV4NuZpfBxREPhuNwsN8czDbqshG4sB3Ok991jvFb4G3liBnJSssBMy137xnQlHKOnJ05SRB0hsEMvSSfwZHmufQuvdCTSkxtIAD3zW6pRCXAyT0327OLvnwqWFy8pOJzSrgPJka+v8V7tmR/eRlLiOanmoocnB9QxmvK2CoMSQMAMMa/LBYkwp+F86jA==,iv:Nqx4U6WuAbeCO9IoYgIFDCrzSwoxJj7Rd6cJCBY7bGU=,tag:9GSiEpbd517mNXVuLgv/kg==,type:str]
+            #ENC[AES256_GCM,data:LjHP6dqhpjfB96CoPZWmNxo=,iv:GTEHZg0rm/gTicbKsUS/wKfrOgWy4Im0uwl2NdoWl7g=,tag:c9YPl4MyR1Mw6u3tratATw==,type:comment]
     # A list of urls that point to additional manifests.
     extraManifests:
         - https://github.com/fluxcd/flux2/releases/latest/download/install.yaml
@@ -529,13 +525,33 @@ sops:
         - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
           enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA2b3V4YktyY0dnVC8wSUxH
-            Nm5iekMrdUxrZzZXWm52dXB6UjU3ZDN1bEdZCklzMTV2OXFDUEVucGhLMUNldTFv
-            ZnFnVlNWbWFYaSs5ZmNubXZ0NFBxWm8KLS0tIDV0S0tlTjh6bmE3aE0zeXZQOGgz
-            aHArM1hIRUROejBZYjBkZThoR0JWbWcKIskaoZLxOEj5vHqG/S1Ks0jzwuMwK6K7
-            V4fxgcX4SNwHu+vXQqZVxeSmmhuYSx+g8I39aKbuoPj2PLrkRDxC3w==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB5OWMrQlMxR0gyTkU4UXpy
+            NWFOQWxMczhFb3pmN2VDVXBkM3lkSDFreVgwCkwweVVPMThFTnh1dUx6YlR6MURU
+            bGM2YVJMQWJnaUZNT3NDNlVhQ1FRU0EKLS0tIFFWTU1LdWFzOGg0MUNHMzduNjVI
+            RmlIM295WGRETFN6NGlnZTR6cVBOc1UKV6yALLe2+47I8PLCx6Sr3lpoCIi3uFev
+            D0Va60ppbQTwhHBvJsBCmWJBepL9RijKntVawM7YvJO5FngtUfS9yQ==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2025-12-28T08:47:04Z"
-    mac: ENC[AES256_GCM,data:dWP9s/qn060zJPNKvhCTCqevPFnomKP10Wcg2w6yinq/KXy/WIoBt+2h9/IAqERXdHYbJ8w5YPCLaMGwMnGkhBWjZEJk8E7p4+YUFsHSvoORJju/OgpGq13AiNPAjf5PEXqSSDacpWL0userMfVFB/QWSBc5DGCZKJ+D5eQjOKs=,iv:d6+zF+I9qMd5muDn+ITwlgy0EsQrxDdgh2CbrKv11ys=,tag:Nbb2xGoo3gu065Rv185lfw==,type:str]
+    lastmodified: "2026-04-19T00:17:36Z"
+    mac: ENC[AES256_GCM,data:k6ceIJUKX/u/qqX8qVzXuiDY5fdzH0yHOQoWobl5DTBlNA32KCcCBRym4zNRTqY1po+q0hb7qWtGPksF3zDJDTgM+4rXdWD+YdraJ7pf1axDycIqq9l9ELWC1S4ItlZu9csGXnGyblM4Ju0/SYTVwuV+AzrZoFwM/cvi+fV6OFI=,iv:hX6Xw20/1LdPj+vPXmiDQChUbL2ax9bClqiZTBvmFS4=,tag:8qg4m3uJCS5hGlK+d0yFbA==,type:str]
+    encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken)$
+    version: 3.11.0
+---
+apiVersion: v1alpha1
+kind: WatchdogTimerConfig
+device: /dev/watchdog0
+timeout: 1m0s
+sops:
+    age:
+        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB5OWMrQlMxR0gyTkU4UXpy
+            NWFOQWxMczhFb3pmN2VDVXBkM3lkSDFreVgwCkwweVVPMThFTnh1dUx6YlR6MURU
+            bGM2YVJMQWJnaUZNT3NDNlVhQ1FRU0EKLS0tIFFWTU1LdWFzOGg0MUNHMzduNjVI
+            RmlIM295WGRETFN6NGlnZTR6cVBOc1UKV6yALLe2+47I8PLCx6Sr3lpoCIi3uFev
+            D0Va60ppbQTwhHBvJsBCmWJBepL9RijKntVawM7YvJO5FngtUfS9yQ==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-04-19T00:17:36Z"
+    mac: ENC[AES256_GCM,data:k6ceIJUKX/u/qqX8qVzXuiDY5fdzH0yHOQoWobl5DTBlNA32KCcCBRym4zNRTqY1po+q0hb7qWtGPksF3zDJDTgM+4rXdWD+YdraJ7pf1axDycIqq9l9ELWC1S4ItlZu9csGXnGyblM4Ju0/SYTVwuV+AzrZoFwM/cvi+fV6OFI=,iv:hX6Xw20/1LdPj+vPXmiDQChUbL2ax9bClqiZTBvmFS4=,tag:8qg4m3uJCS5hGlK+d0yFbA==,type:str]
     encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken)$
     version: 3.11.0
