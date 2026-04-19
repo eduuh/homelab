@@ -5,4 +5,4 @@ metadata:
 resources:
   - cert-manager-namespace.yaml
   - cert-manager.yaml
-  - letsencrypt-issuer.yaml
+  # letsencrypt-issuer.yaml applied separately after cert-manager CRDs are installed
