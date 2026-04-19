@@ -1,16 +1,30 @@
 ---
-# Daily Talos control-plane etcd snapshot -> NFS backup share.
+# Daily Talos control-plane etcd snapshot -> Longhorn PVC.
 #
-# Prereqs before Flux can run this successfully:
-#   1. Cluster healthy, workers rejoined, NFS backup server running
-#      (cluster/storage/longhorn-backup.yaml).
-#   2. Scoped talosconfig committed as a SOPS-encrypted Secret named
-#      `etcd-snapshot-talosconfig` in namespace `kube-system`, with key
-#      `config` containing the talosconfig YAML. See
-#      docs/reboot-resilience.md for the generation recipe.
+# Prereqs before this CronJob will succeed:
+#   Scoped talosconfig committed as a SOPS-encrypted Secret named
+#   `etcd-snapshot-talosconfig` in namespace `kube-system`, with key
+#   `config` containing the talosconfig YAML. See
+#   docs/reboot-resilience.md for the generation recipe.
 #
-# The manifest itself is safe to commit now — the CronJob will error on
-# missing Secret until step 2 is done, but nothing else is impacted.
+# Storage: a 5Gi Longhorn RWO PVC. NFS was the original target, but the
+# Talos kernel does not have the nfsd module loaded, so the in-cluster
+# NFS server cannot start. A Longhorn PVC is the fastest unblock; an
+# off-cluster backup target (Zot/Proxmox dataset / S3) is tracked
+# separately.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: etcd-snapshots
+  namespace: kube-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -68,6 +82,5 @@ spec:
                   - key: config
                     path: config
             - name: snapshots
-              nfs:
-                server: nfs-backup.backup.svc.cluster.local
-                path: /
+              persistentVolumeClaim:
+                claimName: etcd-snapshots
