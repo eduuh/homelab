@@ -8,7 +8,8 @@ resources:
   - external-dns.yaml
   - ingress-nginx-namespace.yaml
   - ingress-nginx.yaml
-  - metallb-config.yaml
   - metallb-namespace.yaml
   - metallb.yaml
+  # Re-enable after metallb HelmRelease installs CRDs (IPAddressPool, L2Advertisement)
+  # - metallb-config.yaml
   - tailscale/
