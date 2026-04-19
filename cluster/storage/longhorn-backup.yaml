@@ -10,6 +10,19 @@ metadata:
     pod-security.kubernetes.io/audit: privileged
     pod-security.kubernetes.io/warn: privileged
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nfs-server-backup
+  namespace: backup
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 50Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -29,12 +42,6 @@ spec:
       labels:
         app: nfs-server
     spec:
-      nodeSelector:
-        node-role.kubernetes.io/control-plane: ""
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       containers:
         - name: nfs-server
           image: erichough/nfs-server:2.2.1
@@ -57,9 +64,8 @@ spec:
               memory: 512Mi
       volumes:
         - name: backup-storage
-          hostPath:
-            path: /var/mnt/backup
-            type: DirectoryOrCreate
+          persistentVolumeClaim:
+            claimName: nfs-server-backup
 ---
 apiVersion: v1
 kind: Service
