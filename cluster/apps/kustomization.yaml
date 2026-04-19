@@ -14,13 +14,3 @@ resources:
   - postgres.yaml
   # - media.yaml
   - syncthing.yaml
-  - acr-pull-secret.yaml
-  - sokoni.yaml
-  - trading.yaml
-  - trading-acr-pull-secret.yaml
-  - sokoni-secret.yaml
-  - sokoni-monitoring.yaml
-  # admin-web: add these three once secrets are SOPS-encrypted and committed:
-  #   - admin-web.yaml
-  #   - admin-secret.yaml
-  #   - admin-acr-pull-secret.yaml

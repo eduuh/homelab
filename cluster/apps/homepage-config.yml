@@ -54,10 +54,6 @@ data:
             href: https://sync.eduuh.com
             siteMonitor: http://syncthing.immich.svc.cluster.local:8384
             icon: syncthing
-        - Sokoni:
-            href: https://sokoni.pig-logarithm.ts.net
-            siteMonitor: http://sokoni.sokoni.svc.cluster.local:80
-            icon: mdi-storefront
 
     - Monitoring:
         - Homepage:
