@@ -702,7 +702,7 @@ add name=bridge1 vlan-filtering=no protocol-mode=none pvid=10
 #    device's own management. Everything else is an IoT access port, and
 #    horizon=1 is what stops IoT devices from talking to each other.
 /interface bridge port
-add bridge=bridge1 interface=ether5 hw=yes pvid=10
+add bridge=bridge1 interface=ether5 hw=yes pvid=10 ingress-filtering=yes frame-types=admit-all
 :foreach n in={"ether1";"ether2";"ether3";"ether4";"ether6";"ether7";"ether8";"ether9";"ether10"} \
   do={/interface bridge port add bridge=bridge1 interface=$n hw=yes pvid=30 horizon=1}
 add bridge=bridge1 interface=wlan1 pvid=30 horizon=1
@@ -755,6 +755,39 @@ invisible until you hit them:
 - **Do not put `bridge1` in VLAN 30's `tagged=` list.** It was added
   temporarily to test the trunk from the router itself; that alone is enough to
   break CPU egress on VLAN 10. Test the trunk the way described below instead.
+
+#### VLAN hopping — the default that undoes the whole design
+
+RouterOS 6 ships bridge ports with **`ingress-filtering=no`** and
+**`frame-types=admit-all`**. Left alone, that hands an IoT device a way out of
+its own segment: it sends a frame *tagged VLAN 10*, the bridge accepts the tag
+because nothing checks whether the ingress port belongs to that VLAN, and the
+frame lands in the management VLAN on TRUSTED. Every firewall rule on OPNsense
+is bypassed, because the traffic never reaches a router.
+
+A PVID is what a port does with *untagged* frames. On its own it says nothing
+about tagged ones. Both settings are needed:
+
+```
+# Access ports: an IoT device speaks untagged. A tagged frame from one is an
+# escape attempt, so refuse it outright rather than trusting the tag.
+/interface bridge port
+set [find interface=ether1] frame-types=admit-only-untagged-and-priority-tagged \
+    ingress-filtering=yes
+# ...same for ether2-4, ether6-10, wlan1, sfp1
+
+# Trunk: legitimately carries untagged VLAN 10 and tagged VLAN 30, so it stays
+# admit-all — but ingress-filtering still confines it to VLANs it belongs to.
+set [find interface=ether5] frame-types=admit-all ingress-filtering=yes
+```
+
+**`sfp1` was the other gap.** It was the one interface not in the bridge at all
+— an unmanaged orphan rather than a leak, but a port whose behaviour nobody had
+decided. It is now an IoT access port like the rest, so anything ever plugged
+into it lands in the segment that assumes hostility.
+
+The rule: **every port gets a decision.** A port with no VLAN assignment is not
+neutral, it is undefined, and undefined is where surprises live.
 
 #### Other things that bite
 
