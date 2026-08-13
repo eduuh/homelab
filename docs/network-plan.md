@@ -79,21 +79,42 @@ on the same `vmbr0`, so no extra cable was ever needed.
 
 ### IOT segment (built 2026-08-13)
 
-VLAN 30 on `vlan01`, parent `vtnet0`, address `10.30.0.1/24`. Kea serves
-`10.30.0.100`–`.200` with gateway and DNS both `10.30.0.1` — IoT devices resolve
-through the firewall's own Unbound and never reach into TRUSTED for DNS.
+**The requirement, stated plainly: IoT is a black box.** Devices get internet
+and nothing else. They do not touch the rest of the network, they do not use
+the Pi-holes, and they do not talk to each other. If an IoT device is
+compromised, the blast radius is that device.
 
-Seven rules on the interface, first-match-wins, verified in `pfctl -sr`:
+VLAN 30 on `vlan01`, parent `vtnet0`, address `10.30.0.1/24`. Kea serves
+`10.30.0.100`–`.200` with gateway and DNS both `10.30.0.1` — IoT resolves
+through the firewall's own Unbound, never through Pi-hole. That is deliberate:
+Pi-hole sits on TRUSTED, and reaching it would mean a hole in the wall for
+the sake of ad-blocking a device that has no user staring at ads.
+
+Ten rules on the interface, first-match-wins, verified in `pfctl -sr`:
 
 | # | Action | Destination | Purpose |
 |---|---|---|---|
-| 1 | pass tcp/udp | `(self)` :53 | DNS to the gateway |
-| 2 | pass udp | `(self)` :123 | NTP to the gateway |
-| 3 | **block** + log | `(self)` | no GUI, no SSH, no anything else on the firewall |
-| 4 | **block** + log | `10.0.0.0/8` | no lateral movement |
-| 5 | **block** + log | `172.16.0.0/12` | no lateral movement |
-| 6 | **block** + log | `192.168.0.0/16` | includes the ISP router on the WAN transit net |
-| 7 | pass | any | internet |
+| 1 | pass tcp/udp | **`opt1ip`** :53 | DNS — the IOT gateway address only |
+| 2 | pass udp | **`opt1ip`** :123 | NTP — the IOT gateway address only |
+| 3 | **block** + log | `(self)` | no GUI, no SSH, nothing else on the firewall |
+| 4 | **block** + log | `opt1` net | device-to-device inside the segment |
+| 5 | **block** + log | any :53 | no bypassing the resolver with hardcoded public DNS |
+| 6 | **block** + log | any :853 | no DNS-over-TLS |
+| 7 | **block** + log | `10.0.0.0/8` | no lateral movement |
+| 8 | **block** + log | `172.16.0.0/12` | no lateral movement |
+| 9 | **block** + log | `192.168.0.0/16` | includes the ISP router on the WAN transit net |
+| 10 | pass | any | internet |
+
+> **`opt1ip`, not `(self)`.** The first cut used `(self)` for rules 1–2. In pf
+> that expands to *every* address on the firewall, so an IoT device could query
+> the TRUSTED-side `10.10.0.1` as well. Rule 3 then never got a chance to stop
+> it, because the pass above matched first. Narrowing the destination to the
+> interface address closes it.
+
+Rules 5–6 stop the common IoT habit of ignoring DHCP and dialling a hardcoded
+`8.8.8.8`. **DNS-over-HTTPS is not covered** — it is port 443 and
+indistinguishable from ordinary web traffic without SNI inspection or an IP
+blocklist. Accepted gap.
 
 DHCP works because OPNsense auto-generates the `bootpc → bootps` pass rules
 ahead of these. Outbound NAT is on `automatic`, which already covers `vlan01`.
@@ -101,10 +122,47 @@ ahead of these. Outbound NAT is on `automatic`, which already covers `vlan01`.
 The blocks log, so `Firewall → Log Files` shows exactly what an IoT device tried
 to reach — which is the point of putting them on their own segment.
 
+#### Device-to-device isolation
+
+Rule 4 blocks IoT peers **at layer 3 only**, which is a backstop rather than the
+mechanism. Two devices in `10.30.0.0/24` talk to each other through the switch;
+those frames never reach the router, so no firewall rule can see them. Real
+enforcement has to happen on the access layer:
+
+- **Wired** — MikroTik split-horizon. Put every IoT access port in the same
+  `horizon` value; ports sharing a horizon cannot forward to one another, only
+  to the trunk. One property per port, no rules to maintain.
+- **Wireless** — `default-forwarding=no` on `wlan1`, which stops associated
+  clients from bridging to each other.
+
+Both are in the MikroTik configuration below. Until that switch is configured,
+IoT devices sharing a dumb switch **can** still see each other; the segment is
+sealed from the rest of the network but not yet internally.
+
+#### Verified, not assumed
+
+`network/verify-isolation.sh iot` proves it — 18 checks, all passing as of
+2026-08-13. It builds a VLAN 30 interface on the Proxmox host, moves it into a
+**network namespace** so the segment is the only path out, takes a real DHCP
+lease, and then tries to reach everything it should not.
+
+The namespace is the point. A first attempt tested from the Proxmox host
+directly and reported four leaks that did not exist — the host is dual-homed, so
+that traffic never traversed the firewall at all. Then the rewritten test
+reported five DNS leaks that also did not exist, because `dig +short` prints
+`;; no servers could be reached` **to stdout**, and the check was grepping for
+non-empty output. Both times the firewall was correct and the test was wrong.
+
+> **A test that cannot fail honestly is worse than no test.** It costs the same
+> time to run and it teaches you the wrong thing. Check exit codes, and make
+> sure the thing under test is genuinely in the path.
+
 ### Not yet built
 
-- **MikroTik RB2011UiAS-2HnD** — the IOT access layer. Trunk on `ether5`,
-  access ports PVID 30, `wlan1` as an AP tagged into VLAN 30. Config is below.
+- **MikroTik RB2011UiAS-2HnD** — the IOT access layer. Uplink on `ether5`,
+  access ports PVID 30 with `horizon=1`, `wlan1` as an AP in VLAN 30 with
+  `default-forwarding=no`. Config is below. **Until this is done, IoT devices
+  sharing a dumb switch can still reach each other.**
 - **OFFICE** — moving to its own physical NIC (`nic0`) at `172.16.20.0/24`
   rather than a VLAN. See the revision note below.
 - GUEST / LAB / MEDIA / MGMT segments.
@@ -601,70 +659,115 @@ No rule is needed on the HOME or IOT interfaces to block traffic *into* the
 office — OPNsense is default-deny inbound per interface, so unsolicited traffic
 toward `10.20.0.0/24` is dropped unless something explicitly permits it.
 
-### MikroTik configuration (802.1Q VLAN switch)
+### MikroTik configuration — the IoT access layer
 
-RouterOS ships with a default config that will fight this design — DHCP server,
-NAT and a firewall out of the box. Reset without it first:
+Revised for the current architecture: the RB2011 is **not** a general-purpose
+trunk any more. It is the IoT access layer and nothing else. Every access port
+and its own WiFi land in VLAN 30; the only other traffic it carries is its own
+management, on the untagged native VLAN of the uplink.
+
+That means the whole device is one segment, which makes the config short and
+the failure modes few. A port miswired here drops a device into IoT — the
+segment that already assumes hostility — rather than into TRUSTED.
+
+RouterOS ships with a default config that will fight this — DHCP server, NAT and
+a firewall out of the box. Reset without it first:
 
 ```
 /system reset-configuration no-defaults=yes skip-backup=yes
 ```
 
-**Order matters in what follows.** Create the bridge with `vlan-filtering=no`,
-add every port and VLAN, verify, and only then switch filtering on. Enabling
-filtering before the VLAN table is populated cuts your own management session.
+**Order matters.** Create the bridge with `vlan-filtering=no`, add every port
+and VLAN, verify, and only then switch filtering on. Enabling filtering before
+the VLAN table is populated cuts your own management session.
 
 ```
+# 0. SAFETY NET — arm this before touching vlan-filtering.
+#    If the next steps lock you out, the box reverts on its own in 10 minutes.
+/system scheduler
+add name=undo-vlan start-time=startup interval=10m on-event={
+  /interface bridge set bridge1 vlan-filtering=no
+}
+
 # 1. Bridge, filtering OFF for now
 /interface bridge
 add name=bridge1 vlan-filtering=no protocol-mode=none
 
-# 2. Ports, with PVID assigning each access port to its segment
+# 2. Ports.
+#    ether5 is the uplink to the Glovary LAN switch: VLAN 30 tagged for IoT,
+#    untagged VLAN 10 for this device's own management.
+#    Everything else is an IoT access port. horizon=1 on all of them is what
+#    stops IoT devices from talking to each other — ports sharing a horizon
+#    cannot forward between themselves, only up the trunk.
 /interface bridge port
-add bridge=bridge1 interface=ether1 hw=yes                # trunk to Glovary
-add bridge=bridge1 interface=ether2 hw=yes pvid=20        # OFFICE
-add bridge=bridge1 interface=ether3 hw=yes pvid=10        # TRUSTED
-add bridge=bridge1 interface=ether4 hw=yes pvid=30        # IOT
-add bridge=bridge1 interface=ether5 hw=yes pvid=50        # GUEST
+add bridge=bridge1 interface=ether5 hw=yes pvid=10
+add bridge=bridge1 interface=ether1 hw=yes pvid=30 horizon=1
+add bridge=bridge1 interface=ether2 hw=yes pvid=30 horizon=1
+add bridge=bridge1 interface=ether3 hw=yes pvid=30 horizon=1
+add bridge=bridge1 interface=ether4 hw=yes pvid=30 horizon=1
+add bridge=bridge1 interface=wlan1         pvid=30 horizon=1
 
-# 3. VLAN table. ether1 is tagged for every VLAN; access ports untagged.
-#    The bridge itself must be tagged on VLAN 99 or management dies.
+# 3. VLAN table. The bridge itself must be untagged in VLAN 10 or management
+#    dies the moment filtering comes on.
 /interface bridge vlan
-add bridge=bridge1 vlan-ids=10 tagged=ether1 untagged=ether3
-add bridge=bridge1 vlan-ids=20 tagged=ether1 untagged=ether2
-add bridge=bridge1 vlan-ids=30 tagged=ether1 untagged=ether4
-add bridge=bridge1 vlan-ids=50 tagged=ether1 untagged=ether5
-add bridge=bridge1 vlan-ids=60 tagged=ether1
-add bridge=bridge1 vlan-ids=99 tagged=ether1,bridge1
+add bridge=bridge1 vlan-ids=10 untagged=ether5,bridge1
+add bridge=bridge1 vlan-ids=30 tagged=ether5 untagged=ether1,ether2,ether3,ether4,wlan1
 
-# 4. Management address on VLAN 99
-/interface vlan
-add interface=bridge1 name=vlan99-mgmt vlan-id=99
-/ip address add address=10.99.0.3/24 interface=vlan99-mgmt
-/ip route add gateway=10.99.0.1
+# 4. Management address on the native VLAN, reachable from TRUSTED only
+/ip address add address=10.10.0.3/24 interface=bridge1
+/ip route add gateway=10.10.0.1
 
-# 5. Lock down services BEFORE enabling filtering
+# 5. WiFi — IoT SSID, WPA2, clients cannot see each other
+/interface wireless security-profiles
+set [ find default=yes ] mode=dynamic-keys authentication-types=wpa2-psk \
+    wpa2-pre-shared-key="<set-a-real-passphrase>"
+/interface wireless
+set wlan1 disabled=no mode=ap-bridge band=2ghz-b/g/n ssid="iot" \
+    security-profile=default default-forwarding=no \
+    wireless-protocol=802.11 country=kenya
+
+# 6. Lock down services BEFORE enabling filtering
 /ip service disable telnet,ftp,api,api-ssl,www-ssl
-/ip service set winbox address=10.99.0.0/24
-/ip service set ssh address=10.99.0.0/24
+/ip service set winbox address=10.10.0.0/24
+/ip service set ssh address=10.10.0.0/24
 
-# 6. Only now — and have the OOB port working first
+# 7. Only now
 /interface bridge set bridge1 vlan-filtering=yes
+
+# 8. Once you have confirmed you are still connected
+/system scheduler remove undo-vlan
 ```
 
-Two details that are easy to get wrong and painful to debug:
+Details that are easy to get wrong and painful to debug:
 
-- **`tagged=ether1,bridge1` on VLAN 99.** Tagging the *bridge itself*, not just
-  the port, is what lets the router's own CPU send and receive on that VLAN.
-  Omit it and the MikroTik disappears the instant step 6 runs.
-- **`hw=yes` on every port** keeps switching in the MT7621A chip. Without it
-  every frame is punted to the CPU and throughput collapses.
+- **`untagged=ether5,bridge1` on VLAN 10.** Listing the *bridge itself*, not
+  just the port, is what lets the router's own CPU send and receive on that
+  VLAN. Omit it and the MikroTik disappears the instant step 7 runs.
+- **`horizon=1` is the device-to-device isolation.** It is a bridge-port
+  property, not a firewall rule — same-subnet frames never reach OPNsense, so
+  nothing on the firewall can stop them. This is the only thing that can.
+- **`default-forwarding=no` is the wireless equivalent.** `horizon` covers
+  wired ports and the wlan1 bridge port; `default-forwarding` covers clients
+  associated to the *same* radio, which never leave the AP.
+- **`hw=yes` on the ethernet ports** keeps switching in the MT7621A chip.
+  Without it every frame is punted to the CPU and throughput collapses. It is
+  deliberately absent on `wlan1` — wireless has no hardware offload path.
 
 No DHCP server, no NAT, no firewall rules on the MikroTik — OPNsense owns all of
-that. The MikroTik only tags and forwards.
+that. The MikroTik only tags, isolates and forwards.
 
-> Step 6 is the lockout risk described above. Confirm the OOB port on `igc2`
-> works before running it.
+After it is up, re-run the proof:
+
+```bash
+./network/verify-isolation.sh iot                # segment still sealed
+./network/backup.sh mikrotik && git diff network/ # config captured
+```
+
+> **The MikroTik's own management sits on TRUSTED (`10.10.0.3`).** That is a
+> deliberate asymmetry: the switch is infrastructure, not an IoT device. Its
+> management must not be reachable from the segment it polices, which is exactly
+> what putting it on the native VLAN achieves — IoT ports are PVID 30 and the
+> VLAN table gives them no path to VLAN 10.
 
 ### Port budget
 
