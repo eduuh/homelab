@@ -404,6 +404,81 @@ Isolating them properly requires VLAN-capable APs — Ubiquiti, TP-Link Omada, o
 MikroTik's own cAP line. Until then, TRUSTED holds untrusted wireless devices
 alongside your laptops, and the firewall rules cannot tell them apart.
 
+## What the ISP can see (measured 2026-08-14)
+
+The ONT is ISP-managed — the WAN is literally named `1_TR069_INTERNET_R_VID_10`,
+and TR-069 is a remote administration protocol. Assume they can read and
+re-provision that box at will. So the question is not whether they have access
+to the router; it is what crosses the wire behind it.
+
+Captured on `igc0` rather than reasoned about:
+
+| | Visible to the ISP? |
+|---|---|
+| Internal IPs (`10.10.0.x`, `10.30.0.x`) | **No** — 0 occurrences in 1783 packets |
+| Internal MACs | **No** — one MAC crosses, `a8:b8:e0:09:c5:2e` (OPNsense WAN) |
+| Internal hostnames | **No** |
+| Device count / identity | **No** |
+| That traffic comes from >1 OS family | Yes, to someone deliberately fingerprinting |
+| Domains resolved (DNS) | ~~Yes, plainly~~ → **fixed, see below** |
+| Sites connected to (TLS SNI) | **Yes, plainly. Not fixed.** |
+
+NAT does its job: they see one device. The leak was never *who* — it was *what*.
+
+### DNS leak — closed
+
+Unbound was resolving recursively, which means cleartext UDP 53 straight to
+root and authoritative servers. Pi-hole did not help: it forwards to Unbound,
+and Unbound went out in the clear. A 25-second capture read back
+`grindr.com`, `alcoholics-anonymous.org`, `betting.co.ke`, `healthline.com`
+and `monster.com` off the wire.
+
+Now forwarded over **DNS-over-TLS to Quad9** (`9.9.9.9` and `149.112.112.112`,
+port 853, certificate verified against `dns.quad9.net`). Generated into
+`/var/unbound/etc/dot.conf` — note it is an *include*, not `unbound.conf`, which
+is where to look when verifying.
+
+**`forward_first=0` is deliberate.** If TLS fails, resolution fails. It does not
+fall back to cleartext recursion, because a fallback would silently reinstate
+the exact leak this closes. Two upstreams cover the availability risk.
+
+Verified after the change:
+
+```
+packets on port 53 leaving WAN:  0
+DoT packets to 9.9.9.9:853:      97
+readable domain strings:          0
+```
+
+> A first pass at that check reported 6 "leaked" hits for `nhs`. They were
+> three-character matches against random bytes inside the encrypted payload —
+> `.NHsR....0`, `*@.nhSt2`. Case-sensitive matching on full domain strings
+> returns zero. Grep loose enough to match noise will always find some.
+
+**The trade is real and worth stating: Quad9 now sees the queries instead of
+the ISP.** That is a Swiss non-profit with no query logging, versus a company
+that can correlate DNS with your billing identity and physical address. Better,
+not private.
+
+### SNI leak — still open
+
+TLS SNI carries the hostname in cleartext in the ClientHello, before encryption
+starts. DoT does nothing for it. Re-tested after the DNS fix:
+
+```
+STILL VISIBLE: www.grindr.com
+STILL VISIBLE: www.plannedparenthood.org
+```
+
+Worse, SNI leaks *independently* of DNS — those two showed up in the original
+capture with no matching DNS query, because the answers were already cached.
+Fixing DNS alone would never have hidden them.
+
+Nothing on the firewall fixes this. ECH needs support at both ends and is not
+broadly available. **The only thing that closes it is a tunnel**, which is what
+the VPN section below is for. Until that exists, treat the browsing history of
+this network as visible to the ISP.
+
 ## Segmentation approach — trust tiers over VLANs
 
 Segments are organised by **how much the devices on them are trusted**, not by
