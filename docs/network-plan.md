@@ -113,9 +113,24 @@ Ten rules on the interface, first-match-wins, verified in `pfctl -sr`:
 > interface address closes it.
 
 Rules 5–6 stop the common IoT habit of ignoring DHCP and dialling a hardcoded
-`8.8.8.8`. **DNS-over-HTTPS is not covered** — it is port 443 and
-indistinguishable from ordinary web traffic without SNI inspection or an IP
-blocklist. Accepted gap.
+`8.8.8.8`. DNS-over-HTTPS cannot be blocked by port — it is 443, and
+indistinguishable from ordinary web traffic without SNI inspection. It is
+blocked **by destination** instead, via a `doh_resolvers` alias holding the
+30 well-known DoH/DoT endpoints (Cloudflare, Google, Quad9, OpenDNS, AdGuard,
+NextDNS, ControlD, CleanBrowsing, dns0.eu, Mullvad).
+
+Those are IPs dedicated to the resolver service, not shared CDN front-ends, so
+blocking them costs no ordinary web traffic — verified: `example.com` and
+`github.com` still load on 443 from the segment.
+
+> **Side effect worth knowing:** `1.1.1.1` and `8.8.8.8` are now unreachable
+> from IOT entirely, not just on 443. They are the reflex targets for "is the
+> internet up" — so a connectivity test from that segment has to use something
+> else, or it fails for the right reason and looks like an outage.
+
+This is mitigation, not closure. A device hardcoding a DoH endpoint on a shared
+CDN address, or one that ships its own resolver IP not on this list, still gets
+out. The residual gap is now narrow rather than wide open.
 
 DHCP works because OPNsense auto-generates the `bootpc → bootps` pass rules
 ahead of these. Outbound NAT is on `automatic`, which already covers `vlan01`.
@@ -142,10 +157,25 @@ sealed from the rest of the network but not yet internally.
 
 #### Verified, not assumed
 
-`network/verify-isolation.sh iot` proves it — 18 checks, all passing as of
-2026-08-13. It builds a VLAN 30 interface on the Proxmox host, moves it into a
+`network/verify-isolation.sh iot` proves it — 40 checks across both layers,
+all passing as of 2026-08-13.
+
+**Layer 3** builds a VLAN 30 interface on the Proxmox host, moves it into a
 **network namespace** so the segment is the only path out, takes a real DHCP
 lease, and then tries to reach everything it should not.
+
+**Layer 2** audits the MikroTik's port policy: `vlan-filtering` on, wireless
+client isolation on, every interface assigned to the bridge, and per-port PVID
+/ `horizon` / `ingress-filtering` / `frame-types`. This part exists because the
+layer 3 test traverses the Proxmox bridge and **never touches the MikroTik** —
+it is structurally incapable of catching a switch fault. An 18/18 pass sat on
+top of an open VLAN-hopping hole for exactly that reason.
+
+Its honest limit: layer 2 is verified by *configuration*, not by packets.
+Proving `horizon` and ingress filtering for real needs two devices on separate
+physical access ports. The audit catches drift and omission, which is what
+actually goes wrong, but it cannot catch a switch that lies about its own
+config.
 
 The namespace is the point. A first attempt tested from the Proxmox host
 directly and reported four leaks that did not exist — the host is dual-homed, so

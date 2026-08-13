@@ -4,14 +4,22 @@
 #
 #   ./network/verify-isolation.sh iot
 #
-# Runs on the Proxmox host: builds a VLAN sub-interface, moves it into its own
-# network namespace so the segment is the *only* path out, takes a DHCP lease,
-# and then tries to reach everything it should not.
+# Two parts, because the segment is enforced in two places:
 #
-# The namespace matters. A first attempt tested from the Proxmox host directly
-# and reported four leaks that were not real — the host is dual-homed, so that
-# traffic never traversed the firewall at all. A test that cannot fail honestly
-# is worse than no test.
+#   1. Layer 3 — runs on the Proxmox host: builds a VLAN sub-interface, moves it
+#      into its own network namespace so the segment is the *only* path out,
+#      takes a DHCP lease, then tries to reach everything it should not.
+#
+#   2. Layer 2 — audits the MikroTik's port policy. Device-to-device isolation
+#      and VLAN-hop prevention happen in the switch, on frames that never reach
+#      a router. Part 1 traverses the Proxmox bridge and never touches the
+#      MikroTik, so it is structurally incapable of catching a fault there.
+#      That blind spot is why a VLAN-hopping hole (RouterOS 6 ships bridge
+#      ports with ingress-filtering=no) survived a passing 18/18 run.
+#
+# The namespace in part 1 matters. A first attempt tested from the Proxmox host
+# directly and reported four leaks that were not real — the host is dual-homed,
+# so that traffic never traversed the firewall at all.
 #
 # So does checking exit codes. `dig +short` writes "communications error … no
 # servers could be reached" to *stdout*, so grepping for non-empty output
@@ -37,6 +45,10 @@ case "$SEGMENT" in
   iot) VLAN=30; GW=10.30.0.1 ;;
   *)   echo "unknown segment: $SEGMENT (iot)" >&2; exit 1 ;;
 esac
+
+total_fails=0
+
+# ---------------------------------------------------- part 1: layer 3 (pf) --
 
 ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "VLAN=$VLAN GW=$GW bash -s" <<'REMOTE'
 set -uo pipefail
@@ -66,6 +78,7 @@ if [ -z "$IP" ]; then
   echo "FAIL: no DHCP lease on VLAN $VLAN — the segment is not serving addresses"
   exit 1
 fi
+echo "== layer 3 =="
 echo "namespace holds one interface, leased $IP, default via $GW"
 echo
 
@@ -84,33 +97,105 @@ want() {  # want <label> <expect: ok|blocked> <command...>
   fi
 }
 
-echo "=== the segment must work ==="
+echo "-- the segment must work --"
+# Reachability targets must not be public resolvers. 1.1.1.1 and 8.8.8.8 are
+# now blocked outright by the doh_resolvers alias, so using one here would
+# fail the "internet works" check for the right reason and the wrong test.
 want "DNS via gateway $GW"        ok      dig +short +time=3 +tries=1 example.com "@$GW"
-want "ping 1.1.1.1"               ok      ping -c2 -W3 1.1.1.1
-want "https 1.1.1.1:443"          ok      timeout 6 bash -c 'echo > /dev/tcp/1.1.1.1/443'
+want "ping cloudflare.com"        ok      ping -c2 -W3 104.16.132.229
+want "https example.com"          ok      timeout 6 bash -c 'echo > /dev/tcp/23.192.228.80/443'
+want "https github.com"           ok      timeout 6 bash -c 'echo > /dev/tcp/140.82.121.4/443'
 
 echo
-echo "=== the segment must reach nothing else ==="
+echo "-- the segment must reach nothing else --"
 want "ping TRUSTED gw 10.10.0.1"  blocked ping -c2 -W2 10.10.0.1
 want "ping Proxmox 10.10.0.2"     blocked ping -c2 -W2 10.10.0.2
+want "ping MikroTik 10.10.0.3"    blocked ping -c2 -W2 10.10.0.3
 want "ping Pi-hole 1 10.10.0.105" blocked ping -c2 -W2 10.10.0.105
 want "ping Pi-hole 2 10.10.0.106" blocked ping -c2 -W2 10.10.0.106
 want "ping ISP rtr 192.168.100.1" blocked ping -c2 -W2 192.168.100.1
 want "Proxmox GUI 10.10.0.2:8006" blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.2/8006'
+want "MikroTik SSH 10.10.0.3:22"  blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.3/22'
+want "MikroTik winbox :8291"      blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.3/8291'
 want "OPNsense GUI $GW:443"       blocked timeout 4 bash -c "echo > /dev/tcp/$GW/443"
 want "OPNsense SSH $GW:22"        blocked timeout 4 bash -c "echo > /dev/tcp/$GW/22"
 want "OPNsense GUI 10.10.0.1:443" blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.1/443'
-want "DNS to Pi-hole 10.10.0.105" blocked dig +short +time=2 +tries=1 example.com @10.10.0.105
-want "DNS to Pi-hole 10.10.0.106" blocked dig +short +time=2 +tries=1 example.com @10.10.0.106
-want "DNS to TRUSTED gw 10.10.0.1" blocked dig +short +time=2 +tries=1 example.com @10.10.0.1
-want "DNS to public 8.8.8.8"      blocked dig +short +time=2 +tries=1 example.com @8.8.8.8
-want "DNS to public 1.1.1.1"      blocked dig +short +time=2 +tries=1 example.com @1.1.1.1
 
 echo
-if [ "$fails" -eq 0 ]; then
-  echo "PASS — segment is a black box: internet and gateway DNS only."
-else
-  echo "FAIL — $fails check(s) did not match expectation."
-fi
+echo "-- DNS may only come from the gateway --"
+want "DNS to Pi-hole 10.10.0.105" blocked dig +short +time=2 +tries=1 example.com @10.10.0.105
+want "DNS to Pi-hole 10.10.0.106" blocked dig +short +time=2 +tries=1 example.com @10.10.0.106
+want "DNS to public 8.8.8.8"      blocked dig +short +time=2 +tries=1 example.com @8.8.8.8
+want "DNS to public 1.1.1.1"      blocked dig +short +time=2 +tries=1 example.com @1.1.1.1
+want "DoH Cloudflare 1.1.1.1:443" blocked timeout 5 bash -c 'echo > /dev/tcp/1.1.1.1/443'
+want "DoH cloudflare-dns.com:443" blocked timeout 5 bash -c 'echo > /dev/tcp/104.16.249.249/443'
+want "DoH Google 8.8.8.8:443"     blocked timeout 5 bash -c 'echo > /dev/tcp/8.8.8.8/443'
+want "DoH Quad9 9.9.9.9:443"      blocked timeout 5 bash -c 'echo > /dev/tcp/9.9.9.9/443'
+want "DoT AdGuard 94.140.14.14"   blocked timeout 5 bash -c 'echo > /dev/tcp/94.140.14.14/443'
+
 exit "$fails"
 REMOTE
+total_fails=$((total_fails + $?))
+
+# ------------------------------------------- part 2: layer 2 (switch policy) --
+
+echo
+echo "== layer 2 — MikroTik port policy =="
+
+if [[ -z "${MTK_HOST:-}" ]] || ! nc -z -w 3 "$MTK_HOST" 22 >/dev/null 2>&1; then
+  echo "  MikroTik unreachable — layer 2 NOT verified"
+  total_fails=$((total_fails + 1))
+else
+  mtk() {
+    ssh -i "${MTK_KEY/#\~/$HOME}" -o "ProxyCommand=nc %h %p" -o BatchMode=yes \
+      -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+      -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa \
+      -o ConnectTimeout=10 "$MTK_USER@$MTK_HOST" "$1" < /dev/null
+  }
+
+  ports=$(mtk ':foreach p in=[/interface bridge port find] do={:put ([/interface bridge port get $p interface] . " " . [/interface bridge port get $p pvid] . " " . [:tostr [/interface bridge port get $p horizon]] . " " . [:tostr [/interface bridge port get $p ingress-filtering]] . " " . [:tostr [/interface bridge port get $p frame-types]])}' | tr -d '\r')
+
+  filtering=$(mtk ':put [/interface bridge get [find name=bridge1] vlan-filtering]' | tr -d '\r')
+  fwd=$(mtk ':put [/interface wireless get wlan1 default-forwarding]' | tr -d '\r')
+  # every interface that exists, so a port added later cannot go unnoticed
+  all_ifaces=$(mtk ':foreach i in=[/interface find where type="ether" || type="wlan"] do={:put [/interface get $i name]}' | tr -d '\r' | sort)
+  bridged=$(echo "$ports" | awk '{print $1}' | sort)
+
+  chk() { # chk <label> <condition-result 0/1>
+    if [ "$2" -eq 0 ]; then printf '  %-40s ✓\n' "$1"
+    else printf '  %-40s ✗\n' "$1"; total_fails=$((total_fails+1)); fi
+  }
+
+  [ "$filtering" = "true" ]; chk "bridge vlan-filtering enabled" $?
+  [ "$fwd" = "false" ];     chk "wlan1 client isolation (default-forwarding)" $?
+
+  missing=$(comm -23 <(echo "$all_ifaces") <(echo "$bridged"))
+  [ -z "$missing" ]; chk "every interface is a bridge port" $?
+  [ -n "$missing" ] && echo "      unassigned: $(echo "$missing" | tr '\n' ' ')"
+
+  while read -r name pvid horizon ingress frames; do
+    [ -z "$name" ] && continue
+    if [ "$name" = "ether5" ]; then
+      # the uplink: untagged VLAN 10 for management, tagged VLAN 30 for IoT
+      [ "$pvid" = "10" ] && [ "$ingress" = "true" ]
+      chk "trunk $name pvid=10 ingress-filtering" $?
+    else
+      # every other port is an IoT access port: isolated from its peers, and
+      # forbidden from asserting a VLAN tag of its own
+      [ "$pvid" = "30" ] && [ "$horizon" = "1" ] && [ "$ingress" = "true" ] \
+        && [ "$frames" = "admit-only-untagged-and-priority-tagged" ]
+      chk "access $name pvid=30 horizon ingress frames" $?
+    fi
+  done <<< "$ports"
+fi
+
+echo
+if [ "$total_fails" -eq 0 ]; then
+  echo "PASS — $SEGMENT sealed at layer 3, switch policy correct at layer 2."
+  echo "NOTE: layer 2 is audited by configuration, not by packets. Proving"
+  echo "      horizon and ingress filtering for real needs two devices on"
+  echo "      separate physical access ports."
+else
+  echo "FAIL — $total_fails check(s) did not match expectation."
+fi
+exit "$total_fails"
