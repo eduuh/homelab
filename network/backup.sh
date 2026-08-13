@@ -225,11 +225,22 @@ backup_mikrotik() {
   reachable "$MTK_HOST" || { warn "MikroTik $MTK_HOST unreachable"; return; }
   log "MikroTik $MTK_HOST"
 
-  # `/export` hides secrets by default; `show-sensitive` would include the
-  # wireless PSK, so that variant goes to secrets/ instead.
-  ssh "${SSH_OPTS[@]}" "$MTK_USER@$MTK_HOST" '/export' > "$PLAIN/mikrotik.rsc"
-  ssh "${SSH_OPTS[@]}" "$MTK_USER@$MTK_HOST" '/export show-sensitive' \
-    | seal mikrotik-full.rsc
+  # RouterOS 6 rejects ed25519 and needs the legacy ssh-rsa algorithm
+  # explicitly re-enabled on modern OpenSSH clients.
+  local mtk_opts=(
+    "${SSH_OPTS[@]}"
+    -i "${MTK_KEY/#\~/$HOME}"
+    -o HostKeyAlgorithms=+ssh-rsa
+    -o PubkeyAcceptedKeyTypes=+ssh-rsa
+  )
+
+  # In RouterOS *6*, a bare `/export` includes the wireless PSK in clear —
+  # `hide-sensitive` is opt-in here, unlike v7 where it is the default.
+  # Getting this backwards commits the WiFi passphrase in plaintext.
+  ssh "${mtk_opts[@]}" "$MTK_USER@$MTK_HOST" '/export hide-sensitive' \
+    | tr -d '\r' > "$PLAIN/mikrotik.rsc"
+  ssh "${mtk_opts[@]}" "$MTK_USER@$MTK_HOST" '/export' \
+    | tr -d '\r' | seal mikrotik-full.rsc
 
   log "wrote plain/mikrotik.rsc"
 }
