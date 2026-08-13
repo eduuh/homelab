@@ -1,0 +1,120 @@
+# Network configuration backups
+
+Snapshots of every device that carries network state, committed to git so a
+rebuild is a restore rather than an archaeology exercise.
+
+The homelab spent a full day down because of *stale config nothing reported as
+an error* — a DHCP reservation left over from a retired subnet, a Pi-hole
+pointing upstream at a router that no longer existed, a DNS entry for a network
+that had been renumbered. None of it showed up in a UI. All of it would have
+shown up in a diff. That is what this directory is for.
+
+## Layout
+
+| Path | Contents | Committed as |
+|---|---|---|
+| `backup.sh` | the collector | script |
+| `hosts.env` | device inventory — addresses and usernames only | plaintext |
+| `plain/` | derived, human-readable views with secrets stripped | plaintext |
+| `secrets/` | raw device configs | **SOPS-encrypted** |
+
+`plain/` is the part you read. `secrets/` is the part you restore from.
+
+## Usage
+
+```bash
+./network/backup.sh              # every reachable device
+./network/backup.sh opnsense     # one device
+./network/backup.sh proxmox pihole
+```
+
+Then review and commit:
+
+```bash
+git diff network/plain/          # what actually changed
+git add network/ && git commit -m "chore(network): snapshot config"
+```
+
+Run it **before and after** any change you might need to undo. The diff between
+two snapshots is the change record.
+
+## Why secrets are encrypted
+
+`/conf/config.xml` from OPNsense contains user password hashes, the web GUI TLS
+private key, IPsec pre-shared keys and any API tokens. A MikroTik
+`/export show-sensitive` contains the wireless PSK. These are encrypted with the
+repo's existing age recipient (see `.sops.yaml`) before they are written into
+the working tree — `backup.sh` pipes them straight through `sops`, so the
+plaintext never touches disk.
+
+Encryption needs only the public recipient, so backups run on any machine.
+Decryption needs the age private key:
+
+```bash
+export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+sops --decrypt --input-type binary --output-type binary \
+  network/secrets/opnsense-config.xml > /tmp/config.xml
+```
+
+## Restoring
+
+**OPNsense** — decrypt as above, then either upload via
+*System → Configuration → Backups → Restore*, or from a shell on the box:
+
+```bash
+cp config.xml /conf/config.xml
+configctl firmware restart   # or reboot
+```
+
+Restoring `config.xml` restores everything: interfaces, VLANs, firewall rules,
+DHCP, DNS, users, certificates.
+
+**Proxmox** — `plain/proxmox.txt` holds `/etc/network/interfaces` verbatim plus
+every `qm config` / `pct config`. Re-create guests with `qm create` / `pct
+create` from those, and paste the interfaces file back followed by `ifreload -a`.
+
+**MikroTik** — `plain/mikrotik.rsc` is a RouterOS script. Restore with:
+
+```
+/import file-name=mikrotik.rsc
+```
+
+Use the encrypted `secrets/mikrotik-full.rsc` instead if you need the wireless
+PSK to come back with it.
+
+## Authentication
+
+SSH public key throughout — no passwords live in this repo or in the script.
+One-time setup per device:
+
+```bash
+ssh-copy-id root@10.10.0.1     # OPNsense (enable SSH first, see below)
+ssh-copy-id root@10.10.0.2     # Proxmox
+```
+
+OPNsense needs SSH switched on at *System → Settings → Administration → Secure
+Shell*: enable the server, permit root login, permit password login (for the
+initial key copy), and set **Listen Interfaces to LAN only** so the service is
+never exposed on WAN or on an untrusted VLAN.
+
+Having a shell on the firewall is not a convenience. Every long outage in this
+lab traced back to debugging blind through a console that could not be read.
+
+### Known gaps
+
+- **Pi-hole 1 (`10.10.0.105`)** does not accept the backup key yet — it is the
+  Raspberry Pi also running solar-assistant. Run `ssh-copy-id pi@10.10.0.105`
+  (or whatever its user is) once and the script picks it up automatically.
+- **MikroTik** is absent from `hosts.env` until it is cabled onto the IOT VLAN.
+  Set `MTK_HOST` and it starts being collected.
+
+## macOS note
+
+`backup.sh` routes SSH through `nc` via `ProxyCommand`. On this laptop `ssh`
+intermittently reports `no route to host` for hosts that are plainly reachable
+(`nc -z` to the same port succeeds). The ProxyCommand sidesteps it and is
+harmless on other platforms. If you see that error running SSH by hand:
+
+```bash
+ssh -o "ProxyCommand=nc %h %p" root@10.10.0.1
+```

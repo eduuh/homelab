@@ -1,0 +1,1250 @@
+# Network Plan
+
+Status: **Phase 2 built and working.** Two segments live, isolation verified.
+Last updated: 2026-08-13
+
+The homelab is being rebuilt around networking rather than Kubernetes. This
+document is both the design and the record of what has been built.
+
+> Device configs are snapshotted into [`network/`](../network/README.md) —
+> readable views in `network/plain/`, raw configs SOPS-encrypted in
+> `network/secrets/`. Run `./network/backup.sh` before and after any change;
+> the diff between two snapshots *is* the change record. This exists because
+> the outage below was caused entirely by config nothing surfaced as an error.
+
+## As-built — what is running today
+
+Verified working 2026-08-13:
+
+| Component | Address | State |
+|---|---|---|
+| Proxmox host `firewall` | `10.10.0.2` on `vmbr0` | behind the firewall; `192.168.100.20` retired |
+| OPNsense VM 100 `fw-saf` | — | 2.5GB, WAN via PCI passthrough + LAN via bridge |
+| WAN — `igc0` = `nic1` | DHCP from ISP router (`192.168.100.21`) | 2.5GbE, PCI passthrough |
+| LAN — `vtnet0` on `vmbr0`/`nic2` | `10.10.0.1/24` | TRUSTED segment |
+| IOT — `vlan01`, tag **30**, parent `vtnet0` | `10.30.0.1/24` | untrusted segment, isolated |
+| DHCP — Kea | `10.10.0.100`–`.200`, `10.30.0.100`–`.200` | serving both subnets |
+| Pi-hole 1 (on solar-assistant Pi) | `10.10.0.105` (reserved) | filtering + resolving |
+| Pi-hole 2 (Proxmox LXC 101) | `10.10.0.106` (reserved) | filtering + resolving |
+| Unbound on OPNsense | `10.10.0.1`, `10.30.0.1` | recursive to roots |
+| Nest AP | bridged onto LAN | WiFi clients land on `10.10.0.x` |
+| SSH management | OPNsense + Proxmox, key auth, **LAN-only listener** | see below |
+
+**Management access is the prerequisite, not the polish.** OPNsense now runs
+sshd bound to LAN only, with the backup key installed. Every long outage in
+this lab traced back to debugging blind through a console that could not be
+read; nothing else on this list matters if that is missing.
+
+**DNS chain as built** — note this is the *classic* order, not the gateway-only
+model proposed further down:
+
+```
+clients ──▶ Pi-hole 10.10.0.105 ──▶ Unbound 10.10.0.1 ──▶ roots
+```
+
+Verified: `example.com`, `github.com`, `eduuh.com`, `cloudflare.com` all resolve;
+`doubleclick.net` and `googleadservices.com` return `0.0.0.0` (blocked).
+
+> **Loop guard.** Pi-hole's own DHCP reservation hands it `10.10.0.1` as *its*
+> DNS, not itself, and Unbound resolves recursively rather than forwarding to
+> Pi-hole. Break either of those and the two will bounce queries between each
+> other until they time out.
+
+### DNS redundancy — secondary Pi-hole (built and serving)
+
+Pi-hole on the Raspberry Pi is a single point of failure: an SD card dying takes
+DNS down for every client. A second instance runs as a Proxmox LXC.
+
+| Setting | Value |
+|---|---|
+| Container | `101` / `pihole2`, Debian 12, unprivileged |
+| Resources | 512MB RAM, 512MB swap, 1 core, 4GB disk |
+| Network | `10.10.0.106/24`, gw `10.10.0.1`, DNS `10.10.0.1` |
+| Bridge | `vmbr0` on `nic2` — the same bridge OPNsense's LAN sits on |
+| Pi-hole | Core v6.4.3 / Web v6.6 / FTL v6.7, 97,647 gravity domains |
+| Upstream | `10.10.0.1` (Unbound) — **not itself, not the other Pi-hole** |
+| Start on boot | yes |
+
+Both resolvers answer, and Kea hands out `10.10.0.105, 10.10.0.106` to TRUSTED
+clients. The "awaiting a cable to `nic0`" blocker is gone: converting the LAN
+from PCI passthrough to a bridge put Proxmox, the container and OPNsense's LAN
+on the same `vmbr0`, so no extra cable was ever needed.
+
+> **Redundancy scope.** The LXC shares a physical host with OPNsense, so this
+> protects against the Pi or its SD card failing — the likely fault — not
+> against the Glovary going down. That is the right trade for the effort.
+
+> **Keep them in sync.** Two Pi-holes drift apart. Use Teleporter for a one-off
+> copy, or `gravity-sync` to keep blocklists and settings aligned. Not yet done.
+
+### IOT segment (built 2026-08-13)
+
+VLAN 30 on `vlan01`, parent `vtnet0`, address `10.30.0.1/24`. Kea serves
+`10.30.0.100`–`.200` with gateway and DNS both `10.30.0.1` — IoT devices resolve
+through the firewall's own Unbound and never reach into TRUSTED for DNS.
+
+Seven rules on the interface, first-match-wins, verified in `pfctl -sr`:
+
+| # | Action | Destination | Purpose |
+|---|---|---|---|
+| 1 | pass tcp/udp | `(self)` :53 | DNS to the gateway |
+| 2 | pass udp | `(self)` :123 | NTP to the gateway |
+| 3 | **block** + log | `(self)` | no GUI, no SSH, no anything else on the firewall |
+| 4 | **block** + log | `10.0.0.0/8` | no lateral movement |
+| 5 | **block** + log | `172.16.0.0/12` | no lateral movement |
+| 6 | **block** + log | `192.168.0.0/16` | includes the ISP router on the WAN transit net |
+| 7 | pass | any | internet |
+
+DHCP works because OPNsense auto-generates the `bootpc → bootps` pass rules
+ahead of these. Outbound NAT is on `automatic`, which already covers `vlan01`.
+
+The blocks log, so `Firewall → Log Files` shows exactly what an IoT device tried
+to reach — which is the point of putting them on their own segment.
+
+### Not yet built
+
+- **MikroTik RB2011UiAS-2HnD** — the IOT access layer. Trunk on `ether5`,
+  access ports PVID 30, `wlan1` as an AP tagged into VLAN 30. Config is below.
+- **OFFICE** — moving to its own physical NIC (`nic0`) at `172.16.20.0/24`
+  rather than a VLAN. See the revision note below.
+- GUEST / LAB / MEDIA / MGMT segments.
+
+### Architecture revision — OFFICE on its own NIC
+
+The original plan put every segment on VLAN tags down one trunk. That has
+changed for OFFICE specifically:
+
+- **OFFICE gets `nic0`**, its own physical port, its own bridge (`vmbr1`), and
+  `172.16.20.0/24`. Physical separation, not a tag — nothing to misconfigure on
+  a switch, and no trunk to get wrong.
+- **IOT stays a VLAN** on the LAN bridge, tag 30, handed to the MikroTik.
+- The MikroTik's own WiFi (`wlan1`) lands in VLAN 30 too, so wireless IoT gets
+  the same isolation as wired IoT rather than sitting on TRUSTED via the Nest.
+
+The `nic0` port is free and the Glovary has four; spending one on the segment
+that most needs to be un-bridgeable is the right use of it.
+
+## Stale config — the trap that cost a day
+
+Every component carried leftovers from the previous `192.168.1.x` / `192.168.20.x`
+build. **None of them reported an error anywhere visible.** In order of how long
+each took to find:
+
+| # | Where | Stale value | Symptom |
+|---|---|---|---|
+| 1 | OPNsense interfaces | LAN/WAN bound to `vtnet0`/`vtnet1` | deleted virtio NICs; no connectivity |
+| 2 | Proxmox VM memory | `14048` MB on a 7.5GB host | 2× overcommit, host swapping |
+| 3 | Kea subnets | `192.168.1.0/24`, `192.168.20.0/24` | no subnet matched the LAN; silent |
+| 4 | **Kea reservation** | `192.168.1.20` | **fatal — see below** |
+| 5 | **Pi-hole upstream** | `192.168.1.1` ×2 | **fatal — see below** |
+| 6 | Proxmox `/etc/resolv.conf` | `192.168.100.1` | no package installs; host had no DNS |
+| 7 | Kea TRUSTED subnet | NTP server `192.168.1.1` | clients silently failed to sync time |
+
+Number 7 was found only by dumping the generated `kea-dhcp4.conf` over SSH —
+it is three scroll-lengths down a modal in the GUI and looks like every other
+populated field. This is precisely why `network/backup.sh` renders a flat text
+view of every subnet: a dead address in a diff is obvious, in a form it is not.
+
+**The two fatal ones share a shape:** a service that looks healthy, accepts
+traffic, logs activity, and answers nothing.
+
+- **Kea:** one reservation outside the new subnet makes Kea **refuse its entire
+  config**. `kea-dhcp4` then dies on startup while `kea-ctrl-agent` stays up, so
+  the GUI shows the service running. It received every DHCP query and answered
+  none.
+- **Pi-hole:** upstream pointed at an address that no longer exists. Dashboard
+  read *Active* with 3,300 queries logged and 6 clients, while resolving nothing
+  — every query forwarded into a void.
+
+### Rules learned
+
+1. **Set Kea's log severity to `Debug` before diagnosing.** At `Warning` the
+   `DHCP4_INIT_FAIL` line is invisible. `Debug` shows both the received queries
+   and the config failure.
+2. **OPNsense 26.x removed ISC DHCP.** The console's "enable DHCP server" prompt
+   writes config nothing reads. All DHCP is Kea, configured in the GUI.
+3. **A service showing green is not evidence it works.** Test the function, not
+   the status indicator — `dig @server` beats any dashboard.
+4. **After changing a subnet, audit its reservations.** They are validated
+   against the subnet at load time, and one bad entry kills everything.
+5. **`iface X` without `auto X`** in `/etc/network/interfaces` is silently
+   skipped by `ifreload -a` — no error, no address.
+6. **Kea stops itself after a config change and does not come back.** The green
+   play button in the GUI means *stopped, click to start*, not *running*. This
+   has been mistaken for healthy three times.
+7. **Get a shell before you get clever.** Enabling sshd on OPNsense turned
+   multi-hour blind console sessions into single commands. Do it first.
+8. **Read the generated config, not the form that wrote it.** `config.xml` and
+   `kea-dhcp4.conf` state what the device will actually do; a GUI field can be
+   scrolled past.
+
+Each new VLAN segment will hit these again. The stale `192.168.20.0/24` "IOT
+NETWORK" Kea subnet is now **resolved** — renumbered to `10.30.0.0/24` and
+verified live via `DHCP4_CONFIG_COMPLETE ... added IPv4 subnets: 2`.
+
+## Where things actually stand
+
+The three-node cluster described in the [homelab hardware
+post](https://eduuh.com/blog/homelab-hardware) no longer exists:
+
+| Machine | Was | Now |
+|---|---|---|
+| Glovary (`intel-c-firewall`) | Firewall + control plane | **Alive** — Proxmox bare metal, OPNsense as a VM |
+| AMD mini PC (`amd-w-minipc`) | Primary worker | Rebuilt as a **desktop**, out of the lab |
+| ACEMAGIC (`intel-w-acemagic`) | Storage worker | **Dead**, revival to be attempted |
+| Dell laptop (i7 8th gen) | Planned addition | Still available, unassigned |
+
+Kubernetes is **out of scope**. Talos, Flux, Longhorn and the in-cluster app
+stack are not being rebuilt.
+
+DNS mostly survives this. Pi-hole runs on a **Raspberry Pi**, not in the
+cluster, so the resolver chain established in `4db656a3` keeps working:
+
+```
+clients -> Pi-hole (Raspberry Pi) -> OPNsense Unbound -> roots
+```
+
+> ~~Pi-hole conditional-forwards `eduuh.com` to `10.0.0.54`~~ — **resolved.**
+> Audited 2026-08-13: Pi-hole has no local DNS records, no CNAMEs, and no
+> conditional forwarders. The v6 migration cleared it. `eduuh.com` resolves
+> correctly through the chain.
+
+### Historical — topology before the rebuild (traced 2026-08-12)
+
+Kept for reference. This is what the network looked like before OPNsense was put
+in the path; Pi-hole has since moved to `10.10.0.105` behind the firewall.
+
+```
+client 192.168.86.x
+   └─▶ Nest WiFi        192.168.86.1     [NAT 1]
+        └─▶ ISP router  192.168.100.1    [NAT 2]   ← Pi-hole lives here (.26)
+             └─▶ CGNAT  100.80.0.1       [NAT 3]
+                  └─▶ internet
+```
+
+Three layers of NAT. Pi-hole is at `192.168.100.26` (admin on `:8080`), sitting
+on the **ISP router's** LAN rather than the Nest's — which is why it is
+reachable from the Nest subnet but not authoritative for it.
+
+> **You are behind carrier-grade NAT.** `100.80.0.1` falls in `100.64.0.0/10`,
+> the CGNAT range. There is no public IP on that link, so **inbound port
+> forwarding is impossible** regardless of how OPNsense is configured. This is
+> an ISP-side constraint, not something the firewall can solve. See
+> [Remote access](#remote-access).
+
+## Goals
+
+1. An **office network** for work — wired only, office devices only, internet
+   access but fully segregated.
+2. A **home network** for personal devices and WiFi.
+3. An **untrusted IoT segment** — internet access only, no lateral movement.
+4. DNS and DHCP owned by infrastructure that survives a reboot without
+   Kubernetes.
+5. An addressing and policy scheme that maps onto VLANs later without rework.
+6. Intrusion detection on the traffic that matters.
+
+## Hardware inventory
+
+| Device | Ports | Speed | Role in this plan |
+|---|---|---|---|
+| Glovary (N100, 8GB, 128GB NVMe) | 4x Intel i226-V | 2.5GbE | Proxmox host; OPNsense VM does all routing + firewall |
+| MikroTik RB750Gr3 hEX | 5x | 1GbE | **VLAN switch** — trunk + 4 access ports |
+| Unmanaged switch | 5x | 2.5GbE | TRUSTED fan-out, below MikroTik `ether3` |
+| 8-port gigabit switch | 8x | 1GbE | *To buy* — OFFICE fan-out, below `ether2` |
+| 2x Google Nest WiFi Pro | — | — | WiFi APs, bridged — one on TRUSTED, one on GUEST |
+| Raspberry Pi | 1x | 1GbE | **Pi-hole** — upstream resolver for OPNsense |
+
+### On the MikroTik
+
+The RB750Gr3 hEX is a 5-port gigabit RouterOS device. It has **no WiFi**, and
+the "150Mbps" figure in retail listings is wrong.
+
+**It is a fully VLAN-capable managed switch.** The MT7621A switch chip supports
+802.1Q bridge VLAN filtering — tagged/untagged per port, PVIDs, trunk ports —
+with **hardware offload**, so VLAN switching runs at wire-speed gigabit and the
+CPU is not in the path. This is genuine managed-switch capability, not the
+partial VLAN support common on cheap smart switches.
+
+That matters because it removes the segment ceiling. Its two possible roles:
+
+- **As a router**, throughput is CPU-bound. The 880MHz CPU handles full firewall
+  and queueing in the low hundreds of Mbps.
+- **As a VLAN switch** with hardware offload, it forwards at **wire-speed
+  gigabit**, CPU uninvolved.
+
+This plan uses it as a switch. That sidesteps the CPU limit, avoids adding
+another NAT layer, and keeps all routing policy in exactly one place (OPNsense)
+rather than split across two devices with two rule syntaxes.
+
+**What VLAN support does not solve:** it does not create ports. Five physical
+ports is five physical ports whether they are tagged or not, so the 8+ office
+requirement still needs a downstream switch either way — see [Port
+budget](#port-budget).
+
+What it *does* solve is the segment ceiling. Seven segments now ride one trunk
+cable, and the downstream switches can stay unmanaged because each access port
+delivers its VLAN untagged.
+
+### WiFi: the Nest constraints
+
+Two separate limitations, both load-bearing for this design.
+
+**1. Bridge mode works only with a single unit.** Google's documentation is
+explicit: to run a mesh with multiple devices, the primary point cannot be in
+bridge mode. Meshing two pucks therefore forces NAT.
+
+That trade-off is worse than it first appears:
+
+| Approach | Result |
+|---|---|
+| One puck bridged | WiFi clients land on `10.10.0.0/24` directly. Per-client firewall rules, Pi-hole stats, and IDS visibility all work. Single AP coverage. |
+| Two pucks meshed (NAT) | Adds a **fourth NAT layer**. Every wireless device appears to OPNsense as a single IP. Per-client rules, Pi-hole per-device stats, and IDS attribution all break. |
+| Two pucks bridged, wired backhaul | Two APs, both cabled, each in a separate Google Home "home". Clunky to manage, no coordinated fast-roaming, but preserves client visibility. |
+
+**Meshing in NAT mode would undo much of the point of this plan** — careful
+segmentation upstream, with every wireless device hidden behind one address
+downstream. Prefer bridged, even at the cost of coverage.
+
+Both pucks need **wired backhaul** to their respective access ports.
+
+**2. No VLAN support.** Nest WiFi Pro has no 802.1Q and no per-SSID VLAN
+mapping; bridged, each puck passes untagged traffic onto exactly one segment.
+
+**Consequence: two wireless segments, maximum** — one per puck. This plan spends
+them on TRUSTED and GUEST, which means **MEDIA and IOT have no WiFi at all**.
+Wireless TVs, Chromecasts, cameras and plugs land on TRUSTED or GUEST rather
+than their own tier.
+
+Isolating them properly requires VLAN-capable APs — Ubiquiti, TP-Link Omada, or
+MikroTik's own cAP line. Until then, TRUSTED holds untrusted wireless devices
+alongside your laptops, and the firewall rules cannot tell them apart.
+
+## Segmentation approach — trust tiers over VLANs
+
+Segments are organised by **how much the devices on them are trusted**, not by
+what they do. The advantage is that the firewall policy falls out of the tier
+rather than being argued case by case: traffic flows *down* the trust gradient
+freely and *up* it only by explicit exception.
+
+| Tier | VLAN | Segment | Subnet | What lives here |
+|---|---|---|---|---|
+| **T0** | 99 | **MGMT** | `10.99.0.0/24` | Proxmox GUI, OPNsense GUI, MikroTik, switch management |
+| **T1** | 10 | **TRUSTED** | `10.10.0.0/24` | Your laptops, phones, personal devices |
+| **T2** | 20 | **OFFICE** | `10.20.0.0/24` | Work devices — isolated in *both* directions |
+| **T3** | 40 | **LAB** | `10.40.0.0/24` | Proxmox guests, self-hosted services |
+| **T4** | 60 | **MEDIA** | `10.60.0.0/24` | TVs, consoles, Chromecast |
+| **T5** | 30 | **IOT** | `10.30.0.0/24` | Cameras, plugs, sensors |
+| **T6** | 50 | **GUEST** | `10.50.0.0/24` | Visitors |
+
+OFFICE sits outside the gradient deliberately. It is not "more or less trusted"
+than home — it is a **separate domain** that neither initiates into the house nor
+accepts connections from it.
+
+### Inter-segment policy
+
+Read as *row initiates to column*. Return traffic is permitted by state tracking,
+so a `✓` implies replies flow back without a matching entry in the reverse cell.
+
+| ↓ from / to → | MGMT | TRUSTED | OFFICE | LAB | MEDIA | IOT | GUEST | Internet |
+|---|---|---|---|---|---|---|---|---|
+| **MGMT** | — | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **TRUSTED** | ▲ | — | ✗ | ✓ | ✓ | ✓ | ✗ | ✓ |
+| **OFFICE** | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✓ |
+| **LAB** | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✓ |
+| **MEDIA** | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✓ |
+| **IOT** | ✗ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✓ |
+| **GUEST** | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — | ✓ |
+
+**▲ TRUSTED → MGMT is the one exception**, and it must be narrow: a single named
+admin host by static IP, not the whole subnet. Everything else above the
+diagonal is denied, which is the entire point of the tiering — **nothing
+initiates upward**.
+
+Note the bottom four rows are identical: LAB, MEDIA, IOT and GUEST all get
+internet and nothing else. They differ only in what may reach *them* from above.
+
+### DNS — two possible models
+
+> **As built, TRUSTED uses the classic model:** clients point directly at
+> Pi-hole (`10.10.0.105`), which forwards to Unbound. That preserves per-client
+> attribution in the Pi-hole dashboard, which is worth having on the segment you
+> actually watch.
+
+For the remaining six segments there is a choice, and it is worth making
+deliberately rather than by default:
+
+**Classic — clients → Pi-hole → Unbound.** Per-client visibility in Pi-hole.
+Costs one cross-segment DNS rule per segment (six more rules), and every segment
+then depends on the Pi being up.
+
+**Gateway-only — clients → their own gateway → Pi-hole.** Every segment resolves
+against `10.X.0.1`, so **no segment crosses a boundary for DNS** and the policy
+matrix needs no DNS exceptions at all. Pi-hole sees all queries as coming from
+OPNsense, losing per-client attribution.
+
+**Recommendation: classic for TRUSTED, gateway-only for the rest.** You get
+visibility where you care about it and avoid punching six holes through the
+isolation rules for segments you are deliberately not trusting. IOT and GUEST
+especially should never have a direct path to a host on TRUSTED.
+
+### Physical mapping
+
+> **Interface naming.** The Glovary's ports are renamed `nic0`–`nic3` on the
+> Proxmox host (not the default `enp*`). Inside OPNsense the same cards appear
+> as `igc0`–`igc3`, and **the numbering does not correspond** — OPNsense sees
+> only the NICs passed through to it, numbered in its own order. Always work
+> from the **PCI address**, which is stable in both.
+
+| Host name | PCI | Role | Owner |
+|---|---|---|---|
+| `nic0` | `0000:01:00.0` | Proxmox 2nd mgmt — `10.10.0.2` configured, **awaiting cable** | Host |
+| `nic1` | `0000:02:00.0` | **OPNsense WAN** | VM — PCI passthrough |
+| `nic2` | `0000:03:00.0` | **OPNsense LAN / future trunk** | VM — PCI passthrough |
+| `nic3` | `0000:04:00.0` | **Proxmox management** `192.168.100.20` | Host — static, ISP subnet |
+
+> **Releasing a passed-through NIC needs a manual rebind.** After
+> `qm set 100 --delete hostpciN`, the card stays bound to `vfio-pci` and the host
+> cannot see it. Rebind it:
+> ```
+> echo 0000:01:00.0 > /sys/bus/pci/drivers/vfio-pci/unbind
+> echo 0000:01:00.0 > /sys/bus/pci/drivers/igc/bind
+> ```
+> Cabling `nic0` puts Proxmox on the LAN at `10.10.0.2` with no downtime — it
+> keeps `nic3` and the default route until you retire the ISP-router path.
+
+> **Why management is on `nic3` rather than `nic0`:** `nic3` was the only cabled
+> port when this was built. Moving management to a different NIC would have
+> required a lockout window with no recovery path but the physical console.
+> Which socket holds which role is arbitrary; keeping the working one working is
+> not.
+
+Each NIC sits in its **own IOMMU group** (12–15), so they pass through
+individually with no ACS override needed.
+
+```
+                    ┌──────────────────────────────────────────┐
+  ISP router ───────┤ nic3  PROXMOX MGMT  192.168.100.20       │
+                    │       (host only — no VM can claim it)   │
+                    │                                          │
+                    │   Glovary — Proxmox (bare metal)          │
+                    │   └── OPNsense VM (routing/firewall)      │
+                    │                                          │
+  ISP router ───────┤ nic1  WAN            → passthrough       │
+                    ├──────────────────────────────────────────┤
+  ┌─────────────────┤ nic2  TRUNK          → passthrough       │
+  │                 │       tagged 10,20,30,50,60,99           │
+  │                 ├──────────────────────────────────────────┤
+  │                 │ nic0  spare                              │
+  │                 └──────────────────────────────────────────┘
+  │
+  └──▶ MikroTik RB750Gr3  (802.1Q, hardware offload)
+        ├── ether1  trunk uplink       tagged 10,20,30,50,60,99
+        ├── ether2  PVID 20  OFFICE  ──▶ 8-port switch ──▶ 7 devices
+        ├── ether3  PVID 10  TRUSTED ──▶ 2.5GbE switch ──▶ Nest AP#1
+        ├── ether4  PVID 30  IOT     ──▶ wired IoT
+        └── ether5  PVID 50  GUEST   ──▶ Nest AP#2
+
+  LAB   (VLAN 40) — virtual only, a tagged Proxmox bridge. No physical port.
+  MGMT  (VLAN 99) — tagged on the trunk; the MikroTik's own address lives here.
+```
+
+Both `nic3` and `nic1` cable to the **ISP router**. That costs two ports there
+and is deliberate — see below.
+
+### Proxmox management replaces the out-of-band port
+
+An earlier draft gave OPNsense a dedicated recovery interface on
+`10.98.0.0/24`. That is dropped. **Proxmox management on `nic3`, upstream of
+OPNsense on the ISP subnet, does the same job better.**
+
+The failure this protects against: enabling VLAN filtering with one wrong PVID
+takes out the firewall GUI and the switch simultaneously, with no way back.
+
+- A dedicated OOB port on OPNsense only helps if **OPNsense is still running**.
+- Proxmox management helps even when OPNsense is **broken, mid-reinstall, or
+  refusing to boot** — you reach the hypervisor and open the VM's console
+  through noVNC.
+
+Two rules make this hold, and both were learned the hard way:
+
+1. **`nic3` holds its IP directly — no bridge, no VM.** A bridged management NIC
+   can be claimed by a guest; a passed-through one is gone entirely. Either way
+   you are locked out the moment the VM starts.
+2. **The address is static, never DHCP from a guest.** A hypervisor that gets
+   its address from a VM it hosts cannot be reached when that VM is down —
+   which is exactly when you need it.
+
+> **Watch for a missing `auto` line.** `iface nic3 inet static` without
+> `auto nic3` above it is silently skipped by `ifreload -a` — no error, no
+> address, and the host quietly falls back to DHCP. This cost an afternoon.
+
+**LAB needs no cable.** Its members are Proxmox guests on an internal bridge
+tagged VLAN 40, which is why seven segments fit on five switch ports.
+
+### What does not fit
+
+Two constraints bite, and both were foreseeable:
+
+**1. WiFi can serve only two segments.** The Nest APs cannot tag VLANs, so each
+puck carries exactly one untagged VLAN. With two pucks you get two wireless
+segments — the plan above spends them on **TRUSTED** and **GUEST**.
+
+The consequences are unavoidable without different APs:
+
+- **MEDIA and IOT have no WiFi.** Wireless TVs, Chromecasts, cameras and plugs
+  land on TRUSTED or GUEST instead of their own tier.
+- **No mesh or roaming.** The two pucks are now on different segments entirely,
+  so they cannot mesh and clients will not roam between them.
+
+**2. MEDIA has no port either.** All five MikroTik ports are committed. Wired
+media devices would need `igc3`, or a sixth port.
+
+So of the seven segments, **MEDIA is currently notional** — defined in the
+policy, deliverable only for wired devices via `igc3`, and not reachable over
+WiFi at all. It is included because the addressing and rules should exist before
+the hardware does, not because it works on day one.
+
+> This is the third time the Nest limitation has decided a design outcome. A pair
+> of VLAN-capable APs would deliver MEDIA, IOT and GUEST over WiFi properly and
+> restore roaming. **It is now the single highest-value purchase in this plan** —
+> ahead of the 8-port switch and ahead of the RAM.
+
+### Complexity warning
+
+Seven segments is a large step up from three. The rule count grows roughly with
+the square of the segment count, and every new segment is another chance to
+strand a device with a rule that looks right.
+
+**Build them in stages, not at once** — see [Implementation
+order](#implementation-order). MGMT, TRUSTED and OFFICE first; LAB, IOT, GUEST
+and MEDIA once those are proven.
+
+## Addressing
+
+Third octet matches the VLAN ID throughout.
+
+| Segment | VLAN | Carried on | Subnet | Gateway |
+|---|---|---|---|---|
+| WAN | — | `nic1` (passthrough) | DHCP from ISP | — |
+| TRUSTED | 10 | trunk `nic2` | `10.10.0.0/24` | `10.10.0.1` |
+| OFFICE | 20 | trunk `nic2` | `10.20.0.0/24` | `10.20.0.1` |
+| IOT | 30 | trunk `nic2` | `10.30.0.0/24` | `10.30.0.1` |
+| LAB | 40 | Proxmox bridge | `10.40.0.0/24` | `10.40.0.1` |
+| GUEST | 50 | trunk `nic2` | `10.50.0.0/24` | `10.50.0.1` |
+| MEDIA | 60 | trunk `nic2` | `10.60.0.0/24` | `10.60.0.1` |
+| MGMT | 99 | trunk `nic2` tagged | `10.99.0.0/24` | `10.99.0.1` |
+
+The old flat `10.0.0.0/24` is retired. Nothing depends on it now that the
+cluster is gone.
+
+### Host allocations
+
+A consistent convention across every segment — `.1` gateway, `.2`–`.9`
+infrastructure, `.10`–`.99` static, `.100`+ DHCP:
+
+| Address | Use |
+|---|---|
+| `10.X.0.1` | OPNsense gateway for that segment |
+| `10.X.0.2` – `10.X.0.9` | Infrastructure on that segment |
+| `10.X.0.10` – `10.X.0.99` | Static reservations |
+| `10.X.0.100` – `10.X.0.200` | DHCP pool |
+
+Specific assignments worth pinning:
+
+| Address | Device |
+|---|---|
+| `10.99.0.1` | OPNsense (MGMT gateway + GUI) |
+| `10.99.0.2` | Proxmox host GUI |
+| `10.99.0.3` | MikroTik management |
+| `192.168.100.20` | Proxmox management (upstream, ISP subnet) |
+| `10.10.0.2` | Pi-hole — the physical Raspberry Pi |
+| `10.10.0.10` | Admin workstation — the only host allowed into MGMT |
+
+Pi-hole sits on **TRUSTED, not LAB**, because LAB is a virtual-only segment with
+no physical port and Pi-hole runs on real hardware. Since DNS is gateway-only,
+nothing but OPNsense ever talks to it, so its placement costs nothing.
+
+Moving Pi-hole into a Proxmox LXC would put it on LAB properly and free both the
+Pi and a switch port — see [Optional: move Pi-hole into an
+LXC](#optional-move-pi-hole-into-an-lxc). Not a day-one task.
+
+## Office network
+
+The requirement: **wired only, office devices only, internet-only isolation.**
+No path to home devices, IoT, or the Proxmox/OPNsense management interfaces —
+and nothing from the house can initiate into the office.
+
+### Firewall rules (OPNsense, OFFICE interface, in order)
+
+Rules are evaluated top-down, first match wins. Order is load-bearing here —
+the block must sit above the allow.
+
+| # | Action | Source | Destination | Port | Purpose |
+|---|---|---|---|---|---|
+| 1 | Allow | OFFICE net | `10.20.0.1` | 53 (TCP/UDP) | DNS to the gateway |
+| 2 | Allow | OFFICE net | `10.20.0.1` | 67-68 | DHCP |
+| 3 | **Block** | OFFICE net | `This Firewall` | any | No access to OPNsense GUI/SSH |
+| 4 | **Block** | OFFICE net | alias `RFC1918` | any | **The isolation rule** |
+| 5 | Allow | OFFICE net | any | any | Internet |
+
+Define the alias once and reuse it on every segment:
+
+```
+RFC1918 = 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+```
+
+Rules 1 and 2 must precede rule 3, or the office loses DNS and DHCP along with
+GUI access. Rule 4 must precede rule 5, or "allow any" leaks into the other
+segments.
+
+No rule is needed on the HOME or IOT interfaces to block traffic *into* the
+office — OPNsense is default-deny inbound per interface, so unsolicited traffic
+toward `10.20.0.0/24` is dropped unless something explicitly permits it.
+
+### MikroTik configuration (802.1Q VLAN switch)
+
+RouterOS ships with a default config that will fight this design — DHCP server,
+NAT and a firewall out of the box. Reset without it first:
+
+```
+/system reset-configuration no-defaults=yes skip-backup=yes
+```
+
+**Order matters in what follows.** Create the bridge with `vlan-filtering=no`,
+add every port and VLAN, verify, and only then switch filtering on. Enabling
+filtering before the VLAN table is populated cuts your own management session.
+
+```
+# 1. Bridge, filtering OFF for now
+/interface bridge
+add name=bridge1 vlan-filtering=no protocol-mode=none
+
+# 2. Ports, with PVID assigning each access port to its segment
+/interface bridge port
+add bridge=bridge1 interface=ether1 hw=yes                # trunk to Glovary
+add bridge=bridge1 interface=ether2 hw=yes pvid=20        # OFFICE
+add bridge=bridge1 interface=ether3 hw=yes pvid=10        # TRUSTED
+add bridge=bridge1 interface=ether4 hw=yes pvid=30        # IOT
+add bridge=bridge1 interface=ether5 hw=yes pvid=50        # GUEST
+
+# 3. VLAN table. ether1 is tagged for every VLAN; access ports untagged.
+#    The bridge itself must be tagged on VLAN 99 or management dies.
+/interface bridge vlan
+add bridge=bridge1 vlan-ids=10 tagged=ether1 untagged=ether3
+add bridge=bridge1 vlan-ids=20 tagged=ether1 untagged=ether2
+add bridge=bridge1 vlan-ids=30 tagged=ether1 untagged=ether4
+add bridge=bridge1 vlan-ids=50 tagged=ether1 untagged=ether5
+add bridge=bridge1 vlan-ids=60 tagged=ether1
+add bridge=bridge1 vlan-ids=99 tagged=ether1,bridge1
+
+# 4. Management address on VLAN 99
+/interface vlan
+add interface=bridge1 name=vlan99-mgmt vlan-id=99
+/ip address add address=10.99.0.3/24 interface=vlan99-mgmt
+/ip route add gateway=10.99.0.1
+
+# 5. Lock down services BEFORE enabling filtering
+/ip service disable telnet,ftp,api,api-ssl,www-ssl
+/ip service set winbox address=10.99.0.0/24
+/ip service set ssh address=10.99.0.0/24
+
+# 6. Only now — and have the OOB port working first
+/interface bridge set bridge1 vlan-filtering=yes
+```
+
+Two details that are easy to get wrong and painful to debug:
+
+- **`tagged=ether1,bridge1` on VLAN 99.** Tagging the *bridge itself*, not just
+  the port, is what lets the router's own CPU send and receive on that VLAN.
+  Omit it and the MikroTik disappears the instant step 6 runs.
+- **`hw=yes` on every port** keeps switching in the MT7621A chip. Without it
+  every frame is punted to the CPU and throughput collapses.
+
+No DHCP server, no NAT, no firewall rules on the MikroTik — OPNsense owns all of
+that. The MikroTik only tags and forwards.
+
+> Step 6 is the lockout risk described above. Confirm the OOB port on `igc2`
+> works before running it.
+
+### Port budget
+
+VLANs change the arithmetic. Because each MikroTik access port carries a whole
+segment, the downstream switches no longer need to be managed — they just
+inherit whatever VLAN their uplink port is set to.
+
+**MikroTik — all five ports committed:**
+
+| Port | VLAN | Feeds |
+|---|---|---|
+| `ether1` | trunk | Glovary `igc1` |
+| `ether2` | 20 OFFICE | 8-port switch → 7 office devices |
+| `ether3` | 10 TRUSTED | 2.5GbE switch → Nest AP#1, Pi-hole, wired devices |
+| `ether4` | 30 IOT | wired IoT |
+| `ether5` | 50 GUEST | Nest AP#2 |
+
+**TRUSTED — 2.5GbE 5-port switch, hanging off `ether3`:**
+
+| Port | Device |
+|---|---|
+| 1 | Uplink to MikroTik `ether3` |
+| 2 | Nest AP #1 (bridged) |
+| 3 | Raspberry Pi — Pi-hole `10.10.0.2` |
+| 4–5 | Wired trusted devices |
+
+Two spare ports here, because the second Nest AP has moved to GUEST on `ether5`.
+That is a genuine improvement over the previous layout, where this switch was
+exactly full.
+
+**OFFICE — still needs the 8-port switch:**
+
+`ether2` gives the office one port. Everything beyond the first device hangs off
+a downstream switch, so the **8-port gigabit switch (~3,000–5,000 KSH) is still
+required** for the 8+ port target:
+
+```
+MikroTik ether2  (untagged VLAN 20)
+   └─▶ 8-port switch ──▶ 7 office devices
+```
+
+An unmanaged switch is fine here — it receives untagged VLAN 20 frames and has
+no idea VLANs exist. Adding a second one downstream extends the office further
+whenever needed.
+
+**Note the 1GbE ceiling.** Everything now traverses the gigabit MikroTik,
+including TRUSTED. The 2.5GbE switch still runs at 2.5GbE *between its own
+ports*, so local transfers between two devices plugged into it stay fast — but
+anything crossing to another segment or the internet is capped at 1Gbps. Given
+the ISP link sits well under that, this only matters for large local transfers
+that leave the switch.
+
+## IoT network (untrusted)
+
+**Posture: assume every device on this segment is already compromised.** IoT
+gear ships with vendor firmware that is rarely updated, often never patched, and
+routinely phones home to hosts you did not choose. The segment exists so that
+when one of them is owned, the blast radius stops there.
+
+### Firewall rules (OPNsense, IOT interface, in order)
+
+| # | Action | Source | Destination | Port | Purpose |
+|---|---|---|---|---|---|
+| 1 | Allow | IOT net | `10.30.0.1` | 53 (TCP/UDP) | DNS to its own gateway |
+| 2 | Allow | IOT net | `10.30.0.1` | 67-68 | DHCP |
+| 3 | **Block** | IOT net | `This Firewall` | any | No GUI/SSH access |
+| 4 | **Block** | IOT net | alias `RFC1918` | any | **No lateral movement** |
+| 5 | **Block** | IOT net | any | 853 | Kill DNS-over-TLS |
+| 6 | Allow | IOT net | any | any | Internet |
+
+Rules 1 and 2 must precede rule 3 — `10.30.0.1` *is* "This Firewall", so
+blocking it first would take DNS and DHCP with it.
+
+TRUSTED is allowed to initiate *into* IOT so you can control the devices; IOT
+can never initiate anywhere. OPNsense is default-deny inbound per interface, so
+no explicit block is needed in the other direction.
+
+### Force DNS through the gateway
+
+Many IoT devices ignore DHCP and hardcode `8.8.8.8`, which defeats both
+filtering and visibility. Two measures:
+
+- **NAT port 53 redirect** on the IOT interface — rewrite any outbound DNS to
+  `10.30.0.1` regardless of what the device asked for. OPNsense then forwards to
+  Pi-hole, so filtering still applies.
+- **Block port 853** (DoT) as above. DNS-over-HTTPS is harder since it rides
+  443; Pi-hole's blocklists cover the common DoH endpoints, which is adequate
+  for consumer gear.
+
+Apply the same redirect on GUEST and MEDIA. Any segment you do not trust to
+respect DHCP should have its DNS forcibly reclaimed.
+
+### The mDNS trap
+
+**This is what usually breaks IoT segmentation.** Discovery protocols — mDNS,
+SSDP, Bonjour — are link-local multicast and **do not cross subnets**. The
+moment IoT moves to its own segment, Chromecasts stop appearing, smart speakers
+vanish from apps, and printers become invisible from TRUSTED.
+
+Rule 3 is not the cause and loosening it will not help. The fix is a **repeater**:
+enable the **Avahi** plugin on OPNsense (`os-mdns-repeater`) to relay mDNS
+between TRUSTED and IOT.
+
+Be aware of the trade-off: a repeater deliberately punches a hole in the
+isolation for discovery traffic. It reflects service advertisements across
+segments, so an attacker on IOT can enumerate advertised services on TRUSTED. That
+is a much smaller hole than full L3 reachability, but it is not zero.
+
+### Where IDS earns its keep
+
+Point Suricata at this interface once WAN is tuned. **Outbound detection on IoT
+is the highest-value IDS placement on the whole network** — a compromised camera
+beaconing to a known C2 host is precisely the signal Suricata is good at, and
+precisely why this segment exists.
+
+### The honest gap: most IoT is WiFi
+
+The Nest APs cannot tag VLANs, so **this segment covers wired IoT only**. WiFi
+smart-home devices land on HOME, on the trusted segment, with the laptops and
+the Pi-hole.
+
+That is the single largest gap between "treat IoT as unsafe" and what this
+hardware delivers. The wired rules above are correct and worth building, but
+they protect against a minority of the devices. **Genuinely isolating IoT
+requires VLAN-capable APs** — Ubiquiti, TP-Link Omada, or MikroTik cAP. Until
+then, HOME must be treated as holding untrusted devices too, which is exactly
+the flat-network problem the segmentation was meant to solve.
+
+If IoT isolation is a real goal rather than a nice-to-have, replacing the APs
+matters more than any other purchase in this plan.
+
+## DNS
+
+Pi-hole runs on the Raspberry Pi and stays, but the **chain direction reverses**
+under the seven-segment design:
+
+```
+before:  clients -> Pi-hole -> OPNsense Unbound -> roots
+after:   clients -> OPNsense Unbound (10.X.0.1) -> Pi-hole (10.10.0.2) -> roots
+```
+
+Clients now talk only to their own gateway. OPNsense forwards to Pi-hole for
+filtering, and Pi-hole resolves upward. This is what removes DNS from the
+inter-segment policy entirely — no segment needs a rule to cross to the Pi.
+
+> **Reconfigure Pi-hole's upstream accordingly.** It currently forwards to
+> OPNsense Unbound. Leaving that in place once OPNsense forwards *to Pi-hole*
+> creates a **resolution loop** — queries bounce between the two until they time
+> out. Point Pi-hole at either its own recursive resolver (Unbound installed on
+> the Pi) or an external resolver, but **not back at OPNsense**.
+
+The trade-off is per-client attribution: Pi-hole sees every query as coming from
+OPNsense. At three segments that was not worth paying; at seven, removing seven
+cross-segment DNS exceptions is worth more than the dashboard detail.
+
+Three changes are needed.
+
+**1. Remove the dangling `eduuh.com` conditional forward.** Pi-hole forwards
+that zone to `10.0.0.54` (`coredns-external`), which no longer exists. Left in
+place, `eduuh.com` lookups hang on a dead forwarder until they time out — which
+is worse than an immediate NXDOMAIN, because it stalls page loads rather than
+failing them. Delete the entry and let `eduuh.com` resolve publicly.
+
+**2. Re-address the Pi** from its current `192.168.100.26` (on the ISP router's
+LAN) to `10.10.0.2` on TRUSTED, behind OPNsense.
+
+> **Set listening behaviour to "Allow all origins".** Pi-hole defaults to
+> `DNSMASQ_LISTENING=local`, answering only queries from its own subnet.
+> Verified today: its admin UI responds on `:8080`, but a DNS query from a
+> different subnet **times out** rather than being refused. OPNsense will be
+> querying it from the gateway address, so under the default it would silently
+> refuse to answer and every segment would lose DNS at once. Access control is
+> the firewall's job here, not Pi-hole's subnet check.
+
+**3. Hand out a fallback resolver.** DHCP on every segment offers the segment
+gateway first, with a public resolver as secondary:
+
+```
+10.X.0.1      (OPNsense Unbound — forwards to Pi-hole)
+1.1.1.1       (fallback if OPNsense's forwarder is down)
+```
+
+If the Pi dies, OPNsense Unbound still resolves — it just stops filtering. If
+OPNsense itself is down, nothing on that segment is routing anyway, so the
+secondary is belt-and-braces rather than load-bearing.
+
+### The office deliberately does not use Pi-hole
+
+Office devices resolve against `10.20.0.1`, and **OPNsense should not forward
+office queries to Pi-hole** — configure that segment's resolver to go direct to
+roots or a public resolver instead. That is a design choice, not an oversight:
+
+- **Work DNS stays off your personal query log.** Every hostname a work laptop
+  looks up would otherwise land in your Pi-hole dashboard.
+- **Work does not depend on the Pi.** A Raspberry Pi on an SD card is the least
+  reliable thing in this plan; nothing work-critical should sit behind it.
+- A corporate VPN will often override client DNS anyway, making Pi-hole
+  filtering moot on those devices.
+
+The trade-off is no ad-blocking on the office segment. If that turns out to
+matter, enable OPNsense's own blocklists on Unbound rather than routing office
+traffic to the Pi — it keeps the separation intact.
+
+### No segment crosses for DNS
+
+Because every client resolves against its own gateway, **no segment needs a
+cross-segment DNS rule at all** — including IoT. This is the main structural
+payoff of the gateway-only model: seven segments, zero DNS exceptions in the
+policy matrix.
+
+## Virtualization and the resource budget
+
+**Resolved: the Glovary's RAM is socketed.** That settles the architecture —
+Proxmox with OPNsense as a VM is viable, and the 8GB ceiling is not permanent.
+
+At the current 8GB, intrusion detection binds hard:
+
+| Consumer | Realistic RAM |
+|---|---|
+| Proxmox host | 1–2 GB |
+| OPNsense base | ~1 GB |
+| Suricata + ET Open ruleset (~40k rules) | 2–4 GB |
+| **Total** | **4–7 GB of 8 GB** |
+
+That fits barely, with nothing left for another VM and no margin for ruleset
+growth. **Upgrade to 16GB before building this out** — roughly 5,000–8,000 KSH,
+and by far the highest-leverage spend in the plan. The hardware post already
+called 8GB the thing it would change; IDS/IPS is what makes that concrete.
+
+With 16GB the budget stops being interesting:
+
+| Consumer | RAM |
+|---|---|
+| Proxmox host | 2 GB |
+| OPNsense VM (comfortable Suricata headroom) | 8 GB |
+| Spare for additional VMs / LXCs | ~6 GB |
+
+**Before ordering, check whether the slot is DDR4 or DDR5 SODIMM** — N100 mini
+PCs ship as both and they are not interchangeable. Note also that Intel specs
+the N100 at a **16GB maximum**; 32GB sticks are out of spec and may not train
+reliably, so 16GB is the target.
+
+### Optional: move Pi-hole into an LXC
+
+The 16GB headroom opens a choice worth weighing. Running Pi-hole as a Proxmox
+LXC instead of on the Raspberry Pi would:
+
+- **Remove the least reliable component** in the plan — a Pi on an SD card is
+  the most likely thing here to fail silently.
+- **Free a HOME switch port**, which matters because that switch is exactly
+  full.
+- Free the Pi for another role.
+
+The counter-argument is failure coupling: DNS and routing would then share one
+physical host, so a Proxmox reboot takes out both. That is softened by the
+fallback resolver already in the DHCP config — clients degrade to OPNsense
+Unbound rather than losing name resolution.
+
+Given the Pi is working today, this is a *later* optimisation, not a Phase 1
+task. Do not fold it into the initial build.
+
+### NIC passthrough is required for IPS
+
+This is the detail that most often derails a virtualized OPNsense with IPS
+enabled:
+
+> OPNsense's IPS (inline blocking) mode is built on **netmap**. Netmap over
+> **virtio** NICs is unreliable — the widely-recommended configuration is to
+> **PCIe-passthrough the physical NICs** to the OPNsense VM.
+
+So if Proxmox stays:
+
+1. Enable **VT-d / IOMMU** in the Glovary BIOS.
+2. Pass the i226-V NICs through to the OPNsense VM directly, rather than
+   attaching virtio bridges.
+3. Verify netmap actually initialises on the `igc` driver under your OPNsense
+   version **before** committing to IPS — test with a small ruleset first. The
+   i225/i226 family has had netmap rough edges historically.
+
+If passthrough cannot be made to work, run OPNsense bare metal. Do not run IPS
+on virtio and hope.
+
+## Intrusion detection (Suricata)
+
+**Start in IDS mode, not IPS.** IDS only alerts; IPS drops. Going straight to
+inline blocking on a default ruleset reliably breaks legitimate traffic and
+produces a network that fails in ways that are hard to attribute. Run detection
+for a week, tune away the false positives, then flip to blocking.
+
+Recommended starting configuration:
+
+- **Interface: WAN only.** Running Suricata on every LAN segment multiplies CPU
+  cost on a 4-core N100 for little added value at home. WAN-only catches
+  internet-facing threats at the lowest cost. Add LAN interfaces later if
+  headroom allows — the benefit there is seeing pre-NAT internal source IPs.
+- **Ruleset: ET Open** to begin with. Enable categories deliberately rather than
+  everything; a full enable is the fastest route to both false positives and RAM
+  exhaustion.
+- **Disable hardware offloading** (CRC, TSO, LRO) under Interfaces → Settings.
+  IPS mode requires it, and leaving it on causes traffic corruption that looks
+  like random application failures.
+- **Watch the disk.** The Glovary has a 128GB NVMe and Suricata is verbose.
+  Configure log rotation up front, or alerts will fill the disk and take the
+  firewall down — a self-inflicted outage that is genuinely annoying to
+  diagnose.
+
+### What IDS will and will not do here
+
+Worth being clear-eyed, because IDS is often oversold:
+
+- Most traffic is **TLS-encrypted**, so Suricata inspects metadata — SNI, JA3
+  fingerprints, IPs, DNS — not payloads. It is not reading your HTTPS.
+- Its strongest value on a home network is **outbound**: catching a compromised
+  IoT device beaconing to a known C2 host, which is exactly the threat model the
+  IoT segment exists for.
+- It will not compensate for a flat network. Segmentation does the heavy
+  lifting; IDS tells you when something is wrong inside it.
+
+## Layer 2 security — what the switches can and cannot do
+
+An unmanaged switch cannot be "hacked" in the usual sense: no IP, no management
+interface, no login, no firmware to exploit. There is no attack surface of that
+kind, which is a genuine advantage over a managed switch.
+
+Its *switching behaviour* is a different matter, and it has no defences:
+
+| Attack | Effect | Managed defence | Unmanaged |
+|---|---|---|---|
+| **MAC flooding** | CAM table overflows; many switches **fail open and act as a hub**, flooding all frames to all ports | Port security | **None** |
+| **ARP spoofing** | Attacker becomes MITM on the segment | Dynamic ARP Inspection | **None** |
+| **DHCP spoofing** | Rogue DHCP hands out attacker gateway/DNS | DHCP snooping | **None** |
+| **Physical port access** | Anyone plugging in joins the segment | 802.1X, port disable | **None** |
+
+**All of these are intra-segment attacks.** They require the attacker to already
+be on that L2 segment, and none of them cross to another — the boundaries
+between OFFICE, HOME and IOT are enforced by OPNsense at **layer 3**. An
+attacker who fully owns the HOME switch still cannot reach OFFICE. The
+segmentation does the load-bearing work; the switch does not.
+
+### Where this actually bites
+
+The unmanaged 2.5GbE switch is on HOME, and because the Nest cannot VLAN, HOME
+also carries untrusted WiFi IoT. A compromised camera therefore shares an L2
+segment with the laptops, the Pi-hole and the AP backhaul, on a switch with no
+ARP or MAC-flood protection.
+
+This is the same WiFi VLAN gap noted earlier, seen from the L2 side. It is the
+strongest argument for VLAN-capable APs.
+
+### The MikroTik is on the right segment
+
+RouterOS supports L2 hardening the unmanaged switch cannot: **DHCP snooping**,
+bridge filter rules, and port isolation. The managed device sits on OFFICE — the
+segment carrying work data — which is the correct placement.
+
+Worth enabling on the office bridge once basic connectivity is proven:
+
+```
+/interface bridge set bridge1 dhcp-snooping=yes
+```
+
+Leave this until after the office is working. Debugging DHCP through a snooping
+misconfiguration is unpleasant, and it adds nothing until the segment is live.
+
+## VPN and remote access
+
+OPNsense supports VPN extensively: **WireGuard, OpenVPN and IPsec are built in**,
+with **Tailscale** (`os-tailscale`) and **ZeroTier** available as plugins. The
+important distinction is direction — CGNAT breaks one and leaves the other
+untouched.
+
+### Inbound (getting in from outside) — constrained
+
+**Port forwarding is impossible here.** The ISP places you behind carrier-grade
+NAT (`100.80.0.1`), so there is no public IP to forward from. A WireGuard,
+OpenVPN or IPsec *server* on the WAN cannot be reached, regardless of OPNsense
+configuration. This is not a firewall problem and no setting fixes it.
+
+What works instead:
+
+**Tailscale (recommended).** Already in use — there is a policy file at
+`tailscale-acl.hujson` in this repo. It traverses CGNAT via DERP relays, needs
+no inbound ports, and a subnet router advertising `10.10.0.0/24` gives remote
+access to home resources without exposing anything. Install the OPNsense plugin
+so the firewall *is* the subnet router, rather than dedicating another device to
+it. The existing ACL needs its `tag:k8s` rules stripped now that the cluster is
+gone.
+
+**Cloudflare Tunnel** for anything that must be reachable from a browser with no
+client installed — the blog already deploys through Cloudflare.
+
+It is worth **asking the ISP for a public IP or bridge mode**. If granted,
+OPNsense becomes the true network edge, a NAT layer disappears, and self-hosted
+WireGuard becomes viable — simpler and faster than relay-based options.
+
+### Outbound (routing traffic through a VPN) — fully available
+
+This direction is unaffected by CGNAT. OPNsense can act as a **VPN client** to a
+commercial provider and then **policy-route each segment independently**, which
+pairs naturally with the segmentation already designed:
+
+| Segment | Suggested gateway | Why |
+|---|---|---|
+| OFFICE | **WAN direct** | Never route work traffic through a personal VPN — it breaks corporate VPN split-tunnelling, trips geo/security controls on work SaaS, and puts your employer's traffic through a provider you chose |
+| HOME | Either | Personal preference |
+| IOT | WAN direct, or VPN | Some IoT breaks behind VPN egress; test per device |
+
+Two things to get right if you do this:
+
+- **Configure a kill switch.** Without one, a dropped tunnel silently fails
+  traffic back to the plain WAN — you keep browsing and never notice the VPN is
+  gone. In OPNsense this means a floating block rule on the segment for any
+  destination not on the VPN gateway.
+- **Watch DNS leaks.** Segments routed through a VPN should resolve through
+  that tunnel, not through Pi-hole over the plain WAN, or the queries expose
+  what the tunnel was meant to hide.
+
+This is optional and none of it is required for the build. Get the segments
+routing and the office isolated first.
+
+## Implementation order
+
+Each step is verifiable on its own. Do not proceed past a failed step.
+
+**Phase 0 — before touching anything**
+
+1. **Identify the SODIMM type (DDR4 vs DDR5) and order 16GB.** The slot is
+   confirmed socketed. Install before building out, so Suricata is never
+   squeezed.
+2. **Enable VT-d / IOMMU in the BIOS** while the case is open.
+3. **Back up the current Pi-hole configuration** — it is the one piece of
+   working infrastructure that survives, and it is about to be re-addressed.
+
+**Phase 1 — routing, with a way back**  ✅ DONE
+
+4. ~~**Proxmox on the Glovary**~~ ✅ — confirm it boots and all 4 NICs enumerate.
+5. ~~**OPNsense VM with NIC passthrough.**~~ ✅ Verify netmap initialises before
+   relying on IPS later.
+6. **The out-of-band port first.** Configure `igc2` as untagged
+   `10.98.0.0/24` with a small DHCP pool and a rule permitting the OPNsense GUI.
+   Test it with a laptop. **Do this before any VLAN work** — it is the only
+   recovery path when step 9 goes wrong.
+7. ~~**TRUSTED as a plain untagged interface**~~ ✅ on the trunk NIC — no tagging yet.
+   Get `10.10.0.0/24` routing to the internet with DHCP on one cable. This
+   proves routing independently of VLANs.
+8. ~~**Nest #1 to bridge mode**~~ ✅ on TRUSTED. This drops every device on the network
+   and is the point of no return for the current `192.168.86.1` setup. Do it
+   when nobody needs the internet.
+
+**Phase 2 — VLANs**  ← next
+
+9. **MikroTik VLAN config** — follow the numbered steps above, leaving
+   `vlan-filtering=yes` until last. This is the lockout step; have the OOB port
+   proven and a laptop ready.
+10. **Convert TRUSTED to tagged VLAN 10** on the OPNsense side and confirm it
+    still works. One segment, tagged, verified — before adding six more.
+11. **MGMT (VLAN 99)** — move the Proxmox and OPNsense GUIs onto it, restrict to
+    the admin host `10.10.0.10`, and confirm you can still reach them.
+12. **OFFICE (VLAN 20)** — interface, DHCP, then the firewall rules in the exact
+    table order.
+13. **Verify office isolation** — see below. Do not skip.
+
+**Phase 3 — remaining segments, one at a time**
+
+14. ~~**Pi-hole**~~ ✅ at `10.10.0.105`, listening set to allow all origins, the dangling
+    `eduuh.com` forwarder deleted, and **its upstream repointed away from
+    OPNsense** to avoid a resolution loop.
+15. **IOT (VLAN 30)** + rules + port 53 redirect. Verify.
+16. **GUEST (VLAN 50)** + Nest #2 bridged onto it. Verify.
+17. **LAB (VLAN 40)** as a tagged Proxmox bridge.
+18. **MEDIA (VLAN 60)** — defined but not deliverable over WiFi; wire it to
+    `igc3` only if you have wired media devices.
+
+**Phase 4 — hardening**
+
+19. **Tailscale subnet router**; strip the dead `tag:k8s` rules from
+    `tailscale-acl.hujson`.
+20. **DHCP snooping** on the MikroTik bridge.
+21. **Suricata in IDS mode on WAN.** Run about a week and tune.
+22. **Flip Suricata to IPS** once the alert stream is quiet and understood.
+23. **Add Suricata on IOT** — the highest-value placement.
+
+> **Do not build all seven segments in one sitting.** Steps 10–12 give a working
+> three-segment network. Stop there, live on it for a few days, and add the rest
+> once it is boring.
+
+## Verification
+
+### Office isolation
+
+Tested **from an office device**. Every line must behave as annotated.
+
+```bash
+# MUST succeed — internet and DNS work
+curl -sS -o /dev/null -w '%{http_code}\n' https://example.com
+dig +short example.com @10.20.0.1
+
+# MUST all fail or time out — isolation is real
+ping -c1 -W2 10.10.0.1                        # TRUSTED gateway
+ping -c1 -W2 10.30.0.1                        # IOT gateway
+ping -c1 -W2 10.99.0.1                        # MGMT gateway
+ping -c1 -W2 10.10.0.2                        # Pi-hole
+curl -sS --max-time 3 https://10.99.0.2       # Proxmox GUI
+curl -sS --max-time 3 https://10.99.0.3       # MikroTik WebFig
+```
+
+Note the MikroTik is now on MGMT, not in the office — so unlike the previous
+design, **office devices must not be able to reach it**.
+
+Then confirm the reverse **from a TRUSTED device** — this must fail:
+
+```bash
+ping -c1 -W2 10.20.0.100
+```
+
+A rule set that passes the office-side checks but fails this one is the common
+failure mode: an allow rule on another interface punching through from the other
+direction.
+
+### IoT isolation
+
+Tested **from a wired IoT device** (or a laptop patched into `ether4`):
+
+```bash
+# MUST succeed
+curl -sS -o /dev/null -w '%{http_code}\n' https://example.com
+dig +short example.com @10.30.0.1       # its own gateway
+
+# MUST all fail
+ping -c1 -W2 10.10.0.1                  # TRUSTED gateway
+ping -c1 -W2 10.20.0.1                  # OFFICE gateway
+ping -c1 -W2 10.10.0.2                  # Pi-hole — no direct path any more
+curl -sS --max-time 3 https://10.99.0.2 # Proxmox GUI
+dig +short example.com @1.1.1.1         # must be reclaimed by the NAT redirect
+```
+
+The last line is the one people skip. If it returns an answer OPNsense never
+handled, the port 53 redirect is not working and any device hardcoding a public
+resolver is bypassing filtering entirely.
+
+### The upward-initiation check
+
+The tiering is only real if nothing initiates up the gradient. From **any** of
+GUEST, IOT, MEDIA or LAB, all of these must fail:
+
+```bash
+ping -c1 -W2 10.99.0.1      # MGMT
+ping -c1 -W2 10.10.0.1      # TRUSTED
+ping -c1 -W2 10.20.0.1      # OFFICE
+```
+
+And from **TRUSTED**, only the named admin host `10.10.0.10` should reach MGMT.
+Test from a second trusted device — it must fail.
+
+## Open decisions
+
+Ordered by how much they block the work.
+
+- [x] ~~Is the Glovary's RAM socketed?~~ **Yes.** Proxmox + OPNsense VM is the
+      architecture.
+- [x] ~~Get one segment routing with DHCP and DNS~~ **Done 2026-08-13.**
+- [ ] **Fix the stale `192.168.20.0/24` IOT subnet in Kea** before building IOT
+- [ ] Cable `nic0` to put Proxmox on `10.10.0.2`
+- [ ] Take an OPNsense config backup before starting VLAN work
+- [ ] **Order 16GB RAM** — check DDR4 vs DDR5 first. Blocks comfortable IDS.
+- [ ] **Does netmap work on the i226-V** under the target OPNsense version?
+      Decides whether IPS is achievable at all in a VM.
+- [ ] Buy an 8-port gigabit switch — the only way to reach the 8+ port
+      requirement for the office
+- [ ] Ask the ISP for a public IP / bridge mode — removes a NAT layer and makes
+      self-hosted WireGuard viable
+- [ ] **Whether to replace the Nest APs with VLAN-capable ones.** Without this,
+      IoT isolation covers wired devices only — and most IoT is WiFi
+- [ ] Whether to route any segment through a commercial VPN (never OFFICE)
+- [ ] Where the Dell laptop lands — it has no assigned role in this plan
+- [ ] Whether the ACEMAGIC is recoverable, and what it becomes if so
+- [ ] Management access — confirm only HOME should reach the OPNsense and
+      Proxmox GUIs
+
+## Deliberately out of scope
+
+Kubernetes, Talos, Flux, Longhorn, and the in-cluster application stack. The
+existing manifests in `cluster/` are left untouched but are not being deployed.

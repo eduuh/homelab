@@ -14,3 +14,9 @@ creation_rules:
   - path_regex: cluster/.*\.yaml$
     encrypted_regex: '^(data|stringData)$'
     age: "age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4"
+
+  # Encrypt raw network-device configs (OPNsense config.xml carries password
+  # hashes, TLS private keys and API tokens; MikroTik full exports carry the
+  # wireless PSK). Whole-file binary encryption — these are not YAML.
+  - path_regex: network/secrets/.*
+    age: "age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4"
