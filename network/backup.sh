@@ -210,6 +210,17 @@ done
 
 echo "### storage"
 pvesm status || true
+
+# Backup jobs are config too, and they are the config you least want to
+# discover is missing. Capturing the schedule here means a rebuilt host can
+# have its retention policy restored rather than reinvented.
+echo
+echo "### backup jobs"
+cat /etc/pve/jobs.cfg 2>/dev/null || echo "(no jobs.cfg — nothing is being backed up)"
+
+echo
+echo "### backups on disk"
+ls -lh /var/lib/vz/dump/ 2>/dev/null | tail -n +2 || echo "(dump dir empty)"
 REMOTE
 
   log "wrote plain/proxmox.txt"
