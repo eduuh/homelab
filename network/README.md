@@ -185,3 +185,49 @@ in Kea's config is dead; and capacity on both hosts.
   backslash-escaped space does not survive word splitting in POSIX `sh`, so the
   option arrives as three shredded arguments and every copy fails silently.
   Hold ssh options in positional params and pass `"$@"`.
+
+## Internet usage and speed tracking
+
+```
+Proxmox   */15 * * * *   netstats sample   ← reads counters, costs nothing
+          05 7,19 * * *  netstats speed    ← active test, costs ~15MB
+
+Laptop    ./network/netreport.sh [today|month|speed|YYYY-MM]
+```
+
+**Two modes because they have very different costs.** Reading interface
+counters transfers nothing, so usage is sampled every 15 minutes. An active
+speed test downloads a payload — at 20MB a test, four a day is 2.4GB/month
+spent measuring the thing you are trying to conserve. So the test runs twice
+daily on 10MB down / 5MB up: roughly 900MB a month, enough to spot a degrading
+line without becoming a line item on the bill.
+
+Data lands in `/var/log/netstats/YYYY-MM.csv` on Proxmox — one file per month,
+so "how much did I use in June" is a single read and a year of history is
+twelve small files.
+
+### Reading it
+
+```
+./network/netreport.sh           # this month, by day, with a bar chart
+./network/netreport.sh today     # today, by hour
+./network/netreport.sh speed     # speed-test history + min/avg/max
+./network/netreport.sh 2026-07   # any past month
+```
+
+It reports download, upload, total, and how much went **through the VPN
+tunnel** — so you can see what the tunnelled devices are actually costing.
+
+### Why deltas rather than raw totals
+
+Interface counters reset on reboot and on `ifconfig` reconfiguration, and this
+network reconfigures interfaces often. Each sample stores the *delta* since the
+previous one, and a reading smaller than the last is treated as a reset rather
+than negative traffic. Summing deltas survives resets; reading the raw total
+does not.
+
+### Gotcha worth remembering
+
+`printf '%s' "$data" | python3 - args <<'PY'` does not work — stdin is already
+carrying the heredoc, so `sys.stdin.read()` swallows the script instead of the
+data. Pass the data as a file path argument.
