@@ -1429,6 +1429,48 @@ Worth being clear-eyed, because IDS is often oversold:
 - It will not compensate for a flat network. Segmentation does the heavy
   lifting; IDS tells you when something is wrong inside it.
 
+## Proxmox host updates — prepped, window deferred
+
+174 packages queued, 36 security-flagged, including
+`proxmox-kernel-6.17` (`6.17.13-2` → `6.17.13-21`), `pve-manager`
+9.1.7 → 9.2.10, `libc6` and `systemd`. All of it needs a reboot.
+
+**Deferred deliberately (2026-08-14):** a mid-day outage is the wrong trade when
+the whole house routes through this box. It runs at night. Console access on the
+Glovary is confirmed available.
+
+**The risk is not downtime, it is PCI passthrough.** OPNsense's WAN is
+`0000:02:00.0` bound to `vfio-pci`. A kernel change is exactly when that binding
+misbehaves, and the failure mode is a firewall that boots with no internet-facing
+NIC — which this network has already lived through once.
+
+Reference captured ahead of time so the window itself stays short:
+
+| | |
+|---|---|
+| Passthrough device | `hostpci0: 0000:02:00.0`, bound to `vfio-pci` |
+| VM 100 | q35 + OVMF, 4 cores, 2560MB, `net0` virtio on `vmbr0` |
+| Rollback kernel | `proxmox-kernel-6.17.2-1-pve-signed`, installed and selectable in GRUB |
+| Fallback access | `10.10.0.2` is **direct on the LAN** — SSH and `https://10.10.0.2:8006` stay up without OPNsense |
+
+**What is lost if the firewall does not return:** the house's internet, and the
+assistant working on it — this session reaches the outside world *through*
+OPNsense, so it goes dark exactly when help would be wanted. Recovery is the
+Proxmox web UI (boot the previous kernel, or re-add the passthrough device) or
+the physical console.
+
+Sequence when the window comes:
+
+1. `./network/backup.sh` — every device config, sealed
+2. raise VM 100 to 4096MB while it is down anyway; that is what unblocks
+   Suricata, which cannot run in the current ~500MB of headroom
+3. `apt update && apt full-upgrade`, reboot
+4. verify **in order**: Proxmox up → VM 100 up → **OPNsense WAN has an address**
+   → internet → `./network/healthcheck.sh` → `./network/verify-isolation.sh iot`
+
+Step 4's order matters: checking the internet before checking the WAN address
+tells you something is broken without telling you what.
+
 ## Layer 2 security — what the switches can and cannot do
 
 An unmanaged switch cannot be "hacked" in the usual sense: no IP, no management
