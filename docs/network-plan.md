@@ -425,6 +425,23 @@ Captured on `igc0` rather than reasoned about:
 
 NAT does its job: they see one device. The leak was never *who* — it was *what*.
 
+### The ONT's own WiFi — off (confirmed 2026-08-14)
+
+Worth checking explicitly, because it is the one thing that would make every
+rule in this document irrelevant. The HG8145V6 has its own radios. Anything
+joining them sits **in front of** OPNsense — on the `192.168.100.0/24` transit
+network, bypassing every segment, rule and resolver here, and directly visible
+to the ISP.
+
+Owner confirms it is disabled. Corroborated from the MikroTik's radio: a
+2.4GHz scan finds no `0c:4f:9b` beacon (the ONT's OUI), only neighbouring
+households and the house's own Nest AP at `90:CA:FA`.
+
+**Caveat: that scan only covers 2.4GHz.** The MikroTik's radio is single-band
+and the ONT is dual-band, so 5GHz is unverified from here. If the ONT is ever
+re-provisioned over TR-069 — which the ISP can do without telling you — this is
+the first thing to re-check, and the check needs a 5GHz-capable scanner.
+
 ### DNS leak — closed
 
 Unbound was resolving recursively, which means cleartext UDP 53 straight to
