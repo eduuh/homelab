@@ -94,6 +94,40 @@ else
   add vpn.handshake fail "no WireGuard handshake in the last 5 minutes"
 fi
 
+# -- VPN clients: is anything in the range, and is it really tunnelled? -------
+# A host can sit in vpn_clients and still leave via the ISP — that is exactly
+# what happened when the gateway monitor was broken: the alias looked right, the
+# TV looked configured, and every packet went out the ISP. So check the actual
+# NAT source of live states, not the config.
+members=$(opn "pfctl -t vpn_clients -T show" | tr -d ' \r' | grep -c . )
+tun_states=$(opn "pfctl -ss" | grep -c '10\.14\.0\.2')
+# Only count hosts that are CURRENTLY live in ARP. States linger for addresses
+# nobody uses any more — a device that moved leaves dozens behind — and counting
+# those reported "50 leaking" when the real answer was one straggler.
+live_vpn=$(opn "arp -an | grep vtnet0" | grep -oE '10\.10\.0\.(2(0[89]|1[0-9]|2[0-3]))' | sort -u)
+isp_leak=0
+for h in $live_vpn; do
+  n=$(opn "pfctl -ss | grep '($h'" | grep -c '192.168.100.21')
+  isp_leak=$((isp_leak + n))
+done
+if [ "${members:-0}" -eq 0 ]; then
+  add vpn.clients ok "no hosts in the tunnel range"
+elif [ "${tun_states:-0}" -gt 0 ]; then
+  add vpn.clients ok "$tun_states states via the tunnel"
+else
+  add vpn.clients fail "hosts are in vpn_clients but NOTHING is using the tunnel — check SURFSHARK_GW"
+fi
+# A couple of stragglers is normal (long-lived TCP that pf will not tear down);
+# a large number means policy routing is not taking effect.
+[ "${isp_leak:-0}" -lt 5 ] && add vpn.no_leak ok "${isp_leak:-0} straggler state(s) on the ISP path" \
+  || add vpn.no_leak fail "$isp_leak VPN-range states are leaving via the ISP, not the tunnel"
+
+# The monitor target needs its own route or dpinger measures the wrong path and
+# reports a healthy tunnel as Offline — which silently disables policy routing.
+opn "netstat -rn -f inet | grep -q '^1\.1\.1\.1'" \
+  && add vpn.monitor_route ok "" \
+  || add vpn.monitor_route fail "no host route for the gateway monitor — SURFSHARK_GW will read Offline"
+
 # -- attack surface -----------------------------------------------------------
 for p in 443 53; do
   if opn "timeout 4 nc -z 192.168.100.21 $p"; then
