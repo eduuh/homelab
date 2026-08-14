@@ -206,6 +206,19 @@ Data lands in `/var/log/netstats/YYYY-MM.csv` on Proxmox — one file per month,
 so "how much did I use in June" is a single read and a year of history is
 twelve small files.
 
+### Two views, different questions
+
+```
+./network/usage.sh            # right now: totals since boot, per-segment, who is tunnelled
+./network/usage.sh history    # plus OPNsense's own daily RRD archive
+./network/netreport.sh        # day-by-day history that survives reboots
+```
+
+`usage.sh` reads live interface counters and RRD — instant, costs no bandwidth,
+but resets when the firewall reboots. `netreport.sh` sums stored deltas, so its
+history survives restarts. Use the first for "what is happening", the second for
+"what did we use in June".
+
 ### Reading it
 
 ```
