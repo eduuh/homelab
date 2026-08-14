@@ -524,6 +524,39 @@ tunnel forced down:
   browser stalls — the classic PMTU black hole, and it reads like a broken tunnel
   rather than a broken MTU.
 
+#### Status: built, verified, currently carrying nobody
+
+`vpn_clients` is deliberately empty. The tunnel, gateway, rules, NAT and kill
+switch all stay configured and tested; no host is in the range, so everything on
+TRUSTED goes straight out. Adding an address to the alias turns it on for that
+host, with no other change.
+
+That is not because the design failed — it is because the tunnel costs too much
+here to run by default:
+
+```
+                download      upload
+direct (wired)   593 Mbps    64 Mbps
+via Surfshark     13-47       0.68
+```
+
+Upload takes the worst of it, roughly a 90x penalty, and upload is what makes a
+connection feel broken — page loads, calls, anything that sends. Tried
+Johannesburg (60ms), Dubai (184ms), Lagos and London; all similar. It is the
+tunnel and the hop, not the config.
+
+> **A warning about diagnosing this.** The first measurement blamed the VPN for
+> everything, and two separate things were actually wrong. A `grep -rn` left
+> over from an earlier SSH command that had *timed out on the client* was still
+> running on the firewall, pinning one of four cores at 100% for ten hours —
+> `top` showed "75% idle" because it averages across cores, and only `vmstat -P`
+> exposed it. Then, with the VPN removed entirely, this laptop was still slow:
+> it sits on 2.4GHz channel 6 at **-74 dBm, MCS 0, 8 Mbps link rate**, while the
+> wired host on the same internet gets 593 Mbps.
+>
+> Three causes, one symptom. Measure each path separately before blaming the
+> most recent change.
+
 #### What this does and does not hide
 
 Inside the range, DNS *and* SNI are both hidden from the ISP — the queries go to

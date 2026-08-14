@@ -43,8 +43,76 @@ SSH_OPTS=(
 SEGMENT="${1:-iot}"
 case "$SEGMENT" in
   iot) VLAN=30; GW=10.30.0.1 ;;
-  *)   echo "unknown segment: $SEGMENT (iot)" >&2; exit 1 ;;
+  vpn) VLAN=0;  GW=10.10.0.1 ;;
+  *)   echo "unknown segment: $SEGMENT (iot|vpn)" >&2; exit 1 ;;
 esac
+
+# ------------------------------------------------------- vpn: egress routing --
+# Different question from IOT. IOT asks "is it sealed in?"; VPN asks "does it
+# leave by the right door, and does it stop leaving when that door shuts?"
+# The kill switch is the part worth re-testing: it was verified once by hand,
+# and hand-verification decays the moment someone edits a rule.
+if [ "$SEGMENT" = "vpn" ]; then
+  ISP_IP=$(curl -s --max-time 10 https://api.ipify.org)
+  echo "== VPN segment (10.10.0.208/28) =="
+  echo "the house's ISP address is $ISP_IP — a VPN host must never show this"
+  echo
+
+  run_probe() { # run_probe <extra-setup-cmds>
+    ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" 'bash -s' <<'REMOTE'
+NS=vpnverify
+cleanup(){ ip netns del $NS 2>/dev/null; ip link del veth-vv 2>/dev/null; rm -rf /etc/netns/$NS; }
+trap cleanup EXIT
+cleanup; sleep 1
+mkdir -p /etc/netns/$NS && echo "nameserver 10.10.0.1" > /etc/netns/$NS/resolv.conf
+ip link add veth-vv type veth peer name veth-vvp 2>/dev/null
+ip link set veth-vv master vmbr0; ip link set veth-vv up
+ip netns add $NS; ip link set veth-vvp netns $NS
+ip netns exec $NS ip link set lo up; ip netns exec $NS ip link set veth-vvp up
+ip netns exec $NS ip addr add 10.10.0.210/24 dev veth-vvp
+ip netns exec $NS ip route add default via 10.10.0.1
+echo "EXIT=$(ip netns exec $NS timeout 25 curl -s --max-time 20 https://api.ipify.org)"
+ip netns exec $NS ping -c1 -W2 10.10.0.106 >/dev/null 2>&1 && echo "LOCAL=yes" || echo "LOCAL=no"
+ip netns exec $NS dig +short +time=4 +tries=1 wikipedia.org @10.10.0.1 >/dev/null 2>&1 && echo "DNS=yes" || echo "DNS=no"
+REMOTE
+  }
+
+  res=$(run_probe)
+  exit_ip=$(echo "$res" | grep '^EXIT=' | cut -d= -f2)
+  local_ok=$(echo "$res" | grep '^LOCAL=' | cut -d= -f2)
+  dns_ok=$(echo "$res" | grep '^DNS=' | cut -d= -f2)
+
+  vfail=0
+  vchk() { if [ "$2" = "ok" ]; then printf '  \033[32m✓\033[0m %s\n' "$1"; else printf '  \033[31m✗\033[0m %s\n' "$1"; vfail=$((vfail+1)); fi; }
+
+  [ -n "$exit_ip" ] && [ "$exit_ip" != "$ISP_IP" ] && vchk "exits via the tunnel, not the ISP ($exit_ip)" ok \
+    || vchk "exits via the tunnel — got '${exit_ip:-nothing}'" bad
+  [ "$local_ok" = "yes" ] && vchk "TRUSTED still reachable (permeable by design)" ok || vchk "TRUSTED reachable" bad
+  [ "$dns_ok" = "yes" ]   && vchk "DNS still via 10.10.0.1 (Pi-hole filtering kept)" ok || vchk "DNS via 10.10.0.1" bad
+
+  if [ "${2:-}" = "--killswitch" ]; then
+    echo
+    echo "-- kill switch: dropping the tunnel (brief, only affects the VPN range) --"
+    ssh "${SSH_OPTS[@]}" "$OPN_USER@$OPN_HOST" "/bin/sh -c 'ifconfig wg0 down'" >/dev/null 2>&1
+    sleep 3
+    ks=$(run_probe); ks_ip=$(echo "$ks" | grep '^EXIT=' | cut -d= -f2)
+    ssh "${SSH_OPTS[@]}" "$OPN_USER@$OPN_HOST" "/bin/sh -c 'ifconfig wg0 up; configctl wireguard configure'" >/dev/null 2>&1
+    sleep 6
+    if [ -z "$ks_ip" ]; then
+      vchk "tunnel down -> traffic BLOCKED, no ISP fallback" ok
+    else
+      vchk "tunnel down -> LEAKED to $ks_ip" bad
+    fi
+    echo "  (tunnel restored)"
+  else
+    printf '  \033[33m!\033[0m kill switch not exercised — re-run with: %s vpn --killswitch\n' "$0"
+  fi
+
+  echo
+  [ "$vfail" -eq 0 ] && echo "PASS — VPN range egresses through Surfshark and stays permeable to TRUSTED." \
+                     || echo "FAIL — $vfail check(s) wrong."
+  exit "$vfail"
+fi
 
 total_fails=0
 
