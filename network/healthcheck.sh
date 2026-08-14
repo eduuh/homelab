@@ -73,10 +73,16 @@ kea_proc=$(opn 'ps ax | grep -c "[k]ea-dhcp4"')
 subnets=$(opn "grep -c '\"subnet\"' /usr/local/etc/kea/kea-dhcp4.conf")
 [ "${subnets:-0}" -eq 2 ] && ok "Kea loaded 2 subnets (TRUSTED + IOT)" \
   || no "Kea loaded $subnets subnets, expected 2"
-if opn 'tail -400 /var/log/kea/latest.log' | grep -q 'DHCP4_CONFIG_COMPLETE'; then
-  ok "Kea reports CONFIG_COMPLETE (config accepted, not refused)"
+# Look for the *failure*, not the success. DHCP4_CONFIG_COMPLETE is logged once
+# at startup, and Kea's log rotates daily — so a "no recent CONFIG_COMPLETE"
+# check cries wolf every morning on a perfectly healthy server. The failure mode
+# that actually bit this network is Kea running while having REFUSED its config,
+# and that logs DHCP4_INIT_FAIL / CONFIG_LOAD_FAIL. Proof of function is the
+# real DHCP lease taken in section 8.
+if opn 'grep -c -E "DHCP4_INIT_FAIL|CONFIG_LOAD_FAIL" /var/log/kea/latest.log' | grep -qv '^0$'; then
+  no "Kea logged a config failure — it is running but may be serving nothing"
 else
-  note "no recent DHCP4_CONFIG_COMPLETE — restart Kea and re-check"
+  ok "Kea shows no config-load failure"
 fi
 
 # ---------------------------------------------------------- attack surface --
@@ -108,7 +114,7 @@ fi
 leak=$(opn 'timeout 12 tcpdump -i igc0 -nn -c 200 "port 53" 2>/dev/null | wc -l')
 [ "${leak:-0}" -eq 0 ] && ok "zero cleartext DNS packets on WAN" \
   || no "$leak cleartext DNS packets seen on WAN"
-note "TLS SNI still leaks — hostnames are cleartext in the ClientHello. Only a tunnel fixes it."
+note "TLS SNI leaks for hosts OUTSIDE 10.10.0.208/28 — inside the tunnel it does not. Move a device into that range to hide it."
 
 # ------------------------------------------------------------- stale config --
 sec "6. Stale config — every address in config must actually answer"

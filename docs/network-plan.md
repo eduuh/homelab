@@ -442,6 +442,95 @@ and the ONT is dual-band, so 5GHz is unverified from here. If the ONT is ever
 re-provisioned over TR-069 — which the ISP can do without telling you — this is
 the first thing to re-check, and the check needs a 5GHz-capable scanner.
 
+### Surfshark VPN — an opt-in slice of TRUSTED (built 2026-08-14)
+
+No new VLAN and no new SSID. A range **inside** TRUSTED is policy-routed through
+a WireGuard tunnel; everything else goes straight out. You move a device onto
+the VPN by changing its IP into that range — statically, or with a DHCP
+reservation for things like a TV that you would rather not hand-configure.
+
+```
+10.10.0.100–.200   DHCP pool      → ISP directly
+10.10.0.208–.223   alias vpn_clients → Surfshark (za-jnb)
+```
+
+That beats a separate segment for three reasons: it works on the **Nest APs**,
+which cannot tag VLANs at all; reverting your IP *is* the escape hatch, so
+failing closed is safe; and there is no extra segment to maintain.
+
+**It is an egress-path choice, not a security boundary.** Hosts in the range sit
+on the same layer 2 as the rest of TRUSTED, so casting, printing, Pi-hole and
+SSH all still work between them. IOT is a wall; this is a doorway.
+
+| | |
+|---|---|
+| Tunnel | `wg0`, peer `za-jnb.prod.surfshark.com:51820`, exit `154.47.30.101` |
+| Keys | generated **on the firewall** — only the public half was given to Surfshark |
+| Address | `10.14.0.2/16`, MTU 1420, MSS clamped to 1380 |
+| Interface | `opt2` (SURFSHARK), gateway `SURFSHARK_GW` monitoring `1.1.1.1` |
+| DNS | unchanged — `10.10.0.1`, so Pi-hole filtering survives |
+| Latency | ~60ms to Johannesburg |
+
+**Rule order on LAN, above the default allow — this is where it goes wrong**
+
+1. pass `vpn_clients` → `(self)`:53 on the **default** route. Policy-routing DNS
+   sends it down the tunnel, Unbound answers on the wrong path, resolution dies.
+2. pass `vpn_clients` → LAN net, directly — the permeability that makes this useful
+3. pass `vpn_clients` → any, `route-to (wg0 10.14.0.1)`
+4. **block** `vpn_clients` → any — the kill switch
+
+Rule 4 is the whole design. When the gateway drops, rule 3 stops matching and
+without a block the traffic falls through to the default LAN rule and leaves via
+the ISP — the leak reopening in silence, which is exactly what this exists to
+prevent.
+
+Outbound NAT is **hybrid**, not manual: hybrid keeps every automatic rule and
+adds `vpn_clients → (wg0:0)`. Manual would drop the automatic set and break the
+whole house.
+
+#### Verified, including the test everyone skips
+
+```
+exit IP from 10.10.0.210 : 154.47.30.101   (Johannesburg, ZA — Datacamp)
+exit IP from 10.10.0.150 : <home ISP IP>    (ISP, unchanged)
+TRUSTED reachable        : yes
+DNS via 10.10.0.1        : yes
+
+tunnel forced down:
+  exit IP                : (nothing)       ← kill switch held
+  fallback to ISP        : none
+  TRUSTED reachable      : still yes
+```
+
+#### Five things that cost time here
+
+- **`/usr/local/etc/wireguard` must exist.** The GUI creates it on first save;
+  writing `config.xml` directly does not, and the failure is an unhandled PHP
+  `flock(): Argument #1 must be of type resource, false given` — which says
+  nothing about a missing directory.
+- **`configctl template reload OPNsense/Wireguard` is required** after editing
+  config.xml by hand. `wg syncconf` reads a generated file; without the template
+  pass the interface comes up with an address and **no peer**, which looks like
+  a handshake failure and is not.
+- **Gateways moved to `//OPNsense/Gateways`.** A `gateway_item` written to the
+  legacy top-level `<gateways>` is silently ignored — no error, no dpinger, no
+  gateway. Nothing tells you; it simply never appears.
+- **`ipaddr=none` on the tunnel interface prevents a gateway existing.** OPNsense
+  treats the interface as unconfigured and refuses to build one. Declare the
+  tunnel address statically instead; WireGuard has already set the same address,
+  so this agrees with reality.
+- **MSS clamping is not optional.** Without it the TCP handshake succeeds and TLS
+  hangs forever on the first full-size record. Ping works, `nc` works, every
+  browser stalls — the classic PMTU black hole, and it reads like a broken tunnel
+  rather than a broken MTU.
+
+#### What this does and does not hide
+
+Inside the range, DNS *and* SNI are both hidden from the ISP — the queries go to
+`10.10.0.1` and leave through the tunnel. Outside the range, SNI still leaks, as
+before. So the honest summary is: the leak is now a choice per device, rather
+than a property of the house.
+
 ### DNS leak — closed
 
 Unbound was resolving recursively, which means cleartext UDP 53 straight to

@@ -79,6 +79,21 @@ leaked=$(opn 'timeout 12 tcpdump -i igc0 -nn -c 50 "port 53" 2>/dev/null | grep 
 opn 'grep -q forward-tls-upstream /var/unbound/etc/dot.conf' \
   && add privacy.dot ok "" || add privacy.dot fail "DoT not configured"
 
+# -- VPN tunnel ----------------------------------------------------------------
+# The kill switch blocks the vpn_clients range when this gateway is down, so a
+# dead tunnel means those hosts have no internet at all. Worth knowing before
+# someone reports "the TV is broken".
+gw=$(opn "configctl interface gateways status" | grep -o '\"name\":\"SURFSHARK_GW\"[^}]*' | grep -o '\"status_translated\":\"[A-Za-z]*\"' | cut -d'"' -f4)
+[ "$gw" = "Online" ] && add vpn.tunnel ok "SURFSHARK_GW online" \
+  || add vpn.tunnel fail "Surfshark tunnel is ${gw:-unknown} — vpn_clients have no internet (kill switch)"
+hs=$(opn '/usr/bin/wg show wg0 latest-handshakes' | awk '{print $2}')
+now=$(date +%s)
+if [ -n "$hs" ] && [ "$hs" -gt 0 ] && [ $((now - hs)) -lt 300 ]; then
+  add vpn.handshake ok "$((now - hs))s ago"
+else
+  add vpn.handshake fail "no WireGuard handshake in the last 5 minutes"
+fi
+
 # -- attack surface -----------------------------------------------------------
 for p in 443 53; do
   if opn "timeout 4 nc -z 192.168.100.21 $p"; then
