@@ -118,3 +118,61 @@ harmless on other platforms. If you see that error running SSH by hand:
 ```bash
 ssh -o "ProxyCommand=nc %h %p" root@10.10.0.1
 ```
+
+## Daily health monitoring
+
+The network checks itself every morning without being asked.
+
+```
+Proxmox 10.10.0.2   07:00 cron  →  /usr/local/bin/nethealth
+  always on                          writes /var/log/nethealth/YYYY-MM-DD.json
+                                     ssh → OPNsense, ssh → MikroTik
+        │
+        ▼
+Laptop  09:00 launchd  →  network/sync-health.sh
+                            pulls results, files FAILURES as bn daily items
+```
+
+**The check runs on Proxmox on purpose.** A monitor that only runs when a laptop
+lid is open cannot see the outage that happened at 3am, which is the one you
+want to know about. Proxmox is the only machine here that is always on and can
+reach every device.
+
+**Only failures are reported.** A monitor that files "everything is fine" every
+morning gets muted within a week, and then the one morning it matters gets muted
+too. Each failure is filed once, keyed on date + check.
+
+| | |
+|---|---|
+| `nethealth-daily.sh` | the check. Runs on Proxmox, emits JSON, notifies nothing |
+| `deploy-nethealth.sh` | ships it there and installs the cron entry. Idempotent |
+| `sync-health.sh` | laptop side: pull results, file failures into `bn daily` |
+| `sync-health.sh --show` | last 14 days at a glance, changes nothing |
+| `com.eduuh.nethealth-sync.plist` | launchd agent for the laptop half |
+
+Results live in `~/.local/state/nethealth/`, not in this repo — daily machine
+output would bury real config diffs in noise. Proxmox keeps 90 days.
+
+### What it checks
+
+Reachability of all five devices and the internet; that every resolver
+*actually answers* (including the IOT one); that a real DHCP lease can be taken
+on VLAN 30; that no cleartext DNS leaves the WAN and DoT is still configured;
+that nothing answers on the WAN address; that every MikroTik IoT port still has
+`pvid=30`, `horizon=1` and `ingress-filtering=yes`; that no address referenced
+in Kea's config is dead; and capacity on both hosts.
+
+### Setup notes that cost time
+
+- **OPNsense's root shell is `csh`.** It does not understand `2>/dev/null` and
+  fails with *"Ambiguous output redirect"*. Every remote command has to be
+  handed to `/bin/sh -c` explicitly. Without that, checks fail silently and read
+  as a broken network rather than a broken check.
+- **`wc -l` counts an empty pipeline as 1.** The cleartext-DNS check reported a
+  leak every run until it counted matching packet lines instead. A monitor that
+  false-alarms daily is one you stop reading.
+- **RouterOS multi-line `:foreach` over ssh returns mangled output** — the port
+  audit once reported `161126152142152` drifted ports. Fetch the values and
+  compare them in shell.
+- **Proxmox needs its own keys**: `id_ed25519` for OPNsense, and a separate
+  `id_rsa_mikrotik` because RouterOS 6 rejects ed25519.
