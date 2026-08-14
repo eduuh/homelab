@@ -128,6 +128,20 @@ opn "netstat -rn -f inet | grep -q '^1\.1\.1\.1'" \
   && add vpn.monitor_route ok "" \
   || add vpn.monitor_route fail "no host route for the gateway monitor — SURFSHARK_GW will read Offline"
 
+# -- Home Assistant ------------------------------------------------------------
+# On port 80, not 8123 — :8123 redirects there, so probing 8123 for a 200 reads
+# as "down" on a perfectly healthy install.
+probe "ha.reachable" "Home Assistant not answering on 10.10.0.52" \
+  curl -sf -o /dev/null --max-time 12 "http://10.10.0.52/"
+# The Zigbee stick is passed through by USB id. If it is ever unplugged, or the
+# host claims it after a reboot, every Zigbee device silently stops responding
+# and HA gives no obvious clue why.
+zig=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=8 \
+      -i /root/.ssh/id_ed25519 root@127.0.0.1 true 2>/dev/null; \
+      qm monitor 102 2>/dev/null <<< 'info usb' | grep -ci 'skyconnect')
+[ "${zig:-0}" -ge 1 ] && add ha.zigbee ok "SkyConnect attached" \
+  || add ha.zigbee fail "Zigbee stick not attached to VM 102 — Zigbee devices will be dead"
+
 # -- attack surface -----------------------------------------------------------
 for p in 443 53; do
   if opn "timeout 4 nc -z 192.168.100.21 $p"; then

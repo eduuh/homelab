@@ -245,6 +245,36 @@ backup_mikrotik() {
   log "wrote plain/mikrotik.rsc"
 }
 
+# --------------------------------------------------------- Home Assistant --
+
+backup_homeassistant() {
+  if [[ -z "${HA_HOST:-}" ]]; then warn "Home Assistant not in inventory"; return; fi
+  if ! nc -z -w 3 "$HA_HOST" 80 >/dev/null 2>&1; then
+    warn "Home Assistant $HA_HOST unreachable"; return
+  fi
+  log "Home Assistant $HA_HOST"
+  {
+    echo "### reachability"
+    curl -s -o /dev/null -w "  http://$HA_HOST/  HTTP %{http_code}\n" --max-time 10 "http://$HA_HOST/"
+    echo
+    echo "### onboarding progress"
+    curl -s --max-time 10 "http://$HA_HOST/api/onboarding" 2>/dev/null \
+      | python3 -c "import json,sys
+try:
+    for s in json.load(sys.stdin): print(f\"  {s['step']:14} {'done' if s['done'] else 'PENDING'}\")
+except Exception: print('  (not readable — already onboarded, which is fine)')" 2>/dev/null
+    echo
+    echo "### VM definition (this is what you rebuild from)"
+    ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "qm config ${HA_CTID:-102}" 2>/dev/null | sed "s/^/  /"
+  } > "$PLAIN/homeassistant.txt"
+  log "wrote plain/homeassistant.txt"
+}
+
+# HA's own data (automations, entities, secrets) lives inside the VM and is not
+# captured here. Its Settings > System > Backups is the right tool for that —
+# it understands the database and the Supervisor add-ons. What this records is
+# the VM shape needed to rebuild the host around a restored HA backup.
+
 # ----------------------------------------------------------------- Pi-holes --
 
 backup_piholes() {
@@ -299,11 +329,12 @@ pihole-FTL sqlite3 /etc/pihole/gravity.db "select count(*) from gravity;" 2>/dev
 targets=("${@:-all}")
 for t in "${targets[@]}"; do
   case "$t" in
-    all)      backup_opnsense; backup_proxmox; backup_mikrotik; backup_piholes ;;
+    all)      backup_opnsense; backup_proxmox; backup_mikrotik; backup_piholes; backup_homeassistant ;;
     opnsense) backup_opnsense ;;
     proxmox)  backup_proxmox ;;
     mikrotik) backup_mikrotik ;;
     pihole)   backup_piholes ;;
+    ha|homeassistant) backup_homeassistant ;;
     *)        die "unknown target: $t (all|opnsense|proxmox|mikrotik|pihole)" ;;
   esac
 done
