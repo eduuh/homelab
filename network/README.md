@@ -129,8 +129,9 @@ Proxmox 10.10.0.2   07:00 cron  →  /usr/local/bin/nethealth
                                      ssh → OPNsense, ssh → MikroTik
         │
         ▼
-Laptop  09:00 launchd  →  network/sync-health.sh
-                            pulls results, files FAILURES as bn daily items
+Laptop  09:00 bn cron  →  bn job "net-health"
+                            ~/projects/branch-notes/jobs/net-health.sh
+                            pulls results → bn attn ingest --replace
 ```
 
 **The check runs on Proxmox on purpose.** A monitor that only runs when a laptop
@@ -146,9 +147,9 @@ too. Each failure is filed once, keyed on date + check.
 |---|---|
 | `nethealth-daily.sh` | the check. Runs on Proxmox, emits JSON, notifies nothing |
 | `deploy-nethealth.sh` | ships it there and installs the cron entry. Idempotent |
-| `sync-health.sh` | laptop side: pull results, file failures into `bn daily` |
-| `sync-health.sh --show` | last 14 days at a glance, changes nothing |
-| `com.eduuh.nethealth-sync.plist` | launchd agent for the laptop half |
+| `net-health.sh` (in branch-notes) | laptop side, a **bn job**: pull results → `bn attn ingest --replace` |
+| `bn cron show net-health` | last run, exit code, captured output |
+| `bn run net-health --now` | run the collection immediately |
 
 Results live in `~/.local/state/nethealth/`, not in this repo — daily machine
 output would bury real config diffs in noise. Proxmox keeps 90 days.
@@ -176,3 +177,11 @@ in Kea's config is dead; and capacity on both hosts.
   compare them in shell.
 - **Proxmox needs its own keys**: `id_ed25519` for OPNsense, and a separate
   `id_rsa_mikrotik` because RouterOS 6 rejects ed25519.
+- **A bn job must exit 0 even when the network is broken.** bn reads non-zero as
+  *"this job is broken"* — `cron-health` mints a repair task and dispatches an
+  autonomous agent at the script. Report the network's state through
+  `bn attn ingest --replace`; reserve non-zero for the script itself failing.
+- **`ProxyCommand=nc %h %p` cannot live in a shell variable.** A
+  backslash-escaped space does not survive word splitting in POSIX `sh`, so the
+  option arrives as three shredded arguments and every copy fails silently.
+  Hold ssh options in positional params and pass `"$@"`.
