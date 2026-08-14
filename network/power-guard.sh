@@ -36,6 +36,16 @@ esac
 mkdir -p "$(dirname "$STATE")"
 log() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
 
+# Publish what the guard currently thinks, retained, on every poll — not just
+# when it acts. A guard that only speaks as it pulls the plug gives Home
+# Assistant nothing to display and no way to show it is alive; the heartbeat is
+# what makes "the guard stopped running" a visible state rather than silence.
+publish() {
+  [ -f "$MQTT_PASS_FILE" ] || return 0
+  timeout 10 mosquitto_pub -h "$MQTT_HOST" -u "$MQTT_USER" -P "$(cat "$MQTT_PASS_FILE")" \
+    -t homelab/power_guard/state -r -m "$1" 2>/dev/null || true
+}
+
 # ---------------------------------------------------------------- read state --
 
 # One subscription for both topics. -W bounds the wait so a dead broker cannot
@@ -62,6 +72,7 @@ if ! valid_num "$SOC" || ! valid_num "$GRIDV" \
    || (( $(echo "$SOC <= 0"  | bc -l) )) || (( $(echo "$SOC > 100" | bc -l) )); then
   log "no usable reading from $MQTT_HOST (soc='${SOC:-}' grid='${GRIDV:-}') — taking no action"
   echo 0 > "$STATE"
+  publish '{"status":"blind","reason":"no inverter reading"}'
   exit 0
 fi
 
@@ -83,33 +94,38 @@ fi
 
 # ------------------------------------------------------------------- decide --
 
+status_json() {
+  printf '{"status":"%s","soc":%s,"grid_v":%s,"on_battery":%s,"confirmations":%s,"trigger_soc":%s,"armed":%s}' \
+    "$1" "$SOC" "$GRIDV" \
+    "$([ "$on_battery" = 1 ] && echo true || echo false)" "$2" "$SOC_TRIGGER" \
+    "$([ -f "$DISABLED" ] && echo false || echo true)"
+}
+
 if [ "$low" = 0 ] || [ "$on_battery" = 0 ]; then
   prev=$(cat "$STATE" 2>/dev/null || echo 0)
   [ "$prev" != "0" ] && log "cleared (soc ${SOC}%, grid ${GRIDV} V)"
   echo 0 > "$STATE"
+  publish "$(status_json "$([ "$on_battery" = 1 ] && echo on_battery || echo ok)" 0)"
   exit 0
 fi
 
 n=$(( $(cat "$STATE" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$STATE"
 log "battery ${SOC}% with grid at ${GRIDV} V — confirmation $n/$CONFIRMATIONS"
+publish "$(status_json counting "$n")"
 
 [ "$n" -lt "$CONFIRMATIONS" ] && exit 0
 
 if [ -f "$DISABLED" ]; then
   log "would shut down, but $DISABLED exists — standing down"
+  publish "$(status_json disabled "$n")"
   exit 0
 fi
 
 # -------------------------------------------------------------------- act --
 
 log "CRITICAL: battery ${SOC}% on battery power — beginning graceful shutdown"
-
-notify() {
-  timeout 10 mosquitto_pub -h "$MQTT_HOST" -u "$MQTT_USER" -P "$(cat "$MQTT_PASS_FILE")" \
-    -t homelab/power-guard/state -m "$1" -r 2>/dev/null || true
-}
-notify "shutting-down soc=${SOC}"
+publish "$(status_json shutting_down "$n")"
 
 if [ "$DRY_RUN" = 1 ]; then
   log "DRY RUN — would stop 102, 101, 100 then power off the host"

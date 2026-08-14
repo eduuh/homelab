@@ -43,6 +43,31 @@ systemctl restart cron 2>/dev/null || service cron restart 2>/dev/null || true
 echo "  cron installed"
 REMOTE
 
+echo "==> announcing the guard to Home Assistant (MQTT discovery, retained)"
+ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" 'bash -s' <<'REMOTE'
+PASS=$(cat /etc/power-guard.pass)
+pub() { mosquitto_pub -h 10.10.0.105 -u homeassistant -P "$PASS" -t "$1" -m "$2" -r; }
+
+DEV='"device":{"identifiers":["power_guard"],"name":"Power guard","manufacturer":"homelab","model":"Proxmox critical-battery shutdown"}'
+
+# expire_after is the point of the heartbeat: if the guard stops publishing,
+# these go Unavailable in HA. Without it a dead guard looks identical to a
+# healthy one that simply has nothing to report.
+pub 'homeassistant/sensor/power_guard/status/config' \
+  "{\"name\":\"Status\",\"unique_id\":\"power_guard_status\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ value_json.status }}\",\"json_attributes_topic\":\"homelab/power_guard/state\",\"expire_after\":300,\"icon\":\"mdi:power-plug-off\",$DEV}"
+
+pub 'homeassistant/sensor/power_guard/confirmations/config' \
+  "{\"name\":\"Confirmations\",\"unique_id\":\"power_guard_confirmations\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ value_json.confirmations }}\",\"expire_after\":300,\"icon\":\"mdi:counter\",$DEV}"
+
+pub 'homeassistant/binary_sensor/power_guard/armed/config' \
+  "{\"name\":\"Armed\",\"unique_id\":\"power_guard_armed\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ 'ON' if value_json.armed else 'OFF' }}\",\"expire_after\":300,\"icon\":\"mdi:shield-check\",$DEV}"
+
+pub 'homeassistant/binary_sensor/power_guard/on_battery/config' \
+  "{\"name\":\"On battery\",\"unique_id\":\"power_guard_on_battery\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ 'ON' if value_json.on_battery else 'OFF' }}\",\"device_class\":\"power\",\"expire_after\":300,$DEV}"
+
+echo "  4 entities announced"
+REMOTE
+
 echo "==> current view from the host"
 ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" '/usr/local/bin/power-guard --status'
 
