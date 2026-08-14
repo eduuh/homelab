@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+#
+# Graceful shutdown when the battery is nearly flat during a grid outage.
+#
+# Runs ON the Proxmox host, every minute, from cron. It deliberately does NOT
+# run inside Home Assistant: HA is a guest on the machine being shut down, and a
+# guard that dies with the thing it is guarding is not a guard. It reads the
+# inverter straight off the MQTT broker instead.
+#
+#   power-guard              # one poll, act if the conditions hold
+#   power-guard --dry-run    # decide and log, never actually shut anything down
+#   power-guard --status     # print what it currently sees and exit
+#
+# Disable without uninstalling:  touch /etc/power-guard.disabled
+
+set -uo pipefail
+
+MQTT_HOST="${MQTT_HOST:-10.10.0.105}"
+MQTT_USER="${MQTT_USER:-homeassistant}"
+MQTT_PASS_FILE="${MQTT_PASS_FILE:-/etc/power-guard.pass}"
+
+SOC_TRIGGER="${SOC_TRIGGER:-20}"      # percent — inverter's own cutoff is 15
+GRID_ABSENT_V="${GRID_ABSENT_V:-50}"  # volts below which utility counts as gone
+CONFIRMATIONS="${CONFIRMATIONS:-3}"   # consecutive minutes before acting
+
+STATE=/var/lib/power-guard/consecutive
+LOG=/var/log/power-guard.log
+DISABLED=/etc/power-guard.disabled
+
+DRY_RUN=0; STATUS_ONLY=0
+case "${1:-}" in
+  --dry-run) DRY_RUN=1 ;;
+  --status)  STATUS_ONLY=1 ;;
+esac
+
+mkdir -p "$(dirname "$STATE")"
+log() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
+
+# ---------------------------------------------------------------- read state --
+
+# One subscription for both topics. -W bounds the wait so a dead broker cannot
+# wedge a cron job forever; retained messages mean we get current values
+# immediately rather than waiting for the next publish.
+read_inverter() {
+  timeout 25 mosquitto_sub -h "$MQTT_HOST" -u "$MQTT_USER" -P "$(cat "$MQTT_PASS_FILE")" \
+    -t solar_assistant/battery_1/state_of_charge/state \
+    -t solar_assistant/inverter_1/grid_voltage/state \
+    -v -W 15 2>/dev/null
+}
+
+SNAP=$(read_inverter)
+SOC=$(echo "$SNAP"  | awk '/state_of_charge/ {v=$2} END {print v}')
+GRIDV=$(echo "$SNAP" | awk '/grid_voltage/     {v=$2} END {print v}')
+
+# A missing or nonsensical reading must never be treated as "battery empty".
+# Failing open here is correct: the worst case is the pre-existing behaviour
+# (a hard cut at 15%), whereas failing closed would power the house's router
+# off because a Raspberry Pi rebooted.
+valid_num() { [[ "${1:-}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; }
+
+if ! valid_num "$SOC" || ! valid_num "$GRIDV" \
+   || (( $(echo "$SOC <= 0"  | bc -l) )) || (( $(echo "$SOC > 100" | bc -l) )); then
+  log "no usable reading from $MQTT_HOST (soc='${SOC:-}' grid='${GRIDV:-}') — taking no action"
+  echo 0 > "$STATE"
+  exit 0
+fi
+
+on_battery=0
+(( $(echo "$GRIDV < $GRID_ABSENT_V" | bc -l) )) && on_battery=1
+low=0
+(( $(echo "$SOC <= $SOC_TRIGGER" | bc -l) )) && low=1
+
+if [ "$STATUS_ONLY" = 1 ]; then
+  printf '  battery      %s%%\n'  "$SOC"
+  printf '  grid         %s V %s\n' "$GRIDV" \
+    "$([ "$on_battery" = 1 ] && echo '(absent — running on battery)' || echo '(present)')"
+  printf '  trigger at   %s%% and grid < %s V, after %s consecutive minutes\n' \
+    "$SOC_TRIGGER" "$GRID_ABSENT_V" "$CONFIRMATIONS"
+  printf '  consecutive  %s\n' "$(cat "$STATE" 2>/dev/null || echo 0)"
+  printf '  armed        %s\n' "$([ -f "$DISABLED" ] && echo 'NO — /etc/power-guard.disabled exists' || echo yes)"
+  exit 0
+fi
+
+# ------------------------------------------------------------------- decide --
+
+if [ "$low" = 0 ] || [ "$on_battery" = 0 ]; then
+  prev=$(cat "$STATE" 2>/dev/null || echo 0)
+  [ "$prev" != "0" ] && log "cleared (soc ${SOC}%, grid ${GRIDV} V)"
+  echo 0 > "$STATE"
+  exit 0
+fi
+
+n=$(( $(cat "$STATE" 2>/dev/null || echo 0) + 1 ))
+echo "$n" > "$STATE"
+log "battery ${SOC}% with grid at ${GRIDV} V — confirmation $n/$CONFIRMATIONS"
+
+[ "$n" -lt "$CONFIRMATIONS" ] && exit 0
+
+if [ -f "$DISABLED" ]; then
+  log "would shut down, but $DISABLED exists — standing down"
+  exit 0
+fi
+
+# -------------------------------------------------------------------- act --
+
+log "CRITICAL: battery ${SOC}% on battery power — beginning graceful shutdown"
+
+notify() {
+  timeout 10 mosquitto_pub -h "$MQTT_HOST" -u "$MQTT_USER" -P "$(cat "$MQTT_PASS_FILE")" \
+    -t homelab/power-guard/state -m "$1" -r 2>/dev/null || true
+}
+notify "shutting-down soc=${SOC}"
+
+if [ "$DRY_RUN" = 1 ]; then
+  log "DRY RUN — would stop 102, 101, 100 then power off the host"
+  echo 0 > "$STATE"
+  exit 0
+fi
+
+# Order matters. Home Assistant first because it holds the most recent
+# unbacked-up state. OPNsense last because stopping it takes the house's
+# internet and DNS with it, and because everything above may want the network
+# on the way down.
+stop_guest() {
+  local kind=$1 id=$2 name=$3 timeout=$4
+  log "  stopping $name ($kind $id)"
+  if [ "$kind" = vm ]; then qm shutdown "$id" --timeout "$timeout" >/dev/null 2>&1
+  else                      pct shutdown "$id" --timeout "$timeout" >/dev/null 2>&1; fi
+  for _ in $(seq 1 "$timeout"); do
+    local st
+    st=$([ "$kind" = vm ] && qm status "$id" 2>/dev/null || pct status "$id" 2>/dev/null)
+    case "$st" in *stopped*) log "  $name stopped"; return 0 ;; esac
+    sleep 1
+  done
+  log "  $name did not stop in ${timeout}s — forcing"
+  [ "$kind" = vm ] && qm stop "$id" >/dev/null 2>&1 || pct stop "$id" >/dev/null 2>&1
+}
+
+stop_guest vm  102 "Home Assistant" 120
+stop_guest ct  101 "Pi-hole 2"       60
+stop_guest vm  100 "OPNsense"       120
+
+log "all guests down — powering off the host"
+sync
+systemctl poweroff
