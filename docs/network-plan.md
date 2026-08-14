@@ -524,12 +524,35 @@ tunnel forced down:
   browser stalls — the classic PMTU black hole, and it reads like a broken tunnel
   rather than a broken MTU.
 
-#### Status: built, verified, currently carrying nobody
+#### The gateway monitor needs its own route — or the kill switch is decoration
 
-`vpn_clients` is deliberately empty. The tunnel, gateway, rules, NAT and kill
-switch all stay configured and tested; no host is in the range, so everything on
-TRUSTED goes straight out. Adding an address to the alias turns it on for that
-host, with no other change.
+`disableroutes=1` is what stops OPNsense installing a default route through the
+tunnel. It also means **no route to the monitor target exists**, so dpinger
+binds to `10.14.0.2` and its packets follow the *default* route out the ISP.
+The gateway reads `Offline, 100% loss` while the tunnel is perfectly healthy —
+handshaking, moving hundreds of megabytes.
+
+That is worse than a cosmetic bug. The kill switch fires on gateway state, so a
+monitor stuck Offline means policy routing is dropped and traffic quietly takes
+the ISP path — the exact leak the segment exists to prevent.
+
+Fix is a host route for the monitor target via the tunnel gateway:
+
+```
+staticroutes: 1.1.1.1/32 -> SURFSHARK_GW
+```
+
+`route add -net 1.1.1.1/32 10.14.0.1` proves it in one line: 100% loss becomes
+66ms. Without the route, the monitor is measuring the wrong path entirely.
+
+#### Status: built, and currently carrying the TV
+
+`vpn_clients` holds exactly one host: `10.10.0.50`, the Google TV. A `/32`
+rather than a range, deliberately — the MacBook ended up back on the tunnel
+once by renewing into a reservation that happened to fall inside a `/28`.
+
+Everything else on TRUSTED goes straight out. Adding an address to the alias
+turns the tunnel on for that host and nothing else changes.
 
 That is not because the design failed — it is because the tunnel costs too much
 here to run by default:
