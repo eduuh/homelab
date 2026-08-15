@@ -102,3 +102,28 @@ The specific things worth proving:
    rather than their defaults.
 4. For shedding, confirm the five minute window is honoured and that the
    re-check aborts if the grid returns during it.
+
+## MCP
+
+Home Assistant runs an MCP server so Claude can read the house. `.mcp.json` in
+the repo root points at it:
+
+```
+http://10.10.0.52/mcp_server/sse    Authorization: Bearer ${HA_MCP_TOKEN}
+```
+
+The token is referenced from the environment, never written to a file here.
+Create one at **Profile → Security → Long-lived access tokens**, then:
+
+```bash
+export HA_MCP_TOKEN="…"
+```
+
+Two things about these tokens worth remembering: they are valid for **ten
+years**, and they grant **full API access** — not the restricted view MCP
+itself exposes. Treat one like a password for the house. If it is ever pasted
+somewhere it should not be, revoke it on that same page and issue a new one;
+revoking is instant and nothing else depends on it.
+
+What Claude can actually see through MCP is a separate, narrower question,
+answered in `exposed-entities.md`.
