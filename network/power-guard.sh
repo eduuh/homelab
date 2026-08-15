@@ -23,6 +23,12 @@ SOC_TRIGGER="${SOC_TRIGGER:-20}"      # percent — inverter's own cutoff is 15
 GRID_ABSENT_V="${GRID_ABSENT_V:-50}"  # volts below which utility counts as gone
 CONFIRMATIONS="${CONFIRMATIONS:-3}"   # consecutive minutes before acting
 
+# These thresholds are duplicated in network/homeassistant/templates.yaml, which
+# does the same arithmetic for the dashboard and the alerts. The duplication is
+# deliberate: this script has to keep working while Home Assistant is being shut
+# down by it, so it cannot read an entity HA owns. Change the bank, change both.
+# See network/homeassistant/README.md.
+
 STATE=/var/lib/power-guard/consecutive
 LOG=/var/log/power-guard.log
 DISABLED=/etc/power-guard.disabled

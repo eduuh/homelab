@@ -1,0 +1,62 @@
+# Battery maths in one place.
+#
+# Include from configuration.yaml as:  template: !include homelab/templates.yaml
+#
+# Before this, 5.1 kWh and the 15% cutoff were hard-coded into two automations
+# and again into power-guard.sh on the hypervisor. Three copies of a number that
+# changes when the bank changes.
+#
+# power-guard.sh still carries its own copy, deliberately: it must keep working
+# when Home Assistant is down or being shut down, so it cannot depend on an
+# entity defined here. The duplication is a decision, not an oversight — if the
+# bank changes, both this file and power-guard.sh need editing, and the README
+# says so.
+
+- sensor:
+    - name: Battery usable energy
+      unique_id: battery_usable_kwh
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: measurement
+      state: >-
+        {% set capacity = 5.1 %}
+        {% set cutoff = 15 %}
+        {% set soc = states('sensor.growatt_spf_spe_battery_state_of_charge') | float(0) %}
+        {{ (capacity * [soc - cutoff, 0] | max / 100) | round(2) }}
+      availability: >-
+        {{ states('sensor.growatt_spf_spe_battery_state_of_charge') not in
+           ['unknown', 'unavailable', 'none'] }}
+
+    - name: Battery runtime remaining
+      unique_id: battery_runtime_remaining
+      unit_of_measurement: h
+      device_class: duration
+      state_class: measurement
+      # Deliberately whole hours. The underlying figure ignores inverter
+      # efficiency and treats nameplate capacity as usable, so it is an upper
+      # bound. Reporting "13.1 h" implies a precision the model does not have;
+      # "13 h" is honest about being an estimate.
+      state: >-
+        {% set usable = states('sensor.battery_usable_kwh') | float(0) * 1000 %}
+        {% set load = states('sensor.growatt_spf_spe_load_power') | float(0) %}
+        {{ (usable / [load, 50] | max) | round(0) }}
+      availability: >-
+        {{ states('sensor.battery_usable_kwh') not in
+           ['unknown', 'unavailable', 'none']
+           and states('sensor.growatt_spf_spe_load_power') not in
+           ['unknown', 'unavailable', 'none'] }}
+
+    - name: Grid status
+      unique_id: grid_status_text
+      # A single entity every automation and dashboard can read, rather than
+      # each one re-deriving "is the grid up" from a voltage threshold and
+      # picking a slightly different number.
+      state: >-
+        {% set v = states('sensor.growatt_spf_spe_grid_voltage') | float(-1) %}
+        {% if v < 0 %}unknown
+        {% elif v < 50 %}absent
+        {% else %}present
+        {% endif %}
+      icon: >-
+        {% if states('sensor.grid_status') == 'present' %}mdi:transmission-tower
+        {% else %}mdi:transmission-tower-off{% endif %}

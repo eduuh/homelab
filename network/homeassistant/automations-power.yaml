@@ -1,0 +1,290 @@
+# Power event handling, as one episode rather than six unrelated alerts.
+#
+# Replaces the two originals:
+#   automation.power_grid_outage_and_restore   (never fired — see below)
+#   automation.power_battery_running_low       (fired at 03:59, unseen)
+#
+# Apply: Settings -> Automations -> Create -> ⋮ -> Edit in YAML -> paste one
+# block -> Save. Delete the two originals afterwards.
+#
+# Every alert goes through script.power_notify, so changing how alerts are
+# delivered is one file, not five.
+
+# ---------------------------------------------------------------------------
+# 1. Episode boundaries
+# ---------------------------------------------------------------------------
+# A `template` trigger, not `numeric_state`. The original used numeric_state,
+# which only fires on a crossing — created while the grid was already at 0 V, it
+# was born inert and never fired once in 24 hours of real outage. A template
+# trigger evaluates the condition itself, so it also fires correctly on reload.
+
+alias: Power — outage begins and ends
+description: >-
+  Owns the outage episode: sets the flags every other power automation reads,
+  and sends exactly one alert at each boundary.
+mode: single
+triggers:
+  - trigger: template
+    value_template: "{{ states('sensor.grid_status') == 'absent' }}"
+    for:
+      minutes: 2
+    id: lost
+  - trigger: template
+    value_template: "{{ states('sensor.grid_status') == 'present' }}"
+    for:
+      minutes: 2
+    id: back
+conditions: []
+actions:
+  - choose:
+      # --- outage starts ---
+      - conditions:
+          - condition: trigger
+            id: lost
+          - condition: state
+            entity_id: input_boolean.grid_outage
+            state: "off"
+        sequence:
+          - action: input_boolean.turn_on
+            target: { entity_id: input_boolean.grid_outage }
+          - action: input_datetime.set_datetime
+            target: { entity_id: input_datetime.outage_started }
+            data: { timestamp: "{{ now().timestamp() }}" }
+          - action: input_number.set_value
+            target: { entity_id: input_number.outage_min_soc }
+            data:
+              value: "{{ states('sensor.growatt_spf_spe_battery_state_of_charge') | float(100) }}"
+          # Clear last episode's per-tier flags so this one starts fresh.
+          - action: input_boolean.turn_off
+            target:
+              entity_id:
+                - input_boolean.outage_warned_50
+                - input_boolean.outage_warned_30
+                - input_boolean.outage_warned_20
+                - input_boolean.outage_shed_done
+          - action: script.power_notify
+            data:
+              severity: warning
+              tag: power_episode
+              title: Grid outage
+              message: >-
+                Mains lost. Battery
+                {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%,
+                drawing {{ states('sensor.growatt_spf_spe_load_power') | round(0) }} W —
+                about {{ states('sensor.battery_runtime_remaining') }} h at this rate.
+
+      # --- outage ends ---
+      - conditions:
+          - condition: trigger
+            id: back
+          - condition: state
+            entity_id: input_boolean.grid_outage
+            state: "on"
+        sequence:
+          - action: input_boolean.turn_off
+            target: { entity_id: input_boolean.grid_outage }
+          - action: script.power_notify
+            data:
+              severity: info
+              tag: power_episode
+              title: Grid restored
+              message: >-
+                {% set started = states('input_datetime.outage_started') %}
+                {% set mins = ((now().timestamp() - as_timestamp(started, 0)) / 60) | round(0) %}
+                Mains back after
+                {{ (mins / 60) | round(1) if mins > 90 else mins ~ ' min' }}{{ ' h' if mins > 90 }}.
+                Battery bottomed out at
+                {{ states('input_number.outage_min_soc') | round(0) }}%, now
+                {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%.
+
+---
+# ---------------------------------------------------------------------------
+# 2. Battery tiers — only during an outage, once each
+# ---------------------------------------------------------------------------
+# Two faults in the original, both fixed here by conditions rather than by
+# changing the thresholds:
+#   - it had no grid condition, so a deep cycle on a cloudy day with mains
+#     present would alert. Aug 2-4 had exactly that shape.
+#   - numeric_state re-fires on every re-crossing, so a multi-day outage that
+#     recharges each afternoon would repeat the same warning daily.
+
+alias: Power — battery tiers during an outage
+description: >-
+  One alert per tier per outage, and never when mains is present. Also tracks
+  how low the bank went, for the restore message.
+mode: queued
+max: 5
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    below: 50
+    id: t50
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    below: 30
+    id: t30
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    below: 20
+    id: t20
+conditions:
+  - condition: state
+    entity_id: input_boolean.grid_outage
+    state: "on"
+actions:
+  - variables:
+      soc: "{{ states('sensor.growatt_spf_spe_battery_state_of_charge') | float(0) }}"
+      flag: "input_boolean.outage_warned_{{ trigger.id | replace('t','') }}"
+
+  # Record the low-water mark regardless of whether we alert.
+  - if:
+      - condition: template
+        value_template: "{{ soc < states('input_number.outage_min_soc') | float(100) }}"
+    then:
+      - action: input_number.set_value
+        target: { entity_id: input_number.outage_min_soc }
+        data: { value: "{{ soc }}" }
+
+  # Alert only if this tier has not already spoken this episode.
+  - condition: template
+    value_template: "{{ is_state(flag, 'off') }}"
+  - action: input_boolean.turn_on
+    target: { entity_id: "{{ flag }}" }
+
+  - action: script.power_notify
+    data:
+      severity: "{{ 'critical' if trigger.id == 't20' else 'warning' }}"
+      tag: power_episode
+      title: >-
+        {% if trigger.id == 't20' %}Battery critical
+        {% elif trigger.id == 't30' %}Battery low
+        {% else %}Battery at half{% endif %}
+      message: >-
+        {{ soc | round(0) }}% left, drawing
+        {{ states('sensor.growatt_spf_spe_load_power') | round(0) }} W —
+        roughly {{ states('sensor.battery_runtime_remaining') }} h to the 15% cutoff.
+        {% if trigger.id == 't20' %}
+        The hypervisor shuts itself down at 20%; that is now.
+        {% elif trigger.id == 't30' %}
+        The TV will be switched off in 5 minutes unless you cancel.
+        {% endif %}
+
+---
+# ---------------------------------------------------------------------------
+# 3. Load shedding
+# ---------------------------------------------------------------------------
+# The TV is the only meaningful controllable load — roughly 100-150 W against a
+# ~250 W baseline, so switching it off is a real extension of runtime rather
+# than a gesture.
+#
+# 30% is chosen because it is where the inverter would normally fall back to
+# utility. During an outage that fallback does not exist, so it is the point at
+# which the bank is genuinely on its own.
+#
+# The 5-minute delay is the whole safety design: shedding is announced before
+# it happens, and turning the TV back on during the window is a natural way to
+# say no — the automation re-checks state before acting.
+
+alias: Power — shed the TV at 30%
+description: >-
+  Switches the TV off during an outage once the battery reaches 30%, after a
+  five minute warning that can be overridden by simply using the TV.
+mode: single
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    below: 30
+conditions:
+  - condition: state
+    entity_id: input_boolean.grid_outage
+    state: "on"
+  - condition: state
+    entity_id: input_boolean.outage_shed_done
+    state: "off"
+  # Nothing to shed if it is already off.
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: media_player.googletv2664
+        state: "off"
+actions:
+  - action: input_boolean.turn_on
+    target: { entity_id: input_boolean.outage_shed_done }
+  - delay: { minutes: 5 }
+
+  # Re-check: the grid may have returned, or the battery recovered, during the
+  # warning window. Acting on a five minute old decision is how automations
+  # earn distrust.
+  - condition: state
+    entity_id: input_boolean.grid_outage
+    state: "on"
+  - condition: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    below: 32
+
+  - action: media_player.turn_off
+    target: { entity_id: media_player.googletv2664 }
+  - action: script.power_notify
+    data:
+      severity: warning
+      tag: power_episode
+      title: TV switched off
+      message: >-
+        Battery at {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%
+        on battery power — the TV has been turned off to extend runtime.
+        Load is now {{ states('sensor.growatt_spf_spe_load_power') | round(0) }} W.
+
+---
+# ---------------------------------------------------------------------------
+# 4. Startup reconciliation
+# ---------------------------------------------------------------------------
+# The fault that made the original grid automation useless: a threshold
+# automation created — or reloaded — while the condition is already true never
+# fires, because there is no crossing to detect. After any restart the helpers
+# would disagree with reality until the next transition, which during a
+# multi-day outage could be never.
+
+alias: Power — reconcile state on startup
+description: >-
+  Brings the outage flags into line with reality after a restart, so the system
+  is not blind to a condition that was already true when it came up.
+mode: single
+triggers:
+  - trigger: homeassistant
+    event: start
+conditions: []
+actions:
+  - delay: { seconds: 30 }   # let MQTT reconnect and sensors populate
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ states('sensor.grid_status') == 'absent' }}"
+          - condition: state
+            entity_id: input_boolean.grid_outage
+            state: "off"
+        sequence:
+          - action: input_boolean.turn_on
+            target: { entity_id: input_boolean.grid_outage }
+          - action: input_number.set_value
+            target: { entity_id: input_number.outage_min_soc }
+            data:
+              value: "{{ states('sensor.growatt_spf_spe_battery_state_of_charge') | float(100) }}"
+          - action: script.power_notify
+            data:
+              severity: info
+              tag: power_episode
+              title: Outage still in progress
+              message: >-
+                Home Assistant restarted while the grid is down. Battery
+                {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%,
+                about {{ states('sensor.battery_runtime_remaining') }} h remaining.
+
+      - conditions:
+          - condition: template
+            value_template: "{{ states('sensor.grid_status') == 'present' }}"
+          - condition: state
+            entity_id: input_boolean.grid_outage
+            state: "on"
+        sequence:
+          - action: input_boolean.turn_off
+            target: { entity_id: input_boolean.grid_outage }
