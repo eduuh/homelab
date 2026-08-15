@@ -18,11 +18,26 @@
       unit_of_measurement: kWh
       device_class: energy
       state_class: measurement
+      # THE THREE CONSTANTS. Change them here and nowhere else.
+      #
+      #   nameplate  what the pack is sold as, and what Solar Assistant reports
+      #              on battery_1/capacity
+      #   dod        the fraction of nameplate the manufacturer rates as safely
+      #              extractable. Not 100% — a LiFePO4 BMS holds back headroom
+      #              at both ends of the range to protect the cells.
+      #   cutoff     the inverter's own shutdown_battery_capacity setting: the
+      #              SoC at which it stops supplying regardless of what is left.
+      #
+      # Applying both dod and cutoff is deliberately conservative. If the BMS
+      # already reports SoC across the usable range, this under-states what is
+      # available. Under-stating runtime is the safe direction to be wrong when
+      # the number feeds a decision about shutting servers down.
       state: >-
-        {% set capacity = 5.1 %}
+        {% set nameplate = 5.1 %}
+        {% set dod = 0.81 %}
         {% set cutoff = 15 %}
         {% set soc = states('sensor.growatt_spf_spe_battery_state_of_charge') | float(0) %}
-        {{ (capacity * [soc - cutoff, 0] | max / 100) | round(2) }}
+        {{ (nameplate * dod * [soc - cutoff, 0] | max / 100) | round(2) }}
       availability: >-
         {{ states('sensor.growatt_spf_spe_battery_state_of_charge') not in
            ['unknown', 'unavailable', 'none'] }}
