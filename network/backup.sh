@@ -277,14 +277,78 @@ except Exception: print('  (not readable — already onboarded, which is fine)')
     echo
     echo "### VM definition (this is what you rebuild from)"
     ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "qm config ${HA_CTID:-102}" 2>/dev/null | sed "s/^/  /"
+
+    # Read the inside of the VM through the qemu guest agent. Not a substitute
+    # for HA's own backup — it captures no database and no secrets — but it puts
+    # the things that only exist inside the appliance into a diff. The point is
+    # drift: an automation edited in the UI, or an entity newly exposed to a
+    # language model, should show up here rather than only in HA's private
+    # storage where nobody looks until a rebuild.
+    # Base64 in both directions. Inbound so quoting survives two shells; and
+    # outbound because Proxmox's guest-exec JSON mangles non-ASCII — em dashes
+    # in the automation names came back as "â" and made every snapshot diff
+    # dirty against itself. Keeping the wire pure ASCII removes the question.
+    ha_read() {
+      local b64; b64=$(printf '%s' "$1" | base64 | tr -d '\n')
+      ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
+        "qm guest exec ${HA_CTID:-102} -- /bin/sh -c 'echo $b64 | base64 -d | /bin/sh | base64 -w0'" 2>/dev/null \
+        | python3 -c "import sys,json,base64
+try:
+    raw = json.load(sys.stdin).get('out-data','').strip()
+    sys.stdout.write(base64.b64decode(raw).decode('utf-8','replace').rstrip()+'\n')
+except Exception: print('  (guest agent unavailable)')" 2>/dev/null
+    }
+
+    HACFG=/mnt/data/supervisor/homeassistant
+
+    echo
+    echo "### versions"
+    ha_read "ha core info --raw-json 2>/dev/null" \
+      | python3 -c "import sys,json
+try:
+    d=json.load(sys.stdin)['data']
+    print(f\"  core {d.get('version')} (latest {d.get('version_latest')})\")
+except Exception: print('  (unreadable)')" 2>/dev/null
+
+    echo
+    echo "### automations (alias per id — drift shows here)"
+    ha_read "grep -E '^- id:|^  alias:' $HACFG/automations.yaml 2>/dev/null" \
+      | paste - - 2>/dev/null | sed 's/^/  /'
+
+    echo
+    echo "### scripts"
+    ha_read "grep -E '^[a-z_]+:' $HACFG/scripts.yaml 2>/dev/null" | sed 's/^/  /'
+
+    echo
+    echo "### configuration.yaml includes"
+    ha_read "grep -E '!include' $HACFG/configuration.yaml 2>/dev/null" | sed 's/^/  /'
+
+    echo
+    echo "### entities exposed to Assist / MCP"
+    echo "    (what a language model can see in this house — review changes here)"
+    ha_read "cat $HACFG/.storage/homeassistant.exposed_entities 2>/dev/null" \
+      | python3 -c "import sys,json
+try:
+    e=json.load(sys.stdin)['data']['exposed_entities']
+    on=sorted(k for k,v in e.items()
+              if v.get('assistants',{}).get('conversation',{}).get('should_expose'))
+    for k in on: print('  ', k)
+    print(f'  ({len(on)} exposed, {len(e)} overrides recorded)')
+except Exception: print('  (unreadable)')" 2>/dev/null
+
+    echo
+    echo "### configured integrations"
+    ha_read "tr ',' '\n' < $HACFG/.storage/core.config_entries 2>/dev/null | grep -o 'domain[^,]*' | cut -d'\"' -f3 | sort | uniq -c | sort -rn" \
+      | sed 's/^/  /'
   } > "$PLAIN/homeassistant.txt"
   log "wrote plain/homeassistant.txt"
 }
 
-# HA's own data (automations, entities, secrets) lives inside the VM and is not
-# captured here. Its Settings > System > Backups is the right tool for that —
-# it understands the database and the Supervisor add-ons. What this records is
-# the VM shape needed to rebuild the host around a restored HA backup.
+# This still captures no database, no secrets and no add-on state — HA's own
+# Settings > System > Backups remains the thing that can actually restore it,
+# and that now runs nightly at 05:15. What lands here is the shape: the VM
+# definition to rebuild the host, and the configuration surface where an
+# unnoticed change would otherwise be invisible until it mattered.
 
 # ----------------------------------------------------------------- Pi-holes --
 
