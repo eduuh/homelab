@@ -62,6 +62,7 @@ actions:
         about {{ (pv - load)|round(0) }} W spare, battery at {{ soc|round(0) }}%.
         Anything you run now is coming off the roof rather than the bank.
 
+---
 # ---------------------------------------------------------------------------
 # 2. The inverter stopped reporting
 # ---------------------------------------------------------------------------
@@ -109,6 +110,7 @@ actions:
             driving the shutdown guard is unknown — the guard fails open, so it
             will not act, and a long outage would end in a hard cut instead.
 
+---
 # ---------------------------------------------------------------------------
 # 3. Daily solar summary
 # ---------------------------------------------------------------------------
