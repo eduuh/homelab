@@ -26,31 +26,38 @@ Both faults are design faults, not bugs. Hence the rewrite.
 
 ## Files
 
-| File | What | How to apply |
+**All of these are applied and live.** The two flawed originals are gone.
+
+| File | What | Where it lands |
 |---|---|---|
-| `helpers.yaml` | episode state (booleans, datetime, number) | Settings → Devices & Services → Helpers, or `!include` |
-| `templates.yaml` | usable kWh, runtime remaining, grid status | `template: !include` in `configuration.yaml` |
-| `scripts-notify.yaml` | `script.power_notify` — the single delivery path | paste into Scripts → Edit in YAML |
-| `automations-power.yaml` | 4 automations: episode, tiers, shedding, startup | paste each block into a new automation |
+| `helpers.yaml` | episode state (booleans, datetime, number) | split per domain into `homelab/` + `!include` |
+| `templates.yaml` | usable kWh, runtime remaining, grid status | `homelab/templates.yaml` + `!include` |
+| `scripts-notify.yaml` | `script.power_notify` — the single delivery path | `scripts.yaml` |
+| `automations-power.yaml` | 4 automations: episode, tiers, shedding, startup | merged into `automations.yaml` |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
+| `exposed-entities.md` | what Assist and MCP can see | `.storage/homeassistant.exposed_entities` |
 
-Order matters: helpers and templates first, then the notify script, then the
-automations that call them.
+Order matters when reapplying: helpers and templates first, then the notify
+script, then the automations that call them.
 
-After applying, **delete the two originals** (`Power — grid outage and
-restore`, `Power — battery running low`). They are superseded and would double
-up.
+These were installed by writing the files through the VM's guest agent and
+validating with `ha core check` before any reload — no browser needed. A backup
+of what was there first sits in `.claude-backup-<timestamp>/` inside the config
+directory.
 
 ## The delivery path
 
-Everything alerts through `script.power_notify`. That is the point: the
-companion app is not installed yet, so today every alert lands only in the UI.
-When the app is installed, one file changes and every automation starts
-reaching the phone.
+Everything alerts through `script.power_notify`, so how alerts are delivered is
+one file rather than seven.
 
-`notify.notify` fans out to whatever notify platforms exist. With no companion
-app that is none, the call fails, and `continue_on_error` swallows it. The
-`persistent_notification` always runs, so nothing is silently lost either way.
+That indirection earned itself. The automations were written while no companion
+app existed, and every alert landed only in the UI. When the app was installed
+the script found `notify.mobile_app_sm_s918b` through `notify.notify` and all
+seven started reaching the phone with **no change to any of them**.
+
+It still degrades: `notify.notify` fans out to whatever platforms exist, and
+`continue_on_error` swallows the call if there are none. The
+`persistent_notification` always runs, so the UI keeps a record either way.
 
 Severity maps to how hard the phone is allowed to interrupt:
 
@@ -59,31 +66,38 @@ Severity maps to how hard the phone is allowed to interrupt:
 - `warning` — normal push. Outage start, 50%/30%, TV shed.
 - `info` — silent. Outage over, startup reconciliation.
 
-## Duplicated constants, on purpose
+## The battery constants
 
-`5.1` kWh and the `15%` cutoff appear in **two** places:
+`templates.yaml` holds all three in one place, named rather than buried in
+arithmetic:
 
-- `templates.yaml` — for everything inside Home Assistant
-- `network/power-guard.sh` — the shutdown guard on the hypervisor
+| | | |
+|---|---|---|
+| `nameplate` | 5.1 kWh | what the pack is sold as |
+| `dod` | 0.81 | fraction the manufacturer rates as safely extractable |
+| `cutoff` | 15% | the inverter's own `shutdown_battery_capacity` |
 
-That is deliberate. The guard runs on Proxmox precisely so it does not depend on
-Home Assistant, which is a guest on the machine it shuts down. It cannot read an
-entity defined here.
+`power-guard.sh` on the hypervisor does **not** duplicate these — it acts on
+state of charge alone and never computes kilowatt-hours. What the two share is
+only the meaning of the 15% cutoff and the 20% margin the guard leaves above it.
 
-**If the battery bank changes, edit both.** This paragraph exists so that is a
-decision rather than a surprise.
+Applying both `dod` and `cutoff` is deliberately conservative: if the BMS
+already reports SoC across the usable range, this under-states what is
+available. Under-stating is the right direction to be wrong when the number
+informs a decision about shutting servers down.
 
 ## Known gaps
 
-- **No presence.** `person.edwin_muraya` has zero device_trackers, so "only
-  when away" and quiet hours are not possible. Installing the companion app
-  fixes this as a side effect.
 - **Nine writable inverter controls that will fail.** HA exposes
   `select.growatt_spf_spe_*` as writable, but Solar Assistant has *Allow
   setting changes* disabled, so any write — a dashboard mis-tap, a future
-  automation — fails. Hide them, or enable writes deliberately.
+  automation — fails. They are excluded from MCP, but still tappable in the UI.
+  Hide them, or enable writes deliberately.
 - **One controllable load.** Shedding can only reach the TV. Zigbee smart plugs
   would widen this considerably, and the coordinator is installed and idle.
+- **Presence is untested.** The companion app should provide a device_tracker,
+  which would make "only when away" and quiet hours possible. Nothing uses it
+  yet.
 
 ## Testing
 
