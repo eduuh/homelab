@@ -1,0 +1,135 @@
+# Solar-aware automations for Home Assistant.
+#
+# These live here as well as in HA on purpose: automations created through the
+# UI exist only inside the appliance, captured by nothing but HA's own backup.
+# Keeping them in the repo means they survive a rebuild and show up in a diff
+# when they change.
+#
+# To apply one: Settings -> Automations -> Create -> three-dot menu ->
+# Edit in YAML -> replace the buffer with a block below -> Save.
+#
+# Entity ids were read off the live system, not guessed. The MQTT unique_id and
+# the HA entity_id are NOT the same thing — HA builds the entity_id from the
+# device name, so everything is growatt_spf_spe_*, not solar_assistant_*.
+#
+#   sensor.growatt_spf_spe_pv_power                  W
+#   sensor.growatt_spf_spe_load_power                W
+#   sensor.growatt_spf_spe_battery_state_of_charge   %
+#   sensor.growatt_spf_spe_grid_voltage              V
+
+# ---------------------------------------------------------------------------
+# 1. Surplus solar — a good moment to run something heavy
+# ---------------------------------------------------------------------------
+# The charger is set to "Solar only", so once the bank is full any further
+# production is simply not harvested. That surplus is genuinely free, and it is
+# invisible unless something says so.
+#
+# 2000 W is a starting point, not a law. The array is 5.1 kW and the house
+# baseline is ~250 W, so this fires when there is roughly 1.75 kW spare. Raise
+# it if the pump is bigger than that; lower it if it never fires.
+
+alias: Solar — surplus available
+description: >-
+  Fires when production is comfortably above the house baseline and the battery
+  is already near full, meaning further generation is being wasted. Ten minutes
+  of sustained output avoids paging on a gap in the clouds.
+mode: single
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_pv_power
+    above: 2000
+    for:
+      minutes: 10
+conditions:
+  - condition: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    above: 70
+  # Once per day is plenty. Without this it re-fires every time a cloud passes
+  # and the trigger re-crosses the threshold.
+  - condition: template
+    value_template: >-
+      {{ as_timestamp(now()) - as_timestamp(state_attr('automation.solar_surplus_available','last_triggered') or 0) > 21600 }}
+actions:
+  - action: persistent_notification.create
+    data:
+      notification_id: solar_surplus
+      title: Good time for a heavy load
+      message: >-
+        {% set pv = states('sensor.growatt_spf_spe_pv_power')|float(0) %}
+        {% set load = states('sensor.growatt_spf_spe_load_power')|float(0) %}
+        {% set soc = states('sensor.growatt_spf_spe_battery_state_of_charge')|float(0) %}
+        Producing {{ pv|round(0) }} W against {{ load|round(0) }} W of load —
+        about {{ (pv - load)|round(0) }} W spare, battery at {{ soc|round(0) }}%.
+        Anything you run now is coming off the roof rather than the bank.
+
+# ---------------------------------------------------------------------------
+# 2. The inverter stopped reporting
+# ---------------------------------------------------------------------------
+# This is the one that stops the rest from lying. If the Raspberry Pi running
+# Solar Assistant dies, every solar figure freezes at its last value — and a
+# frozen battery percentage during an outage is worse than no percentage,
+# because the shutdown guard and every alert above are reading it.
+#
+# Solar Assistant publishes an LWT on solar_assistant/status, so HA marks the
+# entities unavailable rather than holding a stale number. This notices that.
+
+alias: Solar — inverter stopped reporting
+description: >-
+  The Pi bridging the inverter has gone quiet. Every solar reading is now stale,
+  including the battery level the shutdown guard depends on.
+mode: single
+triggers:
+  - trigger: state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    to: unavailable
+    for:
+      minutes: 5
+  - trigger: state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    from: unavailable
+    id: back
+conditions: []
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: back
+        sequence:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: solar_stale
+    default:
+      - action: persistent_notification.create
+        data:
+          notification_id: solar_stale
+          title: Solar data has gone stale
+          message: >-
+            No reading from the inverter for 5 minutes. Check Solar Assistant on
+            10.10.0.105 and its MQTT broker. Until it returns, the battery level
+            driving the shutdown guard is unknown — the guard fails open, so it
+            will not act, and a long outage would end in a hard cut instead.
+
+# ---------------------------------------------------------------------------
+# 3. Daily solar summary
+# ---------------------------------------------------------------------------
+# Cheap to run, and it is what turns the whole bridge into something you notice
+# rather than something you have to go and look at.
+
+alias: Solar — daily summary
+description: A one-line account of yesterday's generation, sent each morning.
+mode: single
+triggers:
+  - trigger: time
+    at: "07:30:00"
+conditions: []
+actions:
+  - action: persistent_notification.create
+    data:
+      notification_id: solar_daily
+      title: Yesterday's solar
+      message: >-
+        {% set pv = state_attr('sensor.growatt_spf_spe_pv_energy','last_period')
+                    | default(states('sensor.growatt_spf_spe_pv_energy'), true) %}
+        Battery is at {{ states('sensor.growatt_spf_spe_battery_state_of_charge') }}% this morning.
+        Grid is {{ 'absent' if states('sensor.growatt_spf_spe_grid_voltage')|float(0) < 50 else 'present' }}.
+        Total PV to date {{ states('sensor.growatt_spf_spe_pv_energy') }} kWh.

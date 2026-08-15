@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+#
+# Publish network telemetry to MQTT so Home Assistant can graph and alert on it.
+#
+# Runs ON the Proxmox host every 5 minutes. Bridges three sources that already
+# exist but only ever produced text:
+#
+#   OPNsense gateways  latency / loss / up-down, straight from dpinger
+#   Pi-hole 2          queries, blocked, block rate (local API, no auth needed)
+#   netstats           today's GB and the last speed test, from the CSVs
+#
+# There is no HACS integration involved. Everything goes over the MQTT broker
+# already carrying the solar data, announced with HA discovery, so Home
+# Assistant builds the entities without a line of YAML edited inside HAOS.
+#
+#   net-mqtt              # publish one sample
+#   net-mqtt --announce   # (re)publish the discovery documents, then a sample
+#   net-mqtt --dry-run    # print what would be published
+
+set -uo pipefail
+
+MQTT_HOST="${MQTT_HOST:-10.10.0.105}"
+MQTT_USER="${MQTT_USER:-homeassistant}"
+MQTT_PASS_FILE="${MQTT_PASS_FILE:-/etc/power-guard.pass}"
+OPN_HOST="${OPN_HOST:-10.10.0.1}"
+PIHOLE_CT="${PIHOLE_CT:-101}"
+NETSTATS_DIR="${NETSTATS_DIR:-/var/log/netstats}"
+
+DRY=0; ANNOUNCE=0
+case "${1:-}" in
+  --dry-run)  DRY=1 ;;
+  --announce) ANNOUNCE=1 ;;
+esac
+
+PASS=$(cat "$MQTT_PASS_FILE" 2>/dev/null)
+pub() {
+  if [ "$DRY" = 1 ]; then printf '  %-52s %s\n' "$1" "$2"; return; fi
+  timeout 10 mosquitto_pub -h "$MQTT_HOST" -u "$MQTT_USER" -P "$PASS" -t "$1" -m "$2" -r 2>/dev/null
+}
+
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=6 -o LogLevel=ERROR)
+
+# ------------------------------------------------------------------ gather --
+
+# dpinger's socket emits: "<name> <latency_us> <stddev_us> <loss_pct>". Reading
+# it is far cheaper and more honest than scraping the OPNsense API — it is the
+# same number the firewall itself acts on when deciding a gateway is down.
+#
+# Shipped as base64 because OPNsense's root shell is csh, which mangles nested
+# quoting and dies on POSIX redirection with "Ambiguous output redirect".
+GW_SCRIPT='for s in /var/run/dpinger_*.sock; do timeout 3 nc -U "$s" 2>/dev/null | head -1; done'
+GW=$(ssh "${SSH_OPTS[@]}" "root@$OPN_HOST" \
+  "echo $(printf '%s' "$GW_SCRIPT" | base64 | tr -d '\n') | b64decode -r | /bin/sh" 2>/dev/null)
+
+gw_field() { echo "$GW" | awk -v n="$1" -v f="$2" '$1==n {print $f}'; }
+
+WAN_MS=$(gw_field WAN_DHCP 2      | awk '{printf "%.1f", $1/1000}')
+WAN_LOSS=$(gw_field WAN_DHCP 4)
+VPN_MS=$(gw_field SURFSHARK_GW 2  | awk '{printf "%.1f", $1/1000}')
+VPN_LOSS=$(gw_field SURFSHARK_GW 4)
+
+# Pi-hole v6 answers /api/stats/summary unauthenticated over loopback, which is
+# why this goes through pct exec rather than hitting the container over the
+# network — no token to store, nothing to rotate.
+PH=$(pct exec "$PIHOLE_CT" -- curl -s -m 6 http://localhost/api/stats/summary 2>/dev/null)
+
+# Parsed with a real JSON reader, not sed. The payload nests a "types" object
+# that also contains counts, and a greedy regex happily returns one of those
+# instead of queries.total — which is how this first reported 19 queries
+# against an actual 2648.
+read -r PH_TOTAL PH_BLOCKED PH_PCT <<<"$(printf '%s' "$PH" | python3 -c '
+import sys, json
+try:
+    q = json.load(sys.stdin)["queries"]
+    print(int(q["total"]), int(q["blocked"]), round(float(q["percent_blocked"]), 1))
+except Exception:
+    print(0, 0, 0)
+' 2>/dev/null)"
+
+# netstats stores per-sample deltas, so summing today's rows survives the
+# counter resets that raw interface totals do not.
+CSV="$NETSTATS_DIR/$(date +%Y-%m).csv"
+TODAY_GB=$(awk -F, -v d="$(date +%Y-%m-%d)" 'NR>1 && $1!="" {
+    if (strftime("%Y-%m-%d", $1) == d) { s += $6 + $7 }
+  } END { printf "%.2f", s/1073741824 }' "$CSV" 2>/dev/null)
+read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print d, u}' "$CSV" 2>/dev/null)"
+
+# ---------------------------------------------------------------- announce --
+
+if [ "$ANNOUNCE" = 1 ]; then
+  DEV='"device":{"identifiers":["home_network"],"name":"Home network","manufacturer":"homelab","model":"OPNsense + Pi-hole + netstats"}'
+  ann() { # slug name unit template icon [class]
+    local extra=""
+    [ -n "${6:-}" ] && extra=",\"device_class\":\"$6\",\"state_class\":\"measurement\""
+    pub "homeassistant/sensor/home_network/$1/config" \
+"{\"name\":\"$2\",\"unique_id\":\"home_network_$1\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ value_json.$3 }}\",\"unit_of_measurement\":\"$4\",\"icon\":\"$5\",\"expire_after\":1200,$DEV$extra}"
+  }
+  ann wan_latency   "WAN latency"      wan_ms      ms     mdi:speedometer duration
+  ann wan_loss      "WAN loss"         wan_loss    "%"    mdi:close-network
+  ann vpn_latency   "VPN latency"      vpn_ms      ms     mdi:vpn          duration
+  ann vpn_loss      "VPN loss"         vpn_loss    "%"    mdi:vpn
+  ann dns_queries   "DNS queries"      dns_total   ""     mdi:dns
+  ann dns_blocked   "DNS blocked"      dns_blocked ""     mdi:shield-check
+  ann dns_pct       "DNS block rate"   dns_pct     "%"    mdi:shield-percent
+  ann usage_today   "Data used today"  gb_today    GB     mdi:download     data_size
+  ann speed_down    "Last speed down"  down_mbps   Mbit/s mdi:download-network
+  ann speed_up      "Last speed up"    up_mbps     Mbit/s mdi:upload-network
+
+  pub 'homeassistant/binary_sensor/home_network/wan_up/config' \
+"{\"name\":\"WAN up\",\"unique_id\":\"home_network_wan_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.wan_up else 'OFF' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
+  pub 'homeassistant/binary_sensor/home_network/vpn_up/config' \
+"{\"name\":\"VPN up\",\"unique_id\":\"home_network_vpn_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.vpn_up else 'OFF' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
+  [ "$DRY" = 1 ] || echo "announced 12 entities"
+fi
+
+# ----------------------------------------------------------------- publish --
+
+# A gateway with 100% loss still reports a latency figure. Treating "has a
+# number" as "is up" would make an outage invisible, so up-ness is decided by
+# loss, not by whether dpinger answered.
+up_from_loss() { [ -n "${1:-}" ] && [ "${1%.*}" -lt 100 ] 2>/dev/null && echo true || echo false; }
+
+pub homelab/network/state "$(printf '{"wan_ms":%s,"wan_loss":%s,"wan_up":%s,"vpn_ms":%s,"vpn_loss":%s,"vpn_up":%s,"dns_total":%s,"dns_blocked":%s,"dns_pct":%s,"gb_today":%s,"down_mbps":%s,"up_mbps":%s}' \
+  "${WAN_MS:-0}"   "${WAN_LOSS:-100}" "$(up_from_loss "${WAN_LOSS:-100}")" \
+  "${VPN_MS:-0}"   "${VPN_LOSS:-100}" "$(up_from_loss "${VPN_LOSS:-100}")" \
+  "${PH_TOTAL:-0}" "${PH_BLOCKED:-0}" "${PH_PCT:-0}" \
+  "${TODAY_GB:-0}" "${SPD_DOWN:-0}"   "${SPD_UP:-0}")"
