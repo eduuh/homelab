@@ -36,12 +36,16 @@
       # efficiency and treats nameplate capacity as usable, so it is an upper
       # bound. Reporting "13.1 h" implies a precision the model does not have;
       # "13 h" is honest about being an estimate.
+      # NB: the entity_id comes from `name`, not `unique_id`. This referenced
+      # sensor.battery_usable_kwh (the unique_id) and silently resolved to
+      # nothing — float(0) turned the miss into a zero, so runtime would have
+      # read "0 h" for ever without logging a single error.
       state: >-
-        {% set usable = states('sensor.battery_usable_kwh') | float(0) * 1000 %}
+        {% set usable = states('sensor.battery_usable_energy') | float(0) * 1000 %}
         {% set load = states('sensor.growatt_spf_spe_load_power') | float(0) %}
         {{ (usable / [load, 50] | max) | round(0) }}
       availability: >-
-        {{ states('sensor.battery_usable_kwh') not in
+        {{ states('sensor.battery_usable_energy') not in
            ['unknown', 'unavailable', 'none']
            and states('sensor.growatt_spf_spe_load_power') not in
            ['unknown', 'unavailable', 'none'] }}
@@ -57,6 +61,8 @@
         {% elif v < 50 %}absent
         {% else %}present
         {% endif %}
+      # Derived from the voltage, not from this sensor's own state — a template
+      # that reads itself is a dependency loop waiting to happen.
       icon: >-
-        {% if states('sensor.grid_status') == 'present' %}mdi:transmission-tower
-        {% else %}mdi:transmission-tower-off{% endif %}
+        {% if states('sensor.growatt_spf_spe_grid_voltage') | float(-1) >= 50 %}
+        mdi:transmission-tower{% else %}mdi:transmission-tower-off{% endif %}
