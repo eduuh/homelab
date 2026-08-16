@@ -1,0 +1,223 @@
+# The House dashboard — the DEFAULT dashboard, i.e. what replaced Overview.
+#
+# Exported from the appliance's .storage/lovelace. Lovelace in storage mode
+# lives only in that file: it is not readable as YAML anywhere on the box, no
+# reload picks it up, and a rebuilt instance comes back with a stock
+# auto-generated Overview and no sign anything is missing. Hence this copy.
+#
+# Two views:
+#   Home          battery gauge, the six switched sockets, the guard and
+#                 network tiles, and the automations list
+#   Power detail  energy distribution, history graphs, live draw
+#
+# `type: sections` throughout — the newer layout, which is what makes it
+# readable on a phone without a separate mobile dashboard.
+#
+# TO RESTORE onto a fresh instance (there is no import button for this):
+#
+#   python3 - <<'PY'
+#   import yaml, json, asyncio, aiohttp
+#   cfg = yaml.safe_load(open("dashboard.yaml"))
+#   # then over the websocket API, authenticate and send:
+#   #   {"type": "lovelace/config/save", "config": cfg}
+#   # with no url_path, which targets the default dashboard.
+#   PY
+#
+# Editing the dashboard in the UI does NOT update this file. After changing the
+# layout, re-export it or this copy silently drifts.
+views:
+- title: Home
+  path: home
+  type: sections
+  max_columns: 2
+  icon: mdi:home-lightning-bolt
+  sections:
+  - type: grid
+    title: Power
+    cards:
+    - type: gauge
+      entity: sensor.growatt_spf_spe_battery_state_of_charge
+      name: Battery
+      min: 0
+      max: 100
+      needle: true
+      severity:
+        green: 45
+        yellow: 25
+        red: 0
+    - type: tile
+      entity: sensor.battery_runtime_remaining
+      vertical: false
+      name: Runtime left
+    - type: tile
+      entity: sensor.grid_status
+      vertical: false
+      name: Grid
+    - type: tile
+      entity: sensor.growatt_spf_spe_pv_power
+      vertical: false
+      name: Solar now
+    - type: tile
+      entity: sensor.growatt_spf_spe_load_power
+      vertical: false
+      name: House load
+    - type: tile
+      entity: sensor.growatt_spf_spe_battery_power
+      vertical: false
+      name: Battery flow
+  - type: grid
+    title: Sockets
+    cards:
+    - type: tile
+      entity: switch.deep_freezer
+      vertical: false
+      name: Deep freezer
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.dispenser
+      vertical: false
+      name: Dispenser
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.tv
+      vertical: false
+      name: TV
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.living_room_home_system
+      vertical: false
+      name: Home system
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.water_pump
+      vertical: false
+      name: Water pump
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.washing_machine
+      vertical: false
+      name: Washing machine
+      features:
+      - type: toggle
+  - type: grid
+    title: Protection
+    cards:
+    - type: tile
+      entity: sensor.power_guard_status
+      vertical: false
+      name: Shutdown guard
+    - type: tile
+      entity: input_number.load_shed_stage
+      vertical: false
+      name: Shed stage
+    - type: tile
+      entity: binary_sensor.power_guard_armed
+      vertical: false
+      name: Guard armed
+    - type: tile
+      entity: input_boolean.grid_outage
+      vertical: false
+      name: Outage active
+  - type: grid
+    title: Network
+    cards:
+    - type: tile
+      entity: binary_sensor.home_network_wan_up
+      vertical: false
+      name: Internet
+    - type: tile
+      entity: binary_sensor.home_network_vpn_up
+      vertical: false
+      name: VPN tunnel
+    - type: tile
+      entity: sensor.home_network_wan_latency
+      vertical: false
+      name: Latency
+    - type: tile
+      entity: sensor.home_network_data_used_today
+      vertical: false
+      name: Data today
+    - type: tile
+      entity: sensor.home_network_dns_block_rate
+      vertical: false
+      name: Ads blocked
+  - type: grid
+    cards:
+    - type: entities
+      title: Automations
+      state_color: true
+      show_header_toggle: false
+      entities:
+      - type: section
+        label: Schedules
+      - entity: automation.load_deep_freezer_overnight_off
+        name: Freezer off 03:00–07:00
+      - entity: automation.load_dispenser_overnight_off
+        name: Dispenser off 22:00–09:00
+      - entity: automation.load_tv_and_home_system_overnight_off
+        name: TV + system off 02:00–09:00
+      - entity: automation.load_reconcile_scheduled_loads
+        name: Reconciler (every 15 min)
+      - type: section
+        label: Battery and outage
+      - entity: automation.power_outage_begins_and_ends
+        name: Outage starts / ends
+      - entity: automation.power_battery_tiers_during_an_outage
+        name: Battery level alerts
+      - entity: automation.power_staged_load_shedding
+        name: Staged shedding 45/35/30/25
+      - entity: automation.power_restore_shed_loads
+        name: Restore after shedding
+      - entity: automation.power_reconcile_state_on_startup
+        name: Reconcile on startup
+      - type: section
+        label: Solar
+      - entity: automation.solar_surplus_available
+        name: Surplus available
+      - entity: automation.solar_inverter_stopped_reporting
+        name: Inverter went quiet
+      - entity: automation.solar_daily_summary
+        name: Daily summary
+- title: Power detail
+  path: power
+  type: sections
+  max_columns: 2
+  icon: mdi:solar-power
+  sections:
+  - type: grid
+    title: Today
+    cards:
+    - type: energy-distribution
+      link_dashboard: true
+  - type: grid
+    title: Live
+    cards:
+    - type: history-graph
+      hours_to_show: 24
+      entities:
+      - entity: sensor.growatt_spf_spe_battery_state_of_charge
+        name: Battery %
+    - type: history-graph
+      hours_to_show: 12
+      entities:
+      - entity: sensor.growatt_spf_spe_pv_power
+        name: Solar
+      - entity: sensor.growatt_spf_spe_load_power
+        name: Load
+  - type: grid
+    title: Socket power
+    cards:
+    - type: entities
+      title: Draw right now
+      entities:
+      - sensor.deep_freezer_power
+      - sensor.dispenser_power
+      - sensor.tv_power
+      - sensor.living_room_home_system_power
+      - sensor.water_pump_power
+      - sensor.washing_machine_power
