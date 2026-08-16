@@ -105,6 +105,18 @@ views:
       features:
       - type: toggle
   - type: grid
+    title: Presence
+    cards:
+    - type: tile
+      entity: person.edwin_muraya
+      name: Edwin
+    - type: tile
+      entity: sensor.sm_s918b_battery_level
+      name: Phone battery
+    - type: tile
+      entity: sensor.phone_last_reported
+      name: Phone last seen
+  - type: grid
     title: Protection
     cards:
     - type: tile
@@ -149,7 +161,6 @@ views:
   - type: grid
     cards:
     - type: entities
-      title: Automations
       state_color: true
       show_header_toggle: false
       entities:
@@ -189,6 +200,7 @@ views:
         name: Empty house → TV + system off
       - entity: automation.phone_samsung_stopped_reporting
         name: Phone stopped reporting
+    title: Automations
 - title: Power detail
   path: power
   type: sections
@@ -227,3 +239,8 @@ views:
       - sensor.living_room_home_system_power
       - sensor.water_pump_power
       - sensor.washing_machine_power
+- title: All devices
+  path: all
+  icon: mdi:format-list-bulleted
+  strategy:
+    type: original-states
