@@ -87,18 +87,37 @@ read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print
 
 # ---------------------------------------------------------------- announce --
 
-if [ "$ANNOUNCE" = 1 ]; then
+# This runs on EVERY invocation, not just with --announce, and that is the whole
+# point. Discovery documents are retained messages, and this broker does not
+# persist retained messages across a restart. When it restarted, every config
+# published here vanished; Home Assistant kept the entities in its registry but
+# had nothing to rebuild them from, so all twelve sat `unavailable` forever
+# while the broker was carrying perfectly good state on the topics they name.
+#
+# Nothing reported this. The publisher was still publishing, the broker still
+# had the data, the MQTT integration still said `loaded`, and the dashboard
+# showed Unavailable with no error anywhere. Solar Assistant's entities survived
+# the same restart purely because it re-announces continuously.
+#
+# So: re-announce every run. Twelve retained publishes every five minutes costs
+# nothing and makes the entities self-healing. --announce now only controls
+# whether it says so out loud.
+{
   DEV='"device":{"identifiers":["home_network"],"name":"Home network","manufacturer":"homelab","model":"OPNsense + Pi-hole + netstats"}'
-  ann() { # slug name unit template icon [class]
-    local extra=""
+  # $7 names the payload field whose nullness decides availability. Only the
+  # gateway-derived entities pass it: if the OPNsense read fails, DNS and
+  # netstats figures are still perfectly good and should stay visible.
+  ann() { # slug name unit template icon [class] [avail-field]
+    local extra="" av=""
     [ -n "${6:-}" ] && extra=",\"device_class\":\"$6\",\"state_class\":\"measurement\""
+    [ -n "${7:-}" ] && av=",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.$7 is not none else 'offline' }}\""
     pub "homeassistant/sensor/home_network/$1/config" \
-"{\"name\":\"$2\",\"unique_id\":\"home_network_$1\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ value_json.$3 }}\",\"unit_of_measurement\":\"$4\",\"icon\":\"$5\",\"expire_after\":1200,$DEV$extra}"
+"{\"name\":\"$2\",\"unique_id\":\"home_network_$1\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ value_json.$3 }}\",\"unit_of_measurement\":\"$4\",\"icon\":\"$5\",\"expire_after\":1200,$DEV$extra$av}"
   }
-  ann wan_latency   "WAN latency"      wan_ms      ms     mdi:speedometer duration
-  ann wan_loss      "WAN loss"         wan_loss    "%"    mdi:close-network
-  ann vpn_latency   "VPN latency"      vpn_ms      ms     mdi:vpn          duration
-  ann vpn_loss      "VPN loss"         vpn_loss    "%"    mdi:vpn
+  ann wan_latency   "WAN latency"      wan_ms      ms     mdi:speedometer duration wan_ms
+  ann wan_loss      "WAN loss"         wan_loss    "%"    mdi:close-network ""     wan_loss
+  ann vpn_latency   "VPN latency"      vpn_ms      ms     mdi:vpn          duration vpn_ms
+  ann vpn_loss      "VPN loss"         vpn_loss    "%"    mdi:vpn          ""       vpn_loss
   ann dns_queries   "DNS queries"      dns_total   ""     mdi:dns
   ann dns_blocked   "DNS blocked"      dns_blocked ""     mdi:shield-check
   ann dns_pct       "DNS block rate"   dns_pct     "%"    mdi:shield-percent
@@ -106,22 +125,39 @@ if [ "$ANNOUNCE" = 1 ]; then
   ann speed_down    "Last speed down"  down_mbps   Mbit/s mdi:download-network
   ann speed_up      "Last speed up"    up_mbps     Mbit/s mdi:upload-network
 
+  # Without the availability_template these two are the most dangerous entities
+  # here: `wan_up` is a binary, so a null reading falls to OFF and the house
+  # reads a measurement failure as an internet outage.
   pub 'homeassistant/binary_sensor/home_network/wan_up/config' \
-"{\"name\":\"WAN up\",\"unique_id\":\"home_network_wan_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.wan_up else 'OFF' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
+"{\"name\":\"WAN up\",\"unique_id\":\"home_network_wan_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.wan_up else 'OFF' }}\",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.wan_up is not none else 'offline' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
   pub 'homeassistant/binary_sensor/home_network/vpn_up/config' \
-"{\"name\":\"VPN up\",\"unique_id\":\"home_network_vpn_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.vpn_up else 'OFF' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
-  [ "$DRY" = 1 ] || echo "announced 12 entities"
-fi
+"{\"name\":\"VPN up\",\"unique_id\":\"home_network_vpn_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.vpn_up else 'OFF' }}\",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.vpn_up is not none else 'offline' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
+  if [ "$ANNOUNCE" = 1 ] && [ "$DRY" != 1 ]; then echo "announced 12 entities"; fi
+}
 
 # ----------------------------------------------------------------- publish --
 
 # A gateway with 100% loss still reports a latency figure. Treating "has a
 # number" as "is up" would make an outage invisible, so up-ness is decided by
 # loss, not by whether dpinger answered.
-up_from_loss() { [ -n "${1:-}" ] && [ "${1%.*}" -lt 100 ] 2>/dev/null && echo true || echo false; }
+#
+# But "no reading at all" is a third case, and it used to be collapsed into the
+# second: the defaults below were `100`, so a failure to reach the firewall was
+# published as a confident 100% packet loss. When SSH to OPNsense broke, this
+# script spent a day reporting the internet was down while a speed test pulled
+# 220 Mbit/s. Nothing was wrong with the link; the measurement was missing and
+# the script made an assertion anyway.
+#
+# So an unread gateway now emits null, and the entities that depend on it go
+# `unavailable` through availability_template rather than reading a confident
+# false value. Not knowing is a state worth being able to display.
+up_from_loss() {
+  [ -n "${1:-}" ] || { echo null; return; }
+  if [ "${1%.*}" -lt 100 ] 2>/dev/null; then echo true; else echo false; fi
+}
 
 pub homelab/network/state "$(printf '{"wan_ms":%s,"wan_loss":%s,"wan_up":%s,"vpn_ms":%s,"vpn_loss":%s,"vpn_up":%s,"dns_total":%s,"dns_blocked":%s,"dns_pct":%s,"gb_today":%s,"down_mbps":%s,"up_mbps":%s}' \
-  "${WAN_MS:-0}"   "${WAN_LOSS:-100}" "$(up_from_loss "${WAN_LOSS:-100}")" \
-  "${VPN_MS:-0}"   "${VPN_LOSS:-100}" "$(up_from_loss "${VPN_LOSS:-100}")" \
+  "${WAN_MS:-null}"   "${WAN_LOSS:-null}" "$(up_from_loss "${WAN_LOSS:-}")" \
+  "${VPN_MS:-null}"   "${VPN_LOSS:-null}" "$(up_from_loss "${VPN_LOSS:-}")" \
   "${PH_TOTAL:-0}" "${PH_BLOCKED:-0}" "${PH_PCT:-0}" \
   "${TODAY_GB:-0}" "${SPD_DOWN:-0}"   "${SPD_UP:-0}")"

@@ -55,6 +55,39 @@ publish() {
     -t homelab/power_guard/state -r -m "$1" 2>/dev/null || true
 }
 
+# Discovery documents, republished on every run.
+#
+# These four entities were originally announced by hand, from a shell, exactly
+# once. Discovery documents are retained messages and this broker does not
+# persist retained messages across a restart, so when it restarted they were
+# gone. Home Assistant kept the entities in its registry but had no config to
+# rebuild them from: all four went `unavailable` and stayed there, while this
+# script carried on publishing a heartbeat to a topic nothing was subscribed to.
+#
+# The failure was completely silent. The publisher was healthy, the broker held
+# good data, the MQTT integration reported `loaded`, and the only symptom was
+# four grey tiles. A heartbeat that exists to prove the guard is alive is worth
+# nothing if the entity displaying it can evaporate without a word — so the
+# announcement is repeated, not assumed durable.
+announce() {
+  [ -f "$MQTT_PASS_FILE" ] || return 0
+  local dev='"device":{"identifiers":["power_guard"],"name":"Power guard","manufacturer":"homelab","model":"Proxmox critical-battery shutdown"}'
+  local pass; pass=$(cat "$MQTT_PASS_FILE")
+  _ann() { # component slug payload
+    timeout 10 mosquitto_pub -h "$MQTT_HOST" -u "$MQTT_USER" -P "$pass" \
+      -t "homeassistant/$1/power_guard/$2/config" -r -m "$3" 2>/dev/null || true
+  }
+  _ann sensor status \
+"{\"name\":\"Status\",\"unique_id\":\"power_guard_status\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ value_json.status }}\",\"icon\":\"mdi:shield-flash\",\"expire_after\":300,$dev}"
+  _ann sensor confirmations \
+"{\"name\":\"Confirmations\",\"unique_id\":\"power_guard_confirmations\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ value_json.confirmations }}\",\"icon\":\"mdi:counter\",\"expire_after\":300,$dev}"
+  _ann binary_sensor armed \
+"{\"name\":\"Armed\",\"unique_id\":\"power_guard_armed\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ 'ON' if value_json.armed else 'OFF' }}\",\"icon\":\"mdi:shield-check\",\"expire_after\":300,$dev}"
+  _ann binary_sensor on_battery \
+"{\"name\":\"On battery\",\"unique_id\":\"power_guard_on_battery\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ 'ON' if value_json.on_battery else 'OFF' }}\",\"icon\":\"mdi:battery-alert\",\"expire_after\":300,$dev}"
+}
+announce
+
 # ---------------------------------------------------------------- read state --
 
 # One subscription for both topics. -W bounds the wait so a dead broker cannot
