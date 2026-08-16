@@ -19,6 +19,7 @@
 # trigger evaluates the condition itself, so it also fires correctly on reload.
 
 alias: Power — outage begins and ends
+id: pwr_outage_episode
 description: >-
   Owns the outage episode: sets the flags every other power automation reads,
   and sends exactly one alert at each boundary.
@@ -109,6 +110,7 @@ actions:
 #     recharges each afternoon would repeat the same warning daily.
 
 alias: Power — battery tiers during an outage
+id: pwr_battery_tiers
 description: >-
   One alert per tier per outage, and never when mains is present. Also tracks
   how low the bank went, for the restore message.
@@ -171,70 +173,17 @@ actions:
 
 ---
 # ---------------------------------------------------------------------------
-# 3. Load shedding
+# 3. Load shedding  —  MOVED to automations-shed.yaml
 # ---------------------------------------------------------------------------
-# The TV is the only meaningful controllable load — roughly 100-150 W against a
-# ~250 W baseline, so switching it off is a real extension of runtime rather
-# than a gesture.
+# "Power — shed the TV at 30%" lived here and is gone. Staged shedding replaced
+# it: the TV now sheds at 35%, as one rung of a four-step ladder
+# (dispenser 45 / TV 35 / home system 30 / freezer 25) rather than the single
+# controllable load this file was written around.
 #
-# 30% is chosen because it is where the inverter would normally fall back to
-# utility. During an outage that fallback does not exist, so it is the point at
-# which the bank is genuinely on its own.
-#
-# The 5-minute delay is the whole safety design: shedding is announced before
-# it happens, and turning the TV back on during the window is a natural way to
-# say no — the automation re-checks state before acting.
+# It was deleted from the appliance too. Leaving it in both places would have
+# meant two automations switching the same socket off at two different battery
+# levels, neither looking wrong on its own.
 
-alias: Power — shed the TV at 30%
-description: >-
-  Switches the TV off during an outage once the battery reaches 30%, after a
-  five minute warning that can be overridden by simply using the TV.
-mode: single
-triggers:
-  - trigger: numeric_state
-    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
-    below: 30
-conditions:
-  - condition: state
-    entity_id: input_boolean.grid_outage
-    state: "on"
-  - condition: state
-    entity_id: input_boolean.outage_shed_done
-    state: "off"
-  # Nothing to shed if it is already off.
-  - condition: not
-    conditions:
-      - condition: state
-        entity_id: media_player.googletv2664
-        state: "off"
-actions:
-  - action: input_boolean.turn_on
-    target: { entity_id: input_boolean.outage_shed_done }
-  - delay: { minutes: 5 }
-
-  # Re-check: the grid may have returned, or the battery recovered, during the
-  # warning window. Acting on a five minute old decision is how automations
-  # earn distrust.
-  - condition: state
-    entity_id: input_boolean.grid_outage
-    state: "on"
-  - condition: numeric_state
-    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
-    below: 32
-
-  - action: media_player.turn_off
-    target: { entity_id: media_player.googletv2664 }
-  - action: script.power_notify
-    data:
-      severity: warning
-      tag: power_episode
-      title: TV switched off
-      message: >-
-        Battery at {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%
-        on battery power — the TV has been turned off to extend runtime.
-        Load is now {{ states('sensor.growatt_spf_spe_load_power') | round(0) }} W.
-
----
 # ---------------------------------------------------------------------------
 # 4. Startup reconciliation
 # ---------------------------------------------------------------------------
@@ -245,6 +194,7 @@ actions:
 # multi-day outage could be never.
 
 alias: Power — reconcile state on startup
+id: pwr_startup_reconcile
 description: >-
   Brings the outage flags into line with reality after a restart, so the system
   is not blind to a condition that was already true when it came up.

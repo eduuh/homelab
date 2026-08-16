@@ -21,6 +21,7 @@
 # is treated as intent, re-asserted every 15 minutes, not as a one-shot event.
 
 alias: Load — deep freezer overnight off
+id: load_freezer_schedule
 description: Off 03:00-07:00. Safe because the reconciler re-asserts it.
 mode: single
 triggers:
@@ -44,6 +45,7 @@ actions:
 
 ---
 alias: Load — dispenser overnight off
+id: load_dispenser_schedule
 description: Off 22:00-09:00. Nobody uses it while asleep.
 mode: single
 triggers:
@@ -69,6 +71,7 @@ actions:
 # Cutting power at the socket rather than telling the TV to sleep: it removes
 # the standby draw as well, and it works whether or not the TV is reachable.
 alias: Load — TV and home system overnight off
+id: load_tv_home_schedule
 description: >-
   Both off 02:00-09:00. Switched at the socket, so standby consumption goes too.
   09:00 is an assumption — move it if you want them live earlier.
@@ -100,6 +103,7 @@ actions:
 
 ---
 alias: Load — reconcile scheduled loads
+id: load_reconcile
 description: >-
   Catches missed schedule events. Only ever turns things ON, and only outside
   their off-window, so it never fights a deliberate manual switch-off during

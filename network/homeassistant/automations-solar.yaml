@@ -29,6 +29,7 @@
 # it if the pump is bigger than that; lower it if it never fires.
 
 alias: Solar — surplus available
+id: sol_surplus
 description: >-
   Fires when production is comfortably above the house baseline and the battery
   is already near full, meaning further generation is being wasted. Ten minutes
@@ -75,6 +76,7 @@ actions:
 # entities unavailable rather than holding a stale number. This notices that.
 
 alias: Solar — inverter stopped reporting
+id: sol_stale
 description: >-
   The Pi bridging the inverter has gone quiet. Every solar reading is now stale,
   including the battery level the shutdown guard depends on.
@@ -118,6 +120,7 @@ actions:
 # rather than something you have to go and look at.
 
 alias: Solar — daily summary
+id: sol_daily
 description: A one-line account of yesterday's generation, sent each morning.
 mode: single
 triggers:

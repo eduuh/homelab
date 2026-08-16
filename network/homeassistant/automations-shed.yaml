@@ -28,6 +28,7 @@ input_number:
 
 ---
 alias: Power — staged load shedding
+id: shed_staged
 description: >-
   Sheds non-essential loads in order as the battery drains during an outage.
   Each stage fires once; the counter only advances, so a battery bouncing
@@ -105,6 +106,7 @@ actions:
 
 ---
 alias: Power — restore shed loads
+id: shed_restore
 description: >-
   Undoes shedding once the battery has genuinely recovered or mains is back.
   55% rather than 45% on purpose: restoring at the same level that shed would
