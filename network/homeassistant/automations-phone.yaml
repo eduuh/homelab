@@ -75,3 +75,101 @@ actions:
                 The Samsung is reporting to Home Assistant again — battery
                 {{ states('sensor.sm_s918b_battery_level') }}%, presence
                 {{ states('device_tracker.sm_s918b') }}.
+
+---
+# Empty house during an outage: switch off the comfort loads.
+#
+# This is the automation the phone was worth wiring up for. Running the TV and
+# living room system on battery for an empty house is the one saving with no
+# comfort cost at all.
+#
+# It only ever touches the TV and the home system. The freezer and fridge are
+# never included: an empty house is not a reason to let food spoil, and those
+# already have the shed ladder in automations-shed.yaml deciding when the
+# battery genuinely cannot carry them.
+#
+# THREE GUARDS, because "nobody is home" is a dangerous thing to be wrong about.
+# Switching the house off while somebody is sitting in it is the failure mode,
+# and the home zone being 3 km off — which is how this setup actually shipped —
+# would have caused exactly that.
+#
+#   1. Occupancy is counted from person entities that have a REAL state.
+#      A plain `count == 0` would read "every person is unknown" as "the house
+#      is empty", so a restart with trackers not yet reported would shed. The
+#      template requires at least one person to be genuinely reporting.
+#   2. The phone must be fresh. If the companion app has been suspended, its
+#      last word was `not_home` and it will keep saying so forever. Stale
+#      presence must not authorise switching anything off.
+#   3. Fifteen minutes of absence. Walking to the shop is not an evacuation.
+#
+# Written against `states.person` rather than a named entity so a second
+# household member is counted automatically the moment their account exists —
+# no edit here.
+alias: Power — empty house during an outage
+id: phone_empty_house_shed
+description: >-
+  Switches off TV and living room system when everyone is out during a grid
+  outage, and restores them on the first arrival home. Never touches the
+  freezer or the fridge.
+mode: single
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set ps = states.person
+         | rejectattr('state','in',['unknown','unavailable']) | list %}
+      {{ ps | count > 0
+         and (ps | selectattr('state','eq','home') | list | count) == 0 }}
+    for: { minutes: 15 }
+    id: empty
+  - trigger: template
+    value_template: >-
+      {{ states.person | selectattr('state','eq','home') | list | count > 0 }}
+    id: occupied
+conditions:
+  - condition: state
+    entity_id: input_boolean.grid_outage
+    state: "on"
+  # Guard 2: refuse to act on a phone that has gone quiet.
+  - condition: template
+    value_template: >-
+      {{ (now() - states.sensor.sm_s918b_battery_level.last_reported).total_seconds() < 14400 }}
+actions:
+  - choose:
+      - conditions: [{ condition: trigger, id: empty }]
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id:
+                - switch.tv
+                - switch.living_room_home_system
+          - action: script.power_notify
+            data:
+              severity: info
+              tag: empty_house
+              title: House empty — comfort loads off
+              message: >-
+                Everyone is out and the grid is down, so the TV and living room
+                system have been switched off. Battery
+                {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%,
+                about {{ states('sensor.battery_runtime_remaining') }} h left.
+                The freezer and fridge are untouched.
+
+      # Restore only when the battery is not already being managed by the shed
+      # ladder. If shedding has started, those switches belong to it, and two
+      # automations owning one socket at different battery levels is precisely
+      # the conflict that got "shed the TV at 30%" deleted.
+      - conditions:
+          - condition: trigger
+            id: occupied
+          - condition: numeric_state
+            entity_id: input_number.load_shed_stage
+            below: 1
+          - condition: time
+            after: "09:00:00"
+            before: "02:00:00"
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id:
+                - switch.tv
+                - switch.living_room_home_system
