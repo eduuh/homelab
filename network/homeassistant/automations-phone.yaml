@@ -1,0 +1,77 @@
+# Phone-derived automations (Samsung SM-S918B companion app).
+#
+# Read this before adding anything that trusts the phone.
+#
+# Android's battery optimisation will suspend the companion app, and when it
+# does the app stops reporting — but Home Assistant does not mark the entities
+# unavailable. They keep their last value and look perfectly healthy. A
+# device_tracker frozen at `not_home` is indistinguishable from a phone that is
+# genuinely away, and `sensor.*_battery_level` frozen at 74% looks exactly like
+# a phone that hasn't moved a percent.
+#
+# That is the same failure that cost this setup a day: data that is stale but
+# not marked stale. So the watchdog comes first, before any automation acts on
+# what the phone claims.
+#
+# Prerequisite for the phone to report reliably at all:
+#   Settings -> Apps -> Home Assistant -> Battery -> Unrestricted
+# and in the app: Settings -> Companion app -> Manage sensors.
+# Most sensors ship DISABLED. Currently only battery level, battery state and
+# charger type are on, which is why there is no WiFi/SSID presence signal yet.
+
+alias: Phone — Samsung stopped reporting
+id: phone_samsung_stale
+description: >-
+  Raises an alert when the companion app goes quiet, so a frozen phone is a
+  visible state rather than silence. Without this, every phone-driven
+  automation degrades into acting on the last thing the phone happened to say.
+mode: single
+triggers:
+  # last_reported, not last_changed: last_changed only moves when the value
+  # changes, so a phone sitting on a charger at 100% would look dead for hours.
+  # last_reported moves on every write, changed or not.
+  - trigger: template
+    value_template: >-
+      {{ (now() - states.sensor.sm_s918b_battery_level.last_reported).total_seconds() > 14400 }}
+    id: stale
+  - trigger: template
+    value_template: >-
+      {{ (now() - states.sensor.sm_s918b_battery_level.last_reported).total_seconds() < 900 }}
+    id: back
+conditions: []
+actions:
+  - choose:
+      - conditions: [{ condition: trigger, id: stale }]
+        sequence:
+          # Deliberately `warning`, not `critical`: this is worth knowing about,
+          # but it is not worth breaking through a silenced phone at 3am — and
+          # the phone it would break through to is the one that has gone quiet.
+          #
+          # The push here is best-effort for exactly that reason. The
+          # persistent_notification that power_notify always writes is the
+          # channel that actually survives the subject of the alert being dead.
+          - action: script.power_notify
+            data:
+              severity: warning
+              tag: phone_stale
+              title: Phone stopped reporting
+              message: >-
+                The Samsung has not reported to Home Assistant in over 4 hours.
+                Its last battery reading was
+                {{ states('sensor.sm_s918b_battery_level') }}% and presence
+                still reads
+                {{ states('device_tracker.sm_s918b') }} — but both are now
+                stale, so nothing that depends on them should be trusted.
+                Most likely Android battery optimisation suspended the app.
+
+      - conditions: [{ condition: trigger, id: back }]
+        sequence:
+          - action: script.power_notify
+            data:
+              severity: info
+              tag: phone_stale
+              title: Phone reporting again
+              message: >-
+                The Samsung is reporting to Home Assistant again — battery
+                {{ states('sensor.sm_s918b_battery_level') }}%, presence
+                {{ states('device_tracker.sm_s918b') }}.
