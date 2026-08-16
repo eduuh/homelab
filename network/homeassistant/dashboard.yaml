@@ -183,6 +183,12 @@ views:
         name: Inverter went quiet
       - entity: automation.solar_daily_summary
         name: Daily summary
+      - type: section
+        label: Phone and presence
+      - entity: automation.power_empty_house_during_an_outage
+        name: Empty house → TV + system off
+      - entity: automation.phone_samsung_stopped_reporting
+        name: Phone stopped reporting
 - title: Power detail
   path: power
   type: sections
