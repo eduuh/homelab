@@ -54,10 +54,28 @@ power_notify:
         title: "{{ title }}"
         message: "{{ message }}"
 
+    # Who gets it, by severity.
+    #
+    # `notify.notify` fans out to EVERY registered companion app. That is the
+    # right behaviour for critical and the wrong behaviour for everything else:
+    # the moment a second person signs in, they would start receiving the daily
+    # solar summary and every 50%-battery notice — and the 20% critical alert is
+    # deliberately built to break through a silenced phone at 3am.
+    #
+    # So critical keeps the fan-out, and anything routine goes to one device.
+    # Expressed this way round on purpose: a phone added later is automatically
+    # included in "wake everybody" and automatically excluded from the noise,
+    # with no edit here. Adding a household member should never be the reason
+    # someone gets woken at 3am about nothing.
+    - variables:
+        delivery: >-
+          {{ 'notify.notify' if severity == 'critical'
+             else 'notify.mobile_app_sm_s918b' }}
+
     # Push. Keys for both platforms are sent together; each ignores the other's.
     #   Android — channel/importance/ttl/priority
     #   iOS     — push.interruption-level, push.sound.critical
-    - action: notify.notify
+    - action: "{{ delivery }}"
       continue_on_error: true
       data:
         title: "{{ title }}"
