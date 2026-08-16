@@ -1,30 +1,47 @@
-# The House dashboard — the DEFAULT dashboard, i.e. what replaced Overview.
+# The House dashboard.
 #
-# Exported from the appliance's .storage/lovelace. Lovelace in storage mode
-# lives only in that file: it is not readable as YAML anywhere on the box, no
-# reload picks it up, and a rebuilt instance comes back with a stock
-# auto-generated Overview and no sign anything is missing. Hence this copy.
+# WHERE IT LIVES:  url_path "my-house", title "House", shown in the sidebar,
+# and set as this user's defaultPanel. NOT the built-in Overview.
 #
-# Two views:
-#   Home          battery gauge, the six switched sockets, the guard and
+# That distinction cost real time, so it is written down here.
+#
+# This Home Assistant version ships a NEW built-in panel at /home:
+#
+#     url_path=home       component=home        <- Areas + summaries
+#     url_path=lovelace   component=lovelace    <- classic Overview
+#
+# The `home` panel is not a Lovelace dashboard. It is a fixed, generated
+# experience showing area summaries, and it cannot hold cards. It occupies the
+# landing position, so writing a layout into the classic `lovelace` dashboard
+# produces a page that looks perfectly saved from the API and is never the page
+# you land on. `lovelace/config` returns it, the storage file contains it,
+# every check passes — and the phone still shows Areas.
+#
+# Hence a named dashboard. It was deleted once as a "redundant duplicate",
+# which is exactly wrong: on this version it is the only sidebar entry that can
+# show these cards.
+#
+# Two more traps in the same area:
+#   - a dashboard url_path MUST contain a hyphen, so "house" is rejected and
+#     "my-house" is not
+#   - the landing page is per-user, in .storage/frontend.user_data_<user_id>
+#     as {"core": {"defaultPanel": ...}}. Deleting a dashboard does NOT clear
+#     it, so the profile is left pointing at something that no longer exists
+#     and the user lands on a fallback with no error shown anywhere.
+#
+# Three views:
+#   Home          battery, the six switched sockets, presence, guard and
 #                 network tiles, and the automations list
 #   Power detail  energy distribution, history graphs, live draw
+#   All devices   the auto-generated original-states layout — what Overview
+#                 used to show, kept reachable
 #
-# `type: sections` throughout — the newer layout, which is what makes it
-# readable on a phone without a separate mobile dashboard.
+# TO RESTORE onto a fresh instance: create a dashboard with url_path
+# "my-house", then send this config over the websocket API as
+#   {"type": "lovelace/config/save", "url_path": "my-house", "config": <this>}
 #
-# TO RESTORE onto a fresh instance (there is no import button for this):
-#
-#   python3 - <<'PY'
-#   import yaml, json, asyncio, aiohttp
-#   cfg = yaml.safe_load(open("dashboard.yaml"))
-#   # then over the websocket API, authenticate and send:
-#   #   {"type": "lovelace/config/save", "config": cfg}
-#   # with no url_path, which targets the default dashboard.
-#   PY
-#
-# Editing the dashboard in the UI does NOT update this file. After changing the
-# layout, re-export it or this copy silently drifts.
+# Editing in the UI does NOT update this file; re-export after layout changes.
+
 views:
 - title: Home
   path: home
