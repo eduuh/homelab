@@ -1,73 +1,104 @@
 # Home Lab
 
-A GitOps-powered Kubernetes cluster running on immutable infrastructure. Push to git, watch it deploy.
+Two generations of the same house, kept side by side.
+
+The repo is called `kube-homelab` because it started as a Kubernetes cluster.
+That cluster is gone. What runs the house now is a single Proxmox box, a
+segmented network, and a solar system that Home Assistant can see and act on.
+Both are in here: the current one because it is live, the old one because it
+happened and the notes are worth keeping.
+
+Nothing has been deleted to make room. If you are looking for the Talos and Flux
+setup, it is exactly where it was.
+
+---
+
+## What is actually running
+
+One Glovary mini PC running Proxmox, and the network around it.
 
 ```
-Talos Linux → Kubernetes → Flux → Your Apps
+                internet
+                   │
+            OPNsense (VM 100)  10.10.0.1
+                   │
+    ┌──────────┬───┴──────┬─────────────┐
+ TRUSTED     IOT       OFFICE         VPN
+ 10.10.0/24  10.30.0/24  10.20.0/24   WireGuard slice
 ```
 
-## What's Running
+| Host | Where | What |
+|---|---|---|
+| Proxmox | `10.10.0.2` | the one physical machine |
+| OPNsense | VM 100, `10.10.0.1` | routing, four segments, DHCP, DNS |
+| Home Assistant | VM 102, `10.10.0.52` | automations, dashboards, the house |
+| Pi-hole | LXC 101, `10.10.0.106` | DNS filtering |
+| Solar Assistant | Pi 5, `10.10.0.105` | Growatt SPF/SPE inverter over USB, MQTT out |
+| MikroTik RB2011 | `10.10.0.3` | switching, VLANs, WiFi |
 
-| Category | Apps |
-|----------|------|
-| **Media** | Plex, Sonarr, Radarr, Prowlarr, qBittorrent, Overseerr |
-| **Photos** | Immich |
-| **Files** | Nextcloud, Syncthing |
-| **Security** | Vaultwarden, Pi-hole, Trivy Operator, Falco |
-| **Mail** | Stalwart |
-| **Automation** | n8n |
-| **Monitoring** | Uptime Kuma, Prometheus, Grafana, Alertmanager |
-| **Network** | Cilium CNI, Hubble, Ingress-Nginx |
+The segments are enforced, not assumed. `network/verify-isolation.sh` runs from
+inside a segment — a network namespace with a real DHCP lease and no second
+route out — and asserts on exit codes rather than on the shape of command
+output. Both directions are checked: that the segment works, and that it can
+reach nothing else.
 
-## The Stack
+### Where things live
 
-- **Talos Linux** — No SSH, no shell, no package manager. Just an API.
-- **Flux** — Git is the source of truth. Commits become deployments.
-- **SOPS + Age** — Secrets encrypted in git, decrypted at deploy time.
-- **Longhorn** — Distributed storage across nodes with automatic replication.
-- **MetalLB** — Bare metal load balancing on Layer 2.
-- **Cilium** — eBPF-based CNI with Hubble for network observability.
-- **Trivy Operator** — Continuous vulnerability scanning for container images.
-- **Falco** — Runtime security monitoring with eBPF.
+| Path | What |
+|---|---|
+| `network/` | everything that runs the house today |
+| `network/homeassistant/` | automations, templates, scripts, dashboard — the versioned copy of what is on the appliance |
+| `network/plain/` | readable config snapshots per device |
+| `network/secrets/` | raw device configs, SOPS-encrypted (OPNsense carries password hashes and API tokens; the MikroTik export carries the wireless PSK) |
+| `network/*.sh` | the collectors and guards, and their deploy scripts |
+| `docs/network-plan.md` | how the segments are designed |
 
-## Security & Monitoring
+The Home Assistant directory exists because the appliance is the only place that
+config lives otherwise, and its UI is the only thing that can read it. A rebuilt
+instance restores from here.
 
-This cluster includes comprehensive security monitoring and network observability:
+`power-guard.sh` deliberately runs on the hypervisor rather than in Home
+Assistant: Home Assistant is a VM on the machine being shut down, and a guard
+that dies with the thing it guards is not a guard.
 
-- **CVE Scanning**: Trivy Operator continuously scans all container images
-- **Runtime Security**: Falco detects anomalous behavior in real-time
-- **Network Observability**: Hubble provides service maps and flow visibility
-- **Alerting**: Prometheus Alertmanager sends alerts to Discord channels
-- **Network Policies**: Microsegmentation for traffic control
-- **Pod Security Standards**: Enforced at namespace level
+---
 
-See [Security Monitoring Implementation](docs/SECURITY-MONITORING-IMPLEMENTATION.md) for details.
+## The Kubernetes cluster (archived, not deleted)
 
-## Quick Start
+Three mini PCs running Talos Linux, Kubernetes, and Flux, with Plex, Immich,
+Nextcloud, Vaultwarden, Prometheus and the rest. It was real and it worked.
 
-```bash
-source ./export-kubeconfig.sh
-kubectl get nodes
-flux get kustomization
+It came down for an unglamorous reason: the AMD node was rebuilt as a desktop
+and the ACEMAGIC died, which left one machine. A single-node Kubernetes cluster
+is a great deal of moving parts to justify, so Talos, Flux, Longhorn, MetalLB
+and Cilium came down with it.
 
-# View security status
-kubectl get vulnerabilityreports -A
-kubectl get pods -n falco-system
-kubectl get pods -n trivy-system
+The manifests are unchanged and still readable:
 
-# Access monitoring dashboards
-# - Grafana: https://grafana.eduuh.com
-# - Prometheus: https://prometheus.eduuh.com
-# - Alertmanager: https://alertmanager.eduuh.com
-# - Falco UI: https://falco.eduuh.com
-# - Hubble UI: https://hubble.eduuh.com
-```
+| Path | What |
+|---|---|
+| `cluster/` | Flux-managed manifests — apps, monitoring, networking, security, storage |
+| `provisioning/` | Talos machine configuration |
+| `tailscale/`, `tailscale-acl.hujson` | tailnet ACLs, still in use |
+| `docs/` | the cluster-era write-ups, indexed in `docs/README.md` |
+| `setup-*.sh`, `export-kubeconfig.sh` | the bootstrap scripts, left at the root where the docs reference them |
 
-## Docs
+Treat it as a record rather than a recommendation. Nothing in `cluster/` is
+reconciling against anything today.
 
-- [Cluster Overview](docs/cluster-overview.md) — Hardware, network, capacity
-- [Operations](docs/usage.md) — Day-to-day commands
-- [Security](docs/security.md) — Encryption and secrets
-- [Security Monitoring](docs/SECURITY-MONITORING-IMPLEMENTATION.md) — Security & network monitoring setup
-- [Cilium Migration](docs/CILIUM-MIGRATION.md) — CNI migration guide
-- [Pod Security Standards](docs/pod-security-standards.md) — PSS implementation
+Tailscale is the exception that outlived the cluster — it is still how the house
+is reached from outside, with OPNsense as the subnet router.
+
+---
+
+## Secrets
+
+SOPS with age. `.sops.yaml` covers Talos configs, kubeconfig/talosconfig,
+Kubernetes secrets under `cluster/`, and everything under `network/secrets/`.
+
+The encryption is whole-file for the network configs, because they are not YAML
+and there is no useful structure to preserve — an OPNsense `config.xml` is
+sensitive more or less throughout.
+
+Never commit `keys.txt`. It is in `.gitignore`, and it is the one file that
+makes all of the above readable.
