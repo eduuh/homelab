@@ -3,8 +3,8 @@
 Give the unused physical port its own isolated network, for an office WiFi
 access point and switch.
 
-**Not yet executed.** One step needs a firewall reboot, which should happen on
-mains — not during an outage.
+**Executed and verified.** No reboot was needed after all — see the deviations
+at the end.
 
 ## What is there now
 
@@ -200,3 +200,68 @@ The OPNsense side can be left assigned but disabled; nothing else references
 SSH to the MikroTik (`10.10.0.3`) is refused — `Permission denied
 (publickey,password)`, the same key loss that hit OPNsense. Worth restoring
 while in the switch UI, since the office switch may end up trunked to it.
+
+
+---
+
+# Execution record
+
+Done on mains, battery recovered to 65%. Fifteen isolation checks pass, run from
+a namespace on the segment, and the negative case was proven by disabling the
+10.0.0.0/8 block and confirming the suite reported the leak.
+
+```
+-- must WORK --                        -- must reach NOTHING else --
+DNS via gateway 10.20.0.1     PASS     TRUSTED gw 10.10.0.1        blocked
+https github.com              PASS     Proxmox GUI :8006           blocked
+https example.com             PASS     OPNsense GUI :443           blocked
+                                       Home Assistant 10.10.0.52   blocked
+-- DNS only from the gateway --        Pi-hole 10.10.0.105         blocked
+DNS to Pi-hole   blocked               IOT gw 10.30.0.1            blocked
+DNS to 1.1.1.1   blocked               IOT device 10.30.0.100      blocked
+DNS to 8.8.8.8   blocked
+DoT 1.1.1.1:853  blocked               -- inside the office --
+                                       device-to-device            ok
+```
+
+## Deviations from the plan
+
+**No reboot was required.** The plan predicted FreeBSD would not accept a
+hotplugged virtio NIC. It did — `vtnet1` appeared immediately after
+`qm set 100 -net1`. Wrong in the harmless direction, and the house never went
+offline.
+
+**Intra-office traffic is allowed**, unlike IOT. An office where laptops cannot
+reach the printer is not an office. The `pass ... to 10.20.0.0/24` rule sits
+before the lateral blocks, because the `10.0.0.0/8` block would otherwise catch
+the office's own subnet.
+
+**Unbound's interface list is not where it looks like it is.** `$config["unbound"]
+["active_interface"]` is a legacy key that nothing reads; the live setting is in
+the MVC model and is reachable at `/api/unbound/settings/set`. Writing the legacy
+key returned success, changed the config file, survived a service restart — and
+had no effect whatsoever. Set it through the API and confirm with
+`sockstat -4l | grep :53` that the daemon is actually bound to the new address.
+
+## Three ways this bit back, all worth remembering
+
+**`write_config()` needs `util.inc`.** With only `config.inc` loaded it dies on
+an undefined `shell_safe()`. It failed cleanly — nothing partially written — but
+"cleanly" was luck, not design.
+
+**A PHP file without `<?php` is echoed, not executed.** The first attempt printed
+its own source and reported no error. It looked like it had run.
+
+**`1.1.1.1` is in the `doh_resolvers` alias.** Testing "can this segment reach
+the internet?" against it reports a total failure while the segment is perfectly
+healthy — the rule set is doing exactly its job. Use an address that is not a
+public resolver, or the test is measuring the block list rather than
+connectivity.
+
+## Still to do
+
+- Plug the office AP and switch into port 1 (`nic0`). DHCP hands out
+  `10.20.0.100–.200`; reserve `10.20.0.10` for the AP once its MAC is known.
+- Decide whether office clients should use Pi-hole for ad-blocking. They
+  currently use Unbound on `10.20.0.1`, which keeps the segment sealed. Pointing
+  them at `10.10.0.105` means a hole into TRUSTED.
