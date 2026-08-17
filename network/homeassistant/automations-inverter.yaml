@@ -1,54 +1,68 @@
 # Spare the battery when the house pulls hard.
 #
 # Normal mode is Solar/Battery/Utility (SBU): solar carries the load, the
-# battery covers the deficit, and the grid is the last resort. That is the right
+# battery covers the deficit, the grid is the last resort. That is the right
 # default in a house where the grid is the unreliable part.
 #
-# It is the wrong default for a 2 kW washing machine. A short heavy load can take
-# a meaningful bite out of a 5.1 kWh bank for no good reason while mains is
-# sitting there, available and cheap. So above a threshold the inverter is told
-# to let the grid carry the deficit instead, and below a lower threshold it goes
-# back to normal.
+# It is the wrong default for a 1.9 kW washing machine. A short heavy load takes
+# a real bite out of a 5.1 kWh bank for no good reason while mains sits there
+# available. So above a threshold the grid is told to carry the load, and below
+# a lower one the house goes back to normal.
 #
-# WHY "Solar first" AND NOT "Solar/Utility/Battery".
+# ---------------------------------------------------------------------------
+# WHICH MODE — settled by measurement, not by the names
+# ---------------------------------------------------------------------------
 #
-# "Solar/Utility/Battery" is the option that names exactly this behaviour, and
-# this inverter will not accept it. Home Assistant publishes the command, Solar
-# Assistant receives it and logs `Set 'Output source priority' to
-# 'Solar/Utility/Battery': Saved.` — and the value never changes, in the state
-# topic or on Solar Assistant's own settings page.
+# The inverter offers four values and two of them sound like what is wanted
+# here. Only one of them is.
 #
-# It is not a permissions problem and not a read-only register. The same entity
-# accepts "Solar first" and "Utility first" and applies both within 25 seconds.
-# Only that one value is silently refused; the firmware reports success for a
-# write it discarded.
+#   Solar/Utility/Battery  the option that literally names this behaviour.
+#                          The inverter SILENTLY REFUSES it. Home Assistant
+#                          publishes, Solar Assistant logs
+#                          `Set 'Output source priority' ...: Saved.`,
+#                          and the value never changes — not in the state topic,
+#                          not on Solar Assistant's own settings page.
 #
-# "Solar first" on a Growatt SPF means: solar to the load first, utility for the
-# shortfall, battery held in reserve. Which is the thing that was wanted.
+#   Solar first            applies cleanly, and does NOT do this. Held for two
+#                          minutes with mains present at 237 V and load peaking
+#                          at 1384 W, the grid contributed 0 W and the battery
+#                          carried all of it. On a Growatt SPF this means
+#                          solar -> battery -> utility, near enough to SBU.
 #
-# NEVER "Utility first" here — that puts the grid ahead of the panels and buys
-# power while the roof is producing.
+#   Utility first          what actually works. Measured, same conditions:
+#
+#                            SBU            load 385  batt -355  grid 0
+#                            Utility first  load 399  batt  +93  grid 409
+#
+#                          The battery flips from discharging 355 W to charging
+#                          93 W and the grid takes the load.
+#
+# Solar is not wasted in Utility first. Charger source priority is `Solar only`,
+# so the panels charge the bank instead of feeding the load — which is why
+# battery power goes positive above. The energy goes into the battery rather
+# than through it.
+#
+# Naming is not behaviour. "Solar first" reads exactly like the right answer and
+# is not, and that cost a wrong first version of this file.
 
 alias: Inverter — grid carries heavy loads
 id: inverter_grid_assist_high_load
 description: >-
-  Above 1 kW, let the grid cover the deficit instead of the battery. Only while
-  mains is actually present, and only after the load has been sustained — a
-  kettle should not reconfigure the inverter.
+  Above 1 kW, hand the load to the grid so the battery is spared. Only while
+  mains is present, and only after the load has been sustained.
 mode: single
 triggers:
-  # `for` is the whole safety design. Each change throws the inverter's transfer
-  # relay, and the washing machine alone pulls ~1.9 kW; without a dwell time a
-  # single wash cycle would toggle the inverter repeatedly.
+  # One minute of sustained load. Each change throws the transfer relay, so this
+  # is not zero-cost — but a kettle finishes inside a minute and should not
+  # reconfigure the inverter.
   - trigger: numeric_state
     entity_id: sensor.growatt_spf_spe_load_power
     above: 1000
     for:
-      minutes: 2
+      minutes: 1
 conditions:
-  # Pointless without mains: with the grid absent there is nothing for the
-  # utility slot to draw from, and the inverter falls back to battery anyway.
-  # This just avoids writing to the inverter to achieve nothing.
+  # Pointless without mains: nothing for the utility slot to draw from, and the
+  # inverter falls back to battery anyway. This only avoids a futile write.
   - condition: state
     entity_id: sensor.grid_status
     state: present
@@ -56,15 +70,15 @@ conditions:
     conditions:
       - condition: state
         entity_id: select.growatt_spf_spe_output_source_priority
-        state: Solar first
+        state: Utility first
 actions:
   - action: select.select_option
     target: { entity_id: select.growatt_spf_spe_output_source_priority }
-    data: { option: Solar first }
+    data: { option: Utility first }
 
-  # Confirm rather than assume. The inverter accepts this value, but it also
-  # accepted the one it silently discarded, so the alert reports what the
-  # inverter actually says 30 seconds later, not what was asked for.
+  # Read back rather than assume. This inverter accepts a write, reports
+  # success, and discards it — so the alert states what it actually reports,
+  # and the battery figure is the real evidence the switch worked.
   - delay: { seconds: 30 }
   - action: script.power_notify
     data:
@@ -74,18 +88,20 @@ actions:
       message: >-
         Load reached
         {{ states('sensor.growatt_spf_spe_load_power') | round(0) }} W, so the
-        grid is now covering the deficit and the battery is held in reserve.
-        Battery {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%.
-        Inverter reports:
-        {{ states('select.growatt_spf_spe_output_source_priority') }}.
+        grid has taken it and the battery is spared. Inverter reports
+        {{ states('select.growatt_spf_spe_output_source_priority') }};
+        battery now
+        {{ states('sensor.growatt_spf_spe_battery_power') | round(0) }} W
+        (positive means charging), grid
+        {{ states('sensor.growatt_spf_spe_grid_power') | round(0) }} W.
 
 ---
 alias: Inverter — back to battery when the house is quiet
 id: inverter_back_to_battery
 description: >-
   Below 600 W, return to Solar/Battery/Utility. The gap between 600 and 1000 is
-  deliberate: restoring at the same number it sheds at would leave the inverter
-  flipping around a single threshold.
+  deliberate: restoring at the same number it switches at would leave the
+  inverter flipping around a single threshold.
 mode: single
 triggers:
   - trigger: numeric_state
@@ -93,8 +109,8 @@ triggers:
     below: 600
     for:
       minutes: 5
-  # Mains going away makes grid-assist meaningless, so come back immediately
-  # rather than waiting for the load to drop.
+  # Mains going away makes grid-assist meaningless, so come back at once rather
+  # than waiting for the load to drop.
   - trigger: state
     entity_id: sensor.grid_status
     to: absent
@@ -110,41 +126,34 @@ actions:
     data: { option: Solar/Battery/Utility }
 
 ---
-# The inverter accepts a write, reports success, and quietly ignores it. That
-# already happened once with Solar/Utility/Battery. If it ever happens with the
-# two values in use here, every automation above would keep believing it had
-# switched modes while the house ran on the wrong one — so the mismatch is
-# checked rather than trusted.
 alias: Inverter — reconcile mode
 id: inverter_mode_reconcile
 description: >-
-  Puts the inverter back into the mode that current conditions call for, and
-  only complains if that fails. Covers the two ways the pair above go quiet.
+  Puts the inverter back into the mode conditions call for, and only complains
+  if that fails. Covers the two ways the pair above go quiet.
 mode: single
 # Both triggers matter, for different failures.
 #
 # `numeric_state` fires on a CROSSING. Reload Home Assistant while the load is
-# already 2 kW, or while the inverter is in the wrong mode, and neither
-# automation above will ever fire — there is no crossing left to detect. They
-# are born inert, exactly like the grid automation that was written during an
-# outage and never fired once.
+# already 2 kW and neither automation above will ever fire — there is no
+# crossing left to detect. They are born inert, the same fault that made the
+# original grid automation never fire once.
 #
-# And the inverter silently discards writes: Solar/Utility/Battery is accepted,
-# logged as `Saved.`, and ignored. If that ever happens to a value in use here,
-# the automation that asked for it would carry on believing it had switched.
+# And this inverter discards writes while reporting success. If that ever
+# happens to a value in use here, the caller would carry on believing it had
+# switched.
 #
-# So the correct mode is re-asserted on a timer and at startup, rather than
-# assumed to have stuck.
+# This is not theoretical: it fired within seconds of first loading and
+# correctly pulled the inverter out of a mode that did not match the load.
 triggers:
   - trigger: time_pattern
     minutes: "/10"
   - trigger: homeassistant
     event: start
 conditions:
-  # Deliberately a dead band, not a single threshold: correcting at 1000/600
-  # would fight the hysteresis the two automations above rely on. Only act when
-  # the mode is clearly wrong for the conditions — above 1200, below 400, or
-  # mains gone.
+  # A dead band, not a single threshold: correcting at 1000/600 would fight the
+  # hysteresis above. Only act when the mode is clearly wrong — over 1200,
+  # under 400, or mains gone.
   - condition: template
     value_template: >-
       {% set load = states('sensor.growatt_spf_spe_load_power') | float(0) %}
@@ -152,7 +161,7 @@ conditions:
       {% set grid = states('sensor.grid_status') %}
       {{ mode not in ['unknown','unavailable']
          and (
-              (grid == 'present' and load > 1200 and mode != 'Solar first')
+              (grid == 'present' and load > 1200 and mode != 'Utility first')
            or (grid == 'present' and load < 400 and mode != 'Solar/Battery/Utility')
            or (grid == 'absent' and mode != 'Solar/Battery/Utility')
          ) }}
@@ -161,15 +170,12 @@ actions:
       want: >-
         {% set load = states('sensor.growatt_spf_spe_load_power') | float(0) %}
         {% if states('sensor.grid_status') == 'present' and load > 1200 %}
-        Solar first{% else %}Solar/Battery/Utility{% endif %}
-      was: "{{ states('select.growatt_spf_spe_output_source_priority') }}"
+        Utility first{% else %}Solar/Battery/Utility{% endif %}
 
   - action: select.select_option
     target: { entity_id: select.growatt_spf_spe_output_source_priority }
     data: { option: "{{ want }}" }
 
-  # Read it back. The whole reason this automation exists is that asking is not
-  # the same as it having happened.
   - delay: { seconds: 30 }
   - if:
       - condition: template
@@ -182,9 +188,9 @@ actions:
           tag: inverter_mode_mismatch
           title: Inverter refused a mode change
           message: >-
-            Asked the inverter for {{ want }} (load
+            Asked for {{ want }} (load
             {{ states('sensor.growatt_spf_spe_load_power') | round(0) }} W,
             grid {{ states('sensor.grid_status') }}) and it still reports
             {{ states('select.growatt_spf_spe_output_source_priority') }}.
-            It accepts a write, reports success and discards it — that is how
-            Solar/Utility/Battery behaves on this firmware.
+            It accepts a write, reports success and discards it — that is
+            exactly how Solar/Utility/Battery behaves on this firmware.
