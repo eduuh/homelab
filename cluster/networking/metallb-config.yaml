@@ -16,9 +16,9 @@ metadata:
 spec:
   ipAddressPools:
   - first-pool
-  interfaces:
-  - enp1s0
-  - enp2s0
-  - enp4s0
-  - ens18
-  - bond0
+  # No interfaces list on purpose. It used to pin announcement to
+  # enp1s0/enp2s0/enp4s0/ens18/bond0, names carried over from the multi-node
+  # cluster. amd-w-minipc has only enp1s0 up (bond0 exists but is down, the
+  # rest do not exist at all), and MetalLB will not announce through an
+  # advertisement whose interfaces it cannot resolve. Left unset, it picks the
+  # interface holding the node address, which is what we want on one NIC.
