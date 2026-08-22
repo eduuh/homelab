@@ -1,9 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # Discord webhook secrets for alerting (must be encrypted with SOPS before commit)
-  - discord-webhooks-secret.yaml
-
   # Alertmanager configuration with Discord integration
   - alertmanager-discord-config.yaml
   - alertmanager-config-secret.yaml
