@@ -12,8 +12,11 @@ resources:
   - ingress-nginx-dashboard.yaml
   - cluster-overview-dashboard.yaml
   - prometheus-tailscale-ingress.yaml
+  # The app itself needs no CRDs, and it carries the speedtest-tracker
+  # Namespace that speedtest-tracker-secret.yaml applies into.
+  - speedtest-tracker.yaml
   # Re-enable after kube-prometheus-stack HelmRelease installs monitoring.coreos.com CRDs
-  # - speedtest-tracker.yaml         # contains a ServiceMonitor
+  # - speedtest-tracker-servicemonitor.yaml
   # - opnsense-servicemonitor.yaml
   # - longhorn-servicemonitor.yaml
   # - cluster-alerts.yaml            # PrometheusRule

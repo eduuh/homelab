@@ -1,0 +1,23 @@
+# Split out of speedtest-tracker.yaml: this is the only object in the
+# stack that needs the monitoring.coreos.com CRDs, and keeping it inline
+# meant disabling the whole file - including the Namespace that
+# speedtest-tracker-secret.yaml applies into.
+kind: ServiceMonitor
+metadata:
+  name: speedtest-tracker
+  namespace: monitoring
+  labels:
+    app: speedtest-tracker
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - speedtest-tracker
+  selector:
+    matchLabels:
+      app: speedtest-tracker
+  endpoints:
+    - port: http
+      path: /prometheus
+      interval: 60s
+      scrapeTimeout: 30s
