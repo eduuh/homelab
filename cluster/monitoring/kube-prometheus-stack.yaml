@@ -113,6 +113,11 @@ spec:
         # Use external secret for Alertmanager config (Discord webhooks)
         useExistingSecret: true
         configSecret: alertmanager-config
+        # Mounted at /etc/alertmanager/secrets/discord-webhooks/<key>; the
+        # receivers in alertmanager-config read the URLs from there via
+        # webhook_url_file, so no webhook URL is ever stored in plaintext.
+        secrets:
+          - discord-webhooks
         storage:
           volumeClaimTemplate:
             spec:

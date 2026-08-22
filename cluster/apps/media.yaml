@@ -603,18 +603,6 @@ spec:
       hosts:
         - jellyfin.eduuh.com
 ---
-# Recyclarr - Quality Profile Sync from TRaSH Guides
-apiVersion: v1
-kind: Secret
-metadata:
-  name: recyclarr-secrets
-  namespace: media
-type: Opaque
-stringData:
-  SONARR_API_KEY: REDACTED
-  RADARR_API_KEY: REDACTED
-  PROWLARR_API_KEY: REDACTED
----
 apiVersion: v1
 kind: ConfigMap
 metadata:

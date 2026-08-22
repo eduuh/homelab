@@ -15,6 +15,7 @@ resources:
   - vaultwarden.yaml
   - postgres.yaml
   # - media.yaml
+  # - media-secret.yaml
   - syncthing.yaml
   # - matrix.yaml
   # - matrix-config.yml
