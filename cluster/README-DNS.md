@@ -1,125 +1,123 @@
-# DNS Configuration for Services
+# DNS and Certificates
 
-## Overview
+> Rewritten 2026-08-22 for the rebuilt cluster. The previous design (in-cluster
+> Pi-hole → CoreDNS LoadBalancer → etcd → external-dns) no longer exists.
 
-This cluster runs Pi-hole for DNS with ad-blocking and uses CoreDNS for internal service discovery:
-
-1. **Pi-hole** (`10.0.0.55`): Primary DNS server with ad-blocking
-2. **CoreDNS** (`10.0.0.53`): Serves `*.eduuh.com` internal services from etcd
-3. **External-DNS**: Automatically creates DNS records for ingresses in etcd
-4. **Cloudflare** (`1.1.1.1`): Fallback for public domains and general DNS
-
-## Architecture
+## How names resolve
 
 ```
-Client DNS Query
-       │
-       ▼
-  Pi-hole (10.0.0.55)
-       │
-       ├── *.eduuh.com ──────► CoreDNS (10.0.0.53)
-       │                            │
-       │                            ├── etcd (internal services)
-       │                            │   └── glance.eduuh.com → 10.0.0.54
-       │                            │
-       │                            └── fallthrough → Cloudflare
-       │                                └── eduuh.com → public IP
-       │
-       └── other domains ──────► Cloudflare (1.1.1.1)
-                                  (with ad-blocking applied)
+LAN client
+    │
+    ▼
+Pi-hole  10.10.0.105 (Raspberry Pi)  /  10.10.0.106 (Proxmox LXC 101)
+    │        handed out by Kea DHCP on the LAN subnet
+    │
+    ├── *.eduuh.com ──► 10.10.0.54 ──► ingress-nginx ──► app
+    │
+    └── everything else ──► upstream resolver, with ad-blocking
+
+Remote (off-LAN)
+    │
+    └── Tailscale ──► tailscale-class ingress ──► app
 ```
 
-## Current Services with DNS Names
+There is **no in-cluster DNS stack**. Every `*.eduuh.com` hostname is served by
+the same ingress controller, so a single wildcard record replaces per-record
+automation. That removed four moving parts: `external-dns`, the standalone
+`etcd` StatefulSet it wrote to, the CoreDNS LoadBalancer service, and the
+CoreDNS configmap. The etcd StatefulSet was single-replica, which on a
+one-node cluster made it a single point of failure for all internal DNS.
 
-| Service | External DNS | Notes |
-| ------- | ------------ | ----- |
-| **Pi-hole** | `pihole.eduuh.com` | DNS admin interface |
-| **Glance** | `glance.eduuh.com` | Dashboard |
-| **IT-Tools** | `tools.eduuh.com` | Developer tools |
-| **Longhorn** | `longhorn.eduuh.com` | Storage UI |
-| **Immich** | `images.eduuh.com` | Photo management |
-| **Memos** | `memos.eduuh.com` | Notes |
-| **n8n** | `n8n.eduuh.com` | Automation |
-| **Nextcloud** | `nextcloud.eduuh.com` | File sync |
-| **Uptime Kuma** | `uptime.eduuh.com` | Monitoring |
-| **Vaultwarden** | `bitwarden.eduuh.com` | Password manager |
+## Required manual DNS setup
 
-## Key IPs
+On **both** Pi-holes, add one local DNS record:
 
-| Service | IP | Purpose |
-| ------- | -- | ------- |
-| Pi-hole DNS | `10.0.0.55` | Primary DNS for all clients |
-| CoreDNS | `10.0.0.53` | Internal eduuh.com resolution |
-| Ingress | `10.0.0.54` | All HTTP/HTTPS services |
+| Domain | IP |
+| ------ | -- |
+| `*.eduuh.com` | `10.10.0.54` |
 
-## Client Configuration
+Pi-hole's admin UI does not accept wildcards under *Local DNS Records*. Use a
+dnsmasq drop-in instead, e.g. `/etc/dnsmasq.d/05-eduuh.conf`:
 
-Point your router or devices to use `10.0.0.55` as the DNS server.
+```
+address=/eduuh.com/10.10.0.54
+```
 
-### Router Configuration
-Set your router's DHCP to distribute `10.0.0.55` as the DNS server to all clients.
+That covers the apex and every subdomain. Restart with `pihole restartdns`.
 
-### Manual Configuration
-On individual devices, set DNS to `10.0.0.55`.
+## Fixed addresses
 
-## Split DNS: Internal vs Public Domains
+| Service | IP | Notes |
+| ------- | -- | ----- |
+| ingress-nginx | `10.10.0.54` | pinned via `loadBalancerIP`; the wildcard points here |
+| Syncthing (LB) | `10.10.0.56` | discovery/relay ports need a dedicated LB IP |
+| MetalLB pool | `10.10.0.53-10.10.0.60` | sits below the DHCP pool (`.100`-`.199`) |
 
-The setup handles both internal cluster services and public domains under `eduuh.com`:
+Do **not** assign cluster addresses in `10.10.0.208-10.10.0.223`. That is the
+`vpn_clients` range on OPNsense: traffic from it is force-routed through the
+Surfshark tunnel and hard-blocked by a kill-switch rule when the tunnel is
+down. A node or service there would fail intermittently in a way that looks
+like a cluster fault.
 
-- **Internal services** (e.g., `glance.eduuh.com`): Resolved by CoreDNS via etcd → cluster IP
-- **Public domains** (e.g., `eduuh.com`, `staging.eduuh.com`): CoreDNS falls through to Cloudflare → public IP
+## Certificates
 
-This is configured in CoreDNS with the `fallthrough` directive in the etcd plugin.
+One wildcard certificate covers everything:
 
-## Adding New Services
+- `Certificate/eduuh-wildcard` in `cert-manager` requests `eduuh.com` and
+  `*.eduuh.com` from `letsencrypt-prod`.
+- The challenge is **DNS-01 via Cloudflare**, so no inbound connectivity is
+  needed. This matters because the OPNsense WAN sits behind a second router.
+- The resulting `eduuh-wildcard-tls` secret is mirrored into every app
+  namespace by **reflector**. All ingresses reference that one secret name.
 
-1. Create a Deployment, Service, and Ingress with the desired hostname
-2. Add cert-manager annotation: `cert-manager.io/cluster-issuer: letsencrypt-prod`
-3. External-DNS automatically creates the DNS record in etcd
-4. The service is immediately accessible at `<name>.eduuh.com`
+Ingresses therefore carry **no** `cert-manager.io/cluster-issuer` annotation.
+Adding one back would make cert-manager try to manage a reflected secret and
+fight the mirror.
 
-## Testing DNS Resolution
+Issuing 22 separate certificates instead would burn Let's Encrypt's
+5-failures-per-hour limit during any misconfiguration and lock the cluster out
+mid-debug.
+
+### Cloudflare token
+
+`cluster/cert-manager/cloudflare-api-token.yaml` is SOPS-encrypted and ships
+with a placeholder. Set the real value before expecting certificates:
 
 ```bash
-# Test internal service (should return 10.0.0.54)
-dig @10.0.0.55 glance.eduuh.com
-
-# Test public domain fallthrough (should return Cloudflare public IP)
-dig @10.0.0.55 eduuh.com
-
-# Test ad-blocking (should return 0.0.0.0)
-dig @10.0.0.55 ads.google.com
-
-# Test from within cluster
-kubectl run -it --rm debug --image=nicolaka/netshoot --restart=Never -- nslookup glance.glance.svc.cluster.local
+sops cluster/cert-manager/cloudflare-api-token.yaml
 ```
 
-## Pi-hole Admin
+Scope the token narrowly: **Zone:DNS:Edit** and **Zone:Zone:Read**, restricted
+to `eduuh.com`.
 
-Access the Pi-hole admin interface at: https://pihole.eduuh.com/admin
+## Public exposure
 
-Default password is set in the `pihole-secret` Secret. Change it after first login.
+The cluster is **not** internet-facing. Cloudflare should hold `*.eduuh.com` as
+**DNS-only (grey cloud)** — used solely so DNS-01 can complete. A proxied
+(orange cloud) record makes Cloudflare try to reach a non-existent origin and
+return `522`.
 
-## Troubleshooting
+Remote access is via Tailscale. Most apps already declare a second,
+`tailscale`-class ingress alongside the nginx one.
 
-### DNS not resolving
+## Adding a service
+
+1. Create the Deployment, Service, and Ingress.
+2. Use `ingressClassName: nginx` and `secretName: eduuh-wildcard-tls`.
+3. Add the namespace to both reflector annotation lists in
+   `cluster/cert-manager/wildcard-certificate.yaml`.
+4. DNS needs no change — the wildcard already covers it.
+
+## Testing
+
 ```bash
-# Check Pi-hole pod
-kubectl get pods -n pihole
-kubectl logs -n pihole -l app=pihole
+# Should return 10.10.0.54
+dig @10.10.0.105 anything.eduuh.com +short
 
-# Check CoreDNS
-kubectl logs -n kube-system -l k8s-app=kube-dns
+# Certificate should be the wildcard, not a per-host cert
+echo | openssl s_client -connect 10.10.0.54:443 -servername memos.eduuh.com 2>/dev/null \
+  | openssl x509 -noout -subject -ext subjectAltName
 
-# Check external-dns
-kubectl logs -n external-dns -l app=external-dns
-```
-
-### Service not in DNS
-```bash
-# Verify ingress has an address
-kubectl get ingress -A
-
-# Check etcd for the record
-kubectl exec -n kube-system etcd-0 -- etcdctl get /skydns --prefix
+kubectl get certificate -n cert-manager
+kubectl get secret eduuh-wildcard-tls -A
 ```

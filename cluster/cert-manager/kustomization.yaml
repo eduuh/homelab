@@ -6,3 +6,6 @@ resources:
   - cert-manager-namespace.yaml
   - cert-manager.yaml
   - letsencrypt-issuer.yaml
+  - cloudflare-api-token.yaml
+  - reflector.yaml
+  - wildcard-certificate.yaml

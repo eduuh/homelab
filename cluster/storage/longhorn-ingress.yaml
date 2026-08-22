@@ -5,13 +5,12 @@ metadata:
   namespace: longhorn-system
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: 10000m
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   tls:
   - hosts:
     - longhorn.eduuh.com
-    secretName: longhorn-tls
+    secretName: eduuh-wildcard-tls
   rules:
   - host: longhorn.eduuh.com
     http:

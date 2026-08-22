@@ -290,14 +290,13 @@ metadata:
   name: synapse
   namespace: matrix
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/proxy-body-size: 50m
 spec:
   ingressClassName: nginx
   tls:
     - hosts:
         - matrix.eduuh.com
-      secretName: synapse-tls
+      secretName: eduuh-wildcard-tls
   rules:
     - host: matrix.eduuh.com
       http:
@@ -333,13 +332,12 @@ metadata:
   name: element
   namespace: matrix
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   tls:
     - hosts:
         - element.eduuh.com
-      secretName: element-tls
+      secretName: eduuh-wildcard-tls
   rules:
     - host: element.eduuh.com
       http:

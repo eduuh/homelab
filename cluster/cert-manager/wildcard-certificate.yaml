@@ -1,0 +1,35 @@
+# One wildcard certificate for the whole estate.
+#
+# Every *.eduuh.com hostname is served by the same ingress-nginx controller, so
+# a single wildcard is enough. Issuing 22 individual certificates would burn
+# Let's Encrypt's 5-failures-per-hour limit during any misconfiguration and
+# leave the cluster locked out mid-debug.
+#
+# DNS-01 is used, so no inbound connectivity is required - which matters here
+# because the WAN sits behind a second router.
+#
+# The reflector annotations mirror the resulting secret into every namespace
+# that serves an ingress. Add new namespaces to the allowed list below.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: eduuh-wildcard
+  namespace: cert-manager
+spec:
+  secretName: eduuh-wildcard-tls
+  secretTemplate:
+    annotations:
+      reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+      reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
+      reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: >-
+        default,excalidraw,homepage,immich,it-tools,longhorn-system,matrix,
+        media,memos,monitoring,n8n,nextcloud,sokoni,speedtest-tracker,vaultwarden
+      reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: >-
+        default,excalidraw,homepage,immich,it-tools,longhorn-system,matrix,
+        media,memos,monitoring,n8n,nextcloud,sokoni,speedtest-tracker,vaultwarden
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - eduuh.com
+    - "*.eduuh.com"

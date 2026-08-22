@@ -99,10 +99,9 @@ spec:
       enabled: true
       className: nginx
       annotations:
-        cert-manager.io/cluster-issuer: letsencrypt-prod
         nginx.ingress.kubernetes.io/proxy-body-size: "0"
       tls:
-        - secretName: nextcloud-tls
+        - secretName: eduuh-wildcard-tls
           hosts:
             - nextcloud.eduuh.com
     persistence:

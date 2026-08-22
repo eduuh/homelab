@@ -32,6 +32,8 @@ spec:
     controller:
       service:
         type: LoadBalancer
+        # Pinned: the *.eduuh.com wildcard on the Pi-holes points here.
+        loadBalancerIP: 10.10.0.54
         externalTrafficPolicy: Local
       kind: DaemonSet
       

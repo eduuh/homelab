@@ -120,13 +120,12 @@ metadata:
   name: homepage
   namespace: homepage
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   tls:
   - hosts:
     - homepage.eduuh.com
-    secretName: homepage-tls
+    secretName: eduuh-wildcard-tls
   rules:
     - host: homepage.eduuh.com
       http:

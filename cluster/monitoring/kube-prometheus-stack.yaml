@@ -49,12 +49,11 @@ spec:
         enabled: true
         ingressClassName: nginx
         annotations:
-          cert-manager.io/cluster-issuer: letsencrypt-prod
           nginx.ingress.kubernetes.io/ssl-redirect: "true"
         hosts:
           - grafana.eduuh.com
         tls:
-          - secretName: grafana-tls
+          - secretName: eduuh-wildcard-tls
             hosts:
               - grafana.eduuh.com
       persistence:
@@ -89,12 +88,11 @@ spec:
         enabled: true
         ingressClassName: nginx
         annotations:
-          cert-manager.io/cluster-issuer: letsencrypt-prod
           nginx.ingress.kubernetes.io/ssl-redirect: "true"
         hosts:
           - prometheus.eduuh.com
         tls:
-          - secretName: prometheus-tls
+          - secretName: eduuh-wildcard-tls
             hosts:
               - prometheus.eduuh.com
 
@@ -104,12 +102,11 @@ spec:
         enabled: true
         ingressClassName: nginx
         annotations:
-          cert-manager.io/cluster-issuer: letsencrypt-prod
           nginx.ingress.kubernetes.io/ssl-redirect: "true"
         hosts:
           - alertmanager.eduuh.com
         tls:
-          - secretName: alertmanager-tls
+          - secretName: eduuh-wildcard-tls
             hosts:
               - alertmanager.eduuh.com
       alertmanagerSpec:

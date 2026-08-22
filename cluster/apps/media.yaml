@@ -209,7 +209,6 @@ metadata:
   name: qbittorrent
   namespace: media
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   rules:
@@ -224,7 +223,7 @@ spec:
                 port:
                   number: 8080
   tls:
-    - secretName: qbittorrent-tls
+    - secretName: eduuh-wildcard-tls
       hosts:
         - qbittorrent.eduuh.com
 ---
@@ -312,7 +311,6 @@ metadata:
   name: sonarr
   namespace: media
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   rules:
@@ -327,7 +325,7 @@ spec:
                 port:
                   number: 8989
   tls:
-    - secretName: sonarr-tls
+    - secretName: eduuh-wildcard-tls
       hosts:
         - sonarr.eduuh.com
 ---
@@ -401,7 +399,6 @@ metadata:
   name: radarr
   namespace: media
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   rules:
@@ -416,7 +413,7 @@ spec:
                 port:
                   number: 7878
   tls:
-    - secretName: radarr-tls
+    - secretName: eduuh-wildcard-tls
       hosts:
         - radarr.eduuh.com
 ---
@@ -485,7 +482,6 @@ metadata:
   name: prowlarr
   namespace: media
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   rules:
@@ -500,7 +496,7 @@ spec:
                 port:
                   number: 9696
   tls:
-    - secretName: prowlarr-tls
+    - secretName: eduuh-wildcard-tls
       hosts:
         - prowlarr.eduuh.com
 ---
@@ -587,7 +583,6 @@ metadata:
   name: jellyfin
   namespace: media
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/proxy-body-size: "0"
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
 spec:
@@ -604,7 +599,7 @@ spec:
                 port:
                   number: 8096
   tls:
-    - secretName: jellyfin-tls
+    - secretName: eduuh-wildcard-tls
       hosts:
         - jellyfin.eduuh.com
 ---
