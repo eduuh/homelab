@@ -8,7 +8,11 @@ resources:
   # letsencrypt-issuer.yaml and wildcard-certificate.yaml consume cert-manager
   # CRDs. They are listed here rather than deferred: the cluster is past
   # bootstrap, and Flux retries a Kustomization that races the CRD install.
-  - letsencrypt-issuer.yaml
+  # PHASE 2: needs CRDs that a HelmRelease in this same Kustomization
+  # installs. A Kustomization dry-runs every object before applying any,
+  # so leaving these on blocks the whole tree - including the release
+  # that would create the CRDs. Re-enable once cert-manager is installed.
+  # - letsencrypt-issuer.yaml
   - cloudflare-api-token.yaml
   - reflector.yaml
-  - wildcard-certificate.yaml
+  # - wildcard-certificate.yaml
