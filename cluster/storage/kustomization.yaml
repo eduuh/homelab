@@ -7,13 +7,9 @@ resources:
   - longhorn-backup.yaml
   # These consume longhorn.io and monitoring.coreos.com CRDs. Enabled because
   # the cluster is past bootstrap and both HelmReleases have installed theirs.
-  # PHASE 2: needs CRDs that a HelmRelease in this same Kustomization
-  # installs. A Kustomization dry-runs every object before applying any,
-  # so leaving these on blocks the whole tree - including the release
-  # that would create the CRDs. Re-enable once longhorn (and kube-prometheus-stack, for the PrometheusRule) is installed.
-  # - longhorn-recurring-jobs.yaml
-  # - longhorn-prometheus-rules.yaml
-  # - node-amd-w-minipc.yaml
+  - longhorn-recurring-jobs.yaml
+  - longhorn-prometheus-rules.yaml
+  - node-amd-w-minipc.yaml
   # Absent from the cluster since the 2026-08 rebuild. Re-enable when the
   # hardware rejoins, after confirming the disk paths still match.
   # - node-intel-c-firewall.yaml

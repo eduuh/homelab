@@ -15,9 +15,5 @@ resources:
   - ingress-nginx.yaml
   - metallb-namespace.yaml
   - metallb.yaml
-  # PHASE 2: needs CRDs that a HelmRelease in this same Kustomization
-  # installs. A Kustomization dry-runs every object before applying any,
-  # so leaving these on blocks the whole tree - including the release
-  # that would create the CRDs. Re-enable once metallb is installed.
-  # - metallb-config.yaml
+  - metallb-config.yaml
   - tailscale/
