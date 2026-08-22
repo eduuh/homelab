@@ -51,6 +51,12 @@ sops -d <file>
 # Bootstrap Flux secrets (one-time setup)
 ./setup-flux-secrets.sh
 
+# Snapshot every network device's config into network/ (OPNsense, MikroTik, ...)
+./network/backup.sh
+
+# Read a stored device config
+sops -d --input-type binary --output-type binary network/secrets/opnsense-config.xml
+
 # Talos dashboard
 talosctl dashboard -n 10.0.0.201 -e 10.0.0.201 --talosconfig <(sops -d provisioning/talosconfig)
 
@@ -69,6 +75,11 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
   - `apps/`: Applications (media stack, home automation, databases, etc.)
 - **`provisioning/`**: Talos machine configs for node bootstrapping only (not K8s manifests)
   - `nodes/`: Node-specific patches
+- **`network/`**: The devices outside the cluster - OPNsense, Proxmox, MikroTik,
+  Pi-hole, Home Assistant. `backup.sh` snapshots each one into
+  `network/secrets/` (SOPS-encrypted raw configs) and `network/plain/`
+  (readable, secret-stripped views for diffing). A backup, not GitOps: none of
+  it reconciles. See `network/README.md`.
 - **`docs/`**: Operational documentation
 
 ## Critical Rules

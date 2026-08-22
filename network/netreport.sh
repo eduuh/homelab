@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+#
+# What did the internet do? Usage in GB and speed over time.
+#
+#   ./network/netreport.sh            # this month, by day
+#   ./network/netreport.sh month      # same
+#   ./network/netreport.sh today      # today, by hour
+#   ./network/netreport.sh speed      # speed-test history
+#   ./network/netreport.sh 2026-07    # a specific month
+#
+# Reads the CSVs netstats.sh writes on the Proxmox host. Read-only.
+
+set -uo pipefail
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=/dev/null
+source "$REPO_ROOT/network/hosts.env"
+
+SSH_OPTS=(-o "ProxyCommand=nc %h %p" -o BatchMode=yes -o StrictHostKeyChecking=no
+          -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8)
+
+WHAT="${1:-month}"
+case "$WHAT" in
+  month|today|speed) MONTH=$(date +%Y-%m) ;;
+  *)                 MONTH="$WHAT"; WHAT="month" ;;
+esac
+
+TMP=$(mktemp)
+trap 'rm -f "$TMP"' EXIT
+ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "cat /var/log/netstats/$MONTH.csv 2>/dev/null" > "$TMP"
+[ -s "$TMP" ] || { echo "no data for $MONTH — has netstats run yet? (./network/deploy-netstats.sh)"; exit 1; }
+
+# The CSV goes in a file, not down stdin: stdin is already carrying this
+# script via the heredoc, and sys.stdin.read() would swallow the script
+# itself instead of the data.
+python3 - "$WHAT" "$MONTH" "$TMP" <<'PY'
+import sys, csv, io, time, datetime as dt
+what, month = sys.argv[1], sys.argv[2]
+rows = list(csv.DictReader(open(sys.argv[3])))
+if not rows:
+    print("no samples yet"); raise SystemExit
+
+GB = 1073741824
+def g(r, k):
+    try: return int(r[k] or 0)
+    except (ValueError, TypeError): return 0
+
+if what == "speed":
+    tests = [r for r in rows if (r.get("down_mbps") or "").strip()]
+    if not tests:
+        print("no speed tests recorded yet — they run twice a day"); raise SystemExit
+    print(f"  {'when':17} {'down':>9} {'up':>9}")
+    for r in tests[-20:]:
+        when = dt.datetime.fromtimestamp(int(r["ts"])).strftime("%a %d %b %H:%M")
+        print(f"  {when:17} {r['down_mbps']:>7} Mb {r['up_mbps']:>7} Mb")
+    d = [float(r["down_mbps"]) for r in tests if r["down_mbps"]]
+    u = [float(r["up_mbps"]) for r in tests if r["up_mbps"]]
+    if d:
+        print(f"\n  download  min {min(d):.0f}  avg {sum(d)/len(d):.0f}  max {max(d):.0f} Mbps")
+        print(f"  upload    min {min(u):.0f}  avg {sum(u)/len(u):.0f}  max {max(u):.0f} Mbps")
+    raise SystemExit
+
+# Usage. d_in/d_out are per-sample deltas, so summing them is total transferred
+# and survives the counter resets that raw totals do not.
+key = (lambda r: dt.datetime.fromtimestamp(int(r["ts"])).strftime("%H:00")) if what == "today" \
+      else (lambda r: dt.datetime.fromtimestamp(int(r["ts"])).strftime("%Y-%m-%d"))
+if what == "today":
+    today = dt.date.today().isoformat()
+    rows = [r for r in rows if dt.datetime.fromtimestamp(int(r["ts"])).date().isoformat() == today]
+    if not rows: print("nothing recorded today yet"); raise SystemExit
+
+buckets = {}
+for r in rows:
+    k = key(r)
+    b = buckets.setdefault(k, [0, 0, 0])
+    b[0] += g(r, "d_in"); b[1] += g(r, "d_out"); b[2] += g(r, "d_wg_in") + g(r, "d_wg_out")
+
+label = "hour" if what == "today" else "day"
+print(f"  {label:12} {'down':>9} {'up':>9} {'total':>9}   {'via VPN':>9}")
+print(f"  {'-'*12} {'-'*9} {'-'*9} {'-'*9}   {'-'*9}")
+ti = to = tv = 0
+for k in sorted(buckets):
+    i, o, v = buckets[k]
+    ti += i; to += o; tv += v
+    bar = "#" * min(28, int((i + o) / GB * 4))
+    print(f"  {k:12} {i/GB:8.2f}G {o/GB:8.2f}G {(i+o)/GB:8.2f}G   {v/GB:8.2f}G  {bar}")
+print(f"  {'-'*12} {'-'*9} {'-'*9} {'-'*9}   {'-'*9}")
+print(f"  {'TOTAL':12} {ti/GB:8.2f}G {to/GB:8.2f}G {(ti+to)/GB:8.2f}G   {tv/GB:8.2f}G")
+
+if what != "today":
+    days = len(buckets)
+    if days:
+        per_day = (ti + to) / GB / days
+        print(f"\n  averaging {per_day:.2f} GB/day over {days} day(s)")
+        print(f"  at that rate a 30-day month is {per_day*30:.0f} GB")
+    if tv:
+        print(f"  {tv/(ti+to)*100:.0f}% of traffic went through the VPN tunnel")
+PY

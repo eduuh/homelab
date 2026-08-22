@@ -1,0 +1,98 @@
+# One delivery path for every alert.
+#
+# Paste into scripts.yaml, or Settings -> Automations & Scenes -> Scripts ->
+# Edit in YAML.
+#
+# Why a script rather than notifying directly from each automation: the phone
+# does not exist yet. When the companion app is installed, exactly one file
+# changes and every alert starts arriving on the phone. Without this, the
+# upgrade means editing every automation and getting the platform-specific
+# push payload right in each one.
+#
+# It degrades on purpose. `notify.notify` fans out to whatever notify platforms
+# are registered; with no companion app that is nothing, so the call errors and
+# `continue_on_error` swallows it. The persistent_notification always runs, so
+# the UI keeps a record either way and nothing silently vanishes.
+
+power_notify:
+  alias: Power notify
+  mode: parallel
+  max: 10
+  description: >-
+    Single delivery point for power alerts. severity: critical | warning | info.
+    critical is the only one that should ever break through a silenced phone —
+    reserve it for "act now or the servers go down".
+  fields:
+    title:
+      description: Short headline
+      example: Grid outage
+      required: true
+      selector: { text: }
+    message:
+      description: Body
+      required: true
+      selector: { text: }
+    severity:
+      description: critical | warning | info
+      default: warning
+      selector:
+        select:
+          options: [critical, warning, info]
+    tag:
+      description: >-
+        Stable id. Reusing a tag replaces the previous alert rather than
+        stacking a new one, which is what stops a long outage producing six
+        notifications for one event.
+      default: power
+      selector: { text: }
+
+  sequence:
+    # Always recorded in the UI, whether or not push works.
+    - action: persistent_notification.create
+      data:
+        notification_id: "{{ tag | default('power') }}"
+        title: "{{ title }}"
+        message: "{{ message }}"
+
+    # Who gets it, by severity.
+    #
+    # `notify.notify` fans out to EVERY registered companion app. That is the
+    # right behaviour for critical and the wrong behaviour for everything else:
+    # the moment a second person signs in, they would start receiving the daily
+    # solar summary and every 50%-battery notice — and the 20% critical alert is
+    # deliberately built to break through a silenced phone at 3am.
+    #
+    # So critical keeps the fan-out, and anything routine goes to one device.
+    # Expressed this way round on purpose: a phone added later is automatically
+    # included in "wake everybody" and automatically excluded from the noise,
+    # with no edit here. Adding a household member should never be the reason
+    # someone gets woken at 3am about nothing.
+    - variables:
+        delivery: >-
+          {{ 'notify.notify' if severity == 'critical'
+             else 'notify.mobile_app_sm_s918b' }}
+
+    # Push. Keys for both platforms are sent together; each ignores the other's.
+    #   Android — channel/importance/ttl/priority
+    #   iOS     — push.interruption-level, push.sound.critical
+    - action: "{{ delivery }}"
+      continue_on_error: true
+      data:
+        title: "{{ title }}"
+        message: "{{ message }}"
+        data:
+          tag: "{{ tag | default('power') }}"
+          channel: "{{ 'Power critical' if severity == 'critical' else 'Power' }}"
+          importance: "{{ 'high' if severity in ['critical', 'warning'] else 'default' }}"
+          priority: "{{ 'high' if severity == 'critical' else 'normal' }}"
+          ttl: 0
+          # Android: keep a critical alert on screen until acknowledged.
+          persistent: "{{ severity == 'critical' }}"
+          sticky: "{{ severity == 'critical' }}"
+          push:
+            interruption-level: >-
+              {{ 'critical' if severity == 'critical'
+                 else ('active' if severity == 'warning' else 'passive') }}
+            sound: >-
+              {{ {'name': 'default', 'critical': 1, 'volume': 0.8}
+                 if severity == 'critical' else 'default' }}

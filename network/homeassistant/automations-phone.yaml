@@ -1,0 +1,175 @@
+# Phone-derived automations (Samsung SM-S918B companion app).
+#
+# Read this before adding anything that trusts the phone.
+#
+# Android's battery optimisation will suspend the companion app, and when it
+# does the app stops reporting — but Home Assistant does not mark the entities
+# unavailable. They keep their last value and look perfectly healthy. A
+# device_tracker frozen at `not_home` is indistinguishable from a phone that is
+# genuinely away, and `sensor.*_battery_level` frozen at 74% looks exactly like
+# a phone that hasn't moved a percent.
+#
+# That is the same failure that cost this setup a day: data that is stale but
+# not marked stale. So the watchdog comes first, before any automation acts on
+# what the phone claims.
+#
+# Prerequisite for the phone to report reliably at all:
+#   Settings -> Apps -> Home Assistant -> Battery -> Unrestricted
+# and in the app: Settings -> Companion app -> Manage sensors.
+# Most sensors ship DISABLED. Currently only battery level, battery state and
+# charger type are on, which is why there is no WiFi/SSID presence signal yet.
+
+alias: Phone — Samsung stopped reporting
+id: phone_samsung_stale
+description: >-
+  Raises an alert when the companion app goes quiet, so a frozen phone is a
+  visible state rather than silence. Without this, every phone-driven
+  automation degrades into acting on the last thing the phone happened to say.
+mode: single
+triggers:
+  # last_reported, not last_changed: last_changed only moves when the value
+  # changes, so a phone sitting on a charger at 100% would look dead for hours.
+  # last_reported moves on every write, changed or not.
+  - trigger: template
+    value_template: >-
+      {{ (now() - states.sensor.sm_s918b_battery_level.last_reported).total_seconds() > 14400 }}
+    id: stale
+  - trigger: template
+    value_template: >-
+      {{ (now() - states.sensor.sm_s918b_battery_level.last_reported).total_seconds() < 900 }}
+    id: back
+conditions: []
+actions:
+  - choose:
+      - conditions: [{ condition: trigger, id: stale }]
+        sequence:
+          # Deliberately `warning`, not `critical`: this is worth knowing about,
+          # but it is not worth breaking through a silenced phone at 3am — and
+          # the phone it would break through to is the one that has gone quiet.
+          #
+          # The push here is best-effort for exactly that reason. The
+          # persistent_notification that power_notify always writes is the
+          # channel that actually survives the subject of the alert being dead.
+          - action: script.power_notify
+            data:
+              severity: warning
+              tag: phone_stale
+              title: Phone stopped reporting
+              message: >-
+                The Samsung has not reported to Home Assistant in over 4 hours.
+                Its last battery reading was
+                {{ states('sensor.sm_s918b_battery_level') }}% and presence
+                still reads
+                {{ states('device_tracker.sm_s918b') }} — but both are now
+                stale, so nothing that depends on them should be trusted.
+                Most likely Android battery optimisation suspended the app.
+
+      - conditions: [{ condition: trigger, id: back }]
+        sequence:
+          - action: script.power_notify
+            data:
+              severity: info
+              tag: phone_stale
+              title: Phone reporting again
+              message: >-
+                The Samsung is reporting to Home Assistant again — battery
+                {{ states('sensor.sm_s918b_battery_level') }}%, presence
+                {{ states('device_tracker.sm_s918b') }}.
+
+---
+# Empty house during an outage: switch off the comfort loads.
+#
+# This is the automation the phone was worth wiring up for. Running the TV and
+# living room system on battery for an empty house is the one saving with no
+# comfort cost at all.
+#
+# It only ever touches the TV and the home system. The freezer and fridge are
+# never included: an empty house is not a reason to let food spoil, and those
+# already have the shed ladder in automations-shed.yaml deciding when the
+# battery genuinely cannot carry them.
+#
+# THREE GUARDS, because "nobody is home" is a dangerous thing to be wrong about.
+# Switching the house off while somebody is sitting in it is the failure mode,
+# and the home zone being 3 km off — which is how this setup actually shipped —
+# would have caused exactly that.
+#
+#   1. Occupancy is counted from person entities that have a REAL state.
+#      A plain `count == 0` would read "every person is unknown" as "the house
+#      is empty", so a restart with trackers not yet reported would shed. The
+#      template requires at least one person to be genuinely reporting.
+#   2. The phone must be fresh. If the companion app has been suspended, its
+#      last word was `not_home` and it will keep saying so forever. Stale
+#      presence must not authorise switching anything off.
+#   3. Fifteen minutes of absence. Walking to the shop is not an evacuation.
+#
+# Written against `states.person` rather than a named entity so a second
+# household member is counted automatically the moment their account exists —
+# no edit here.
+alias: Power — empty house during an outage
+id: phone_empty_house_shed
+description: >-
+  Switches off TV and living room system when everyone is out during a grid
+  outage, and restores them on the first arrival home. Never touches the
+  freezer or the fridge.
+mode: single
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set ps = states.person
+         | rejectattr('state','in',['unknown','unavailable']) | list %}
+      {{ ps | count > 0
+         and (ps | selectattr('state','eq','home') | list | count) == 0 }}
+    for: { minutes: 15 }
+    id: empty
+  - trigger: template
+    value_template: >-
+      {{ states.person | selectattr('state','eq','home') | list | count > 0 }}
+    id: occupied
+conditions:
+  - condition: state
+    entity_id: input_boolean.grid_outage
+    state: "on"
+  # Guard 2: refuse to act on a phone that has gone quiet.
+  - condition: template
+    value_template: >-
+      {{ (now() - states.sensor.sm_s918b_battery_level.last_reported).total_seconds() < 14400 }}
+actions:
+  - choose:
+      - conditions: [{ condition: trigger, id: empty }]
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id:
+                - switch.tv
+                - switch.living_room_home_system
+          - action: script.power_notify
+            data:
+              severity: info
+              tag: empty_house
+              title: House empty — comfort loads off
+              message: >-
+                Everyone is out and the grid is down, so the TV and living room
+                system have been switched off. Battery
+                {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%,
+                about {{ states('sensor.battery_runtime_remaining') }} h left.
+                The freezer and fridge are untouched.
+
+      # Restore only when the battery is not already being managed by the shed
+      # ladder. If shedding has started, those switches belong to it, and two
+      # automations owning one socket at different battery levels is precisely
+      # the conflict that got "shed the TV at 30%" deleted.
+      - conditions:
+          - condition: trigger
+            id: occupied
+          - condition: numeric_state
+            entity_id: input_number.load_shed_stage
+            below: 1
+          - condition: time
+            after: "09:00:00"
+            before: "02:00:00"
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id:
+                - switch.tv
+                - switch.living_room_home_system

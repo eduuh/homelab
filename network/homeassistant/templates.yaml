@@ -1,0 +1,164 @@
+# Battery maths in one place.
+#
+# Include from configuration.yaml as:  template: !include homelab/templates.yaml
+#
+# Before this, 5.1 kWh and the 15% cutoff were hard-coded into two automations
+# and again into power-guard.sh on the hypervisor. Three copies of a number that
+# changes when the bank changes.
+#
+# power-guard.sh still carries its own copy, deliberately: it must keep working
+# when Home Assistant is down or being shut down, so it cannot depend on an
+# entity defined here. The duplication is a decision, not an oversight — if the
+# bank changes, both this file and power-guard.sh need editing, and the README
+# says so.
+
+- sensor:
+    - name: Battery usable energy
+      unique_id: battery_usable_kwh
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: measurement
+      # THE THREE CONSTANTS. Change them here and nowhere else.
+      #
+      #   nameplate  what the pack is sold as, and what Solar Assistant reports
+      #              on battery_1/capacity
+      #   dod        the fraction of nameplate the manufacturer rates as safely
+      #              extractable. Not 100% — a LiFePO4 BMS holds back headroom
+      #              at both ends of the range to protect the cells.
+      #   cutoff     the inverter's own shutdown_battery_capacity setting: the
+      #              SoC at which it stops supplying regardless of what is left.
+      #
+      # Applying both dod and cutoff is deliberately conservative. If the BMS
+      # already reports SoC across the usable range, this under-states what is
+      # available. Under-stating runtime is the safe direction to be wrong when
+      # the number feeds a decision about shutting servers down.
+      state: >-
+        {% set nameplate = 5.1 %}
+        {% set dod = 0.81 %}
+        {% set cutoff = 15 %}
+        {% set soc = states('sensor.growatt_spf_spe_battery_state_of_charge') | float(0) %}
+        {{ (nameplate * dod * [soc - cutoff, 0] | max / 100) | round(2) }}
+      availability: >-
+        {{ states('sensor.growatt_spf_spe_battery_state_of_charge') not in
+           ['unknown', 'unavailable', 'none'] }}
+
+    - name: Battery runtime remaining
+      unique_id: battery_runtime_remaining
+      unit_of_measurement: h
+      device_class: duration
+      state_class: measurement
+      # Deliberately whole hours. The underlying figure ignores inverter
+      # efficiency and treats nameplate capacity as usable, so it is an upper
+      # bound. Reporting "13.1 h" implies a precision the model does not have;
+      # "13 h" is honest about being an estimate.
+      # NB: the entity_id comes from `name`, not `unique_id`. This referenced
+      # sensor.battery_usable_kwh (the unique_id) and silently resolved to
+      # nothing — float(0) turned the miss into a zero, so runtime would have
+      # read "0 h" for ever without logging a single error.
+      state: >-
+        {% set usable = states('sensor.battery_usable_energy') | float(0) * 1000 %}
+        {% set load = states('sensor.growatt_spf_spe_load_power') | float(0) %}
+        {{ (usable / [load, 50] | max) | round(0) }}
+      availability: >-
+        {{ states('sensor.battery_usable_energy') not in
+           ['unknown', 'unavailable', 'none']
+           and states('sensor.growatt_spf_spe_load_power') not in
+           ['unknown', 'unavailable', 'none'] }}
+
+    - name: Grid status
+      unique_id: grid_status_text
+      # A single entity every automation and dashboard can read, rather than
+      # each one re-deriving "is the grid up" from a voltage threshold and
+      # picking a slightly different number.
+      state: >-
+        {% set v = states('sensor.growatt_spf_spe_grid_voltage') | float(-1) %}
+        {% if v < 0 %}unknown
+        {% elif v < 50 %}absent
+        {% else %}present
+        {% endif %}
+      # Derived from the voltage, not from this sensor's own state — a template
+      # that reads itself is a dependency loop waiting to happen.
+      icon: >-
+        {% if states('sensor.growatt_spf_spe_grid_voltage') | float(-1) >= 50 %}
+        mdi:transmission-tower{% else %}mdi:transmission-tower-off{% endif %}
+
+    # How long since the phone last said anything.
+    #
+    # `automations-phone.yaml` refuses to switch loads off on presence older
+    # than four hours, because Android's battery optimiser suspends the
+    # companion app without Home Assistant marking anything unavailable — the
+    # tracker just keeps repeating its last word. That guard was invisible:
+    # the number it depends on could only be seen from Developer Tools. This
+    # puts it on the dashboard next to the presence it qualifies.
+    #
+    # last_reported, not last_changed: a phone resting on a charger at 100%
+    # changes nothing for hours while reporting perfectly normally.
+    - name: Phone last reported
+      unique_id: phone_last_reported_minutes
+      unit_of_measurement: min
+      state_class: measurement
+      icon: mdi:cellphone-wireless
+      state: >-
+        {% set s = states.sensor.sm_s918b_battery_level %}
+        {{ ((now() - s.last_reported).total_seconds() / 60) | round(0) }}
+      availability: >-
+        {{ states.sensor.sm_s918b_battery_level is not none }}
+
+# Energy counters the Energy dashboard will not accept without help.
+#
+# The six sockets all expose a cumulative Wh counter, but tuya_local tags only
+# two of them `total_increasing`. The other four are tagged `measurement`, and
+# the Energy dashboard refuses those outright — it needs a total, because it
+# integrates by differencing consecutive values. The result is that four
+# appliances are silently unofferable in the picker with no explanation given.
+#
+# The underlying values ARE cumulative totals; the tag is simply wrong in those
+# device configs. So these mirror the same numbers with the correct state_class
+# rather than inventing anything.
+#
+# Fixing it here rather than in custom_components/tuya_local/devices/*.yaml on
+# purpose: that directory belongs to HACS and is overwritten on update, so the
+# fix would vanish silently at the next upgrade.
+#
+# `total_increasing` handles counter resets by design, which matters — these
+# plugs restart their count on power loss, and this house loses power.
+- sensor:
+    - name: Deep freezer energy total
+      unique_id: deep_freezer_energy_total
+      unit_of_measurement: Wh
+      device_class: energy
+      state_class: total_increasing
+      state: "{{ states('sensor.deep_freezer_energy') }}"
+      availability: >-
+        {{ states('sensor.deep_freezer_energy') not in
+           ['unknown', 'unavailable', 'none'] }}
+
+    - name: TV energy total
+      unique_id: tv_energy_total
+      unit_of_measurement: Wh
+      device_class: energy
+      state_class: total_increasing
+      state: "{{ states('sensor.tv_energy') }}"
+      availability: >-
+        {{ states('sensor.tv_energy') not in
+           ['unknown', 'unavailable', 'none'] }}
+
+    - name: Water pump energy total
+      unique_id: water_pump_energy_total
+      unit_of_measurement: Wh
+      device_class: energy
+      state_class: total_increasing
+      state: "{{ states('sensor.water_pump_energy') }}"
+      availability: >-
+        {{ states('sensor.water_pump_energy') not in
+           ['unknown', 'unavailable', 'none'] }}
+
+    - name: Washing machine energy total
+      unique_id: washing_machine_energy_total
+      unit_of_measurement: Wh
+      device_class: energy
+      state_class: total_increasing
+      state: "{{ states('sensor.washing_machine_energy') }}"
+      availability: >-
+        {{ states('sensor.washing_machine_energy') not in
+           ['unknown', 'unavailable', 'none'] }}

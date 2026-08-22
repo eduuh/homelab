@@ -1,4 +1,14 @@
 creation_rules:
+  # Encrypt raw network-device configs (OPNsense config.xml carries password
+  # hashes, TLS private keys and API tokens; MikroTik full exports carry the
+  # wireless PSK). Whole-file binary encryption - these are not YAML.
+  #
+  # Keyed to the current age recipient. The files committed on
+  # docs/network-plan predate the re-key and are encrypted to the old,
+  # lost recipient - re-collect them with ./network/backup.sh.
+  - path_regex: network/secrets/.*
+    age: "age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6"
+
   # Encrypt Talos machine configurations
   # We use a regex to only encrypt sensitive values, keeping the structure readable.
   - path_regex: (controlplane|worker)\.yaml$
