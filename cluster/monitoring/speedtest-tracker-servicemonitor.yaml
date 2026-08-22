@@ -2,6 +2,7 @@
 # stack that needs the monitoring.coreos.com CRDs, and keeping it inline
 # meant disabling the whole file - including the Namespace that
 # speedtest-tracker-secret.yaml applies into.
+apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: speedtest-tracker
