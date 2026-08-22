@@ -1,10 +1,4 @@
 creation_rules:
-  # Encrypt the OPNsense configuration backup in full.
-  # XML is not a format sops can parse, so it is stored via the binary store
-  # (encrypt/decrypt with --input-type binary --output-type binary).
-  - path_regex: provisioning/opnsense/.*\.xml$
-    age: "age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6"
-
   # Encrypt Talos machine configurations
   # We use a regex to only encrypt sensitive values, keeping the structure readable.
   - path_regex: (controlplane|worker)\.yaml$

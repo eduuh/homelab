@@ -51,12 +51,6 @@ sops -d <file>
 # Bootstrap Flux secrets (one-time setup)
 ./setup-flux-secrets.sh
 
-# Back up the live OPNsense configuration (SOPS-encrypted, skips no-op runs)
-./scripts/backup-opnsense.sh
-
-# Read a stored OPNsense backup
-sops -d --input-type binary --output-type binary provisioning/opnsense/config.xml
-
 # Talos dashboard
 talosctl dashboard -n 10.0.0.201 -e 10.0.0.201 --talosconfig <(sops -d provisioning/talosconfig)
 
@@ -75,8 +69,6 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
   - `apps/`: Applications (media stack, home automation, databases, etc.)
 - **`provisioning/`**: Talos machine configs for node bootstrapping only (not K8s manifests)
   - `nodes/`: Node-specific patches
-  - `opnsense/`: SOPS-encrypted OPNsense config backup - a restore source, not
-    GitOps. See `provisioning/opnsense/README.md`.
 - **`docs/`**: Operational documentation
 
 ## Critical Rules
