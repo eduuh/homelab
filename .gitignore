@@ -3,3 +3,6 @@ keys.txt
 *.dec.yaml
 *.dec.yml
 kubeconfig.local
+
+# staged plaintext from scripts/backup-opnsense.sh (should never persist)
+provisioning/opnsense/.staging.xml
