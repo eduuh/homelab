@@ -1,5 +1,15 @@
 ---
-# NFS Server for Longhorn backups
+# NFS Server for Longhorn backups.
+#
+# Status: scaled to 0 replicas. The erichough/nfs-server image requires
+# the host kernel's `nfsd` module to be loaded; Talos does not load it
+# by default. Re-enable by either:
+#   (a) adding `machine.kernel.modules: [{name: nfsd}]` to the worker
+#       Talos config (and confirming nfsd is in the Talos kernel build),
+#   (b) switching to a userspace NFS server (NFS-Ganesha), or
+#   (c) using an off-cluster NFS target (e.g. a Proxmox dataset).
+# Until then, etcd snapshots write to a Longhorn PVC directly — see
+# cluster/networking/etcd-snapshot.yaml.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -10,6 +20,19 @@ metadata:
     pod-security.kubernetes.io/audit: privileged
     pod-security.kubernetes.io/warn: privileged
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nfs-server-backup
+  namespace: backup
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 50Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -18,7 +41,7 @@ metadata:
   labels:
     app: nfs-server
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: nfs-server
@@ -29,12 +52,6 @@ spec:
       labels:
         app: nfs-server
     spec:
-      nodeSelector:
-        node-role.kubernetes.io/control-plane: ""
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       containers:
         - name: nfs-server
           image: erichough/nfs-server:2.2.1
@@ -57,9 +74,8 @@ spec:
               memory: 512Mi
       volumes:
         - name: backup-storage
-          hostPath:
-            path: /var/mnt/backup
-            type: DirectoryOrCreate
+          persistentVolumeClaim:
+            claimName: nfs-server-backup
 ---
 apiVersion: v1
 kind: Service

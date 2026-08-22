@@ -35,7 +35,7 @@ The cluster is managed by Flux v2.
   * `flux-system` (Core components)
   * `networking` (Ingress, MetalLB, ExternalDNS, Cert-Manager)
   * `storage` (Longhorn)
-  * `apps` (Glance, IT-Tools)
+  * `apps` (Homepage, applications, monitoring)
 
 ## 🛠️ Network
 
@@ -55,8 +55,30 @@ The cluster is managed by Flux v2.
 
 ## 📱 Applications
 
+### General
+
 | Application | URL | Description |
 | ----------- | --- | ----------- |
-| **Glance** | `https://glance.eduuh.com` | Main Dashboard |
-| **IT-Tools** | `https://tools.eduuh.com` | Developer Utilities |
-| **Longhorn** | `https://longhorn.eduuh.com` | Storage Management |
+| **Homepage** | `https://homepage.eduuh.com` | Main Dashboard |
+| **Excalidraw** | Tailscale | Collaborative Whiteboard |
+| **IT Tools** | Tailscale | Developer Utilities |
+| **Immich** | Tailscale | Photo & Video Backup |
+| **n8n** | Tailscale | Workflow Automation |
+| **Memos** | Tailscale | Note Taking |
+| **Bitwarden (Vaultwarden)** | Tailscale | Password Manager |
+| **Syncthing** | `https://sync.eduuh.com` | File Synchronisation |
+| **Sokoni** | Tailscale | Marketplace |
+
+### Monitoring
+
+| Application | URL | Description |
+| ----------- | --- | ----------- |
+| **Grafana** | Tailscale | Metrics Dashboards |
+| **Prometheus** | Tailscale | Metrics Collection |
+| **Alertmanager** | Tailscale | Alert Routing |
+
+### Infrastructure
+
+| Application | URL | Description |
+| ----------- | --- | ----------- |
+| **Longhorn** | Tailscale | Distributed Storage Management |

@@ -4,15 +4,16 @@ resources:
   - metrics-server.yaml
   - kube-prometheus-stack.yaml
   - grafana-secret.yaml
-  - speedtest-tracker.yaml
   - speedtest-tracker-secret.yaml
   - opnsense-exporter.yaml
   - opnsense-exporter-secret.yaml
-  - opnsense-servicemonitor.yaml
   - opnsense-dashboard.yaml
-  - longhorn-servicemonitor.yaml
   - longhorn-dashboard.yaml
   - ingress-nginx-dashboard.yaml
   - cluster-overview-dashboard.yaml
-  - cluster-alerts.yaml
   - prometheus-tailscale-ingress.yaml
+  # Re-enable after kube-prometheus-stack HelmRelease installs monitoring.coreos.com CRDs
+  # - speedtest-tracker.yaml         # contains a ServiceMonitor
+  # - opnsense-servicemonitor.yaml
+  # - longhorn-servicemonitor.yaml
+  # - cluster-alerts.yaml            # PrometheusRule

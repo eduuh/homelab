@@ -1,0 +1,86 @@
+---
+# Daily Talos control-plane etcd snapshot -> Longhorn PVC.
+#
+# Prereqs before this CronJob will succeed:
+#   Scoped talosconfig committed as a SOPS-encrypted Secret named
+#   `etcd-snapshot-talosconfig` in namespace `kube-system`, with key
+#   `config` containing the talosconfig YAML. See
+#   docs/reboot-resilience.md for the generation recipe.
+#
+# Storage: a 5Gi Longhorn RWO PVC. NFS was the original target, but the
+# Talos kernel does not have the nfsd module loaded, so the in-cluster
+# NFS server cannot start. A Longhorn PVC is the fastest unblock; an
+# off-cluster backup target (Zot/Proxmox dataset / S3) is tracked
+# separately.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: etcd-snapshots
+  namespace: kube-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-snapshot
+  namespace: kube-system
+  labels:
+    app: etcd-snapshot
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          containers:
+            - name: snapshot
+              image: ghcr.io/siderolabs/talosctl:v1.13.9
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -euo pipefail
+                  ts=$(date -u +%Y%m%d-%H%M%S)
+                  mkdir -p /snapshots/etcd
+                  /talosctl --talosconfig /talos/config -n 10.10.0.200 \
+                    etcd snapshot /snapshots/etcd/etcd-${ts}.db
+                  find /snapshots/etcd -name 'etcd-*.db' -mtime +7 -delete
+                  ls -lh /snapshots/etcd
+              volumeMounts:
+                - name: talosconfig
+                  mountPath: /talos
+                  readOnly: true
+                - name: snapshots
+                  mountPath: /snapshots
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+          volumes:
+            - name: talosconfig
+              secret:
+                secretName: etcd-snapshot-talosconfig
+                items:
+                  - key: config
+                    path: config
+            - name: snapshots
+              persistentVolumeClaim:
+                claimName: etcd-snapshots
