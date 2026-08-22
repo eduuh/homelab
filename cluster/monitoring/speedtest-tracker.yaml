@@ -138,19 +138,3 @@ spec:
                 name: speedtest-tracker
                 port:
                   number: 80
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: speedtest-tailscale
-  namespace: speedtest-tracker
-spec:
-  ingressClassName: tailscale
-  defaultBackend:
-    service:
-      name: speedtest-tracker
-      port:
-        number: 80
-  tls:
-    - hosts:
-        - speedtest

@@ -122,19 +122,3 @@ spec:
                 name: memos
                 port:
                   number: 80
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: memos-tailscale
-  namespace: memos
-spec:
-  ingressClassName: tailscale
-  defaultBackend:
-    service:
-      name: memos
-      port:
-        number: 80
-  tls:
-    - hosts:
-        - memos
