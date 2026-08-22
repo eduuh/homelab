@@ -1,0 +1,28 @@
+# Cloudflare API token used by the letsencrypt-prod ClusterIssuer for DNS-01.
+# Scope it narrowly: Zone:DNS:Edit + Zone:Zone:Read, restricted to eduuh.com.
+#
+# To set the real value:
+#   sops cluster/cert-manager/cloudflare-api-token.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+    name: cloudflare-api-token
+    namespace: cert-manager
+type: Opaque
+stringData:
+    api-token: ENC[AES256_GCM,data:zPOWetuAtgPLcLbYTVs5VIEYjyuYztu09eM1mrIkxIA=,iv:3bhxazs5LtMbSAK4nYg+OmtZoDpsCob3JhY96QhwjA8=,tag:lRbtJjhh2QXg5GiLYRqIZg==,type:str]
+sops:
+    age:
+        - recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBucStmUGlmUThlYnNLSGlu
+            RGszSEpRenFBSmM4cHA1M09jU2dtdm4wY1hRCnVIOWlmSFQzY3dmaFJVQWZsTWVY
+            MEJQZ3ZVbVhXVEppNzVmVWJYc2F5MzAKLS0tIGVxVmgrRnZHTUNLQzFheUoySkJ0
+            eXU0UnZFVk91SmxPOHNwMVJqdUxuVTAKuBtOXtR17XrcU+BxZND929OeRIVeb+qL
+            YdTJQyrh82xQ2CDul0Deq9PTXyFiePhM/2FqqiH4ZtgvYh8PQ+oCwA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-08-22T20:05:46Z"
+    mac: ENC[AES256_GCM,data:wR1MGcT0W3lfOd5mSHGfQLzRs5XbCIUXlabhjQHIovrTyQ4j3+PpKfBaSYpOPgIxdR8AUaXyIFrym9h4Ay7UYheaR2waDbPJt8L9Y508v9jHDvEbOaDz3OtwUfdPOl2yvKGgZ9lcO7tk29OaL93K0pKGhagmswuNZVU0zrKX+HU=,iv:0LjFARBlGjAmO0Iuek6NA1EXIrlC4P6hFzwlp+eIG0M=,tag:RAMFSl0+XmbFU4RRZ4xIoA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0

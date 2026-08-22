@@ -5,10 +5,12 @@ resources:
   - longhorn-ingress.yaml
   - longhorn-storageclass-single.yaml
   - longhorn-backup.yaml
-  # Resources below use longhorn.io and monitoring.coreos.com CRDs.
-  # Re-enable after Longhorn + kube-prometheus-stack HelmReleases install their CRDs.
-  # - longhorn-recurring-jobs.yaml
-  # - longhorn-prometheus-rules.yaml
-  # - node-amd-w-minipc.yaml
+  # These consume longhorn.io and monitoring.coreos.com CRDs. Enabled because
+  # the cluster is past bootstrap and both HelmReleases have installed theirs.
+  - longhorn-recurring-jobs.yaml
+  - longhorn-prometheus-rules.yaml
+  - node-amd-w-minipc.yaml
+  # Absent from the cluster since the 2026-08 rebuild. Re-enable when the
+  # hardware rejoins, after confirming the disk paths still match.
   # - node-intel-c-firewall.yaml
   # - node-intel-w-acemagic.yaml

@@ -120,13 +120,12 @@ metadata:
   name: excalidraw
   namespace: excalidraw
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   tls:
     - hosts:
         - draw.eduuh.com
-      secretName: excalidraw-tls
+      secretName: eduuh-wildcard-tls
   rules:
     - host: draw.eduuh.com
       http:

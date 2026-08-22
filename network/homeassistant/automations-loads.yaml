@@ -1,0 +1,169 @@
+# Scheduled load management for the metered sockets.
+#
+#   deep freezer            off 03:00 - 07:00   thermal mass carries it
+#   dispenser               off 22:00 - 09:00   standby draw only
+#   TV                      off 02:00 - 09:00   at the socket, kills standby too
+#   living room home system off 02:00 - 09:00
+#
+# Everything here runs off the solar/inverter, so each hour off is battery that
+# lasts longer — which is what matters during the outages this house actually
+# gets.
+#
+# TRIGGER IDS ARE QUOTED, and that is not stylistic. In YAML, bare `on` and
+# `off` are booleans, so `id: off` becomes `id: false`. Home Assistant rejects
+# boolean trigger ids and the automation loads as `unavailable` with nothing
+# useful in the log. That is exactly how the first version of this file failed.
+#
+# The last automation is the important one. A schedule that switches something
+# off at 03:00 and on at 07:00 has a silent failure mode: if Home Assistant is
+# restarting or the plug is unreachable at 07:00, the "on" never happens and
+# the freezer stays off indefinitely with nothing reporting it. So the schedule
+# is treated as intent, re-asserted every 15 minutes, not as a one-shot event.
+
+alias: Load — deep freezer overnight off
+id: load_freezer_schedule
+description: Off 03:00-07:00. Safe because the reconciler re-asserts it.
+mode: single
+triggers:
+  - trigger: time
+    at: "03:00:00"
+    id: "off"
+  - trigger: time
+    at: "07:00:00"
+    id: "on"
+conditions: []
+actions:
+  - choose:
+      - conditions: [{ condition: trigger, id: "off" }]
+        sequence:
+          - action: switch.turn_off
+            target: { entity_id: switch.deep_freezer }
+      - conditions: [{ condition: trigger, id: "on" }]
+        sequence:
+          - action: switch.turn_on
+            target: { entity_id: switch.deep_freezer }
+
+---
+alias: Load — dispenser overnight off
+id: load_dispenser_schedule
+description: Off 22:00-09:00. Nobody uses it while asleep.
+mode: single
+triggers:
+  - trigger: time
+    at: "22:00:00"
+    id: "off"
+  - trigger: time
+    at: "09:00:00"
+    id: "on"
+conditions: []
+actions:
+  - choose:
+      - conditions: [{ condition: trigger, id: "off" }]
+        sequence:
+          - action: switch.turn_off
+            target: { entity_id: switch.dispenser }
+      - conditions: [{ condition: trigger, id: "on" }]
+        sequence:
+          - action: switch.turn_on
+            target: { entity_id: switch.dispenser }
+
+---
+# Cutting power at the socket rather than telling the TV to sleep: it removes
+# the standby draw as well, and it works whether or not the TV is reachable.
+alias: Load — TV and home system overnight off
+id: load_tv_home_schedule
+description: >-
+  Both off 02:00-09:00. Switched at the socket, so standby consumption goes too.
+  09:00 is an assumption — move it if you want them live earlier.
+mode: single
+triggers:
+  - trigger: time
+    at: "02:00:00"
+    id: "off"
+  - trigger: time
+    at: "09:00:00"
+    id: "on"
+conditions: []
+actions:
+  - choose:
+      - conditions: [{ condition: trigger, id: "off" }]
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id:
+                - switch.tv
+                - switch.living_room_home_system
+      - conditions: [{ condition: trigger, id: "on" }]
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id:
+                - switch.tv
+                - switch.living_room_home_system
+
+---
+alias: Load — reconcile scheduled loads
+id: load_reconcile
+description: >-
+  Catches missed schedule events. Only ever turns things ON, and only outside
+  their off-window, so it never fights a deliberate manual switch-off during
+  the day. Exists because a missed switch-on for the freezer is discovered by
+  opening it days later.
+mode: single
+triggers:
+  - trigger: time_pattern
+    minutes: "/15"
+  - trigger: homeassistant
+    event: start
+conditions:
+  # Stand down while load shedding is active. Without this, the reconciler
+  # would switch the freezer back on within 15 minutes of a battery crisis
+  # switching it off, and neither automation would look wrong on its own.
+  - condition: numeric_state
+    entity_id: input_number.load_shed_stage
+    below: 1
+actions:
+  - delay: { seconds: 20 }
+
+  - if:
+      - condition: state
+        entity_id: switch.deep_freezer
+        state: "off"
+      - condition: not
+        conditions:
+          - condition: time
+            after: "03:00:00"
+            before: "07:00:00"
+    then:
+      - action: switch.turn_on
+        target: { entity_id: switch.deep_freezer }
+      - action: script.power_notify
+        data:
+          severity: warning
+          tag: load_reconcile
+          title: Freezer was off outside its schedule
+          message: >-
+            The deep freezer was off when it should have been running. A
+            switch-on was probably missed; it has been turned back on.
+
+  - if:
+      - condition: state
+        entity_id: switch.dispenser
+        state: "off"
+      - condition: time
+        after: "09:00:00"
+        before: "22:00:00"
+    then:
+      - action: switch.turn_on
+        target: { entity_id: switch.dispenser }
+
+  - if:
+      - condition: time
+        after: "09:00:00"
+        before: "02:00:00"
+    then:
+      - action: switch.turn_on
+        target:
+          entity_id:
+            - switch.tv
+            - switch.living_room_home_system

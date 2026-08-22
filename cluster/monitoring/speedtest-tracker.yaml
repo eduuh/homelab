@@ -120,14 +120,13 @@ metadata:
   name: speedtest-tracker
   namespace: speedtest-tracker
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
 spec:
   ingressClassName: nginx
   tls:
     - hosts:
         - speedtest.eduuh.com
-      secretName: speedtest-tracker-tls
+      secretName: eduuh-wildcard-tls
   rules:
     - host: speedtest.eduuh.com
       http:

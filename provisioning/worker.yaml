@@ -8,10 +8,10 @@ machine:
     # Defines the role of the machine within the cluster.
     type: worker
     # The `token` is used by a machine to join the PKI of the cluster.
-    token: ENC[AES256_GCM,data:6qjEF8jdl4UDjT2GNhC0gjh51yzTLvo=,iv:CfoD64vJaIDz2rYrenM1MHjrxtZPSUavmQwEOS+m1JE=,tag:Jc+sdO1Ydi58+JAW5CGCdA==,type:str]
+    token: ENC[AES256_GCM,data:joGIehMAv6iZtHydaDypxUZRWicPTmA=,iv:6bcRwXj8KeNAn3aQJBO10lezGGiaVJ6tFG6ak+Oq7TY=,tag:YyxaV0kLJia5WYMLRIPCdA==,type:str]
     # The root certificate authority of the PKI.
     ca:
-        crt: ENC[AES256_GCM,data:ppqGpMKTHHJo09dSoIdppAIEPbzB31yxur4z4ZhtoIDH7VI91U+7/HAhnPOwvY2E7z9m5gbPtET+3uKvEL/MaAJegnnNBjo6F2IlgYowknEjvCLdPLAe/LxvC2fuDwQB0tAD2l9cKEDIVdjwh4Xh7yU4x2VqeKt1O8w6TbGdmU3EKjlPjFEvIO29s7NAExU/1pw1i9cOygWKZxnEYlDCipq/ObqBBs5cD+iKDr2TRJ/oJnsZ84vUZ8RwX7CwE66BSRybxTvABntVTk67anhEaHMT5IjWs7n2pwqH/w7gNXDzw5JRjTs1aLfUsvJ6SKAL9XnqYZy/vFdWSRsTRlmou5MZkzPzPi9Ks6mr9gRgC3umR8yIgF52AbWkqrP/lUsaV7/Y5oaxdwFXyIbtpqhIKOqOs8/R3/lRdbr6EcPAzFD/nPflRzjMyR1GLvUSgS6ZFUC1dnV8LvQZk9YA5YAYHXmCdloxvoQpizrTYIl9Mynj7e74DvSC7yvDk03o8FJs8E7lpoaC+fD0/oX98oCe89o7u4rNwhcGQdDO+7MUXIlf1Xyf4xNzdwZQPQUU9jh/IIi53XDfsMKoS9xLj+73TeMWJANIlOuV7hOPIHpat+M4QXR9HVKI5R9OtHt5+3SsoJMK4bciQsUvuJXWN4q9r4/VgOqrvoWRIfVnYe1gY9KNRuU4NizsOcr9dc40fxA2/PIT99fuwbw+8d5asVjOpJlUNv7G4r6XUR3vH2E7LN8lk9jjthpvdSgFOj89VRyqa2YO8owu+2ldfLUA/j9ysEBrS5r6fpM5EFnZx84hQDvMSqP+w0AcaT0HDgyFHte5wui+keN/sYvDcGN9rLFs/XGk28TdkYnVVx1qDV9Zg8Wx5O6Y,iv:JY6lNosOKafocT+DHEzbkvedv3E0V/fvOl4V+4rpMRc=,tag:QjrFgEejrfCadNdYfT0TMw==,type:str]
+        crt: ENC[AES256_GCM,data:JwwI4EHMHQpuIaxRXKwoQIkOoTmVF+SsiC7q3+wtLO4qxK49uEh6eSowRVus15iCw9xg40EYs+bZhPeqfMAiwmymdaeAhHSmOwGgOR4inh4jtqVrU9W82tzXguS1MwKi7H8a4jEeGH0POQtvJ+GbM05rM/kxkIx31Og1aYW+O5sbpN2nPXn86Nl7HLXwAeYmzlAZSeZYNcsxiHjMbEpb6OeSPC7jIVAzDTiqU6wz/z1a076IU39y0Dk4sHg04507u/9UBUePhPcg8OdNVTLt7Rk+ZkD+t1gJP7/koIpobVnNOgnImP7bfNGG1z2a1mWdgQdGL1eImW99ZLrp8s7MLooJ9EgvQDoKU93/Rtvo8RXV/tMzY2o917mYtQDA07sTRemgTqajGewZ2GDBs7QMLjYkDroYRmRxdLqA8f+W8dhSCkjqAK7BGDQwNGvwmJcRbj3toPUyeHsbWrsrs8bpLkMPDnVuZo3RK34fEWlh6TQO8SZ+uPVPS+U1UrG+bVv82DCDiH8L32nvMAGAuzNFFb8OPIL6F0uOyej+BbJuj/MgR37DXZ5I7GlfTJIRUJW2+w0uiWBYL9mbQYQFphy9CfjJw0S8GFjYUGO7J1mATVdsISsGFC8TTdfOGzWI65ey9BNiZz8wGijJUUH7VfQhDlJPXILcVZ55GS1+Xm4L9zmElH8iGlv62vFlGIXv4geQSE2JZY+pG8nkWe7+WSoXxC4rl4nrC+RF1Ol2ViH/3x9GuUUWv6s4ebl1ue8lnOWTlaSLlDcCGGCrfNULaYWd5r+WT+Z+INiyKREHhlkhpY/cC0Wd11pwkUE5ktIpT0XiEen0pOKcouyRx52++NqCwWjFcvU9WM3oOjBjqEY7hLnPROq+,iv:IHW8aGLR9jc1YgVCLPn4SEQxrG8u8UynDpcknS7ysRA=,tag:ZzM0hUAE0Qj48G73hQt9TQ==,type:str]
         key: ""
     # Extra certificate subject alternative names for the machine's certificate.
     certSANs: []
@@ -22,179 +22,90 @@ machine:
     # Used to provide additional options to the kubelet.
     kubelet:
         # The `image` field is an optional reference to an alternative kubelet image.
-        image: ghcr.io/siderolabs/kubelet:v1.34.1
+        image: ghcr.io/siderolabs/kubelet:v1.36.3
+        # The `extraMounts` field is used to add additional mounts to the kubelet container.
+        extraMounts:
+            # Destination is the absolute path where the mount will be placed in the container.
+            - destination: /var/lib/longhorn
+              # Type specifies the mount kind.
+              type: bind
+              # Source specifies the source path of the mount.
+              source: /var/lib/longhorn
+              # Options are fstab style mount options.
+              options:
+                - bind
+                - rshared
+                - rw
         # Enable container runtime default Seccomp profile.
         defaultRuntimeSeccompProfileEnabled: true
         # The `disableManifestsDirectory` field configures the kubelet to get static pod manifests from the /etc/kubernetes/manifests directory.
         disableManifestsDirectory: true
-    # Node labels for the machine
-    nodeLabels:
-        node.longhorn.io/create-default-disk: "true"
-        node-role.kubernetes.io/worker: ""
-    # Provides machine specific network configuration options.
+        # # The `ClusterDNS` field is an optional reference to an alternative kubelet clusterDNS ip list.
+        # clusterDNS:
+        #     - 10.96.0.10
+        #     - 169.254.2.53
+        # # The `extraArgs` field is used to provide additional flags to the kubelet.
+        # extraArgs:
+        #     key: value
+        # extraArgs:
+        #     key:
+        #         - value1
+        #         - value2
+        # # The `extraConfig` field is used to provide kubelet configuration overrides.
+        # extraConfig:
+        #     serverTLSBootstrap: true
+        # # The `KubeletCredentialProviderConfig` field is used to provide kubelet credential configuration.
+        # credentialProviderConfig:
+        #     apiVersion: kubelet.config.k8s.io/v1
+        #     kind: CredentialProviderConfig
+        #     providers:
+        #         - apiVersion: credentialprovider.kubelet.k8s.io/v1
+        #           defaultCacheDuration: 12h
+        #           matchImages:
+        #             - '*.dkr.ecr.*.amazonaws.com'
+        #             - '*.dkr.ecr.*.amazonaws.com.cn'
+        #             - '*.dkr.ecr-fips.*.amazonaws.com'
+        #             - '*.dkr.ecr.us-iso-east-1.c2s.ic.gov'
+        #             - '*.dkr.ecr.us-isob-east-1.sc2s.sgov.gov'
+        #           name: ecr-credential-provider
+        # # The `nodeIP` field is used to configure `--node-ip` flag for the kubelet.
+        # nodeIP:
+        #     # The `validSubnets` field configures the networks to pick kubelet node IP from.
+        #     validSubnets:
+        #         - 10.0.0.0/8
+        #         - '!10.0.0.3/32'
+        #         - fdc7::/16
     network:
+        hostname: amd-w-minipc
+        interfaces:
+            - interface: enp1s0
+              addresses:
+                - 10.10.0.200/24
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 10.10.0.1
+              dhcp: false
         nameservers:
-            # Pi-hole primary
-            - 10.0.0.254
-            # OPNsense Unbound fallback (never depend on cluster DNS for node boot)
-            - 10.0.0.1
-    # disks:
-    #     - device: /dev/sdb
-    #       partitions:
-    #         - mountpoint: /var/mnt/storage
-    # # `interfaces` is used to define the network interface configuration.
-    # interfaces:
-    #     - interface: enp0s1 # The interface name.
-    #       # Assigns static IP addresses to the interface.
-    #       addresses:
-    #         - 192.168.2.0/24
-    #       # A list of routes associated with the interface.
-    #       routes:
-    #         - network: 0.0.0.0/0 # The route's network (destination).
-    #           gateway: 192.168.2.1 # The route's gateway (if empty, creates link scope route).
-    #           metric: 1024 # The optional metric for the route.
-    #       mtu: 1500 # The interface's MTU.
-    #       
-    #       # # Picks a network device using the selector.
-    #       # # select a device with bus prefix 00:*.
-    #       # deviceSelector:
-    #       #     busPath: 00:* # PCI, USB bus prefix, supports matching by wildcard.
-    #       # # select a device with mac address matching `*:f0:ab` and `virtio` kernel driver.
-    #       # deviceSelector:
-    #       #     hardwareAddr: '*:f0:ab' # Device hardware (MAC) address, supports matching by wildcard.
-    #       #     driver: virtio_net # Kernel driver, supports matching by wildcard.
-    #       # # select a device with bus prefix 00:*, a device with mac address matching `*:f0:ab` and `virtio` kernel driver.
-    #       # deviceSelector:
-    #       #     - busPath: 00:* # PCI, USB bus prefix, supports matching by wildcard.
-    #       #     - hardwareAddr: '*:f0:ab' # Device hardware (MAC) address, supports matching by wildcard.
-    #       #       driver: virtio_net # Kernel driver, supports matching by wildcard.
-    #       # # Bond specific options.
-    #       # bond:
-    #       #     # The interfaces that make up the bond.
-    #       #     interfaces:
-    #       #         - enp2s0
-    #       #         - enp2s1
-    #       #     # Picks a network device using the selector.
-    #       #     deviceSelectors:
-    #       #         - busPath: 00:* # PCI, USB bus prefix, supports matching by wildcard.
-    #       #         - hardwareAddr: '*:f0:ab' # Device hardware (MAC) address, supports matching by wildcard.
-    #       #           driver: virtio_net # Kernel driver, supports matching by wildcard.
-    #       #     mode: 802.3ad # A bond option.
-    #       #     lacpRate: fast # A bond option.
-    #       # # Bridge specific options.
-    #       # bridge:
-    #       #     # The interfaces that make up the bridge.
-    #       #     interfaces:
-    #       #         - enxda4042ca9a51
-    #       #         - enxae2a6774c259
-    #       #     # Enable STP on this bridge.
-    #       #     stp:
-    #       #         enabled: true # Whether Spanning Tree Protocol (STP) is enabled.
-    #       # # Configure this device as a bridge port.
-    #       # bridgePort:
-    #       #     master: br0 # The name of the bridge master interface
-    #       # # Indicates if DHCP should be used to configure the interface.
-    #       # dhcp: true
-    #       # # DHCP specific options.
-    #       # dhcpOptions:
-    #       #     routeMetric: 1024 # The priority of all routes received via DHCP.
-    #       # # Wireguard specific configuration.
-    #       # # wireguard server example
-    #       # wireguard:
-    #       #     privateKey: ABCDEF... # Specifies a private key configuration (base64 encoded).
-    #       #     listenPort: 51111 # Specifies a device's listening port.
-    #       #     # Specifies a list of peer configurations to apply to a device.
-    #       #     peers:
-    #       #         - publicKey: ABCDEF... # Specifies the public key of this peer.
-    #       #           endpoint: 192.168.1.3 # Specifies the endpoint of this peer entry.
-    #       #           # AllowedIPs specifies a list of allowed IP addresses in CIDR notation for this peer.
-    #       #           allowedIPs:
-    #       #             - 192.168.1.0/24
-    #       # # wireguard peer example
-    #       # wireguard:
-    #       #     privateKey: ABCDEF... # Specifies a private key configuration (base64 encoded).
-    #       #     # Specifies a list of peer configurations to apply to a device.
-    #       #     peers:
-    #       #         - publicKey: ABCDEF... # Specifies the public key of this peer.
-    #       #           endpoint: 192.168.1.2:51822 # Specifies the endpoint of this peer entry.
-    #       #           persistentKeepaliveInterval: 10s # Specifies the persistent keepalive interval for this peer.
-    #       #           # AllowedIPs specifies a list of allowed IP addresses in CIDR notation for this peer.
-    #       #           allowedIPs:
-    #       #             - 192.168.1.0/24
-    #       # # Virtual (shared) IP address configuration.
-    #       # # layer2 vip example
-    #       # vip:
-    #       #     ip: 172.16.199.55 # Specifies the IP address to be used.
-    # # Used to statically set the nameservers for the machine.
-    # nameservers:
-    #     - 8.8.8.8
-    #     - 1.1.1.1
-    # # Used to statically set arbitrary search domains.
-    # searchDomains:
-    #     - example.org
-    #     - example.com
-    # # Allows for extra entries to be added to the `/etc/hosts` file
-    # extraHostEntries:
-    #     - ip: 192.168.1.100 # The IP of the host.
-    #       # The host alias.
-    #       aliases:
-    #         - example
-    #         - example.domain.tld
-    # # Configures KubeSpan feature.
-    # kubespan:
-    #     enabled: true # Enable the KubeSpan feature.
+            - 10.10.0.105
+            - 10.10.0.106
     # Used to provide instructions for installations.
     install:
-        extensions:
-            - image: ghcr.io/siderolabs/iscsi-tools:v0.2.0
         # The disk used for installations.
         disk: /dev/nvme0n1
         # Allows for supplying the image used to perform the installation.
-        image: ghcr.io/siderolabs/installer:v1.12.4
+        image: factory.talos.dev/installer/613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245:v1.13.9
         # Indicates if the installation disk should be wiped at installation time.
         wipe: true
+        # Indicates if legacy GRUB bootloader should use kernel cmdline from the UKI instead of building it on the host.
+        grubUseUKICmdline: true
         # # Look up disk using disk attributes like model, size, serial and others.
         # diskSelector:
         #     size: 4GB # Disk size.
         #     model: WDC* # Disk model `/sys/block/<dev>/device/model`.
         #     busPath: /pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0 # Disk bus path.
-        # # Allows for supplying extra kernel args via the bootloader.
-        # extraKernelArgs:
-        #     - talos.platform=metal
-        #     - reboot=k
-    # Used to configure the machine's container image registry mirrors.
     registries: {}
-    # # Specifies mirror configuration for each registry host namespace.
-    # mirrors:
-    #     ghcr.io:
-    #         # List of endpoints (URLs) for registry mirrors to use.
-    #         endpoints:
-    #             - https://registry.insecure
-    #             - https://ghcr.io/v2/
-    # # Specifies TLS & auth configuration for HTTPS image registries.
-    # config:
-    #     registry.insecure:
-    #         # The TLS configuration for the registry.
-    #         tls:
-    #             insecureSkipVerify: true # Skip TLS server certificate verification (not recommended).
-    #             
-    #             # # Enable mutual TLS authentication with the registry.
-    #             # clientIdentity:
-    #             #     crt: LS0tIEVYQU1QTEUgQ0VSVElGSUNBVEUgLS0t
-    #             #     key: LS0tIEVYQU1QTEUgS0VZIC0tLQ==
-    #         
-    #         # # The auth configuration for this registry.
-    #         # auth:
-    #         #     username: username # Optional registry authentication.
-    #         #     password: password # Optional registry authentication.
     # Features describe individual Talos features that can be switched on or off.
     features:
-        # Enable role-based access control (RBAC).
-        rbac: true
-        # Enable stable default hostname.
-        stableHostname: true
-        # Enable checks for extended key usage of client certificates in apid.
-        apidCheckExtKeyUsage: true
         # Enable XFS project quota support for EPHEMERAL partition and user disks.
         diskQuotaSupport: true
         # KubePrism - local proxy/load balancer on defined port that will distribute
@@ -218,114 +129,102 @@ machine:
             #     # The list of Kubernetes namespaces Talos API access is available from.
             #     allowedKubernetesNamespaces:
             #         - kube-system
-    # # Provides machine specific control plane configuration options.
-    # # ControlPlane definition example.
-    # controlPlane:
-    #     # Controller manager machine specific configuration options.
-    #     controllerManager:
-    #         disabled: false # Disable kube-controller-manager on the node.
-    #     # Scheduler machine specific configuration options.
-    #     scheduler:
-    #         disabled: true # Disable kube-scheduler on the node.
-    # # Used to provide static pod definitions to be run by the kubelet directly bypassing the kube-apiserver.
-    # # nginx static pod.
-    # pods:
-    #     - apiVersion: v1
-    #       kind: pod
-    #       metadata:
-    #         name: nginx
-    #       spec:
-    #         containers:
-    #             - image: nginx
-    #               name: nginx
-    # # Allows the addition of user specified files.
-    # # MachineFiles usage example.
-    # files:
-    #     - content: '...' # The contents of the file.
-    #       permissions: 0o666 # The file's permissions in octal.
-    #       path: /tmp/file.txt # The path of the file.
-    #       op: append # The operation to use
-    # # The `env` field allows for the addition of environment variables.
-    # # Environment variables definition examples.
-    # env:
-    #     GRPC_GO_LOG_SEVERITY_LEVEL: info
-    #     GRPC_GO_LOG_VERBOSITY_LEVEL: "99"
-    #     https_proxy: http://SERVER:PORT/
-    # env:
-    #     GRPC_GO_LOG_SEVERITY_LEVEL: error
-    #     https_proxy: https://USERNAME:PASSWORD@SERVER:PORT/
-    # env:
-    #     https_proxy: http://DOMAIN\USERNAME:PASSWORD@SERVER:PORT/
-    # # Used to configure the machine's time settings.
-    # # Example configuration for cloudflare ntp server.
-    # time:
-    #     disabled: false # Indicates if the time service is disabled for the machine.
-    #     # description: |
-    #     servers:
-    #         - time.cloudflare.com
-    #     bootTimeout: 2m0s # Specifies the timeout when the node time is considered to be in sync unlocking the boot sequence.
-    # # Used to configure the machine's sysctls.
-    # # MachineSysctls usage example.
-    # sysctls:
-    #     kernel.domainname: talos.dev
-    #     net.ipv4.ip_forward: "0"
-    #     net/ipv6/conf/eth0.100/disable_ipv6: "1"
-    # # Used to configure the machine's sysfs.
-    # # MachineSysfs usage example.
-    # sysfs:
-    #     devices.system.cpu.cpu0.cpufreq.scaling_governor: performance
-    # # Configures the udev system.
-    # udev:
-    #     # List of udev rules to apply to the udev system
-    #     rules:
-    #         - SUBSYSTEM=="drm", KERNEL=="renderD*", GROUP="44", MODE="0660"
-    # # Configures the logging system.
-    # logging:
-    #     # Logging destination.
-    #     destinations:
-    #         - endpoint: tcp://1.2.3.4:12345 # Where to send logs. Supported protocols are "tcp" and "udp".
-    #           format: json_lines # Logs format.
-    # # Configures the kernel.
-    # kernel:
-    #     # Kernel modules to load.
-    #     modules:
-    #         - name: brtfs # Module name.
-    # # Configures the seccomp profiles for the machine.
-    # seccompProfiles:
-    #     - name: audit.json # The `name` field is used to provide the file name of the seccomp profile.
-    #       # The `value` field is used to provide the seccomp profile.
-    #       value:
-    #         defaultAction: SCMP_ACT_LOG
-    # # Override (patch) settings in the default OCI runtime spec for CRI containers.
-    # # override default open file limit
-    # baseRuntimeSpecOverrides:
-    #     process:
-    #         rlimits:
-    #             - hard: 1024
-    #               soft: 1024
-    #               type: RLIMIT_NOFILE
-    # # Configures the node labels for the machine.
-    # # node labels example.
-    # nodeLabels:
-    #     exampleLabel: exampleLabelValue
-    # # Configures the node annotations for the machine.
-    # # node annotations example.
-    # nodeAnnotations:
-    #     customer.io/rack: r13a25
-    # # Configures the node taints for the machine. Effect is optional.
-    # # node taints example.
-    # nodeTaints:
-    #     exampleTaint: exampleTaintValue:NoSchedule
+    # Configures the node labels for the machine.
+    nodeLabels:
+        node.longhorn.io/create-default-disk: "true"
+        # # Provides machine specific control plane configuration options.
+        # # ControlPlane definition example.
+        # controlPlane:
+        #     # Controller manager machine specific configuration options.
+        #     controllerManager:
+        #         disabled: false # Disable kube-controller-manager on the node.
+        #     # Scheduler machine specific configuration options.
+        #     scheduler:
+        #         disabled: true # Disable kube-scheduler on the node.
+        # # Used to provide static pod definitions to be run by the kubelet directly bypassing the kube-apiserver.
+        # # nginx static pod.
+        # pods:
+        #     - apiVersion: v1
+        #       kind: pod
+        #       metadata:
+        #         name: nginx
+        #       spec:
+        #         containers:
+        #             - image: nginx
+        #               name: nginx
+        # # Allows the addition of user specified files.
+        # # MachineFiles usage example.
+        # files:
+        #     - content: '...' # The contents of the file.
+        #       permissions: 0o666 # The file's permissions in octal.
+        #       path: /tmp/file.txt # The path of the file.
+        #       op: append # The operation to use
+        # # Used to configure the machine's sysctls.
+        # # MachineSysctls usage example.
+        # sysctls:
+        #     kernel.domainname: talos.dev
+        #     net.ipv4.ip_forward: "0"
+        #     net/ipv6/conf/eth0.100/disable_ipv6: "1"
+        # # Used to configure the machine's sysfs.
+        # # MachineSysfs usage example.
+        # sysfs:
+        #     devices.system.cpu.cpu0.cpufreq.scaling_governor: performance
+        # # Configures the udev system.
+        # udev:
+        #     # List of udev rules to apply to the udev system
+        #     rules:
+        #         - SUBSYSTEM=="drm", KERNEL=="renderD*", GROUP="44", MODE="0660"
+        # # Configures the logging system.
+        # logging:
+        #     # Logging destination.
+        #     destinations:
+        #         - endpoint: tcp://1.2.3.4:12345 # Where to send logs. Supported protocols are "tcp" and "udp".
+        #           format: json_lines # Logs format.
+        # logging:
+        #     # Logging destination.
+        #     destinations:
+        #         - endpoint: udp://127.0.0.1:12345 # Where to send logs. Supported protocols are "tcp" and "udp".
+        #           format: json_lines # Logs format.
+        #           # Extra tags (key-value) pairs to attach to every log message sent.
+        #           extraTags:
+        #             machine: worker-1
+        # # Configures the kernel.
+        # kernel:
+        #     # Kernel modules to load.
+        #     modules:
+        #         - name: btrfs # Module name.
+        # # Configures the seccomp profiles for the machine.
+        # seccompProfiles:
+        #     - name: audit.json # The `name` field is used to provide the file name of the seccomp profile.
+        #       # The `value` field is used to provide the seccomp profile.
+        #       value:
+        #         defaultAction: SCMP_ACT_LOG
+        # # Override (patch) settings in the default OCI runtime spec for CRI containers.
+        # # override default open file limit
+        # baseRuntimeSpecOverrides:
+        #     process:
+        #         rlimits:
+        #             - hard: 1024
+        #               soft: 1024
+        #               type: RLIMIT_NOFILE
+        # # Configures the node annotations for the machine.
+        # # node annotations example.
+        # nodeAnnotations:
+        #     customer.io/rack: r13a25
+        # # Configures the node taints for the machine. Effect is optional.
+        # # node taints example.
+        # nodeTaints:
+        #     exampleTaint: exampleTaintValue:NoSchedule
 # Provides cluster specific configuration options.
 cluster:
     # Globally unique identifier for this cluster (base64 encoded random 32 bytes).
-    id: ENC[AES256_GCM,data:R71o39O8aWzybrmEKqaxX6moeWQmzrRqM4TtrJi4OFtXwaIbLE4CzsNa9vU=,iv:haajOxq6qxLgynN5OrcSxOaRDAFL9ucwhxzq3qVplHk=,tag:dtsULlOuTOpD3oPPScun7g==,type:str]
+    id: ENC[AES256_GCM,data:ydc/LNKNk3g2GAHbRyOCuEsSqIHpIdfAsj8b/26eI9PXta9GkJMXajASic0=,iv:zH4EGrqvZ8MOWI2iLKAZ8/F5IEJZMWI3G1VcfxWM5tA=,tag:9vyCNSf9mOf3FZx6NMP/Pg==,type:str]
     # Shared secret of cluster (base64 encoded random 32 bytes).
-    secret: ENC[AES256_GCM,data:kyvoa/+56b6SnrhE1M2z0jH7I/lackc4w5ev34R9qP7pspmg6iKsXT5eBZw=,iv:/IT+PRtY4we6dmVr89MKg27nUnxQaDvj83nkI9XaxTs=,tag:YLx7H1agRjVDEalaVM0wcg==,type:str]
+    secret: ENC[AES256_GCM,data:yy5cFSD7daqTngxqJz8MPvmcrhmHBfmUh71xTrZ6b3JXsqAT60HxoWFOifc=,iv:SyCW4IOstM3EPikgwEs+9h2PjuA4ruclIwPGzF2eL1I=,tag:JlREGN009dzUdoVjm+7m6Q==,type:str]
     # Provides control plane specific configuration options.
     controlPlane:
         # Endpoint is the canonical controlplane endpoint, which can be an IP address or a DNS hostname.
-        endpoint: https://10.0.0.201:6443
+        endpoint: https://10.10.0.200:6443
     # Configures the cluster's name.
     clusterName: kal1
     # Provides cluster specific network configuration options.
@@ -343,12 +242,12 @@ cluster:
             #     name: custom # Name of CNI to use.
             #     # URLs containing manifests to apply for the CNI.
             #     urls:
-            #         - https://docs.projectcalico.org/archive/v3.20/manifests/canal.yaml
+            #         - https://raw.githubusercontent.com/projectcalico/calico/v3.31.5/manifests/canal.yaml
     # The [bootstrap token](https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/) used to join the cluster.
-    token: ENC[AES256_GCM,data:SJ+J5oVnC1sD2DlAOR/hCy4cIQ87Es8=,iv:OrY8EPAZxybsQvVSsWvDJTUS8JnMXx3Ip8uyLspq9fk=,tag:74hweerm8sIe+nepFrjWew==,type:str]
+    token: ENC[AES256_GCM,data:ELN+zbcnt8VE+r1kbvU6OvYRQ5GKdVQ=,iv:S6l76BnrCzq+s2L4AbWySa/+RBwQ/t7upZd2UvTN4YM=,tag:IxJA/RE5HdCSSEGDj0ShkQ==,type:str]
     # The base64 encoded root certificate authority used by Kubernetes.
     ca:
-        crt: ENC[AES256_GCM,data:j1WF/n/0C7380StZRxt8JWvEFfHzesxFRHFEnBXwUvMOuLe728TpOGAxrG7sbPdAeB0xoogTrG+h7AIwK0zsd+xyrZ2lVBE3957BxtjWK6JGDLgnHOkr9OP2caOskY+/1NjiMqg+QpBE7iQbWfOdniwYdtZuAGsM7e8LsZwHrT3E4ejD3lcLjNHApn2Yvk4DxJxYTOmRYgnMkLsC2DkBBe8A6GmMNx5wN+rKbhdZR7FEVkMpOHwo8SghHdXwa3rxqEcVTxlzyBlKikHWPBxe8Knuk1T/U7rp5GoYMaeNmiNO2TCi01++pMoDGkoifc1qCwtJV5IoZe6TzFWZF07NlMx+WiN2Wpc2RPmLwBdSNt4/kfidPxqAoRgU91U8CLxGickN53aBnn/EsZN+Td14qjqsNKVLsygmymhMVEV28TW39JnMdiYiLkAfvjn4gkPYHz3GZuJHaECE0NrkIhayB/8CX9obu0BolILGEo/BfrkkHY7qm21gvWylG53Pp3TGR4981fBEpwBsk77iGBlk3Nu4F9SkX2DQlAdJu75nVYah1BK8ZHeX10pqzBiQJOM2qhQ/kkAU1svTcR8sMyTEhZA6a1cw6PyzNyZKE2sX90gli/TBdLxGyTCtqjtOYYcNjR+OAjJAu8MR0Hro7eDRXrWIc4EefOMNrjOcB435l7n5XfpLjry9etLOfO1mSrbjgleaQohHiAfd0/auKUcQI3CfUc3jTcvnccweGQ4bdi21tbXe8s3tx3etFYIh8vGwDcLWhMHRRFZlGTx/iwDYp6nTzb9WWBI0dHNTb79QNuimxBIq6dy/DwmOK/apqIfdwus53cw+eiagTBx/D+2tM6N+VKLmm6Pah8RmnmQUT/PWaWWYQgRUjBtvNVzeCcOIBgmvGwzYTeaHKR2Kr0Z5zTYtw4PAgftHS+DY7Rn+MlaEkL8GkY1N7J5r92I0SyZeCht47S+DNuwgv0W/cCUSVl1WtP81F49sATEhop6vx1LJMFRzJ9NPHgT62M0cyNKR0zhl0fIVh85gcWm/VTZNRuDzG86/m+i0IJDCvA==,iv:spnKdYtZBxLjyHE2ZiqjMb/VpIxC8H41fFckV09tGc8=,tag:dIryN0wtbXj84k7voxdINA==,type:str]
+        crt: ENC[AES256_GCM,data:6XQT2MuzPvxNnEmhyQfEnZ8ue5dhkEuqP+TyiHD3yeB0qr+rS7i4TEvVHyvRne74dAXT5ourtgnzpXv/0ePBvTqJEocB71U3ONbjiIGUrO6v1xY8NJX6pid/l37EkEnjiHNS1Yco6/RJyOyb793MroxfaQkngzUqQKFg64r6TLnl7JP556jqVpYJnVKuyj5ZIGopNsgPNhWltyz28kW8o/uoS6dqNT5+h5r64HOAIzrypXSPq49oPown1pDalrbGi76ZI+F6eEIaoDAtuzf2evC4kubfrZ3vEYhdl7pe3mEawtvGb7x4UHf4L4iPPuTnoVWfUGFoh3wd+45vd+08Bk0MDBcKdx7ZtKfZhxX7zbQNxKgTcRSsOFGh/d3/Jgu+WyqwRDANMhO2D1rduloKKycOLZX8CT3c2A3YPsUVA8KaDPGEQpUpe3uY60jKWUYtsCxWLdPvv91Ss6Sqgx3AoFIm0u403tqQEVZFA2WNywQtt8oUteXTR72PXGZMl6NXqzbnhy+uVz/XJ7px/6egWdo96ezw8bT8rXWiNxCGVEVkyz6Wrkmyac3kOo13KJgBgVSsGlGKGDIU2nmW4ypYgPbwfKeBI63o5X34RMlIzNOLcxszZoXaPhBdVaHpgaZVI/Mz976+A42xOI+nuBP95zRihvSzn1NGU2XtBTfvMUov2HkDsCfBCMdSrzDc7c0aXh7SnYYAEwxsRy56IrgabXT8Z/rN6vCzNurbPOkcd3YVGHZ5MrzqWEeX0+s5POYjzcPHmOrpylv5YtkKfoGkfKkkSz4z59pClzGmQfeAhWrWNo83zAWYB1h+aWHyqcSLnHt1cImTVDWg9sHHXfh+QgbY4UgHwury4zOwzfnwra5SPgJlDgRsw934HegpxE+9QBaqTUU+kiiDyNYG1XeBLiB2wvk4gNo3hj6s9xMAZZNFDwe7Wp7xE9AlDWbhSZAT4gHIP/HkWSTkObNP7nLUQxXENwAvNLDHLLGYAVYAIsCxI7azwSdEXhA8ljKA3F6V5v1HBPYfu4SOzhAZemvi8aSslwo=,iv:haCirZif2y6mVGcspw7EJQBvoehJKRrgK8wKQL1sVvY=,tag:f/VqbfjLojPhJaCZburE/A==,type:str]
         key: ""
     # Configures cluster member discovery.
     discovery:
@@ -364,158 +263,181 @@ cluster:
             service: {}
             # # External service endpoint.
             # endpoint: https://discovery.talos.dev/
-# # A key used for the [encryption of secret data at rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/).
-# # Decryption secret example (do not use in production!).
-# aescbcEncryptionSecret: z01mye6j16bspJYtTB/5SFX8j7Ph4JXxM2Xuu4vsBPM=
-# # A key used for the [encryption of secret data at rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/).
-# # Decryption secret example (do not use in production!).
-# secretboxEncryptionSecret: z01mye6j16bspJYtTB/5SFX8j7Ph4JXxM2Xuu4vsBPM=
-# # The base64 encoded aggregator certificate authority used by Kubernetes for front-proxy certificate generation.
-# # AggregatorCA example.
-# aggregatorCA:
-#     crt: LS0tIEVYQU1QTEUgQ0VSVElGSUNBVEUgLS0t
-#     key: LS0tIEVYQU1QTEUgS0VZIC0tLQ==
-# # The base64 encoded private key for service account token generation.
-# # AggregatorCA example.
-# serviceAccount:
-#     key: LS0tIEVYQU1QTEUgS0VZIC0tLQ==
-# # API server specific configuration options.
-# apiServer:
-#     image: registry.k8s.io/kube-apiserver:v1.34.1 # The container image used in the API server manifest.
-#     # Extra arguments to supply to the API server.
-#     extraArgs:
-#         feature-gates: ServerSideApply=true
-#         http2-max-streams-per-connection: "32"
-#     # Extra certificate subject alternative names for the API server's certificate.
-#     certSANs:
-#         - 1.2.3.4
-#         - 4.5.6.7
-#     # Configure the API server admission plugins.
-#     admissionControl:
-#         - name: PodSecurity # Name is the name of the admission controller.
-#           # Configuration is an embedded configuration object to be used as the plugin's
-#           configuration:
-#             apiVersion: pod-security.admission.config.k8s.io/v1alpha1
-#             defaults:
-#                 audit: restricted
-#                 audit-version: latest
-#                 enforce: baseline
-#                 enforce-version: latest
-#                 warn: restricted
-#                 warn-version: latest
-#             exemptions:
-#                 namespaces:
-#                     - kube-system
-#                 runtimeClasses: []
-#                 usernames: []
-#             kind: PodSecurityConfiguration
-#     # Configure the API server audit policy.
-#     auditPolicy:
-#         apiVersion: audit.k8s.io/v1
-#         kind: Policy
-#         rules:
-#             - level: Metadata
-#     # Configure the API server authorization config. Node and RBAC authorizers are always added irrespective of the configuration.
-#     authorizationConfig:
-#         - type: Webhook # Type is the name of the authorizer. Allowed values are `Node`, `RBAC`, and `Webhook`.
-#           name: webhook # Name is used to describe the authorizer.
-#           # webhook is the configuration for the webhook authorizer.
-#           webhook:
-#             connectionInfo:
-#                 type: InClusterConfig
-#             failurePolicy: Deny
-#             matchConditionSubjectAccessReviewVersion: v1
-#             matchConditions:
-#                 - expression: has(request.resourceAttributes)
-#                 - expression: '!(\''system:serviceaccounts:kube-system\'' in request.groups)'
-#             subjectAccessReviewVersion: v1
-#             timeout: 3s
-#         - type: Webhook # Type is the name of the authorizer. Allowed values are `Node`, `RBAC`, and `Webhook`.
-#           name: in-cluster-authorizer # Name is used to describe the authorizer.
-#           # webhook is the configuration for the webhook authorizer.
-#           webhook:
-#             connectionInfo:
-#                 type: InClusterConfig
-#             failurePolicy: NoOpinion
-#             matchConditionSubjectAccessReviewVersion: v1
-#             subjectAccessReviewVersion: v1
-#             timeout: 3s
-# # Controller manager server specific configuration options.
-# controllerManager:
-#     image: registry.k8s.io/kube-controller-manager:v1.34.1 # The container image used in the controller manager manifest.
-#     # Extra arguments to supply to the controller manager.
-#     extraArgs:
-#         feature-gates: ServerSideApply=true
-# # Kube-proxy server-specific configuration options
-# proxy:
-#     disabled: false # Disable kube-proxy deployment on cluster bootstrap.
-#     image: registry.k8s.io/kube-proxy:v1.34.1 # The container image used in the kube-proxy manifest.
-#     mode: ipvs # proxy mode of kube-proxy.
-#     # Extra arguments to supply to kube-proxy.
-#     extraArgs:
-#         proxy-mode: iptables
-# # Scheduler server specific configuration options.
-# scheduler:
-#     image: registry.k8s.io/kube-scheduler:v1.34.1 # The container image used in the scheduler manifest.
-#     # Extra arguments to supply to the scheduler.
-#     extraArgs:
-#         feature-gates: AllBeta=true
-# # Etcd specific configuration options.
-# etcd:
-#     image: gcr.io/etcd-development/etcd:v3.6.5 # The container image used to create the etcd service.
-#     # The `ca` is the root certificate authority of the PKI.
-#     ca:
-#         crt: LS0tIEVYQU1QTEUgQ0VSVElGSUNBVEUgLS0t
-#         key: LS0tIEVYQU1QTEUgS0VZIC0tLQ==
-#     # Extra arguments to supply to etcd.
-#     extraArgs:
-#         election-timeout: "5000"
-#     # The `advertisedSubnets` field configures the networks to pick etcd advertised IP from.
-#     advertisedSubnets:
-#         - 10.0.0.0/8
-# # Core DNS specific configuration options.
-# coreDNS:
-#     image: registry.k8s.io/coredns/coredns:v1.12.4 # The `image` field is an override to the default coredns image.
-# # External cloud provider configuration.
-# externalCloudProvider:
-#     enabled: true # Enable external cloud provider.
-#     # A list of urls that point to additional manifests for an external cloud provider.
-#     manifests:
-#         - https://raw.githubusercontent.com/kubernetes/cloud-provider-aws/v1.20.0-alpha.0/manifests/rbac.yaml
-#         - https://raw.githubusercontent.com/kubernetes/cloud-provider-aws/v1.20.0-alpha.0/manifests/aws-cloud-controller-manager-daemonset.yaml
-# # A list of urls that point to additional manifests.
-# extraManifests:
-#     - https://www.example.com/manifest1.yaml
-#     - https://www.example.com/manifest2.yaml
-# # A map of key value pairs that will be added while fetching the extraManifests.
-# extraManifestHeaders:
-#     Token: "1234567"
-#     X-ExtraInfo: info
-# # A list of inline Kubernetes manifests.
-# inlineManifests:
-#     - name: namespace-ci # Name of the manifest.
-#       contents: |- # Manifest contents as a string.
-#         apiVersion: v1
-#         kind: Namespace
-#         metadata:
-#         	name: ci
-# # Settings for admin kubeconfig generation.
-# adminKubeconfig:
-#     certLifetime: 1h0m0s # Admin kubeconfig certificate lifetime (default is 1 year).
-# # Allows running workload on control-plane nodes.
-# allowSchedulingOnControlPlanes: true
+    # Allows running workload on control-plane nodes.
+    allowSchedulingOnControlPlanes: true
+    # # A key used for the [encryption of secret data at rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/).
+    # # Decryption secret example (do not use in production!).
+    # aescbcEncryptionSecret: z01mye6j16bspJYtTB/5SFX8j7Ph4JXxM2Xuu4vsBPM=
+    # # A key used for the [encryption of secret data at rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/).
+    # # Decryption secret example (do not use in production!).
+    # secretboxEncryptionSecret: z01mye6j16bspJYtTB/5SFX8j7Ph4JXxM2Xuu4vsBPM=
+    # # The base64 encoded aggregator certificate authority used by Kubernetes for front-proxy certificate generation.
+    # # AggregatorCA example.
+    # aggregatorCA:
+    #     crt: LS0tIEVYQU1QTEUgQ0VSVElGSUNBVEUgLS0t
+    #     key: LS0tIEVYQU1QTEUgS0VZIC0tLQ==
+    # # The base64 encoded private key for service account token generation.
+    # # AggregatorCA example.
+    # serviceAccount:
+    #     key: LS0tIEVYQU1QTEUgS0VZIC0tLQ==
+    # # API server specific configuration options.
+    # apiServer:
+    #     image: registry.k8s.io/kube-apiserver:v1.36.3 # The container image used in the API server manifest.
+    #     # Extra arguments to supply to the API server.
+    #     extraArgs:
+    #         feature-gates: ServerSideApply=true
+    #         http2-max-streams-per-connection: "32"
+    #     # Extra certificate subject alternative names for the API server's certificate.
+    #     certSANs:
+    #         - 1.2.3.4
+    #         - 4.5.6.7
+    #     # Configure the API server admission plugins.
+    #     admissionControl:
+    #         - name: PodSecurity # Name is the name of the admission controller.
+    #           # Configuration is an embedded configuration object to be used as the plugin's
+    #           configuration:
+    #             apiVersion: pod-security.admission.config.k8s.io/v1alpha1
+    #             defaults:
+    #                 audit: restricted
+    #                 audit-version: latest
+    #                 enforce: baseline
+    #                 enforce-version: latest
+    #                 warn: restricted
+    #                 warn-version: latest
+    #             exemptions:
+    #                 namespaces:
+    #                     - kube-system
+    #                 runtimeClasses: []
+    #                 usernames: []
+    #             kind: PodSecurityConfiguration
+    #     # Configure the API server audit policy.
+    #     auditPolicy:
+    #         apiVersion: audit.k8s.io/v1
+    #         kind: Policy
+    #         rules:
+    #             - level: Metadata
+    #     # Configure the API server authorization config. Node and RBAC authorizers are always added irrespective of the configuration.
+    #     authorizationConfig:
+    #         - type: Webhook # Type is the name of the authorizer. Allowed values are `Node`, `RBAC`, and `Webhook`.
+    #           name: webhook # Name is used to describe the authorizer.
+    #           # webhook is the configuration for the webhook authorizer.
+    #           webhook:
+    #             connectionInfo:
+    #                 type: InClusterConfig
+    #             failurePolicy: Deny
+    #             matchConditionSubjectAccessReviewVersion: v1
+    #             matchConditions:
+    #                 - expression: has(request.resourceAttributes)
+    #                 - expression: '!(\''system:serviceaccounts:kube-system\'' in request.groups)'
+    #             subjectAccessReviewVersion: v1
+    #             timeout: 3s
+    #         - type: Webhook # Type is the name of the authorizer. Allowed values are `Node`, `RBAC`, and `Webhook`.
+    #           name: in-cluster-authorizer # Name is used to describe the authorizer.
+    #           # webhook is the configuration for the webhook authorizer.
+    #           webhook:
+    #             connectionInfo:
+    #                 type: InClusterConfig
+    #             failurePolicy: NoOpinion
+    #             matchConditionSubjectAccessReviewVersion: v1
+    #             subjectAccessReviewVersion: v1
+    #             timeout: 3s
+    # # Controller manager server specific configuration options.
+    # controllerManager:
+    #     image: registry.k8s.io/kube-controller-manager:v1.36.3 # The container image used in the controller manager manifest.
+    #     # Extra arguments to supply to the controller manager.
+    #     extraArgs:
+    #         feature-gates: ServerSideApply=true
+    # # Kube-proxy server-specific configuration options
+    # proxy:
+    #     disabled: false # Disable kube-proxy deployment on cluster bootstrap.
+    #     image: registry.k8s.io/kube-proxy:v1.36.3 # The container image used in the kube-proxy manifest.
+    #     mode: ipvs # proxy mode of kube-proxy.
+    #     # Extra arguments to supply to kube-proxy.
+    #     extraArgs:
+    #         proxy-mode: iptables
+    # # Scheduler server specific configuration options.
+    # scheduler:
+    #     image: registry.k8s.io/kube-scheduler:v1.36.3 # The container image used in the scheduler manifest.
+    #     # Extra arguments to supply to the scheduler.
+    #     extraArgs:
+    #         feature-gates: AllBeta=true
+    # # Etcd specific configuration options.
+    # etcd:
+    #     image: registry.k8s.io/etcd:v3.6.12 # The container image used to create the etcd service.
+    #     # The `ca` is the root certificate authority of the PKI.
+    #     ca:
+    #         crt: LS0tIEVYQU1QTEUgQ0VSVElGSUNBVEUgLS0t
+    #         key: LS0tIEVYQU1QTEUgS0VZIC0tLQ==
+    #     # Extra arguments to supply to etcd.
+    #     extraArgs:
+    #         election-timeout: "5000"
+    #     # The `advertisedSubnets` field configures the networks to pick etcd advertised IP from.
+    #     advertisedSubnets:
+    #         - 10.0.0.0/8
+    # # Core DNS specific configuration options.
+    # coreDNS:
+    #     image: registry.k8s.io/coredns/coredns:v1.14.6 # The `image` field is an override to the default coredns image.
+    # # External cloud provider configuration.
+    # externalCloudProvider:
+    #     enabled: true # Enable external cloud provider.
+    #     # A list of urls that point to additional manifests for an external cloud provider.
+    #     manifests:
+    #         - https://raw.githubusercontent.com/kubernetes/cloud-provider-aws/v1.20.0-alpha.0/manifests/rbac.yaml
+    #         - https://raw.githubusercontent.com/kubernetes/cloud-provider-aws/v1.20.0-alpha.0/manifests/aws-cloud-controller-manager-daemonset.yaml
+    # # A list of urls that point to additional manifests.
+    # extraManifests:
+    #     - https://www.example.com/manifest1.yaml
+    #     - https://www.example.com/manifest2.yaml
+    # # A map of key value pairs that will be added while fetching the extraManifests.
+    # extraManifestHeaders:
+    #     Token: "1234567"
+    #     X-ExtraInfo: info
+    # # A list of inline Kubernetes manifests.
+    # inlineManifests:
+    #     - name: namespace-ci # Name of the manifest.
+    #       contents: |- # Manifest contents as a string.
+    #         apiVersion: v1
+    #         kind: Namespace
+    #         metadata:
+    #         	name: ci
+    # # Settings for admin kubeconfig generation.
+    # adminKubeconfig:
+    #     certLifetime: 1h0m0s # Admin kubeconfig certificate lifetime (default is 1 year).
 sops:
     age:
-        - recipient: age123qz4jtnncp3l87a722303xxvs7jf33melrt3m63kqp0r34304zsdfhlm4
+        - recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
           enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBCK1hTaG9jUGtQZjJIWDNI
-            RnNZbjdtaHFoemhIMk5GSG4rZXh0VjV1dms0CkpNMVlXR002Z0d3dFd2QXliczUz
-            aEF5NzdUTnZac3NPWEZwOEJDK0NiazgKLS0tIDhadFVVd2ZCQmppOERUeTN5eUNI
-            enROT0tEcnZLZllJUndQU0djcjBMUjAKNTQivse/KVewT7mP5PoMXGODbaYaP7Na
-            NrKVX78bk8jpoId9d+P0lftemlI8bM1Ny80I1oo+y3ahbKpA2py/CQ==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBsVFJlZE0vYzBxMUdGK1Uw
+            UHJBa1l5WGxCZFBnK1Y4dS9LWGYwQm5tNzNJCjd2aVEzRnBwbjQ2cXBzVkM4dUJ1
+            K0g5cm9MNFhCY1o1dk1veHBWMWduY1kKLS0tIDNqQVdQTXhTQUZyVVJUSDA3dWhs
+            TllqTHhVQ2JYMmQ3QzFnWGVGN1lFY1EK5rN0+z2ayAT6vvPmq/kGoh8TwUL6VeeC
+            aGCyP0KwtbfDI4pIILf51xdjTSDXitCihX6dvvDJeKUYJg+K5RDRdA==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-04-19T19:29:44Z"
-    mac: ENC[AES256_GCM,data:rIMIbNT6Mfj5qF7GENV5e7Yb9Kb6UIZO6AEfheqc+Stz5gTltwV0ok9W3ymsFOSInm1iLC5N9zPBJMHTy+mnCUGObM9vEe+stIVT7ANDFYeEgHLz5zX41ev2OwEgzKDqunMUY2qGqug/QQHNEBkBuLGlSUS/ug35eroZVnRvZwU=,iv:BDgQLBEjnZESfH8KQluLwdPkQxqYM4PDFHLEeqSjlIc=,tag:Fo5EAzEiytLehX6PHvaCiA==,type:str]
-    encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken)$
+    lastmodified: "2026-08-22T19:29:04Z"
+    mac: ENC[AES256_GCM,data:3y3c9ce3eEROJ0RpWcjIRZYCeBFZAPX2FWv1j3NYZ7NAZgB647mDcK94eO8DPqXJwBbXIULLdn1rYZLlX3+JxpR3X9AegdRrklvrd0ihrQBuLuD56JXLIULBxbHs3CJW7LoGHaNXnQX1pvHuIv/y6YqzDavjEw8NP19h2HWuRrY=,iv:Ht0+i/rJpBqYdiirq5BP7sMA8GLckxIX96PXzjD/6co=,tag:mS5NfekRpfx7HeE4O99Kfw==,type:str]
+    encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken|secretboxEncryptionSecret|aescbcEncryptionSecret)$
+    version: 3.11.0
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+# A method to automatically generate a hostname for the machine.
+auto: stable
+# # A static hostname to set for the machine.
+# hostname: controlplane1
+# hostname: controlplane1.example.org
+sops:
+    age:
+        - recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBsVFJlZE0vYzBxMUdGK1Uw
+            UHJBa1l5WGxCZFBnK1Y4dS9LWGYwQm5tNzNJCjd2aVEzRnBwbjQ2cXBzVkM4dUJ1
+            K0g5cm9MNFhCY1o1dk1veHBWMWduY1kKLS0tIDNqQVdQTXhTQUZyVVJUSDA3dWhs
+            TllqTHhVQ2JYMmQ3QzFnWGVGN1lFY1EK5rN0+z2ayAT6vvPmq/kGoh8TwUL6VeeC
+            aGCyP0KwtbfDI4pIILf51xdjTSDXitCihX6dvvDJeKUYJg+K5RDRdA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-08-22T19:29:04Z"
+    mac: ENC[AES256_GCM,data:3y3c9ce3eEROJ0RpWcjIRZYCeBFZAPX2FWv1j3NYZ7NAZgB647mDcK94eO8DPqXJwBbXIULLdn1rYZLlX3+JxpR3X9AegdRrklvrd0ihrQBuLuD56JXLIULBxbHs3CJW7LoGHaNXnQX1pvHuIv/y6YqzDavjEw8NP19h2HWuRrY=,iv:Ht0+i/rJpBqYdiirq5BP7sMA8GLckxIX96PXzjD/6co=,tag:mS5NfekRpfx7HeE4O99Kfw==,type:str]
+    encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken|secretboxEncryptionSecret|aescbcEncryptionSecret)$
     version: 3.11.0

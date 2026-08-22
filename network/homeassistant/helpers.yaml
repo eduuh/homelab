@@ -1,0 +1,47 @@
+# Helpers backing the power-event state machine.
+#
+# Include from configuration.yaml:
+#   input_boolean: !include homelab/helpers-boolean.yaml
+# ...or create them once through Settings -> Devices & Services -> Helpers.
+# They are listed here so a rebuilt Home Assistant can be brought back to the
+# same state, and so a diff shows when they change.
+#
+# The point of these is to turn six independent alerts into one episode. Without
+# somewhere to record "we are currently in an outage", every automation has to
+# re-derive that from sensors, and none of them can tell whether the user has
+# already been told.
+
+input_boolean:
+  grid_outage:
+    name: Grid outage in progress
+    icon: mdi:transmission-tower-off
+
+  # Set once per episode so each battery tier alerts at most once, no matter how
+  # many times the level re-crosses the threshold while charging and draining.
+  outage_warned_50:
+    name: "Outage warning sent: 50%"
+    icon: mdi:battery-50
+  outage_warned_30:
+    name: "Outage warning sent: 30%"
+    icon: mdi:battery-30
+  outage_warned_20:
+    name: "Outage warning sent: 20%"
+    icon: mdi:battery-20
+  outage_shed_done:
+    name: Load shedding already run
+    icon: mdi:television-off
+
+input_datetime:
+  outage_started:
+    name: Outage started
+    has_date: true
+    has_time: true
+
+input_number:
+  outage_min_soc:
+    name: Lowest battery this outage
+    min: 0
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+    icon: mdi:battery-alert

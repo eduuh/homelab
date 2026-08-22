@@ -49,7 +49,7 @@ spec:
               effect: NoSchedule
           containers:
             - name: snapshot
-              image: ghcr.io/siderolabs/talosctl:v1.12.4
+              image: ghcr.io/siderolabs/talosctl:v1.13.9
               imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
@@ -58,7 +58,7 @@ spec:
                   set -euo pipefail
                   ts=$(date -u +%Y%m%d-%H%M%S)
                   mkdir -p /snapshots/etcd
-                  /talosctl --talosconfig /talos/config -n 10.0.0.201 \
+                  /talosctl --talosconfig /talos/config -n 10.10.0.200 \
                     etcd snapshot /snapshots/etcd/etcd-${ts}.db
                   find /snapshots/etcd -name 'etcd-*.db' -mtime +7 -delete
                   ls -lh /snapshots/etcd

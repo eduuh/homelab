@@ -105,13 +105,12 @@ metadata:
   name: memos
   namespace: memos
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   tls:
   - hosts:
     - memos.eduuh.com
-    secretName: memos-tls
+    secretName: eduuh-wildcard-tls
   rules:
     - host: memos.eduuh.com
       http:

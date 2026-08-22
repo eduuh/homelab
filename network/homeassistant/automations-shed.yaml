@@ -1,0 +1,146 @@
+# Staged load shedding by battery level, during a grid outage only.
+#
+#   45%   dispenser           nobody notices
+#   35%   TV                  at the socket, standby draw goes too
+#   30%   living room system
+#   25%   deep freezer        last, because food
+#   ------------------------------------------------------------------
+#   20%   power-guard shuts the servers down   (on Proxmox, not here)
+#   15%   the inverter cuts everything          (hard limit)
+#
+# Only ever runs while input_boolean.grid_outage is on. On mains, a deep cycle
+# is just a deep cycle and nothing should be switching itself off.
+#
+# THE STAGE COUNTER IS LOad-BEARING. `Load — reconcile scheduled loads` turns
+# things back on every 15 minutes when they are outside their off-window. That
+# is exactly right for a missed schedule and exactly wrong during shedding — it
+# would switch the freezer back on four minutes after the battery crisis
+# switched it off, and neither automation would look broken. So shedding raises
+# a stage number, and the reconciler stands down whenever it is above zero.
+
+input_number:
+  load_shed_stage:
+    name: Load shedding stage
+    min: 0
+    max: 4
+    step: 1
+    icon: mdi:stairs-down
+
+---
+alias: Power — staged load shedding
+id: shed_staged
+description: >-
+  Sheds non-essential loads in order as the battery drains during an outage.
+  Each stage fires once; the counter only advances, so a battery bouncing
+  around a threshold cannot flap a device on and off.
+mode: queued
+max: 5
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    below: 45
+    id: "s1"
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    below: 35
+    id: "s2"
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    below: 30
+    id: "s3"
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    below: 25
+    id: "s4"
+conditions:
+  - condition: state
+    entity_id: input_boolean.grid_outage
+    state: "on"
+actions:
+  - variables:
+      stage: "{{ trigger.id | replace('s','') | int }}"
+      soc: "{{ states('sensor.growatt_spf_spe_battery_state_of_charge') | float(0) }}"
+
+  # Advance only. Without this a battery hovering at 34.9/35.1 would re-fire
+  # the same stage repeatedly.
+  - condition: template
+    value_template: "{{ stage > states('input_number.load_shed_stage') | int(0) }}"
+  - action: input_number.set_value
+    target: { entity_id: input_number.load_shed_stage }
+    data: { value: "{{ stage }}" }
+
+  - choose:
+      - conditions: [{ condition: trigger, id: "s1" }]
+        sequence:
+          - action: switch.turn_off
+            target: { entity_id: switch.dispenser }
+      - conditions: [{ condition: trigger, id: "s2" }]
+        sequence:
+          - action: switch.turn_off
+            target: { entity_id: switch.tv }
+      - conditions: [{ condition: trigger, id: "s3" }]
+        sequence:
+          - action: switch.turn_off
+            target: { entity_id: switch.living_room_home_system }
+      - conditions: [{ condition: trigger, id: "s4" }]
+        sequence:
+          - action: switch.turn_off
+            target: { entity_id: switch.deep_freezer }
+
+  - action: script.power_notify
+    data:
+      severity: "{{ 'critical' if stage >= 4 else 'warning' }}"
+      tag: load_shed
+      title: >-
+        {% set n = {1:'Dispenser',2:'TV',3:'Home system',4:'Freezer'} %}
+        {{ n[stage] }} switched off — battery {{ soc | round(0) }}%
+      message: >-
+        {% set n = {1:'dispenser',2:'TV',3:'living room system',4:'deep freezer'} %}
+        Battery at {{ soc | round(0) }}% on battery power, so the {{ n[stage] }}
+        has been switched off to extend runtime.
+        Load is now {{ states('sensor.growatt_spf_spe_load_power') | round(0) }} W,
+        roughly {{ states('sensor.battery_runtime_remaining') }} h remaining.
+        {% if stage >= 4 %}
+        The freezer is now off — the last load before the servers shut down at 20%.
+        {% endif %}
+
+---
+alias: Power — restore shed loads
+id: shed_restore
+description: >-
+  Undoes shedding once the battery has genuinely recovered or mains is back.
+  55% rather than 45% on purpose: restoring at the same level that shed would
+  put the system into a cycle of switching things on and off around one number.
+mode: single
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
+    above: 55
+    for:
+      minutes: 5
+  - trigger: state
+    entity_id: input_boolean.grid_outage
+    to: "off"
+conditions:
+  - condition: numeric_state
+    entity_id: input_number.load_shed_stage
+    above: 0
+actions:
+  - action: input_number.set_value
+    target: { entity_id: input_number.load_shed_stage }
+    data: { value: 0 }
+
+  # Hand the actual switching back to the reconciler rather than duplicating
+  # the schedule logic here — it already knows not to wake the TV at 03:00.
+  - action: automation.trigger
+    target: { entity_id: automation.load_reconcile_scheduled_loads }
+
+  - action: script.power_notify
+    data:
+      severity: info
+      tag: load_shed
+      title: Loads restored
+      message: >-
+        Battery at {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%
+        {{ 'and mains is back' if is_state('input_boolean.grid_outage','off') else '' }} —
+        shed loads have been returned to their normal schedule.

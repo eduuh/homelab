@@ -5,7 +5,7 @@ metadata:
   namespace: metallb-system
 spec:
   addresses:
-  - 10.0.0.53-10.0.0.60
+  - 10.10.0.53-10.10.0.60
 
 ---
 apiVersion: metallb.io/v1beta1

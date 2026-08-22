@@ -52,14 +52,23 @@ description: >-
   mains is present, and only after the load has been sustained.
 mode: single
 triggers:
-  # One minute of sustained load. Each change throws the transfer relay, so this
-  # is not zero-cost — but a kettle finishes inside a minute and should not
-  # reconfigure the inverter.
+  # THREE minutes, and the number is measured, not guessed.
+  #
+  # Something in this house duty-cycles: about 90 seconds at ~1250 W, then about
+  # 80 seconds at ~250 W, over and over. A thermostat somewhere. With a
+  # one-minute dwell that 90-second burst satisfied the trigger every single
+  # cycle, so the inverter went to grid roughly every ten minutes and sat there
+  # while the actual load was 250 W.
+  #
+  # Averaged across the cycle the house draws about 780 W, which is below the
+  # threshold. It should never have switched at all. The instantaneous reading
+  # was the wrong thing to trigger on, and a dwell longer than the burst is the
+  # cheapest way to say "sustained" without adding a smoothing integration.
   - trigger: numeric_state
     entity_id: sensor.growatt_spf_spe_load_power
     above: 1000
     for:
-      minutes: 1
+      minutes: 3
 conditions:
   # Pointless without mains: nothing for the utility slot to draw from, and the
   # inverter falls back to battery anyway. This only avoids a futile write.
@@ -151,26 +160,29 @@ triggers:
   - trigger: homeassistant
     event: start
 conditions:
-  # A dead band, not a single threshold: correcting at 1000/600 would fight the
-  # hysteresis above. Only act when the mode is clearly wrong — over 1200,
-  # under 400, or mains gone.
+  # This automation only ever RESTORES. It will never put the inverter into
+  # Utility first.
+  #
+  # It used to, on a >1200 W dead band, and that made it a second source of
+  # flapping: it samples instantaneously every ten minutes, so on a duty-cycling
+  # load it caught the burst about half the time and engaged grid assist on a
+  # house that averaged 780 W.
+  #
+  # Engaging is now the sole job of `inverter_grid_assist_high_load`, which has a
+  # three-minute dwell and can tell a burst from a sustained load. This one is a
+  # safety net for the opposite failure: a mode that got stuck on, which is what
+  # `numeric_state` being crossing-triggered leaves behind.
   - condition: template
     value_template: >-
       {% set load = states('sensor.growatt_spf_spe_load_power') | float(0) %}
       {% set mode = states('select.growatt_spf_spe_output_source_priority') %}
       {% set grid = states('sensor.grid_status') %}
       {{ mode not in ['unknown','unavailable']
-         and (
-              (grid == 'present' and load > 1200 and mode != 'Utility first')
-           or (grid == 'present' and load < 400 and mode != 'Solar/Battery/Utility')
-           or (grid == 'absent' and mode != 'Solar/Battery/Utility')
-         ) }}
+         and mode != 'Solar/Battery/Utility'
+         and (grid == 'absent' or load < 400) }}
 actions:
   - variables:
-      want: >-
-        {% set load = states('sensor.growatt_spf_spe_load_power') | float(0) %}
-        {% if states('sensor.grid_status') == 'present' and load > 1200 %}
-        Utility first{% else %}Solar/Battery/Utility{% endif %}
+      want: "Solar/Battery/Utility"
 
   - action: select.select_option
     target: { entity_id: select.growatt_spf_spe_output_source_priority }

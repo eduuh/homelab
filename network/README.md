@@ -1,0 +1,246 @@
+# Network configuration backups
+
+Snapshots of every device that carries network state, committed to git so a
+rebuild is a restore rather than an archaeology exercise.
+
+The homelab spent a full day down because of *stale config nothing reported as
+an error* — a DHCP reservation left over from a retired subnet, a Pi-hole
+pointing upstream at a router that no longer existed, a DNS entry for a network
+that had been renumbered. None of it showed up in a UI. All of it would have
+shown up in a diff. That is what this directory is for.
+
+## Layout
+
+| Path | Contents | Committed as |
+|---|---|---|
+| `backup.sh` | the collector | script |
+| `hosts.env` | device inventory — addresses and usernames only | plaintext |
+| `plain/` | derived, human-readable views with secrets stripped | plaintext |
+| `secrets/` | raw device configs | **SOPS-encrypted** |
+
+`plain/` is the part you read. `secrets/` is the part you restore from.
+
+## Usage
+
+```bash
+./network/backup.sh              # every reachable device
+./network/backup.sh opnsense     # one device
+./network/backup.sh proxmox pihole
+```
+
+Then review and commit:
+
+```bash
+git diff network/plain/          # what actually changed
+git add network/ && git commit -m "chore(network): snapshot config"
+```
+
+Run it **before and after** any change you might need to undo. The diff between
+two snapshots is the change record.
+
+## Why secrets are encrypted
+
+`/conf/config.xml` from OPNsense contains user password hashes, the web GUI TLS
+private key, IPsec pre-shared keys and any API tokens. A MikroTik
+`/export show-sensitive` contains the wireless PSK. These are encrypted with the
+repo's existing age recipient (see `.sops.yaml`) before they are written into
+the working tree — `backup.sh` pipes them straight through `sops`, so the
+plaintext never touches disk.
+
+Encryption needs only the public recipient, so backups run on any machine.
+Decryption needs the age private key:
+
+```bash
+export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+sops --decrypt --input-type binary --output-type binary \
+  network/secrets/opnsense-config.xml > /tmp/config.xml
+```
+
+## Restoring
+
+**OPNsense** — decrypt as above, then either upload via
+*System → Configuration → Backups → Restore*, or from a shell on the box:
+
+```bash
+cp config.xml /conf/config.xml
+configctl firmware restart   # or reboot
+```
+
+Restoring `config.xml` restores everything: interfaces, VLANs, firewall rules,
+DHCP, DNS, users, certificates.
+
+**Proxmox** — `plain/proxmox.txt` holds `/etc/network/interfaces` verbatim plus
+every `qm config` / `pct config`. Re-create guests with `qm create` / `pct
+create` from those, and paste the interfaces file back followed by `ifreload -a`.
+
+**MikroTik** — `plain/mikrotik.rsc` is a RouterOS script. Restore with:
+
+```
+/import file-name=mikrotik.rsc
+```
+
+Use the encrypted `secrets/mikrotik-full.rsc` instead if you need the wireless
+PSK to come back with it.
+
+## Authentication
+
+SSH public key throughout — no passwords live in this repo or in the script.
+One-time setup per device:
+
+```bash
+ssh-copy-id root@10.10.0.1     # OPNsense (enable SSH first, see below)
+ssh-copy-id root@10.10.0.2     # Proxmox
+```
+
+OPNsense needs SSH switched on at *System → Settings → Administration → Secure
+Shell*: enable the server, permit root login, permit password login (for the
+initial key copy), and set **Listen Interfaces to LAN only** so the service is
+never exposed on WAN or on an untrusted VLAN.
+
+Having a shell on the firewall is not a convenience. Every long outage in this
+lab traced back to debugging blind through a console that could not be read.
+
+### Known gaps
+
+- **Pi-hole 1 (`10.10.0.105`)** does not accept the backup key yet — it is the
+  Raspberry Pi also running solar-assistant. Run `ssh-copy-id pi@10.10.0.105`
+  (or whatever its user is) once and the script picks it up automatically.
+- **MikroTik** is absent from `hosts.env` until it is cabled onto the IOT VLAN.
+  Set `MTK_HOST` and it starts being collected.
+
+## macOS note
+
+`backup.sh` routes SSH through `nc` via `ProxyCommand`. On this laptop `ssh`
+intermittently reports `no route to host` for hosts that are plainly reachable
+(`nc -z` to the same port succeeds). The ProxyCommand sidesteps it and is
+harmless on other platforms. If you see that error running SSH by hand:
+
+```bash
+ssh -o "ProxyCommand=nc %h %p" root@10.10.0.1
+```
+
+## Daily health monitoring
+
+The network checks itself every morning without being asked.
+
+```
+Proxmox 10.10.0.2   07:00 cron  →  /usr/local/bin/nethealth
+  always on                          writes /var/log/nethealth/YYYY-MM-DD.json
+                                     ssh → OPNsense, ssh → MikroTik
+        │
+        ▼
+Laptop  09:00 bn cron  →  bn job "net-health"
+                            ~/projects/branch-notes/jobs/net-health.sh
+                            pulls results → bn attn ingest --replace
+```
+
+**The check runs on Proxmox on purpose.** A monitor that only runs when a laptop
+lid is open cannot see the outage that happened at 3am, which is the one you
+want to know about. Proxmox is the only machine here that is always on and can
+reach every device.
+
+**Only failures are reported.** A monitor that files "everything is fine" every
+morning gets muted within a week, and then the one morning it matters gets muted
+too. Each failure is filed once, keyed on date + check.
+
+| | |
+|---|---|
+| `nethealth-daily.sh` | the check. Runs on Proxmox, emits JSON, notifies nothing |
+| `deploy-nethealth.sh` | ships it there and installs the cron entry. Idempotent |
+| `net-health.sh` (in branch-notes) | laptop side, a **bn job**: pull results → `bn attn ingest --replace` |
+| `bn cron show net-health` | last run, exit code, captured output |
+| `bn run net-health --now` | run the collection immediately |
+
+Results live in `~/.local/state/nethealth/`, not in this repo — daily machine
+output would bury real config diffs in noise. Proxmox keeps 90 days.
+
+### What it checks
+
+Reachability of all five devices and the internet; that every resolver
+*actually answers* (including the IOT one); that a real DHCP lease can be taken
+on VLAN 30; that no cleartext DNS leaves the WAN and DoT is still configured;
+that nothing answers on the WAN address; that every MikroTik IoT port still has
+`pvid=30`, `horizon=1` and `ingress-filtering=yes`; that no address referenced
+in Kea's config is dead; and capacity on both hosts.
+
+### Setup notes that cost time
+
+- **OPNsense's root shell is `csh`.** It does not understand `2>/dev/null` and
+  fails with *"Ambiguous output redirect"*. Every remote command has to be
+  handed to `/bin/sh -c` explicitly. Without that, checks fail silently and read
+  as a broken network rather than a broken check.
+- **`wc -l` counts an empty pipeline as 1.** The cleartext-DNS check reported a
+  leak every run until it counted matching packet lines instead. A monitor that
+  false-alarms daily is one you stop reading.
+- **RouterOS multi-line `:foreach` over ssh returns mangled output** — the port
+  audit once reported `161126152142152` drifted ports. Fetch the values and
+  compare them in shell.
+- **Proxmox needs its own keys**: `id_ed25519` for OPNsense, and a separate
+  `id_rsa_mikrotik` because RouterOS 6 rejects ed25519.
+- **A bn job must exit 0 even when the network is broken.** bn reads non-zero as
+  *"this job is broken"* — `cron-health` mints a repair task and dispatches an
+  autonomous agent at the script. Report the network's state through
+  `bn attn ingest --replace`; reserve non-zero for the script itself failing.
+- **`ProxyCommand=nc %h %p` cannot live in a shell variable.** A
+  backslash-escaped space does not survive word splitting in POSIX `sh`, so the
+  option arrives as three shredded arguments and every copy fails silently.
+  Hold ssh options in positional params and pass `"$@"`.
+
+## Internet usage and speed tracking
+
+```
+Proxmox   */15 * * * *   netstats sample   ← reads counters, costs nothing
+          05 7,19 * * *  netstats speed    ← active test, costs ~15MB
+
+Laptop    ./network/netreport.sh [today|month|speed|YYYY-MM]
+```
+
+**Two modes because they have very different costs.** Reading interface
+counters transfers nothing, so usage is sampled every 15 minutes. An active
+speed test downloads a payload — at 20MB a test, four a day is 2.4GB/month
+spent measuring the thing you are trying to conserve. So the test runs twice
+daily on 10MB down / 5MB up: roughly 900MB a month, enough to spot a degrading
+line without becoming a line item on the bill.
+
+Data lands in `/var/log/netstats/YYYY-MM.csv` on Proxmox — one file per month,
+so "how much did I use in June" is a single read and a year of history is
+twelve small files.
+
+### Two views, different questions
+
+```
+./network/usage.sh            # right now: totals since boot, per-segment, who is tunnelled
+./network/usage.sh history    # plus OPNsense's own daily RRD archive
+./network/netreport.sh        # day-by-day history that survives reboots
+```
+
+`usage.sh` reads live interface counters and RRD — instant, costs no bandwidth,
+but resets when the firewall reboots. `netreport.sh` sums stored deltas, so its
+history survives restarts. Use the first for "what is happening", the second for
+"what did we use in June".
+
+### Reading it
+
+```
+./network/netreport.sh           # this month, by day, with a bar chart
+./network/netreport.sh today     # today, by hour
+./network/netreport.sh speed     # speed-test history + min/avg/max
+./network/netreport.sh 2026-07   # any past month
+```
+
+It reports download, upload, total, and how much went **through the VPN
+tunnel** — so you can see what the tunnelled devices are actually costing.
+
+### Why deltas rather than raw totals
+
+Interface counters reset on reboot and on `ifconfig` reconfiguration, and this
+network reconfigures interfaces often. Each sample stores the *delta* since the
+previous one, and a reading smaller than the last is treated as a reset rather
+than negative traffic. Summing deltas survives resets; reading the raw total
+does not.
+
+### Gotcha worth remembering
+
+`printf '%s' "$data" | python3 - args <<'PY'` does not work — stdin is already
+carrying the heredoc, so `sys.stdin.read()` swallows the script instead of the
+data. Pass the data as a file path argument.

@@ -1,0 +1,263 @@
+# The House dashboard.
+#
+# WHERE IT LIVES:  url_path "my-house", title "House", shown in the sidebar,
+# and set as this user's defaultPanel. NOT the built-in Overview.
+#
+# That distinction cost real time, so it is written down here.
+#
+# This Home Assistant version ships a NEW built-in panel at /home:
+#
+#     url_path=home       component=home        <- Areas + summaries
+#     url_path=lovelace   component=lovelace    <- classic Overview
+#
+# The `home` panel is not a Lovelace dashboard. It is a fixed, generated
+# experience showing area summaries, and it cannot hold cards. It occupies the
+# landing position, so writing a layout into the classic `lovelace` dashboard
+# produces a page that looks perfectly saved from the API and is never the page
+# you land on. `lovelace/config` returns it, the storage file contains it,
+# every check passes — and the phone still shows Areas.
+#
+# Hence a named dashboard. It was deleted once as a "redundant duplicate",
+# which is exactly wrong: on this version it is the only sidebar entry that can
+# show these cards.
+#
+# Two more traps in the same area:
+#   - a dashboard url_path MUST contain a hyphen, so "house" is rejected and
+#     "my-house" is not
+#   - the landing page is per-user, in .storage/frontend.user_data_<user_id>
+#     as {"core": {"defaultPanel": ...}}. Deleting a dashboard does NOT clear
+#     it, so the profile is left pointing at something that no longer exists
+#     and the user lands on a fallback with no error shown anywhere.
+#
+# Three views:
+#   Home          battery, the six switched sockets, presence, guard and
+#                 network tiles, and the automations list
+#   Power detail  energy distribution, history graphs, live draw
+#   All devices   the auto-generated original-states layout — what Overview
+#                 used to show, kept reachable
+#
+# TO RESTORE onto a fresh instance: create a dashboard with url_path
+# "my-house", then send this config over the websocket API as
+#   {"type": "lovelace/config/save", "url_path": "my-house", "config": <this>}
+#
+# Editing in the UI does NOT update this file; re-export after layout changes.
+
+views:
+- title: Home
+  path: home
+  type: sections
+  max_columns: 2
+  icon: mdi:home-lightning-bolt
+  sections:
+  - type: grid
+    title: Power
+    cards:
+    - type: gauge
+      entity: sensor.growatt_spf_spe_battery_state_of_charge
+      name: Battery
+      min: 0
+      max: 100
+      needle: true
+      severity:
+        green: 45
+        yellow: 25
+        red: 0
+    - type: tile
+      entity: sensor.battery_runtime_remaining
+      vertical: false
+      name: Runtime left
+    - type: tile
+      entity: sensor.grid_status
+      vertical: false
+      name: Grid
+    - type: tile
+      entity: sensor.growatt_spf_spe_pv_power
+      vertical: false
+      name: Solar now
+    - type: tile
+      entity: sensor.growatt_spf_spe_load_power
+      vertical: false
+      name: House load
+    - type: tile
+      entity: sensor.growatt_spf_spe_battery_power
+      vertical: false
+      name: Battery flow
+  - type: grid
+    title: Sockets
+    cards:
+    - type: tile
+      entity: switch.deep_freezer
+      vertical: false
+      name: Deep freezer
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.dispenser
+      vertical: false
+      name: Dispenser
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.tv
+      vertical: false
+      name: TV
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.living_room_home_system
+      vertical: false
+      name: Home system
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.water_pump
+      vertical: false
+      name: Water pump
+      features:
+      - type: toggle
+    - type: tile
+      entity: switch.washing_machine
+      vertical: false
+      name: Washing machine
+      features:
+      - type: toggle
+  - type: grid
+    title: Presence
+    cards:
+    - type: tile
+      entity: person.edwin_muraya
+      name: Edwin
+    - type: tile
+      entity: sensor.sm_s918b_battery_level
+      name: Phone battery
+    - type: tile
+      entity: sensor.phone_last_reported
+      name: Phone last seen
+  - type: grid
+    title: Protection
+    cards:
+    - type: tile
+      entity: sensor.power_guard_status
+      vertical: false
+      name: Shutdown guard
+    - type: tile
+      entity: input_number.load_shed_stage
+      vertical: false
+      name: Shed stage
+    - type: tile
+      entity: binary_sensor.power_guard_armed
+      vertical: false
+      name: Guard armed
+    - type: tile
+      entity: input_boolean.grid_outage
+      vertical: false
+      name: Outage active
+  - type: grid
+    title: Network
+    cards:
+    - type: tile
+      entity: binary_sensor.home_network_wan_up
+      vertical: false
+      name: Internet
+    - type: tile
+      entity: binary_sensor.home_network_vpn_up
+      vertical: false
+      name: VPN tunnel
+    - type: tile
+      entity: sensor.home_network_wan_latency
+      vertical: false
+      name: Latency
+    - type: tile
+      entity: sensor.home_network_data_used_today
+      vertical: false
+      name: Data today
+    - type: tile
+      entity: sensor.home_network_dns_block_rate
+      vertical: false
+      name: Ads blocked
+  - type: grid
+    cards:
+    - type: entities
+      state_color: true
+      show_header_toggle: false
+      entities:
+      - type: section
+        label: Schedules
+      - entity: automation.load_deep_freezer_overnight_off
+        name: Freezer off 03:00–07:00
+      - entity: automation.load_dispenser_overnight_off
+        name: Dispenser off 22:00–09:00
+      - entity: automation.load_tv_and_home_system_overnight_off
+        name: TV + system off 02:00–09:00
+      - entity: automation.load_reconcile_scheduled_loads
+        name: Reconciler (every 15 min)
+      - type: section
+        label: Battery and outage
+      - entity: automation.power_outage_begins_and_ends
+        name: Outage starts / ends
+      - entity: automation.power_battery_tiers_during_an_outage
+        name: Battery level alerts
+      - entity: automation.power_staged_load_shedding
+        name: Staged shedding 45/35/30/25
+      - entity: automation.power_restore_shed_loads
+        name: Restore after shedding
+      - entity: automation.power_reconcile_state_on_startup
+        name: Reconcile on startup
+      - type: section
+        label: Solar
+      - entity: automation.solar_surplus_available
+        name: Surplus available
+      - entity: automation.solar_inverter_stopped_reporting
+        name: Inverter went quiet
+      - entity: automation.solar_daily_summary
+        name: Daily summary
+      - type: section
+        label: Phone and presence
+      - entity: automation.power_empty_house_during_an_outage
+        name: Empty house → TV + system off
+      - entity: automation.phone_samsung_stopped_reporting
+        name: Phone stopped reporting
+    title: Automations
+- title: Power detail
+  path: power
+  type: sections
+  max_columns: 2
+  icon: mdi:solar-power
+  sections:
+  - type: grid
+    title: Today
+    cards:
+    - type: energy-distribution
+      link_dashboard: true
+  - type: grid
+    title: Live
+    cards:
+    - type: history-graph
+      hours_to_show: 24
+      entities:
+      - entity: sensor.growatt_spf_spe_battery_state_of_charge
+        name: Battery %
+    - type: history-graph
+      hours_to_show: 12
+      entities:
+      - entity: sensor.growatt_spf_spe_pv_power
+        name: Solar
+      - entity: sensor.growatt_spf_spe_load_power
+        name: Load
+  - type: grid
+    title: Socket power
+    cards:
+    - type: entities
+      title: Draw right now
+      entities:
+      - sensor.deep_freezer_power
+      - sensor.dispenser_power
+      - sensor.tv_power
+      - sensor.living_room_home_system_power
+      - sensor.water_pump_power
+      - sensor.washing_machine_power
+- title: All devices
+  path: all
+  icon: mdi:format-list-bulleted
+  strategy:
+    type: original-states

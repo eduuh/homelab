@@ -5,4 +5,10 @@ metadata:
 resources:
   - cert-manager-namespace.yaml
   - cert-manager.yaml
-  # letsencrypt-issuer.yaml applied separately after cert-manager CRDs are installed
+  # letsencrypt-issuer.yaml and wildcard-certificate.yaml consume cert-manager
+  # CRDs. They are listed here rather than deferred: the cluster is past
+  # bootstrap, and Flux retries a Kustomization that races the CRD install.
+  - letsencrypt-issuer.yaml
+  - cloudflare-api-token.yaml
+  - reflector.yaml
+  - wildcard-certificate.yaml
