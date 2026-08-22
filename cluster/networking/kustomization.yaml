@@ -16,4 +16,3 @@ resources:
   - metallb-namespace.yaml
   - metallb.yaml
   - metallb-config.yaml
-  - tailscale/
