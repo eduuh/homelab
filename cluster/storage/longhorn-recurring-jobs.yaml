@@ -9,6 +9,11 @@ metadata:
 spec:
   name: daily-backup
   task: backup
+  # NOT attached to a group on purpose. `backupTarget` currently points at
+  # nfs://nfs-backup.backup.svc.cluster.local:/, whose Deployment is replicas: 0
+  # and whose storage is itself a Longhorn PVC - so the backup target is both
+  # down and circular. Attaching this now would just fail every night at 02:00.
+  # Add `groups: [default]` once the target is real and off-cluster.
   cron: "0 2 * * *" # 2 AM daily
   retain: 7
   concurrency: 2
@@ -23,6 +28,7 @@ metadata:
 spec:
   name: weekly-backup
   task: backup
+  # See daily-backup: no group until the backup target is off-cluster.
   cron: "0 4 * * 0" # 4 AM Sunday, staggered from daily 2 AM backup
   retain: 4
   concurrency: 2
@@ -37,6 +43,13 @@ metadata:
 spec:
   name: frequent-snapshot
   task: snapshot
+  # Without `groups`, a RecurringJob applies only to volumes carrying
+  # `recurring-job.longhorn.io/<name>: enabled`. Every volume here is instead
+  # labelled `recurring-job-group.longhorn.io/default: enabled`, so nothing
+  # matched and this job has never run on anything. Attaching it to `default`
+  # picks up all 11 volumes.
+  groups:
+    - default
   cron: "0 */6 * * *" # Every 6 hours
   retain: 8
   concurrency: 3
