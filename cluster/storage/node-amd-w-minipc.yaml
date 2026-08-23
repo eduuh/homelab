@@ -6,11 +6,24 @@ metadata:
 spec:
   allowScheduling: true
   disks:
-    # Was `default-disk-nvme`, which pointed at /var/lib/longhorn - the same
-    # filesystem as the auto-created disk below. Longhorn rejected it with
-    # "disk has same file system ID", leaving it Ready=False, 0 bytes, holding
-    # nothing, while the `nvme`/`fast` tags it carried matched no schedulable
-    # disk. Declaring the real disk id instead, mirroring node-intel-w-acemagic.
+    # `default-disk-nvme` pointed at /var/lib/longhorn - the same filesystem as
+    # the auto-created disk below - so Longhorn rejected it with "disk has same
+    # file system ID": Ready=False, Schedulable=False, 0 bytes, 0 replicas.
+    #
+    # It cannot simply be deleted. validator.longhorn.io denies removing a disk
+    # that is still enabled, and because Flux dry-runs the whole Kustomization,
+    # that denial blocks EVERY resource under cluster/, not just this one.
+    #
+    # So retire it in two steps. Step 1 (here): disable scheduling and request
+    # eviction. It holds no replicas, so eviction is immediate. Step 2, once
+    # status shows it evicted: delete the block entirely.
+    default-disk-nvme:
+      allowScheduling: false
+      evictionRequested: true
+      diskType: filesystem
+      path: /var/lib/longhorn
+      storageReserved: 0
+      tags: []
     default-disk-1030400000000:
       allowScheduling: true
       diskType: filesystem
