@@ -41,14 +41,21 @@ a hybrid trunk exactly as it is.
 ## Target state
 
 ```
-ether1-4    pvid=10  LAN   horizon=none  <- four gigabit LAN sockets
+ether1-3    pvid=10  LAN   horizon=none  <- the three gigabit LAN sockets
+ether4      pvid=30  IOT   horizon=1     <- gigabit spare, left as-is
 ether5      unchanged                    <- uplink trunk
-sfp1        pvid=10  LAN                 <- spare gigabit, keeps the chip clean
 ether6-10   pvid=30  IOT   horizon=1     <- 100 Mb, where IoT belongs
-wlan1       pvid=30  IOT                 <- unchanged
+wlan1, sfp1 pvid=30  IOT                 <- unchanged
 ```
 
-AR8327 becomes LAN-only, AR8227 becomes IoT-only. One clean split per chip.
+**Three ports: `ether1`, `ether2`, `ether3`.** They are on the AR8327, the same
+gigabit chip as the `ether5` uplink, so LAN-to-uplink stays hardware-switched
+rather than crossing the CPU. Contiguous at one end of the case, which makes them
+trivial to label: three LAN, one spare, then the uplink, then the slow block.
+
+`ether4` stays on IoT rather than becoming a fourth LAN port. It is the smallest
+change that delivers what was asked, and it leaves a gigabit port free for a
+wired IoT device that would choke on 100 Mb — a camera, mostly.
 
 ## The script
 
@@ -61,12 +68,10 @@ membership of the bridge that carries management.
 set [find interface=ether1] pvid=10 horizon=none
 set [find interface=ether2] pvid=10 horizon=none
 set [find interface=ether3] pvid=10 horizon=none
-set [find interface=ether4] pvid=10 horizon=none
-set [find interface=sfp1]   pvid=10 horizon=none
 
 /interface bridge vlan
-set [find vlan-ids=10] untagged=ether1,ether2,ether3,ether4,sfp1,ether5,bridge1
-set [find vlan-ids=30] tagged=ether5 untagged=ether6,ether7,ether8,ether9,ether10,wlan1
+set [find vlan-ids=10] untagged=ether1,ether2,ether3,ether5,bridge1
+set [find vlan-ids=30] tagged=ether5 untagged=ether4,ether6,ether7,ether8,ether9,ether10,wlan1,sfp1
 ```
 
 `frame-types=admit-only-untagged-and-priority-tagged` stays on the access ports.
@@ -99,9 +104,9 @@ network keeps producing.
 
 Two facts are unknown until someone is logged in:
 
-1. **What is plugged into `ether1-4` today.** All eleven IoT devices are on
+1. **What is plugged into `ether1-3` today.** All eleven IoT devices are on
    VLAN 30, but most are probably wireless on `wlan1`. If nothing is wired into
-   `ether1-4`, this is a pure config change. If something is, it moves to
+   `ether1-3`, this is a pure config change. If something is, it moves to
    `ether6-10` or it drops off the network. `/interface ethernet print` shows
    link status per port.
 2. **Whether the LAN has a separate switch.** Proxmox `nic2` negotiates
