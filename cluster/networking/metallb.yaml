@@ -33,3 +33,14 @@ spec:
       enabled: true
     speaker:
       enabled: true
+      # amd-w-minipc is a control-plane node, and Talos gives control-plane
+      # nodes the standard node.kubernetes.io/exclude-from-external-load-balancers
+      # label. MetalLB honours it and refuses to announce from such a node, so
+      # on this single-node cluster it saw zero eligible nodes and silently
+      # skipped every VIP ("skipping should announce l2 ... no available
+      # nodes"): the address was allocated but never answered ARP.
+      #
+      # The control plane here is also the only worker, so the exclusion is
+      # meaningless. Told MetalLB to disregard it rather than stripping the
+      # label off the node - Talos owns that label and would put it back.
+      ignoreExcludeLB: true

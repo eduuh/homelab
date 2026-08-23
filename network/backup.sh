@@ -58,24 +58,44 @@ reachable() {
 # input path as /dev/stdin and finds no creation rule.
 # sops re-encrypts with a fresh nonce on every run, so a sealed file ALWAYS
 # differs byte-for-byte even when the plaintext is identical. Left alone that
-# puts an 8-line diff in every commit and makes `git log` useless for answering
-# "did this secret actually change?".
+# puts a diff in every commit and makes `git log` useless for answering "did this
+# secret actually change?".
 #
 # So: hash the plaintext, keep the hash beside the sealed file, and re-encrypt
-# only when the hash moves. The hash is of high-entropy config, and this repo is
-# private; it buys exact change detection without needing the age key to decrypt.
+# only when it moves.
+#
+# The recipient is part of the key, and that is not paranoia. This repo has
+# already been re-keyed once, and the previous age identity is lost. Hashing the
+# plaintext alone would have happily "skipped" every file as unchanged and left
+# the whole secrets/ tree encrypted to a key nobody holds — a backup that reports
+# success and cannot be restored.
 seal() {
-  local name="$1" out="$SECRETS/$1" sums="$SECRETS/.plaintext-sha256"
-  local tmp new old
+  # NOT `local name="$1" out="$SECRETS/$name"` on one line: bash expands every
+  # argument to `local` before performing any of the assignments, so $name is
+  # still unset at expansion time and `set -u` kills the run.
+  local name="$1"
+  local out="$SECRETS/$name"
+  local sums="$SECRETS/.plaintext-sha256"
+  local tmp new old policy
   tmp=$(mktemp)
   cat > "$tmp"
-  new=$(shasum -a 256 < "$tmp" | awk '{print $1}')
-  # `|| true` is load-bearing: the script runs under `set -euo pipefail`, and on
-  # the very first run this ledger does not exist yet, so awk exits non-zero and
-  # takes the whole backup down with it.
-  old=$(awk -v n="$name" '$2 == n {print $1}' "$sums" 2>/dev/null || true)
+  # Refuse to seal nothing. Under `pipefail` a failed `ssh ... | seal x` still
+  # runs seal on an empty stream, which encrypts zero bytes and logs "sealed" -
+  # a backup that reports success and restores nothing. Leave the previous sealed
+  # copy and the ledger untouched so the next good run replaces it properly.
+  if [[ ! -s "$tmp" ]]; then
+    warn "refusing to seal $name — source produced no data (keeping previous copy)"
+    rm -f "$tmp"
+    return 1
+  fi
 
-  if [[ -s "$out" && "$new" == "$old" ]]; then
+  new=$(shasum -a 256 < "$tmp" | awk '{print $1}')
+  policy=$(shasum -a 256 < "$REPO_ROOT/.sops.yaml" | awk '{print $1}' | cut -c1-12)
+  # `|| true` is load-bearing: this runs under `set -euo pipefail` and on a first
+  # run the ledger does not exist, so awk would exit non-zero and kill the backup.
+  old=$(awk -v n="$name" '$3 == n {print $1 ":" $2}' "$sums" 2>/dev/null || true)
+
+  if [[ -s "$out" && "$old" == "$new:$policy" ]]; then
     log "unchanged $name (kept sealed copy, no re-encrypt)"
     rm -f "$tmp"
     return
@@ -83,8 +103,9 @@ seal() {
 
   sops --encrypt --input-type binary --output-type binary \
     --filename-override "network/secrets/$name" "$tmp" > "$out"
-  { awk -v n="$name" '$2 != n' "$sums" 2>/dev/null || true; printf '%s  %s\n' "$new" "$name"; } \
-    | sort -k2 > "$sums.tmp" && mv "$sums.tmp" "$sums"
+  { awk -v n="$name" '$3 != n' "$sums" 2>/dev/null || true
+    printf '%s  %s  %s\n' "$new" "$policy" "$name"; } \
+    | sort -k3 > "$sums.tmp" && mv "$sums.tmp" "$sums"
   rm -f "$tmp"
   log "sealed $name"
 }
@@ -275,8 +296,9 @@ backup_mikrotik() {
   # `hide-sensitive` is opt-in here, unlike v7 where it is the default.
   # Getting this backwards commits the WiFi passphrase in plaintext.
   # RouterOS stamps the export with the current time. That is provenance the git
-  # commit already records, and leaving it in means every single run produces a
-  # diff. Drop just that line - the `# model =` / `# software id` lines stay.
+  # commit already records, and leaving it in means every run produces a diff -
+  # and, now that seal() hashes the plaintext, a pointless re-encrypt every time.
+  # Drop just that line; the `# model =` / `# software id` lines stay.
   local strip_stamp='/^# [a-z]{3}\/[0-9]{1,2}\/[0-9]{4} [0-9:]+ by RouterOS/d'
 
   ssh "${mtk_opts[@]}" "$MTK_USER@$MTK_HOST" '/export hide-sensitive' \
@@ -394,6 +416,12 @@ echo "-- upstream + listening mode --"
 sed -n "/^ *upstreams *= *\[/,/\]/p" /etc/pihole/pihole.toml 2>/dev/null
 grep -E "^ *(listeningMode|interface|dnssec) *=" /etc/pihole/pihole.toml 2>/dev/null
 echo
+echo "-- custom dnsmasq lines (wildcard/split-horizon DNS - NOT in GitOps) --"
+sed -n "/^ *dnsmasq_lines *= *\\[/,/\\]/p" /etc/pihole/pihole.toml 2>/dev/null
+echo
+echo "-- local A/CNAME records --"
+sed -n "/^ *hosts *= *\\[/,/\\]/p" /etc/pihole/pihole.toml 2>/dev/null
+echo
 echo "-- blocklists --"
 pihole-FTL sqlite3 /etc/pihole/gravity.db "select address from adlist where enabled=1;" 2>/dev/null | sed "s/^/  adlist: /"
 pihole-FTL sqlite3 /etc/pihole/gravity.db "select count(*) from gravity;" 2>/dev/null | sed "s/^/  gravity domains: /"
@@ -426,8 +454,20 @@ pihole-FTL sqlite3 /etc/pihole/gravity.db "select count(*) from gravity;" 2>/dev
         | grep -q . && echo "OK" || echo "NO ANSWER"
     done
   } > "$PLAIN/pihole.txt"
-
   log "wrote plain/pihole.txt"
+
+  # Seal the full pihole.toml from each reachable Pi-hole. This is the file that
+  # holds the wildcard/split-horizon dnsmasq_lines and the API password hash -
+  # none of it is in GitOps, so it is the part a rebuild would actually lose.
+  if reachable "$PIHOLE1_HOST"; then
+    ssh "${SSH_OPTS[@]}" "$PIHOLE1_USER@$PIHOLE1_HOST" 'cat /etc/pihole/pihole.toml' 2>/dev/null \
+      | seal pihole-1.toml || warn "could not seal pihole-1.toml"
+  fi
+  if reachable "$PVE_HOST"; then
+    ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
+      "pct exec $PIHOLE2_CTID -- cat /etc/pihole/pihole.toml" 2>/dev/null \
+      | seal pihole-2.toml || warn "could not seal pihole-2.toml"
+  fi
 }
 
 # ---------------------------------------------------------------------------

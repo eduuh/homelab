@@ -1,9 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # Discord webhook secrets for alerting (must be encrypted with SOPS before commit)
-  - discord-webhooks-secret.yaml
-
   # Alertmanager configuration with Discord integration
   - alertmanager-discord-config.yaml
   - alertmanager-config-secret.yaml
@@ -12,9 +9,8 @@ resources:
   - network-policies-baseline.yaml
 
   # Prometheus Rules for Security and Network Monitoring
-  # Re-enable after kube-prometheus-stack HelmRelease installs monitoring.coreos.com CRDs
-  # - prometheus-rules-security.yaml
-  # - prometheus-rules-network.yaml
+  - prometheus-rules-security.yaml
+  - prometheus-rules-network.yaml
 
   # Pod Disruption Budgets for critical workloads
   - pod-disruption-budgets.yaml

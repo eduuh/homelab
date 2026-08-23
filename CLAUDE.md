@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Last updated: 2026-01-24
+> Last updated: 2026-08-22
 
 ## Longhorn Disk Tags
 
@@ -8,10 +8,14 @@ Use these tags in StorageClasses or volume selectors for workload placement:
 
 | Tag | Disks | Use Case |
 |-----|-------|----------|
-| `nvme` | System NVMe on both workers | Fast storage |
+| `nvme` | `/var/lib/longhorn` on `amd-w-minipc` | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
-| `hdd` | `/var/mnt/sdb` on intel-w-acemagic | Bulk storage |
-| `bulk` | Same as `hdd` | Media, backups, large files |
+
+Only `amd-w-minipc` is in the cluster as of the 2026-08 rebuild, so the `hdd`
+and `bulk` tags have no backing disks. The Longhorn node configs for
+`intel-c-firewall` and `intel-w-acemagic` are commented out in
+`cluster/storage/kustomization.yaml` until that hardware rejoins. Default
+replica count is **1** - three replicas cannot be satisfied on one node.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -47,6 +51,12 @@ sops -d <file>
 # Bootstrap Flux secrets (one-time setup)
 ./setup-flux-secrets.sh
 
+# Snapshot every network device's config into network/ (OPNsense, MikroTik, ...)
+./network/backup.sh
+
+# Read a stored device config
+sops -d --input-type binary --output-type binary network/secrets/opnsense-config.xml
+
 # Talos dashboard
 talosctl dashboard -n 10.0.0.201 -e 10.0.0.201 --talosconfig <(sops -d provisioning/talosconfig)
 
@@ -65,7 +75,13 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
   - `apps/`: Applications (media stack, home automation, databases, etc.)
 - **`provisioning/`**: Talos machine configs for node bootstrapping only (not K8s manifests)
   - `nodes/`: Node-specific patches
+- **`network/`**: The devices outside the cluster - OPNsense, Proxmox, MikroTik,
+  Pi-hole, Home Assistant. `backup.sh` snapshots each one into
+  `network/secrets/` (SOPS-encrypted raw configs) and `network/plain/`
+  (readable, secret-stripped views for diffing). A backup, not GitOps: none of
+  it reconciles. See `network/README.md`.
 - **`docs/`**: Operational documentation
+  - `operational-gotchas.md`: non-obvious failure modes from the single-node revive (MetalLB exclude-lb, cert-manager DNS-01 vs OPNsense, Pi-hole `dnsmasq_lines`, CRD bootstrap ordering)
 
 ## Critical Rules
 
@@ -77,9 +93,13 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
 
 4. **Storage.** Use `longhorn` storage class for all PVCs. Do not use `local-path`.
 
-5. **New applications.** Add to `cluster/apps/` and update `cluster/apps/glance.yaml` dashboard config.
+5. **New applications.** Add to `cluster/apps/`, update the dashboard config in
+   `cluster/apps/homepage-config.yml`, and add the namespace to both reflector
+   annotation lists in `cluster/cert-manager/wildcard-certificate.yaml`.
 
-6. **Ingress with SSL.** Use annotation `cert-manager.io/cluster-issuer: letsencrypt-prod` and define `tls` section.
+6. **Ingress with SSL.** Reference the shared wildcard: `secretName: eduuh-wildcard-tls`.
+   Do **not** add a `cert-manager.io/cluster-issuer` annotation - one wildcard
+   certificate is issued centrally and mirrored by reflector. See `cluster/README-DNS.md`.
 
 ## SOPS Encryption
 
@@ -97,8 +117,13 @@ This writes the key to `~/.config/sops/age/keys.txt`, which sops checks automati
 
 ## Network Layout
 
-- Control plane: `10.0.0.201`
+- LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` is isolated)
+- Control plane: `10.10.0.200` (`amd-w-minipc`, single node, schedulable)
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
-- MetalLB IPs: `10.0.0.53` (CoreDNS), `10.0.0.54` (Ingress), `10.0.0.55` (Pi-hole)
-- Domain: `*.eduuh.com`
+- MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
+- DNS: Pi-hole on `10.10.0.105` / `10.10.0.106`, outside the cluster
+- DHCP pool: `10.10.0.100-10.10.0.199` - static assignments live above `.200`
+- **Never** use `10.10.0.208-10.10.0.223`: OPNsense force-routes that range
+  through the Surfshark VPN with a kill-switch that blocks it when the tunnel drops
+- Domain: `*.eduuh.com` (wildcard DNS -> ingress; not internet-facing)

@@ -1,0 +1,67 @@
+- Applications:
+    - Excalidraw:
+        href: https://draw.eduuh.com
+        siteMonitor: http://excalidraw.excalidraw.svc.cluster.local:80
+        icon: excalidraw
+    - IT Tools:
+        href: https://tools.eduuh.com
+        siteMonitor: http://it-tools.it-tools.svc.cluster.local:80
+        icon: it-tools
+    - Immich:
+        href: https://images.eduuh.com
+        siteMonitor: http://immich-immich-server.immich.svc.cluster.local:2283
+        icon: immich
+    - n8n:
+        href: https://n8n.eduuh.com
+        siteMonitor: http://n8n.n8n.svc.cluster.local:80
+        icon: n8n
+    - Memos:
+        href: https://memos.eduuh.com
+        siteMonitor: http://memos.memos.svc.cluster.local:80
+        icon: memos
+    - Bitwarden:
+        href: https://bitwarden.eduuh.com
+        siteMonitor: http://vaultwarden.vaultwarden.svc.cluster.local:80
+        icon: bitwarden
+    - Syncthing:
+        href: https://sync.eduuh.com
+        siteMonitor: http://syncthing.immich.svc.cluster.local:8384
+        icon: syncthing
+
+- Monitoring:
+    - Homepage:
+        href: https://homepage.eduuh.com
+        siteMonitor: http://homepage.homepage.svc.cluster.local:80
+        icon: homepage
+    - Grafana:
+        href: https://grafana.eduuh.com
+        siteMonitor: http://monitoring-kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80
+        icon: grafana
+    - Prometheus:
+        href: https://prometheus.eduuh.com
+        siteMonitor: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        icon: prometheus
+    - Alertmanager:
+        href: https://alertmanager.eduuh.com
+        siteMonitor: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
+        icon: prometheus
+
+- Infrastructure:
+    - Longhorn:
+        href: https://longhorn.eduuh.com
+        siteMonitor: http://longhorn-frontend.longhorn-system.svc.cluster.local:80
+        icon: longhorn
+
+- Local Network:
+    - Proxmox:
+        href: https://10.10.0.2:8006
+        icon: proxmox
+    - Pi-hole 1:
+        href: http://10.10.0.105:8080/admin/
+        icon: pi-hole
+    - Pi-hole 2:
+        href: http://10.10.0.106/admin/
+        icon: pi-hole
+    - Solar Assistant:
+        href: http://10.10.0.105
+        icon: mdi-solar-power

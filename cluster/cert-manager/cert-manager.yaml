@@ -39,5 +39,11 @@ spec:
     webhook:
       timeoutSeconds: 4
     extraArgs:
-      - --dns01-recursive-nameservers=1.1.1.1:53,8.8.8.8:53
+      # OPNsense blocks outbound port 53 from the cluster, so 1.1.1.1/8.8.8.8
+      # are unreachable and the DNS-01 self-check ("waiting for propagation")
+      # times out forever. Point the check at the LAN Pi-holes instead: they
+      # are reachable and forward TXT queries upstream, so they return the
+      # _acme-challenge record once Cloudflare has it. The wildcard override on
+      # the Pi-holes only affects A/AAAA, not TXT, so this is safe.
+      - --dns01-recursive-nameservers=10.10.0.105:53,10.10.0.106:53
       - --dns01-recursive-nameservers-only=true

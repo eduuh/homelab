@@ -107,14 +107,13 @@ metadata:
   name: n8n
   namespace: n8n
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/proxy-body-size: "0"
 spec:
   ingressClassName: nginx
   tls:
   - hosts:
     - n8n.eduuh.com
-    secretName: n8n-tls
+    secretName: eduuh-wildcard-tls
   rules:
   - host: n8n.eduuh.com
     http:
@@ -126,19 +125,3 @@ spec:
             name: n8n
             port:
               number: 80
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: n8n-tailscale
-  namespace: n8n
-spec:
-  ingressClassName: tailscale
-  defaultBackend:
-    service:
-      name: n8n
-      port:
-        number: 80
-  tls:
-    - hosts:
-        - n8n

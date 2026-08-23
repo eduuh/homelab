@@ -112,7 +112,6 @@ metadata:
   name: vaultwarden
   namespace: vaultwarden
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/proxy-body-size: "50m"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
@@ -121,7 +120,7 @@ spec:
   tls:
     - hosts:
         - bitwarden.eduuh.com
-      secretName: bitwarden-tls
+      secretName: eduuh-wildcard-tls
   rules:
     - host: bitwarden.eduuh.com
       http:
@@ -133,20 +132,3 @@ spec:
                 name: vaultwarden
                 port:
                   number: 80
----
-# Tailscale Ingress for VPN access with HTTPS
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: vaultwarden-tailscale
-  namespace: vaultwarden
-spec:
-  ingressClassName: tailscale
-  defaultBackend:
-    service:
-      name: vaultwarden
-      port:
-        number: 80
-  tls:
-    - hosts:
-        - vaultwarden

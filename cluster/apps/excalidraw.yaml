@@ -120,13 +120,12 @@ metadata:
   name: excalidraw
   namespace: excalidraw
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   tls:
     - hosts:
         - draw.eduuh.com
-      secretName: excalidraw-tls
+      secretName: eduuh-wildcard-tls
   rules:
     - host: draw.eduuh.com
       http:
@@ -138,20 +137,3 @@ spec:
                 name: excalidraw
                 port:
                   name: http
----
-# Tailscale Ingress for VPN access with HTTPS
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: excalidraw-tailscale
-  namespace: excalidraw
-spec:
-  ingressClassName: tailscale
-  defaultBackend:
-    service:
-      name: excalidraw
-      port:
-        number: 80
-  tls:
-    - hosts:
-        - excalidraw

@@ -120,13 +120,12 @@ metadata:
   name: homepage
   namespace: homepage
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
   tls:
   - hosts:
     - homepage.eduuh.com
-    secretName: homepage-tls
+    secretName: eduuh-wildcard-tls
   rules:
     - host: homepage.eduuh.com
       http:
@@ -138,19 +137,3 @@ spec:
                 name: homepage
                 port:
                   number: 80
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: homepage-tailscale
-  namespace: homepage
-spec:
-  ingressClassName: tailscale
-  defaultBackend:
-    service:
-      name: homepage
-      port:
-        number: 80
-  tls:
-    - hosts:
-        - homepage

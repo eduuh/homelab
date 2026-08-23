@@ -148,7 +148,6 @@ spec:
           enabled: true
           className: nginx
           annotations:
-            cert-manager.io/cluster-issuer: letsencrypt-prod
             nginx.ingress.kubernetes.io/proxy-body-size: "0"
             nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
             nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
@@ -163,23 +162,6 @@ spec:
                   service:
                     identifier: main
           tls:
-            - secretName: immich-tls
+            - secretName: eduuh-wildcard-tls
               hosts:
                 - images.eduuh.com
----
-# Tailscale Ingress for VPN access with HTTPS
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: immich-tailscale
-  namespace: immich
-spec:
-  ingressClassName: tailscale
-  defaultBackend:
-    service:
-      name: immich-immich-server
-      port:
-        number: 2283
-  tls:
-    - hosts:
-        - immich

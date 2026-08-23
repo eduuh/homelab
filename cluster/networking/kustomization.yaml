@@ -1,15 +1,18 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # Cilium CNI is managed via Helm (not Flux) - see docs/cilium.md
-  - coredns-configmap.yaml
-  - coredns-service.yaml
-  - etcd.yaml
-  - etcd-snapshot.yaml
-  - external-dns.yaml
+  # Cilium CNI is managed via Helm (not Flux) - see docs/CILIUM-MIGRATION.md
+  # DNS: *.eduuh.com is a wildcard record on the Pi-holes (10.10.0.105/.106)
+  # pointing at the pinned ingress-nginx address 10.10.0.54. There is no
+  # in-cluster DNS stack: no external-dns, no etcd, no CoreDNS LoadBalancer.
+  #
+  # etcd-snapshot.yaml came in from main. It needs an `etcd-snapshot-talosconfig`
+  # Secret in kube-system that this branch's re-keyed SOPS setup does not carry
+  # yet; without it the nightly Job hangs mounting the volume. Re-enable after
+  # creating the Secret - the manifest is already retargeted at 10.10.0.200.
+  # - etcd-snapshot.yaml
   - ingress-nginx-namespace.yaml
   - ingress-nginx.yaml
   - metallb-namespace.yaml
   - metallb.yaml
   - metallb-config.yaml
-  - tailscale/

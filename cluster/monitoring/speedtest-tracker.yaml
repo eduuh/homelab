@@ -120,14 +120,13 @@ metadata:
   name: speedtest-tracker
   namespace: speedtest-tracker
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
 spec:
   ingressClassName: nginx
   tls:
     - hosts:
         - speedtest.eduuh.com
-      secretName: speedtest-tracker-tls
+      secretName: eduuh-wildcard-tls
   rules:
     - host: speedtest.eduuh.com
       http:
@@ -139,40 +138,3 @@ spec:
                 name: speedtest-tracker
                 port:
                   number: 80
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: speedtest-tailscale
-  namespace: speedtest-tracker
-spec:
-  ingressClassName: tailscale
-  defaultBackend:
-    service:
-      name: speedtest-tracker
-      port:
-        number: 80
-  tls:
-    - hosts:
-        - speedtest
----
-apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
-metadata:
-  name: speedtest-tracker
-  namespace: monitoring
-  labels:
-    app: speedtest-tracker
-    release: kube-prometheus-stack
-spec:
-  namespaceSelector:
-    matchNames:
-      - speedtest-tracker
-  selector:
-    matchLabels:
-      app: speedtest-tracker
-  endpoints:
-    - port: http
-      path: /prometheus
-      interval: 60s
-      scrapeTimeout: 30s

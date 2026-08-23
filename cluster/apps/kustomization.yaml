@@ -4,7 +4,6 @@ resources:
   - excalidraw.yaml
   - firewall.yaml
   - homepage.yaml
-  - homepage-config.yml
   - it-tools.yaml
   - immich-secret.yaml
   - immich.yaml
@@ -13,4 +12,20 @@ resources:
   - vaultwarden.yaml
   - postgres.yaml
   # - media.yaml
+  # - media-secret.yaml
   - syncthing.yaml
+
+# Homepage config as a hashed ConfigMap. The hash suffix changes whenever any
+# of these files change, which changes the Deployment's pod template, so Flux
+# rolls the homepage pod automatically - no manual restart needed for the
+# init-container copy to pick up new config.
+configMapGenerator:
+  - name: homepage-config
+    namespace: homepage
+    files:
+      - homepage/settings.yaml
+      - homepage/services.yaml
+      - homepage/widgets.yaml
+      - homepage/bookmarks.yaml
+      - homepage/kubernetes.yaml
+      - homepage/docker.yaml

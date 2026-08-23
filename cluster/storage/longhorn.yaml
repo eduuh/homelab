@@ -40,7 +40,7 @@ spec:
     defaultSettings:
       createDefaultDiskLabeledNodes: false
       defaultDataPath: /var/lib/longhorn
-      defaultReplicaCount: 3
+      defaultReplicaCount: 1
       nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
       taintToleration: "node-role.kubernetes.io/control-plane:NoSchedule;node-role.kubernetes.io/master:NoSchedule"
       backupTarget: "nfs://nfs-backup.backup.svc.cluster.local:/"
