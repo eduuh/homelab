@@ -42,7 +42,9 @@ spec:
     spec:
       containers:
         - name: speedtest-tracker
-          image: lscr.io/linuxserver/speedtest-tracker:latest
+          # Pinned - see opnsense-exporter. A moving tag means a restart can
+          # silently change the running version.
+          image: lscr.io/linuxserver/speedtest-tracker:v1.15.0-ls169
           imagePullPolicy: Always
           ports:
             - name: http

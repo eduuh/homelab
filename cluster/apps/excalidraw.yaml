@@ -36,7 +36,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: fix-permissions
-          image: busybox:1.36
+          image: busybox:1.37
           command: ["/bin/sh", "-c", "mkdir -p /var/cache/nginx /var/run && chown -R 101:101 /var/cache/nginx && chown 101:101 /var/run"]
           securityContext:
             runAsUser: 0
@@ -59,7 +59,9 @@ spec:
               mountPath: /var/run
       containers:
         - name: excalidraw
-          image: excalidraw/excalidraw:latest
+          # Pinned to a content tag. Upstream publishes only `latest` and
+          # sha-* tags, so this is the only way to pin it at all.
+          image: excalidraw/excalidraw:sha-4bfc5bb
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
