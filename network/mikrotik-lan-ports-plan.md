@@ -127,3 +127,85 @@ ssh admin@10.10.0.3 '/user ssh-keys import public-key-file=id_rsa_mikrotik.pub u
 `-O` is required: OpenSSH 9+ defaults `scp` to SFTP and RouterOS 6 has no SFTP
 subsystem. Without it the failure reads like an auth problem rather than a
 protocol one.
+
+---
+
+# Execution record — 23 Aug 2026
+
+Applied. `ether1`, `ether2`, `ether3` are LAN. Nothing was re-cabled and no device
+dropped off.
+
+## Getting in was the whole problem, and it was never the key
+
+Access had been blocked for days behind `Permission denied (publickey,password)`,
+which reads unambiguously as "no key installed". Both keys were installed the
+entire time — `homelab-network-backup` from the Mac and `proxmox-nethealth` from
+Proxmox, visible in Winbox under System → Users → SSH Keys.
+
+OpenSSH 8.8 disabled SHA-1 RSA signatures by default. RouterOS 6.49 can only sign
+with `ssh-rsa`. So a modern client offers the key, refuses to sign, and the server
+reports the same error it would for a key it has never seen.
+
+```
+ssh -o PubkeyAcceptedAlgorithms=+ssh-rsa -o HostKeyAlgorithms=+ssh-rsa ...
+```
+
+That is the entire fix, now in `~/.ssh/config` under `Host mikrotik`. `backup.sh`
+already had it, under the older option name `PubkeyAcceptedKeyTypes`, which
+OpenSSH 10.4 still honours — so the backup was never broken for this reason.
+
+There was no need to reset anything. The reset plan, the lost wireless PSK, the
+11 devices to re-onboard: all of it was contingency for a lockout that did not
+exist.
+
+## What the router actually looks like
+
+Discovered on first login, and it changes the plan's assumptions:
+
+```
+ether1-3   no link                          <- empty, so the change was free
+ether4     8 IoT devices behind it          <- a downlink to another AP/switch
+ether5     uplink trunk, VLAN 10 + tagged 30
+wlan1      2 IoT devices (water pump, washing machine)
+```
+
+`ether4` was left on IoT in the plan for a spare-capacity reason. That turned out
+to be necessary for a different one: eight devices sit behind it — dispenser,
+deep freezer, TV, home system, Google TV and three more. Moving it would have
+taken most of the IoT estate off the network.
+
+Note what this means for topology: only **two** IoT devices are on the MikroTik's
+own radio. The rest arrive through `ether4`, and the LAN arrives through `ether5`
+from a switch that is still not documented anywhere.
+
+## Applied
+
+```
+ether1-3   pvid 30 -> 10,  horizon 1 -> none
+VLAN 10    untagged=ether1,ether2,ether3,ether5,bridge1
+VLAN 30    untagged=ether4,ether6..10,wlan1,sfp1   (tagged=ether5)
+```
+
+Verified in the same session: all 11 IoT hosts still learning on `ether4`/`wlan1`
+under VID 30, LAN hosts under VID 10, and the config diff contains the intended
+change and nothing else.
+
+## Two readings that were wrong, and one that was not
+
+**`cpu-load: 93%` was me.** Alarming on a router that forwards 67 kbps. The
+profiler disagreed — 5.5% total — and the truth is that RSA key exchange on a
+600 MHz MIPS core is expensive, and every command was opening a fresh SSH
+session. Sampled inside one session after 15s idle: **3%**. The measurement was
+the load.
+
+**"Zero drift between two backup runs" was also me.** The runs had produced no
+output at all, because `set -euo pipefail` plus an `awk` over a checksum ledger
+that did not exist yet killed the script at the first `seal`. A comparison of two
+identical failures reports perfect stability.
+
+**Hardware offload really is off.** `hw=yes` on every port, no `H` flag on any of
+them. RouterOS 6 disables bridge hardware offloading when `vlan-filtering=yes` on
+this chipset, so the bridge forwards in software. Irrelevant at current traffic
+levels, and it will matter the first time something pushes a large file through
+`ether1-3`. Worth measuring with a real transfer before assuming these ports do
+a gigabit; the negotiated link speed will say 1000 Mb/s either way.

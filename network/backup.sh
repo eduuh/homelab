@@ -56,11 +56,37 @@ reachable() {
 # Encrypt stdin straight into secrets/ — the plaintext never lands on disk.
 # --filename-override is what lets .sops.yaml match: sops otherwise sees the
 # input path as /dev/stdin and finds no creation rule.
+# sops re-encrypts with a fresh nonce on every run, so a sealed file ALWAYS
+# differs byte-for-byte even when the plaintext is identical. Left alone that
+# puts an 8-line diff in every commit and makes `git log` useless for answering
+# "did this secret actually change?".
+#
+# So: hash the plaintext, keep the hash beside the sealed file, and re-encrypt
+# only when the hash moves. The hash is of high-entropy config, and this repo is
+# private; it buys exact change detection without needing the age key to decrypt.
 seal() {
-  local out="$SECRETS/$1"
+  local name="$1" out="$SECRETS/$1" sums="$SECRETS/.plaintext-sha256"
+  local tmp new old
+  tmp=$(mktemp)
+  cat > "$tmp"
+  new=$(shasum -a 256 < "$tmp" | awk '{print $1}')
+  # `|| true` is load-bearing: the script runs under `set -euo pipefail`, and on
+  # the very first run this ledger does not exist yet, so awk exits non-zero and
+  # takes the whole backup down with it.
+  old=$(awk -v n="$name" '$2 == n {print $1}' "$sums" 2>/dev/null || true)
+
+  if [[ -s "$out" && "$new" == "$old" ]]; then
+    log "unchanged $name (kept sealed copy, no re-encrypt)"
+    rm -f "$tmp"
+    return
+  fi
+
   sops --encrypt --input-type binary --output-type binary \
-    --filename-override "network/secrets/$1" /dev/stdin > "$out"
-  log "sealed $(basename "$out")"
+    --filename-override "network/secrets/$name" "$tmp" > "$out"
+  { awk -v n="$name" '$2 != n' "$sums" 2>/dev/null || true; printf '%s  %s\n' "$new" "$name"; } \
+    | sort -k2 > "$sums.tmp" && mv "$sums.tmp" "$sums"
+  rm -f "$tmp"
+  log "sealed $name"
 }
 
 # ---------------------------------------------------------------- OPNsense --
@@ -248,10 +274,15 @@ backup_mikrotik() {
   # In RouterOS *6*, a bare `/export` includes the wireless PSK in clear —
   # `hide-sensitive` is opt-in here, unlike v7 where it is the default.
   # Getting this backwards commits the WiFi passphrase in plaintext.
+  # RouterOS stamps the export with the current time. That is provenance the git
+  # commit already records, and leaving it in means every single run produces a
+  # diff. Drop just that line - the `# model =` / `# software id` lines stay.
+  local strip_stamp='/^# [a-z]{3}\/[0-9]{1,2}\/[0-9]{4} [0-9:]+ by RouterOS/d'
+
   ssh "${mtk_opts[@]}" "$MTK_USER@$MTK_HOST" '/export hide-sensitive' \
-    | tr -d '\r' > "$PLAIN/mikrotik.rsc"
+    | tr -d '\r' | sed -E "$strip_stamp" > "$PLAIN/mikrotik.rsc"
   ssh "${mtk_opts[@]}" "$MTK_USER@$MTK_HOST" '/export' \
-    | tr -d '\r' | seal mikrotik-full.rsc
+    | tr -d '\r' | sed -E "$strip_stamp" | seal mikrotik-full.rsc
 
   log "wrote plain/mikrotik.rsc"
 }
