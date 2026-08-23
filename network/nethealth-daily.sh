@@ -54,6 +54,33 @@ done
 [ -n "$(opn 'drill -Q wikipedia.org @10.30.0.1')" ] \
   && add dns.iot ok "" || add dns.iot fail "IOT resolver silent"
 
+# -- Split-horizon: resolvers must answer LOCALLY for eduuh.com --------------
+# The check above proves a resolver REPLIES. It does not prove the reply is
+# right, and that distinction cost an afternoon.
+#
+# On 23 Aug homepage.eduuh.com resolved to Cloudflare on both Pi-holes for
+# hours. dnsmasq had cached an upstream CNAME from before the
+# `address=/eduuh.com/10.10.0.54` rule existed, and serve-stale
+# (`[dns.cache] optimizer`) kept handing that expired answer back in preference
+# to the config. Every resolver was up, fast, and answering wikipedia.org
+# correctly the entire time, so every check here stayed green while the
+# dashboard was simply unreachable. `pihole restartdns` does not fix it either -
+# it reloads lists without restarting FTL, so the cache survives. Only
+# `systemctl restart pihole-FTL` clears it.
+#
+# So: assert the ANSWER, not the reply.
+VIP=10.10.0.54
+for s in 10.10.0.105 10.10.0.106; do
+  bad=""
+  for h in homepage.eduuh.com longhorn.eduuh.com images.eduuh.com; do
+    a=$(dig +short +time=4 +tries=1 "$h" "@$s" 2>/dev/null | grep -E '^[0-9]+\.' | head -1)
+    [ "$a" = "$VIP" ] || bad="$bad $h=${a:-none}"
+  done
+  [ -z "$bad" ] \
+    && add "dns.split_horizon.$s" ok "" \
+    || add "dns.split_horizon.$s" fail "$s answers non-locally for:$bad"
+done
+
 # -- DHCP: take a real lease on the IOT VLAN ---------------------------------
 # The only honest DHCP test. Kea has run happily while refusing its config.
 lease=""
