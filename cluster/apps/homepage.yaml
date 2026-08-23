@@ -50,7 +50,14 @@ metadata:
   labels:
     app: homepage
 spec:
-  replicas: 1
+  # 2 replicas, spread across nodes. This app holds no state - no PVC, no
+  # database - so a second copy is free availability rather than a
+  # coordination problem. Measured footprint is single-digit to ~160 MiB.
+  #
+  # The stateful apps deliberately stay at 1: every PVC here is RWO, so a
+  # second replica could not attach the volume anyway. Those already fail
+  # over via Longhorn replicas on both nodes, with a ~1-2 min gap.
+  replicas: 2
   selector:
     matchLabels:
       app: homepage
@@ -59,6 +66,16 @@ spec:
       labels:
         app: homepage
     spec:
+      # Prefer one replica per node. ScheduleAnyway rather than DoNotSchedule:
+      # on a 2-node cluster a hard constraint would block the replacement
+      # pod during a node outage, which is the moment it is most wanted.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: homepage
       serviceAccountName: homepage
       initContainers:
       - name: copy-config
@@ -137,3 +154,16 @@ spec:
                 name: homepage
                 port:
                   number: 80
+---
+# Keeps at least one replica during a voluntary disruption - a node drain, or a
+# Talos upgrade. Without this, kubectl drain can evict both at once.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: homepage
