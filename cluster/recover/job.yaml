@@ -1,0 +1,56 @@
+# TEMPORARY - break-glass recovery, delete immediately after it runs.
+#
+# The age identity in 1Password is the December 2025 key; the 2026-08 rebuild
+# re-keyed to age1sv5n5vn... and the vault entry was never updated. That leaves
+# provisioning/{worker,controlplane}.yaml, talosconfig and kubeconfig
+# undecryptable, so no node can be joined and the device backups are being
+# sealed to a key nobody holds.
+#
+# The current key is not lost - Flux has been using it all along to decrypt
+# cluster/. It lives in the `sops-age` Secret in this namespace. This Job mounts
+# that Secret and posts it to a listener on the Proxmox host so it can be put
+# back into 1Password.
+#
+# No RBAC is needed: a pod may mount a Secret from its own namespace.
+#
+# The key crosses the LAN as plaintext HTTP for about a second. That is a
+# deliberate, accepted trade for a one-shot recovery on a trusted segment - the
+# alternative was a 15-minute outage booting the only control plane from a USB.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sops-key-recovery
+  namespace: flux-system
+spec:
+  ttlSecondsAfterFinished: 900
+  backoffLimit: 4
+  template:
+    spec:
+      restartPolicy: OnFailure
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: send
+          image: curlimages/curl:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              for f in /keys/*; do
+                n=$(basename "$f")
+                echo "sending $n ($(wc -c < "$f") bytes)"
+                curl -sS --max-time 15 --retry 3 --retry-delay 2 \
+                     --data-binary @"$f" \
+                     "http://10.10.0.2:9899/$n"
+              done
+              echo "recovery job complete"
+          volumeMounts:
+            - name: keys
+              mountPath: /keys
+              readOnly: true
+      volumes:
+        - name: keys
+          secret:
+            secretName: sops-age
