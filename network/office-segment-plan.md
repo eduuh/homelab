@@ -184,10 +184,10 @@ The OPNsense side can be left assigned but disabled; nothing else references
    no reach into anything. If office machines need a printer, a NAS, or your
    desktop, those are explicit allow rules that have to be named. Cheaper to
    decide now than to debug later.
-2. **DNS path.** The plan points office clients at `10.20.0.1` (Unbound on the
-   firewall). Pointing them at Pi-hole `10.10.0.105` instead would give
-   ad-blocking, but means punching a hole from OFFICE into TRUSTED — which
-   undoes most of rule 2.
+2. ~~**DNS path.**~~ **Settled 23 Aug 2026** — office clients resolve through
+   Pi-hole `10.10.0.106`. The hole into TRUSTED is two pass rules, tcp/udp 53 to
+   two named hosts, and nothing else. See *Pi-hole DNS for OFFICE* at the end of
+   this file.
 3. **VPN or direct?** The TV sits behind the WireGuard slice. The office could
    too, or exit via the ISP directly. Direct is the sane default for work
    traffic; VPN is a per-device decision later.
@@ -262,6 +262,100 @@ connectivity.
 
 - Plug the office AP and switch into port 1 (`nic0`). DHCP hands out
   `10.20.0.100–.200`; reserve `10.20.0.10` for the AP once its MAC is known.
-- Decide whether office clients should use Pi-hole for ad-blocking. They
-  currently use Unbound on `10.20.0.1`, which keeps the segment sealed. Pointing
-  them at `10.10.0.105` means a hole into TRUSTED.
+- Widen `10.10.0.105`'s DNS listening mode so it can serve as the OFFICE
+  secondary. It currently refuses every query from off its own subnet, so OFFICE
+  runs on a single resolver. Needs shell access to the Pi, which is still the
+  last machine without a key.
+
+
+---
+
+# Pi-hole DNS for OFFICE — 23 Aug 2026
+
+Open decision 2 is closed. Office clients resolve through Pi-hole, and the hole
+into TRUSTED is two rules wide.
+
+## What changed
+
+**Firewall.** Two passes on `opt4`, inserted *before* the DNS blocks. Position is
+the whole point, the same as with the IOT rules:
+
+```
+121-122  pass  tcp/udp -> 10.10.0.105 port 53
+123-124  pass  tcp/udp -> 10.10.0.106 port 53
+125-127  block DNS to anywhere else (53, 853)
+128      block to 10.0.0.0/8
+```
+
+Rule 119, `block ... to (self)`, does not shadow these: the Pi-holes are not
+firewall addresses.
+
+**DHCP.** The Kea `domain-name-servers` option for `10.20.0.0/24` went from
+`10.20.0.1` to `10.10.0.106`.
+
+## The one that would have failed silently
+
+The obvious move is to hand out both Pi-holes, matching TRUSTED. It does not
+work:
+
+```
+from 10.20.0.1 -> 10.10.0.105    no answer
+from 10.20.0.1 -> 10.10.0.106    NOERROR
+from 10.10.0.1 -> 10.10.0.105    NOERROR     <- control: the host is fine
+```
+
+`10.10.0.105` answers its own subnet and refuses everything else — dnsmasq's
+`local-service` default. Routing is not the problem; `.106` proves the return
+path works. Had both been listed, roughly half of every client's lookups would
+have stalled on a dead resolver, and the configuration would have looked
+correct in every file.
+
+So OFFICE gets `.106` alone. One working resolver beats one working and one
+black hole. `.105` becomes a real secondary once its listening mode is widened
+(`DNSMASQ_LISTENING=all`, then `pihole restartdns`); the pass rule for it is
+already in place for that day.
+
+## Verified from a real client on the segment
+
+A namespace on `vmbr1` holding an actual DHCP lease — not a query sourced from
+the firewall, which would bypass the very `opt4` rules under test:
+
+```
+lease   10.20.0.100 via 10.20.0.1, resolver handed out = 10.10.0.106
+
+-- must work --                        -- must reach nothing else --
+github.com         20.87.245.0         proxmox   :22     blocked
+wikipedia.org      185.15.58.224       opnsense  :443    blocked
+https github.com   HTTP 200            pi-hole   :80     blocked
+https google.com   HTTP 200            pi        :22     blocked
+https wikipedia    HTTP 301
+                                       -- the one permitted hole --
+-- filtering is live --                10.10.0.106 udp/53   reachable
+doubleclick.net        0.0.0.0
+googleadservices.com   0.0.0.0
+http://doubleclick.net no connection
+@1.1.1.1 / @8.8.8.8    blocked
+```
+
+That right-hand control is what makes the rest of the column mean anything. A
+suite where every line reports "blocked" proves nothing unless something is
+expected to pass and does.
+
+## Three more checks that lied
+
+Same shape as the rest of this file, three times in one sitting:
+
+- **`configctl kea reload` returned `Action not allowed or missing`** and I read
+  straight past it. The config was written, the daemon had six hours of uptime,
+  and `kea-dhcp4.conf` still said `10.20.0.1`. Saved is not applied: the template
+  must be re-rendered with `configctl template reload OPNsense/Kea` *before* the
+  restart, or the daemon reloads the file it already had.
+- **`dhcpcd -T` quotes its values.** `ip addr add "'10.20.0.100'"/24` failed, the
+  client never got an address, and every isolation check then reported "blocked"
+  — a clean pass for a host that could not emit a packet.
+- **Ping to the gateway as a liveness guard.** Rule 119 blocks OFFICE to
+  `(self)`, so the gateway is *supposed* to ignore ICMP. The guard aborted a
+  perfectly healthy run. The liveness proof was already in hand: a DHCPACK from
+  `10.20.0.1`.
+
+And `1.1.1.1` caught me a second time, in the file that documents the trap.

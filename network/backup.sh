@@ -56,11 +56,58 @@ reachable() {
 # Encrypt stdin straight into secrets/ — the plaintext never lands on disk.
 # --filename-override is what lets .sops.yaml match: sops otherwise sees the
 # input path as /dev/stdin and finds no creation rule.
+# sops re-encrypts with a fresh nonce on every run, so a sealed file ALWAYS
+# differs byte-for-byte even when the plaintext is identical. Left alone that
+# puts a diff in every commit and makes `git log` useless for answering "did this
+# secret actually change?".
+#
+# So: hash the plaintext, keep the hash beside the sealed file, and re-encrypt
+# only when it moves.
+#
+# The recipient is part of the key, and that is not paranoia. This repo has
+# already been re-keyed once, and the previous age identity is lost. Hashing the
+# plaintext alone would have happily "skipped" every file as unchanged and left
+# the whole secrets/ tree encrypted to a key nobody holds — a backup that reports
+# success and cannot be restored.
 seal() {
-  local out="$SECRETS/$1"
+  # NOT `local name="$1" out="$SECRETS/$name"` on one line: bash expands every
+  # argument to `local` before performing any of the assignments, so $name is
+  # still unset at expansion time and `set -u` kills the run.
+  local name="$1"
+  local out="$SECRETS/$name"
+  local sums="$SECRETS/.plaintext-sha256"
+  local tmp new old policy
+  tmp=$(mktemp)
+  cat > "$tmp"
+  # Refuse to seal nothing. Under `pipefail` a failed `ssh ... | seal x` still
+  # runs seal on an empty stream, which encrypts zero bytes and logs "sealed" -
+  # a backup that reports success and restores nothing. Leave the previous sealed
+  # copy and the ledger untouched so the next good run replaces it properly.
+  if [[ ! -s "$tmp" ]]; then
+    warn "refusing to seal $name — source produced no data (keeping previous copy)"
+    rm -f "$tmp"
+    return 1
+  fi
+
+  new=$(shasum -a 256 < "$tmp" | awk '{print $1}')
+  policy=$(shasum -a 256 < "$REPO_ROOT/.sops.yaml" | awk '{print $1}' | cut -c1-12)
+  # `|| true` is load-bearing: this runs under `set -euo pipefail` and on a first
+  # run the ledger does not exist, so awk would exit non-zero and kill the backup.
+  old=$(awk -v n="$name" '$3 == n {print $1 ":" $2}' "$sums" 2>/dev/null || true)
+
+  if [[ -s "$out" && "$old" == "$new:$policy" ]]; then
+    log "unchanged $name (kept sealed copy, no re-encrypt)"
+    rm -f "$tmp"
+    return
+  fi
+
   sops --encrypt --input-type binary --output-type binary \
-    --filename-override "network/secrets/$1" /dev/stdin > "$out"
-  log "sealed $(basename "$out")"
+    --filename-override "network/secrets/$name" "$tmp" > "$out"
+  { awk -v n="$name" '$3 != n' "$sums" 2>/dev/null || true
+    printf '%s  %s  %s\n' "$new" "$policy" "$name"; } \
+    | sort -k3 > "$sums.tmp" && mv "$sums.tmp" "$sums"
+  rm -f "$tmp"
+  log "sealed $name"
 }
 
 # ---------------------------------------------------------------- OPNsense --
@@ -248,10 +295,16 @@ backup_mikrotik() {
   # In RouterOS *6*, a bare `/export` includes the wireless PSK in clear —
   # `hide-sensitive` is opt-in here, unlike v7 where it is the default.
   # Getting this backwards commits the WiFi passphrase in plaintext.
+  # RouterOS stamps the export with the current time. That is provenance the git
+  # commit already records, and leaving it in means every run produces a diff -
+  # and, now that seal() hashes the plaintext, a pointless re-encrypt every time.
+  # Drop just that line; the `# model =` / `# software id` lines stay.
+  local strip_stamp='/^# [a-z]{3}\/[0-9]{1,2}\/[0-9]{4} [0-9:]+ by RouterOS/d'
+
   ssh "${mtk_opts[@]}" "$MTK_USER@$MTK_HOST" '/export hide-sensitive' \
-    | tr -d '\r' > "$PLAIN/mikrotik.rsc"
+    | tr -d '\r' | sed -E "$strip_stamp" > "$PLAIN/mikrotik.rsc"
   ssh "${mtk_opts[@]}" "$MTK_USER@$MTK_HOST" '/export' \
-    | tr -d '\r' | seal mikrotik-full.rsc
+    | tr -d '\r' | sed -E "$strip_stamp" | seal mikrotik-full.rsc
 
   log "wrote plain/mikrotik.rsc"
 }
