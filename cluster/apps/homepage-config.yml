@@ -81,10 +81,13 @@ data:
 
     - Local Network:
         - Proxmox:
-            href: https://192.168.1.254:8006
+            href: https://10.10.0.2:8006
             icon: proxmox
-        - Pi-hole:
-            href: http://192.168.1.10/admin/
+        - Pi-hole 1:
+            href: http://10.10.0.105:8080/admin/
+            icon: pi-hole
+        - Pi-hole 2:
+            href: http://10.10.0.106/admin/
             icon: pi-hole
         - Solar Assistant:
             href: https://eduuh.za.solar-assistant.io/
