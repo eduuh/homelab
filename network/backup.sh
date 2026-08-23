@@ -363,6 +363,12 @@ echo "-- upstream + listening mode --"
 sed -n "/^ *upstreams *= *\[/,/\]/p" /etc/pihole/pihole.toml 2>/dev/null
 grep -E "^ *(listeningMode|interface|dnssec) *=" /etc/pihole/pihole.toml 2>/dev/null
 echo
+echo "-- custom dnsmasq lines (wildcard/split-horizon DNS - NOT in GitOps) --"
+sed -n "/^ *dnsmasq_lines *= *\\[/,/\\]/p" /etc/pihole/pihole.toml 2>/dev/null
+echo
+echo "-- local A/CNAME records --"
+sed -n "/^ *hosts *= *\\[/,/\\]/p" /etc/pihole/pihole.toml 2>/dev/null
+echo
 echo "-- blocklists --"
 pihole-FTL sqlite3 /etc/pihole/gravity.db "select address from adlist where enabled=1;" 2>/dev/null | sed "s/^/  adlist: /"
 pihole-FTL sqlite3 /etc/pihole/gravity.db "select count(*) from gravity;" 2>/dev/null | sed "s/^/  gravity domains: /"
@@ -395,8 +401,20 @@ pihole-FTL sqlite3 /etc/pihole/gravity.db "select count(*) from gravity;" 2>/dev
         | grep -q . && echo "OK" || echo "NO ANSWER"
     done
   } > "$PLAIN/pihole.txt"
-
   log "wrote plain/pihole.txt"
+
+  # Seal the full pihole.toml from each reachable Pi-hole. This is the file that
+  # holds the wildcard/split-horizon dnsmasq_lines and the API password hash -
+  # none of it is in GitOps, so it is the part a rebuild would actually lose.
+  if reachable "$PIHOLE1_HOST"; then
+    ssh "${SSH_OPTS[@]}" "$PIHOLE1_USER@$PIHOLE1_HOST" 'cat /etc/pihole/pihole.toml' 2>/dev/null \
+      | seal pihole-1.toml || warn "could not seal pihole-1.toml"
+  fi
+  if reachable "$PVE_HOST"; then
+    ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
+      "pct exec $PIHOLE2_CTID -- cat /etc/pihole/pihole.toml" 2>/dev/null \
+      | seal pihole-2.toml || warn "could not seal pihole-2.toml"
+  fi
 }
 
 # ---------------------------------------------------------------------------
