@@ -10,19 +10,19 @@ metadata:
     namespace: cert-manager
 type: Opaque
 stringData:
-    api-token: ENC[AES256_GCM,data:zPOWetuAtgPLcLbYTVs5VIEYjyuYztu09eM1mrIkxIA=,iv:3bhxazs5LtMbSAK4nYg+OmtZoDpsCob3JhY96QhwjA8=,tag:lRbtJjhh2QXg5GiLYRqIZg==,type:str]
+    api-token: ENC[AES256_GCM,data:rimwT+CbeJfJrrxSnU4rm0zyjMNzHHfV7ON5zaMNp5dAiqCv90KaM23A7a6nT08TzGl0wR4=,iv:WBstaWIIfldFDlRAo4ZwXXT9npWbRpYtud77qqQ2v3I=,tag:85GuP4dVtw4slaRnsliWyw==,type:str]
 sops:
     age:
         - recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
           enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBucStmUGlmUThlYnNLSGlu
-            RGszSEpRenFBSmM4cHA1M09jU2dtdm4wY1hRCnVIOWlmSFQzY3dmaFJVQWZsTWVY
-            MEJQZ3ZVbVhXVEppNzVmVWJYc2F5MzAKLS0tIGVxVmgrRnZHTUNLQzFheUoySkJ0
-            eXU0UnZFVk91SmxPOHNwMVJqdUxuVTAKuBtOXtR17XrcU+BxZND929OeRIVeb+qL
-            YdTJQyrh82xQ2CDul0Deq9PTXyFiePhM/2FqqiH4ZtgvYh8PQ+oCwA==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBxNlV5V1N3OG9FeGNNam1F
+            RXN4a3J6MGZQUlZHbjRYVm9GL1JXNHdHNndBCi9BdHNvb3NjbmkvZmNJVHcrLzB5
+            MGlLejNNdDdVVXpHZEk4Y1VKdUR0cGsKLS0tIEhoY2p4a2sxZTFCVkFTdmIwNm9L
+            T0VBUm43VVBlT2tHZzNOSitiM1RLY00KYQjLUfzICg3yxWfgFMWnS2fHqGim+/s1
+            vPa+Nyz6ZPy+jp+wtkJlOL2W7jaxklITjiu8X7WcQh41I4pSDgChUQ==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-08-22T20:05:46Z"
-    mac: ENC[AES256_GCM,data:wR1MGcT0W3lfOd5mSHGfQLzRs5XbCIUXlabhjQHIovrTyQ4j3+PpKfBaSYpOPgIxdR8AUaXyIFrym9h4Ay7UYheaR2waDbPJt8L9Y508v9jHDvEbOaDz3OtwUfdPOl2yvKGgZ9lcO7tk29OaL93K0pKGhagmswuNZVU0zrKX+HU=,iv:0LjFARBlGjAmO0Iuek6NA1EXIrlC4P6hFzwlp+eIG0M=,tag:RAMFSl0+XmbFU4RRZ4xIoA==,type:str]
+    lastmodified: "2026-08-23T00:30:10Z"
+    mac: ENC[AES256_GCM,data:YV1h4qIo+4Va+Y0apF/QC9bpV9+x3DjMMT7dECF0s1E1CWiwupP7XVNbDQ4nCBVjelkOREYZ6dpo7vHL1GukKI2Y/llSiJjkvsZ7Qf9/SYGdL1A0X+sm+cxLxV4u83Cp49a5ZQIDcSAwbQDA/Jzs1jAbQVHzMX0CUnx2q5HrzOA=,iv:7thc8cXE30FQV1kSlXYyHEqYykEI08QeIW6WDtAhHTM=,tag:7mv03sNPaE3FAiHtJaWVpw==,type:str]
     encrypted_regex: ^(data|stringData)$
     version: 3.11.0
