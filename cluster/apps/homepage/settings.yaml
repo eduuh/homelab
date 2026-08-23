@@ -1,0 +1,18 @@
+title: Homelab
+favicon: https://api.iconify.design/mdi/kubernetes.svg
+theme: dark
+color: slate
+headerStyle: clean
+layout:
+  Applications:
+    style: row
+    columns: 4
+  Monitoring:
+    style: row
+    columns: 3
+  Infrastructure:
+    style: row
+    columns: 2
+  Local Network:
+    style: row
+    columns: 3
