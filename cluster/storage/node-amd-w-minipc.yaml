@@ -6,6 +6,14 @@ metadata:
 spec:
   allowScheduling: true
   disks:
+    # `default-disk-nvme` used to be declared here, pointing at /var/lib/longhorn
+    # - the same filesystem as the disk below - so Longhorn rejected it ("disk
+    # has same file system ID") and it sat Ready=False with 0 replicas.
+    #
+    # Removing it took two commits: validator.longhorn.io refuses to delete an
+    # enabled disk, and a denied dry-run fails the ENTIRE Kustomization, which
+    # stopped all of cluster/ reconciling. It had to be disabled and evicted
+    # first. Verified with `kubectl apply --dry-run=server` before this commit.
     # `default-disk-nvme` pointed at /var/lib/longhorn - the same filesystem as
     # the auto-created disk below - so Longhorn rejected it with "disk has same
     # file system ID": Ready=False, Schedulable=False, 0 bytes, 0 replicas.
@@ -17,13 +25,6 @@ spec:
     # So retire it in two steps. Step 1 (here): disable scheduling and request
     # eviction. It holds no replicas, so eviction is immediate. Step 2, once
     # status shows it evicted: delete the block entirely.
-    default-disk-nvme:
-      allowScheduling: false
-      evictionRequested: true
-      diskType: filesystem
-      path: /var/lib/longhorn
-      storageReserved: 0
-      tags: []
     default-disk-1030400000000:
       allowScheduling: true
       diskType: filesystem
