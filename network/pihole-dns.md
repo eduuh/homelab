@@ -10,7 +10,30 @@ Where each segment resolves, and why it is not the same answer everywhere.
 
 Two Pi-holes exist. Only TRUSTED gets both, and that is not a preference.
 
-## `10.10.0.105` only answers its own subnet
+## RESOLVED 23 Aug: `10.10.0.105` is a working secondary again
+
+Two settings on that Pi, both now corrected:
+
+```
+listeningMode = "LOCAL"  ->  "ALL"     # answered only directly-attached subnets
+optimizer     = 3600     ->  -1        # dnsmasq serve-stale
+```
+
+`listeningMode = LOCAL` is what made it refuse OFFICE and IOT. `optimizer` is
+the serve-stale window that kept an expired upstream CNAME for
+homepage.eduuh.com alive for hours, in preference to the
+`address=/eduuh.com/10.10.0.54` rule, on **both** Pi-holes.
+
+Note `pihole restartdns` does not clear that cache - it reloads lists and leaves
+FTL running, uptime unchanged. Only `systemctl restart pihole-FTL` does.
+
+All three segments now receive `10.10.0.105,10.10.0.106`, and IOT gained a pass
+rule for `.105` to match the one it already had for `.106`. Verified from
+OFFICE and IOT source addresses against both resolvers.
+
+The original problem, kept for the record:
+
+## `10.10.0.105` only answered its own subnet
 
 ```
 from 10.20.0.1 -> 10.10.0.105    no answer
