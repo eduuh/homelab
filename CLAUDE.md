@@ -81,6 +81,7 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
   (readable, secret-stripped views for diffing). A backup, not GitOps: none of
   it reconciles. See `network/README.md`.
 - **`docs/`**: Operational documentation
+  - `operational-gotchas.md`: non-obvious failure modes from the single-node revive (MetalLB exclude-lb, cert-manager DNS-01 vs OPNsense, Pi-hole `dnsmasq_lines`, CRD bootstrap ordering)
 
 ## Critical Rules
 
