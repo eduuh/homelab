@@ -1,6 +1,30 @@
+# Config patch for the second node. Apply ON TOP of worker.yaml:
+#
+#   talosctl apply-config --insecure --nodes <ip> \
+#     --file <(sops -d provisioning/worker.yaml) \
+#     --config-patch @provisioning/nodes/intel-w-acemagic.yaml
+#
+# The patch is NOT optional. worker.yaml carries the control plane's network
+# stanza verbatim - hostname amd-w-minipc, and a STATIC 10.10.0.200/24 on
+# enp1s0 with dhcp: false. Applying it unpatched gives this node the same
+# address as the running control plane: duplicate IP, ARP flapping, and the
+# API server unreachable. docs/usage.md used to document the unpatched form.
 machine:
   network:
     hostname: intel-w-acemagic
-  # NOTE: /dev/sdb user disk removed 2026-04-19 — physical HDD not detected on
-  # this node (get disks shows only nvme0n1). Re-add once the drive is
-  # reattached and enumerated. Longhorn `hdd`/`bulk` tags depend on this.
+
+    # Replace the inherited interface list rather than adding to it. A device
+    # selector avoids hard-coding a NIC name we have not confirmed on this
+    # hardware - the control plane's is enp1s0, this machine may differ.
+    #
+    # DHCP rather than a static address: Kea reserves 10.10.0.201 for this
+    # node's MAC (80:6d:97:5f:8e:b7), outside the .100-.199 pool, matching how
+    # 10.10.0.200 is reserved for the control plane.
+    interfaces:
+      - deviceSelector:
+          physical: true
+        dhcp: true
+
+# NOTE: /dev/sdb user disk removed 2026-04-19 - physical HDD not detected on
+# this node (get disks shows only nvme0n1). Re-add once the drive is
+# reattached and enumerated. Longhorn `hdd`/`bulk` tags depend on this.

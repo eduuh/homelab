@@ -108,8 +108,15 @@ talosctl -n <NEW_WORKER_IP> get disks --insecure
 ### 2. Apply Configuration
 
 ```bash
-talosctl apply-config --insecure --nodes <NEW_WORKER_IP> --file <(sops -d cluster/worker.yaml)
+talosctl apply-config --insecure --nodes <NEW_WORKER_IP> \
+  --file <(sops -d provisioning/worker.yaml) \
+  --config-patch @provisioning/nodes/<node>.yaml
 ```
+
+**The `--config-patch` is not optional, and the path is `provisioning/`, not
+`cluster/`.** `worker.yaml` carries the control plane's network stanza verbatim:
+hostname `amd-w-minipc` and a static `10.10.0.200/24` with `dhcp: false`. Applied
+unpatched, the new node claims the running control plane's IP address.
 
 ## Removing a Node
 
