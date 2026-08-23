@@ -6,7 +6,12 @@ metadata:
 spec:
   allowScheduling: true
   disks:
-    default-disk-nvme:
+    # Was `default-disk-nvme`, which pointed at /var/lib/longhorn - the same
+    # filesystem as the auto-created disk below. Longhorn rejected it with
+    # "disk has same file system ID", leaving it Ready=False, 0 bytes, holding
+    # nothing, while the `nvme`/`fast` tags it carried matched no schedulable
+    # disk. Declaring the real disk id instead, mirroring node-intel-w-acemagic.
+    default-disk-1030400000000:
       allowScheduling: true
       diskType: filesystem
       evictionRequested: false
