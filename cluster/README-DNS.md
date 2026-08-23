@@ -36,14 +36,44 @@ On **both** Pi-holes, add one local DNS record:
 | ------ | -- |
 | `*.eduuh.com` | `10.10.0.54` |
 
-Pi-hole's admin UI does not accept wildcards under *Local DNS Records*. Use a
-dnsmasq drop-in instead, e.g. `/etc/dnsmasq.d/05-eduuh.conf`:
+Pi-hole's admin UI does not accept wildcards under *Local DNS Records*, and a
+`/etc/dnsmasq.d/*.conf` drop-in is **ignored** on these two boxes: both run
+Pi-hole v6 with `misc.etc_dnsmasq_d = false`, so FTL never reads that directory.
+The wildcard has to go into `misc.dnsmasq_lines` in `pihole.toml` instead.
+
+Two lines are needed, not one:
 
 ```
-address=/eduuh.com/10.10.0.54
+address=/eduuh.com/10.10.0.54    # A  -> the ingress
+address=/eduuh.com/::            # AAAA sink
 ```
 
-That covers the apex and every subdomain. Restart with `pihole restartdns`.
+The first answers A records for the apex and every subdomain. The second is not
+optional: with only the A line, dnsmasq still forwards AAAA (IPv6) queries
+upstream to Cloudflare, so a dual-stack client can follow the IPv6 answer to the
+proxied record and get a 522. `::` answers those locally with an unreachable
+address, forcing the client back to the working IPv4 record.
+
+Apply it over the v6 API (no drop-in file, no UI):
+
+```bash
+# .105 (Solar Assistant appliance, Pi-hole API on :8080) needs its admin
+# password; edit /etc/pihole/pihole.toml over SSH and `systemctl restart
+# pihole-FTL`, or authenticate to the API first.
+# .106 (Proxmox LXC 101) currently has NO admin password, so its API is open:
+curl -X PATCH http://10.10.0.106/api/config \
+  -H 'Content-Type: application/json' \
+  -d '{"config":{"misc":{"dnsmasq_lines":["address=/eduuh.com/10.10.0.54","address=/eduuh.com/::"]}}}'
+```
+
+Read it back with `curl -s http://<pihole>/api/config/misc`. FTL rewrites
+`pihole.toml` on apply, so the value survives reboots. Do **both** resolvers -
+DHCP hands out `.105` and `.106`, so fixing only one leaves resolution working
+for roughly half of clients.
+
+> Security note: `.106` answering its admin API with no password means anyone
+> on the LAN can repoint its DNS. Set one with `pihole setpassword` (via the
+> Proxmox console for container 101) when convenient.
 
 ## Fixed addresses
 
