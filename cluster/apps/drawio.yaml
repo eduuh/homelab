@@ -1,0 +1,150 @@
+# draw.io (diagrams.net), self-hosted.
+#
+# Added alongside Excalidraw rather than replacing it. They solve different
+# problems: Excalidraw is a sketchpad, draw.io is a diagram editor with real
+# shape libraries - including network and rack gear, which is most of what gets
+# drawn here.
+#
+# It also has an official MCP server (@drawio/mcp, Apache-2.0, maintained by
+# jgraph), so diagrams can be generated from XML, CSV or Mermaid rather than
+# drawn by hand.
+#
+# Note on saving: like Excalidraw, this deployment is the editor only, with no
+# storage backend. Diagrams are saved as .drawio files you download and keep -
+# which is the point. A file in git beats a blob in browser localStorage, which
+# is what Excalidraw was silently relying on.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: drawio
+  labels:
+    name: drawio
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drawio
+  namespace: drawio
+  labels:
+    app: drawio
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # maxSurge 0 pairs with the hard spread constraint below: a surged third
+      # pod could not be placed without breaching maxSkew, and would stall.
+      maxSurge: 0
+      maxUnavailable: 1
+  replicas: 2
+  selector:
+    matchLabels:
+      app: drawio
+  template:
+    metadata:
+      labels:
+        app: drawio
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: drawio
+      containers:
+      - name: drawio
+        image: jgraph/drawio:31.3.2
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        # Tomcat writes to temp/work; keep it off the image layer.
+        - name: CATALINA_TMPDIR
+          value: /tmp/tomcat
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "50m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 20
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: drawio
+  namespace: drawio
+spec:
+  ports:
+  - port: 80
+    targetPort: http
+    protocol: TCP
+    name: http
+  selector:
+    app: drawio
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: drawio
+  namespace: drawio
+  annotations:
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - diagrams.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: diagrams.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: drawio
+            port:
+              name: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: drawio
+  namespace: drawio
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: drawio
