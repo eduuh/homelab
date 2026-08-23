@@ -25,6 +25,14 @@ spec:
   # The stateful apps deliberately stay at 1: every PVC here is RWO, so a
   # second replica could not attach the volume anyway. Those already fail
   # over via Longhorn replicas on both nodes, with a ~1-2 min gap.
+  # maxSurge 0: with a hard spread constraint, a surged third pod cannot
+  # be placed on either node without breaching maxSkew, and the rollout
+  # would stall. Terminate one, then schedule its replacement.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   replicas: 2
   selector:
     matchLabels:
@@ -40,7 +48,7 @@ spec:
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels:
               app: excalidraw
