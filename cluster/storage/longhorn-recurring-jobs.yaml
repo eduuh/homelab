@@ -9,11 +9,11 @@ metadata:
 spec:
   name: daily-backup
   task: backup
-  # NOT attached to a group on purpose. `backupTarget` currently points at
-  # nfs://nfs-backup.backup.svc.cluster.local:/, whose Deployment is replicas: 0
-  # and whose storage is itself a Longhorn PVC - so the backup target is both
-  # down and circular. Attaching this now would just fail every night at 02:00.
-  # Add `groups: [default]` once the target is real and off-cluster.
+  # Attached now that backupTarget is off-cluster (Proxmox, own disk, own
+  # machine). Previously left detached because the target was an in-cluster NFS
+  # server at replicas: 0 whose storage was itself a Longhorn PVC.
+  groups:
+    - default
   cron: "0 2 * * *" # 2 AM daily
   retain: 7
   concurrency: 2
@@ -28,7 +28,8 @@ metadata:
 spec:
   name: weekly-backup
   task: backup
-  # See daily-backup: no group until the backup target is off-cluster.
+  groups:
+    - default
   cron: "0 4 * * 0" # 4 AM Sunday, staggered from daily 2 AM backup
   retain: 4
   concurrency: 2
