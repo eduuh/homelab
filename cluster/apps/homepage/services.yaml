@@ -63,5 +63,5 @@
         href: http://10.10.0.106/admin/
         icon: pi-hole
     - Solar Assistant:
-        href: https://eduuh.za.solar-assistant.io/
+        href: http://10.10.0.105
         icon: mdi-solar-power
