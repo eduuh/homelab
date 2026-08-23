@@ -29,6 +29,16 @@ spec:
             - --opnsense.insecure
             - --exporter.instance-label=opnsense-homelab
             - --log.level=info
+            # Both collectors are incompatible with OPNsense 26.1 and error on
+            # every scrape:
+            #   kea_dhcpv4  - valid_lifetime comes back as a string, the
+            #                 exporter unmarshals it into an int
+            #   unbound_dns - the diagnostics/stats endpoint returns empty,
+            #                 giving strconv.Atoi("")
+            # They produce no metrics either way, and the failed calls are what
+            # made /metrics slow enough to trip the liveness probe below.
+            - --exporter.disable-kea-dhcpv4
+            - --exporter.disable-unbound
           env:
             - name: OPNSENSE_EXPORTER_OPS_API_KEY
               valueFrom:
@@ -46,18 +56,27 @@ spec:
               memory: 32Mi
             limits:
               memory: 128Mi
+          # timeoutSeconds defaults to 1. This exporter answers /metrics by
+          # making synchronous HTTP calls to OPNsense, so a single slow upstream
+          # response breaches the probe and kubelet kills the container. That is
+          # what produced 50 restarts in 16h - 415 readiness and 148 liveness
+          # failures - while the exporter was healthy and serving 407 metrics.
           livenessProbe:
             httpGet:
               path: /metrics
               port: 8080
             initialDelaySeconds: 10
             periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /metrics
               port: 8080
             initialDelaySeconds: 5
-            periodSeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
 ---
 apiVersion: v1
 kind: Service

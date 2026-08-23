@@ -36,7 +36,12 @@ spec:
     createNamespace: true
   values:
     persistence:
-      defaultClassReplicaCount: 3
+      # 2, not 3. replica-soft-anti-affinity is false, so replicas must sit on
+      # separate nodes - a 3-replica volume can never be healthy on a cluster
+      # with fewer than 3 nodes. This one has 2 (amd-w-minipc, plus
+      # intel-w-acemagic once it joins), which is why 11 volumes report
+      # `degraded` with `precheck new replica failed`.
+      defaultClassReplicaCount: 2
     defaultSettings:
       createDefaultDiskLabeledNodes: false
       defaultDataPath: /var/lib/longhorn
