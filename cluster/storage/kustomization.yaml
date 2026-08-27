@@ -10,7 +10,7 @@ resources:
   - longhorn-recurring-jobs.yaml
   - longhorn-prometheus-rules.yaml
   - node-amd-w-minipc.yaml
-  # Absent from the cluster since the 2026-08 rebuild. Re-enable when the
+  - node-intel-w-acemagic.yaml
+  # Still absent from the cluster since the 2026-08 rebuild. Re-enable when the
   # hardware rejoins, after confirming the disk paths still match.
   # - node-intel-c-firewall.yaml
-  # - node-intel-w-acemagic.yaml
