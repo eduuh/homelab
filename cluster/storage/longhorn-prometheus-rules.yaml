@@ -58,8 +58,16 @@ spec:
             summary: "Longhorn volume {{ $labels.volume }} is faulted"
             description: "Volume {{ $labels.volume }} in namespace {{ $labels.namespace }} is faulted. Data may be at risk."
 
+        # 3 = detached, NOT 2. Longhorn's volume state enum is
+        # 1=creating 2=attached 3=detached 4=attaching 5=detaching 6=deleting,
+        # so `== 2` fired on every ATTACHED volume. From 26 Aug this alert fired
+        # continuously for all ten healthy volumes - and would have stayed silent
+        # if one genuinely detached. An alert that is loud when things are fine
+        # and quiet when they break is worse than no alert: it trained the list
+        # to be ignored, and it made the one volume that really was detached
+        # indistinguishable from the nine that were not.
         - alert: LonghornVolumeDetached
-          expr: longhorn_volume_state == 2
+          expr: longhorn_volume_state == 3
           for: 10m
           labels:
             severity: warning
