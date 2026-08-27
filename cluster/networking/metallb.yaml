@@ -29,6 +29,13 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
+    # This cluster announces over L2 only (see metallb-config.yaml -
+    # L2Advertisement, no BGPPeer anywhere). 0.16 turned frr-k8s on by default
+    # as the new BGP backend, which put a 5-container DaemonSet on both nodes
+    # to serve BGP sessions nothing asks for. L2 lives entirely in the speaker,
+    # so switching the backend off costs nothing here.
+    frrk8s:
+      enabled: false
     controller:
       enabled: true
     speaker:
