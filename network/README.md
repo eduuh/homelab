@@ -100,13 +100,27 @@ never exposed on WAN or on an untrusted VLAN.
 Having a shell on the firewall is not a convenience. Every long outage in this
 lab traced back to debugging blind through a console that could not be read.
 
+Pi-hole 1 is reached as `solar-assistant`, which is not root, so `gravity.db`
+is read through passwordless `sudo`. If that sudo rule is ever removed the
+blocklist section says so instead of going quietly blank — it spent a while
+printing an empty heading, which reads as "no blocklists configured" and is the
+opposite of the truth.
+
 ### Known gaps
 
-- **Pi-hole 1 (`10.10.0.105`)** does not accept the backup key yet — it is the
-  Raspberry Pi also running solar-assistant. Run `ssh-copy-id pi@10.10.0.105`
-  (or whatever its user is) once and the script picks it up automatically.
-- **MikroTik** is absent from `hosts.env` until it is cabled onto the IOT VLAN.
-  Set `MTK_HOST` and it starts being collected.
+Every device in `hosts.env` is now collected. What is still *not* in here:
+
+- **Proxmox is a derived view, not a restorable file.** `/etc/pve` — storage.cfg,
+  user.cfg, firewall rules — is never sealed. Rebuilding the host means
+  re-creating guests from `plain/proxmox.txt` by hand rather than restoring a
+  config the way OPNsense and MikroTik can be restored.
+- **The guest backups live on the host they protect.** The nightly vzdump job
+  writes to `storage local` on the Proxmox node itself, `keep-last=2`. If that
+  disk goes, OPNsense, Pi-hole 2 and Home Assistant go with it. This directory
+  holds their *config*; nothing here or there holds a second copy of their disks.
+- **Home Assistant has no sealed state.** No database, no `secrets.yaml`, no
+  add-on state — `plain/homeassistant.txt` records the shape only. HA's own
+  nightly backup is still the only thing that can actually restore it.
 
 ## macOS note
 

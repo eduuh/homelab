@@ -199,8 +199,19 @@ PY
 
 echo
 echo "### services"
-for svc in kea-dhcp4 unbound suricata openvpn wireguard; do
+for svc in kea-dhcp4 unbound suricata openvpn tailscaled; do
   if pgrep -qf "$svc"; then echo "  $svc: running"; else echo "  $svc: stopped"; fi
+done
+# WireGuard runs in-kernel here (if_wg), so there is no daemon to pgrep for and
+# the old `wireguard` entry reported "stopped" while the tunnel was plainly up
+# and carrying an address. A line that is always wrong is worse than no line:
+# report the interface, which is the thing that is actually either up or down.
+for wgif in $(ifconfig -l | tr " " "\n" | grep "^wg"); do
+  if ifconfig "$wgif" | grep -q "UP"; then
+    echo "  wireguard $wgif: up"
+  else
+    echo "  wireguard $wgif: down"
+  fi
 done
 
 echo
@@ -410,21 +421,46 @@ backup_piholes() {
   # which is not on the PATH a non-login `pct exec` gets.
   local probe='
 export PATH=$PATH:/usr/local/bin
+# gravity.db is root-owned. Pi-hole 2 is entered as root via `pct exec`, but
+# Pi-hole 1 is reached as an unprivileged user, where every gravity query failed
+# and 2>/dev/null turned that into a blank "-- blocklists --" heading rather than
+# an error. An empty section reads as "no blocklists configured", which is the
+# opposite of the truth. Escalate where we can, and say so plainly where we cannot.
+SUDO=
+if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+  SUDO="sudo -n"
+fi
 pihole -v 2>/dev/null || echo "  (pihole not installed)"
 echo
+# A TOML array comes in two shapes: inline-empty (`hosts = []`) or spread over
+# several lines. A plain sed range opened at `hosts = [` never closes on the
+# inline form - sed only starts looking for the `]` on the NEXT line - so it ran
+# on until the next unrelated `]` and buried 30 lines of default settings in
+# every snapshot. Match the two shapes separately, and stop at the first array
+# so a key that appears in more than one section reports once.
+toml_array() {
+  sed -n "/^ *$1 *= *\[ *\]/p; /^ *$1 *= *\[[^]]*\$/,/\]/p" /etc/pihole/pihole.toml 2>/dev/null \
+    | awk "{ print } /\]/ { exit }"
+}
 echo "-- upstream + listening mode --"
-sed -n "/^ *upstreams *= *\[/,/\]/p" /etc/pihole/pihole.toml 2>/dev/null
+toml_array upstreams
 grep -E "^ *(listeningMode|interface|dnssec) *=" /etc/pihole/pihole.toml 2>/dev/null
 echo
 echo "-- custom dnsmasq lines (wildcard/split-horizon DNS - NOT in GitOps) --"
-sed -n "/^ *dnsmasq_lines *= *\\[/,/\\]/p" /etc/pihole/pihole.toml 2>/dev/null
+toml_array dnsmasq_lines
 echo
 echo "-- local A/CNAME records --"
-sed -n "/^ *hosts *= *\\[/,/\\]/p" /etc/pihole/pihole.toml 2>/dev/null
+toml_array hosts
 echo
 echo "-- blocklists --"
-pihole-FTL sqlite3 /etc/pihole/gravity.db "select address from adlist where enabled=1;" 2>/dev/null | sed "s/^/  adlist: /"
-pihole-FTL sqlite3 /etc/pihole/gravity.db "select count(*) from gravity;" 2>/dev/null | sed "s/^/  gravity domains: /"
+adlists=$($SUDO pihole-FTL sqlite3 /etc/pihole/gravity.db "select address from adlist where enabled=1;" 2>&1)
+case "$adlists" in
+  "" | *"unable to open"* | *"denied"*)
+    echo "  (gravity.db unreadable as $(id -un) - blocklist state NOT captured)" ;;
+  *)
+    echo "$adlists" | sed "s/^/  adlist: /"
+    $SUDO pihole-FTL sqlite3 /etc/pihole/gravity.db "select count(*) from gravity;" 2>/dev/null | sed "s/^/  gravity domains: /" ;;
+esac
 '
 
   {
