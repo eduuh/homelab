@@ -30,6 +30,11 @@ metadata:
     app: n8n
 spec:
   replicas: 1
+  # SQLite lives on a ReadWriteOnce PVC, so the old pod must release the volume
+  # before the new one mounts it. Recreate also gives a clean single-writer
+  # window for n8n's automatic DB migration on the 1.x -> 2.x upgrade.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: n8n
@@ -44,7 +49,7 @@ spec:
         runAsGroup: 1000
       containers:
       - name: n8n
-        image: n8nio/n8n:1.70.3
+        image: n8nio/n8n:2.35.7
         ports:
         - containerPort: 5678
         env:
