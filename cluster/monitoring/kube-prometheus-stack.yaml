@@ -40,6 +40,22 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
+    # Talos binds kube-scheduler, kube-controller-manager and kube-proxy to
+    # 127.0.0.1, so Prometheus cannot reach them from a pod. The chart enables
+    # these scrapes by default, they can never succeed, and each one fires a
+    # permanent TargetDown. Three of the four TargetDown alerts were this.
+    #
+    # Disabled rather than silenced: an alert that can never clear trains you to
+    # ignore the alert list, which is how the real ones get missed. To actually
+    # collect these metrics you would set --bind-address=0.0.0.0 on each via the
+    # Talos machine config and re-enable here - a control-plane roll, and on a
+    # single control plane that is an API outage, so it is opt-in.
+    kubeScheduler:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeProxy:
+      enabled: false
     grafana:
       enabled: true
       admin:
