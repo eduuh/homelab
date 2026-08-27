@@ -1,0 +1,8 @@
+# Sealed device configs are ciphertext with a random nonce, so git's binary
+# merge reports a conflict whenever two branches seal the same plaintext.
+# network/sops-merge.sh decrypts both sides and merges on the plaintext.
+# Register the driver once with: ./network/install-hooks.sh
+network/secrets/* merge=sops
+
+# The ledger beside them is plain sorted text and merges normally.
+network/secrets/.plaintext-sha256 merge=text

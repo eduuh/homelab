@@ -51,6 +51,9 @@ sops -d <file>
 # Bootstrap Flux secrets (one-time setup)
 ./setup-flux-secrets.sh
 
+# One-time local setup: pre-commit snapshot hook + sops merge driver
+./network/install-hooks.sh
+
 # Snapshot every network device's config into network/ (OPNsense, MikroTik, ...)
 ./network/backup.sh
 

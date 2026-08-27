@@ -56,6 +56,47 @@ sops --decrypt --input-type binary --output-type binary \
   network/secrets/opnsense-config.xml > /tmp/config.xml
 ```
 
+## Local setup
+
+```bash
+./network/install-hooks.sh      # idempotent; run once per clone
+```
+
+Installs the pre-commit hook that refreshes the snapshot on every commit, and
+registers the `sops` merge driver that `.gitattributes` refers to. Neither can
+be shipped by the repo alone — git will not run a hook straight out of a tracked
+directory, and it deliberately refuses to take a merge driver from a cloned file
+because the setting names a command to execute.
+
+### Why sealed files need a merge driver
+
+sops picks a fresh random nonce on every encryption, so sealing the *same*
+plaintext twice produces byte-different ciphertext. Two branches whose
+pre-commit hooks both snapshot the network after the same device change will
+therefore always collide, and git — seeing two unrelated binary blobs — calls it
+a conflict. That happened between #110 and #111.
+
+It is also a conflict you must not resolve by eye. Both sides are ciphertext, so
+"take ours" and "take theirs" look equally arbitrary, and one of them can quietly
+throw away a real firewall or DNS change.
+
+`network/sops-merge.sh` does the only honest thing: decrypts both sides and runs
+the three-way merge on the plaintext.
+
+| Situation | Result |
+|---|---|
+| both sides decrypt the same | nonce churn — keep ours, no conflict |
+| only one side changed the config | take that side |
+| both changed it, differently | a real conflict, handed back to you |
+| either side will not decrypt | refuse, and say why |
+
+That last row is the one that matters most. An earlier version of the driver
+piped sops straight into `shasum`; a failed decrypt writes nothing, `shasum`
+hashes the empty stream quite happily, and every failure then compared equal to
+every other failure. It "merged" deliberately corrupted ciphertext and exited 0.
+It now checks sops' own exit status, and a file it cannot read is a conflict
+rather than a silent overwrite.
+
 ## Restoring
 
 **OPNsense** — decrypt as above, then either upload via
