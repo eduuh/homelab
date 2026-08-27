@@ -322,6 +322,15 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 10
             failureThreshold: 3
+          # Guard the on-disk migration an upgrade runs at first boot. Without this,
+          # livenessProbe starts counting immediately and kills the container mid-
+          # migration; liveness only begins once startup has succeeded once.
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: web
+            periodSeconds: 10
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /ping
@@ -457,6 +466,15 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 10
             failureThreshold: 3
+          # Guard the on-disk migration an upgrade runs at first boot. Without this,
+          # livenessProbe starts counting immediately and kills the container mid-
+          # migration; liveness only begins once startup has succeeded once.
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: web
+            periodSeconds: 10
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /ping
@@ -590,6 +608,15 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 10
             failureThreshold: 3
+          # Guard the on-disk migration an upgrade runs at first boot. Without this,
+          # livenessProbe starts counting immediately and kills the container mid-
+          # migration; liveness only begins once startup has succeeded once.
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: web
+            periodSeconds: 10
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /ping
@@ -689,6 +716,15 @@ spec:
               memory: 512Mi
             limits:
               memory: 4Gi
+          # Guard the on-disk migration an upgrade runs at first boot. Without this,
+          # livenessProbe starts counting immediately and kills the container mid-
+          # migration; liveness only begins once startup has succeeded once.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: web
+            periodSeconds: 10
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /health

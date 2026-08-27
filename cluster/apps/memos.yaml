@@ -51,6 +51,15 @@ spec:
           capabilities:
             drop:
               - ALL
+        # Guard the on-disk migration an upgrade runs at first boot. Without this,
+        # livenessProbe starts counting immediately and kills the container mid-
+        # migration; liveness only begins once startup has succeeded once.
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: 5230
+          periodSeconds: 10
+          failureThreshold: 60
         livenessProbe:
           httpGet:
             path: /healthz
