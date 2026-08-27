@@ -26,12 +26,21 @@ spec:
         - name: postgres
           image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
           imagePullPolicy: IfNotPresent
+          # Right-sized from measurement, not guessed. Over 24h this container
+          # peaked at 218Mi and 25m CPU. It was requesting 4 CPU and 4Gi, which
+          # is ~160x its actual CPU use, and it is what made the scheduler report
+          # KubeCPUOvercommit - "cannot tolerate node failure". With 4 CPU
+          # reserved on a 7.95-CPU node, the other node's pods could not have
+          # been rescheduled here if it failed.
+          #
+          # Requests now sit near real usage with headroom; the limit stays
+          # generous enough for a vacuum or a large import.
           resources:
             requests:
-              cpu: 4000m
-              memory: 4Gi
+              cpu: 250m
+              memory: 512Mi
             limits:
-              memory: 10Gi
+              memory: 2Gi
           ports:
             - name: postgres
               containerPort: 5432
