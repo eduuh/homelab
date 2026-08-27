@@ -13,9 +13,12 @@ metadata:
   name: media-storage
   namespace: media
 spec:
-  storageClassName: longhorn
+  # Single-replica, node-local: media is re-downloadable, and RWO avoids
+  # depending on Longhorn's NFS share-manager. Every consumer is pinned to
+  # intel-w-acemagic so they can share this volume.
+  storageClassName: longhorn-media
   accessModes:
-    - ReadWriteMany
+    - ReadWriteOnce
   resources:
     requests:
       storage: 200Gi
@@ -103,6 +106,8 @@ spec:
       labels:
         app: qbittorrent
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
       initContainers:
         - name: config-init
           image: busybox:1.37
@@ -245,6 +250,8 @@ spec:
       labels:
         app: sonarr
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
       initContainers:
         - name: media-setup
           image: busybox:1.37
@@ -347,6 +354,8 @@ spec:
       labels:
         app: radarr
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
       containers:
         - name: radarr
           image: lscr.io/linuxserver/radarr:6.0.4
@@ -435,6 +444,8 @@ spec:
       labels:
         app: prowlarr
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
       containers:
         - name: prowlarr
           image: lscr.io/linuxserver/prowlarr:1.32.2
@@ -518,6 +529,8 @@ spec:
       labels:
         app: jellyfin
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
       containers:
         - name: jellyfin
           image: jellyfin/jellyfin:10.10.6
