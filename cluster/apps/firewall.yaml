@@ -1,3 +1,13 @@
+# OPNsense lives outside the cluster at 10.10.0.1. This used to be an
+# ExternalName service with externalName: 10.10.0.1, which Kubernetes does not
+# actually allow - ExternalName is a CNAME target and must be a DNS name, never
+# an IP. ingress-nginx 1.11 happened to pass it through; 1.15 resolves it
+# properly and fails with "dns_lookup(): failed to query the DNS server for
+# 10.10.0.1", serving 503.
+#
+# A selector-less Service plus a hand-written EndpointSlice is the supported
+# way to point at an external IP. No selector means the endpoint controller
+# leaves the slice alone.
 apiVersion: v1
 kind: Service
 metadata:
@@ -8,8 +18,25 @@ spec:
   - name: https
     port: 443
     targetPort: 443
-  type: ExternalName
-  externalName: 10.10.0.1
+    protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: firewall-external-ipv4
+  namespace: default
+  labels:
+    kubernetes.io/service-name: firewall-external
+addressType: IPv4
+ports:
+  - name: https
+    port: 443
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.10.0.1
+    conditions:
+      ready: true
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
