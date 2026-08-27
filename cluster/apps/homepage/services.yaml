@@ -32,6 +32,11 @@
         siteMonitor: http://element.matrix.svc.cluster.local:80
         icon: element
         description: Matrix chat
+    - ntfy:
+        href: https://ntfy.eduuh.com
+        siteMonitor: http://ntfy.ntfy.svc.cluster.local:80
+        icon: ntfy
+        description: Push notifications
 
 - Media:
     - Jellyfin:
