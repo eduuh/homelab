@@ -34,7 +34,7 @@ is empty, so freshly generated credentials are the correct ones.
 |---|---|---|
 | `apps/immich-secret.yaml` | `immich-secret` | generated - also seeds the shared `immich-postgres` StatefulSet |
 | `apps/nextcloud-secret.yaml` | `nextcloud-secret` | generated (app disabled in kustomization) |
-| `apps/matrix-secret.yaml` | `matrix-secrets` | generated (app disabled in kustomization) |
+| `apps/matrix-secret.yaml` | `matrix-secrets` | generated - Continuwuity registration token |
 | `apps/sokoni-secret.yaml` | `sokoni-secret` | generated - `connection-string` must keep matching `db-password` |
 | `monitoring/grafana-secret.yaml` | `grafana-admin-secret` | generated |
 | `monitoring/speedtest-tracker-secret.yaml` | `speedtest-tracker-secret` | generated Laravel `APP_KEY` |

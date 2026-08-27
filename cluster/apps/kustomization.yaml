@@ -6,6 +6,8 @@ resources:
   - firewall.yaml
   - homepage.yaml
   - it-tools.yaml
+  - matrix-secret.yaml
+  - matrix.yaml
   - immich-secret.yaml
   - immich.yaml
   - memos.yaml

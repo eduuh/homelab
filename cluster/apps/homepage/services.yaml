@@ -27,6 +27,11 @@
         href: https://sync.eduuh.com
         siteMonitor: http://syncthing.immich.svc.cluster.local:8384
         icon: syncthing
+    - Element:
+        href: https://element.eduuh.com
+        siteMonitor: http://element.matrix.svc.cluster.local:80
+        icon: element
+        description: Matrix chat
 
 - Monitoring:
     - Homepage:

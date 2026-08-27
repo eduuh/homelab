@@ -1,0 +1,369 @@
+# Matrix chat: Continuwuity (homeserver) + Element Web (browser client).
+#
+# Both are genuinely open source, not open core: Continuwuity is Apache-2.0 and
+# Element Web is AGPL-3.0. That ruled out Mattermost and Rocket.Chat, whose
+# permissive core ships next to proprietary enterprise directories.
+#
+# Continuwuity over Synapse: it is a single Rust binary with an embedded RocksDB
+# store, so it needs no Postgres, no Redis and no worker processes. Synapse is
+# the reference implementation and the safer choice for hundreds of users, but
+# for a household it is several times the moving parts and the memory.
+#
+# server_name is BAKED INTO EVERY USER AND ROOM ID and cannot be changed without
+# wiping the database. It is deliberately set to the same host the server is
+# served on (matrix.eduuh.com) rather than the apex domain, which means no
+# .well-known delegation has to be published on eduuh.com - the homeserver
+# serves its own delegation at its own hostname.
+#
+# Federation is off. Inbound federation needs matrix.eduuh.com reachable from
+# the public internet on :443, and this cluster is deliberately not
+# internet-facing. Everything below is already pointed at the right host, so
+# turning it on later is a one-value change.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: matrix
+  labels:
+    name: matrix
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: continuwuity-data
+  namespace: matrix
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: continuwuity
+  namespace: matrix
+  labels:
+    app: continuwuity
+spec:
+  replicas: 1
+  # RWO volume and an embedded RocksDB: two pods must never hold it at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: continuwuity
+  template:
+    metadata:
+      labels:
+        app: continuwuity
+    spec:
+      securityContext:
+        # The image is FROM scratch with no USER, so it would otherwise run as
+        # root. fsGroup is what makes the Longhorn volume writable by uid 1000.
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: continuwuity
+        image: ghcr.io/continuwuity/continuwuity:v26.8.1
+        ports:
+        - containerPort: 8008
+          name: http
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        env:
+        - name: CONTINUWUITY_SERVER_NAME
+          value: "matrix.eduuh.com"
+        - name: CONTINUWUITY_DATABASE_PATH
+          value: "/data/db"
+        - name: CONTINUWUITY_DATABASE_BACKEND
+          value: "rocksdb"
+        - name: CONTINUWUITY_ADDRESS
+          value: "0.0.0.0"
+        - name: CONTINUWUITY_PORT
+          value: "8008"
+        # Must not exceed the ingress proxy-body-size below, or uploads fail at
+        # the proxy with a 413 the client cannot explain.
+        - name: CONTINUWUITY_MAX_REQUEST_SIZE
+          value: "104857600"
+        - name: CONTINUWUITY_ALLOW_ENCRYPTION
+          value: "true"
+        - name: CONTINUWUITY_ALLOW_FEDERATION
+          value: "false"
+        - name: CONTINUWUITY_ALLOW_PUBLIC_ROOM_DIRECTORY_OVER_FEDERATION
+          value: "false"
+        - name: CONTINUWUITY_TRUSTED_SERVERS
+          value: '["matrix.org"]'
+        - name: CONTINUWUITY_WELL_KNOWN__CLIENT
+          value: "https://matrix.eduuh.com"
+        - name: CONTINUWUITY_WELL_KNOWN__SERVER
+          value: "matrix.eduuh.com:443"
+        # Registration is open but token-gated, so accounts can be created from
+        # a phone without shelling into the pod. The FIRST account registered
+        # becomes the server admin - register yours before sharing the token.
+        - name: CONTINUWUITY_ALLOW_REGISTRATION
+          value: "true"
+        - name: CONTINUWUITY_REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: matrix-secrets
+              key: registration-token
+        - name: TOKIO_WORKER_THREADS
+          value: "2"
+        - name: CONTINUWUITY_ROCKSDB_PARALLELISM_THREADS
+          value: "1"
+        - name: RUST_LOG
+          value: "info"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "100m"
+          limits:
+            memory: "2Gi"
+            cpu: "2000m"
+        readinessProbe:
+          httpGet:
+            path: /_matrix/client/versions
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          failureThreshold: 6
+        livenessProbe:
+          httpGet:
+            path: /_matrix/client/versions
+            port: http
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: continuwuity-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: continuwuity
+  namespace: matrix
+spec:
+  ports:
+  - port: 80
+    targetPort: http
+    protocol: TCP
+    name: http
+  selector:
+    app: continuwuity
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: continuwuity
+  namespace: matrix
+  annotations:
+    # Matrix media uploads; keep >= CONTINUWUITY_MAX_REQUEST_SIZE.
+    nginx.ingress.kubernetes.io/proxy-body-size: 100m
+    # /sync long-polls for up to 30s at a time and clients hold it open
+    # continuously; the 60s default would sever every idle client every minute.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - matrix.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: matrix.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: continuwuity
+            port:
+              name: http
+---
+# Element Web is a static bundle; the homeserver it talks to is baked in here so
+# nobody has to type a server URL. disable_custom_urls stays false so a guest
+# can still point this client at their own homeserver.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: element-config
+  namespace: matrix
+data:
+  config.json: |
+    {
+      "default_server_config": {
+        "m.homeserver": {
+          "base_url": "https://matrix.eduuh.com",
+          "server_name": "matrix.eduuh.com"
+        }
+      },
+      "brand": "eduuh.com",
+      "disable_custom_urls": false,
+      "disable_guests": true,
+      "disable_3pid_login": true,
+      "show_labs_settings": true,
+      "room_directory": {
+        "servers": ["matrix.eduuh.com"]
+      },
+      "setting_defaults": {
+        "breadcrumbs": true
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: element
+  namespace: matrix
+  labels:
+    app: element
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  replicas: 2
+  selector:
+    matchLabels:
+      app: element
+  template:
+    metadata:
+      labels:
+        app: element
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: element
+      securityContext:
+        # uid/gid of the `nginx` user baked into the image. It has to be given
+        # numerically: the kubelet cannot verify a named user against
+        # runAsNonRoot and refuses to start the container.
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: element
+        image: ghcr.io/element-hq/element-web:v1.12.26
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        # The image defaults this to 80, which non-root nginx cannot bind.
+        - name: ELEMENT_WEB_PORT
+          value: "8080"
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "25m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+        readinessProbe:
+          httpGet:
+            path: /config.json
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /index.html
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        # The entrypoint copies /app/config*.json into /tmp/element-web-config,
+        # which is what nginx actually serves - so a read-only mount is fine.
+        - name: config
+          mountPath: /app/config.json
+          subPath: config.json
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: config
+        configMap:
+          name: element-config
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: element
+  namespace: matrix
+spec:
+  ports:
+  - port: 80
+    targetPort: http
+    protocol: TCP
+    name: http
+  selector:
+    app: element
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: element
+  namespace: matrix
+  annotations:
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - element.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: element.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: element
+            port:
+              name: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: element
+  namespace: matrix
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: element
