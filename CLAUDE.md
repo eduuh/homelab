@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Last updated: 2026-08-22
+> Last updated: 2026-08-28
 
 ## Longhorn Disk Tags
 
@@ -8,14 +8,18 @@ Use these tags in StorageClasses or volume selectors for workload placement:
 
 | Tag | Disks | Use Case |
 |-----|-------|----------|
-| `nvme` | `/var/lib/longhorn` on `amd-w-minipc` | Fast storage |
+| `nvme` | `/var/lib/longhorn` on `amd-w-minipc` and `intel-w-acemagic` | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 
-Only `amd-w-minipc` is in the cluster as of the 2026-08 rebuild, so the `hdd`
-and `bulk` tags have no backing disks. The Longhorn node configs for
-`intel-c-firewall` and `intel-w-acemagic` are commented out in
-`cluster/storage/kustomization.yaml` until that hardware rejoins. Default
-replica count is **1** - three replicas cannot be satisfied on one node.
+`intel-w-acemagic` rejoined on 2026-08-23, so the cluster has **two** nodes.
+`intel-c-firewall` is still absent and its node config stays commented out in
+`cluster/storage/kustomization.yaml`; the `hdd` and `bulk` tags still have no
+backing disks.
+
+Default replica count is **2** - `replica-soft-anti-affinity` is off, so
+replicas must land on separate nodes and two is the most this cluster can
+satisfy. `longhorn-single` and `longhorn-media` deliberately override it to 1
+for data that is re-downloadable.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -61,7 +65,7 @@ sops -d <file>
 sops -d --input-type binary --output-type binary network/secrets/opnsense-config.xml
 
 # Talos dashboard
-talosctl dashboard -n 10.0.0.201 -e 10.0.0.201 --talosconfig <(sops -d provisioning/talosconfig)
+talosctl dashboard -n 10.10.0.200 -e 10.10.0.200 --talosconfig <(sops -d provisioning/talosconfig)
 
 # Apply Talos config to node
 talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/worker.yaml) --config-patch @provisioning/nodes/<node>.yaml
@@ -121,7 +125,8 @@ This writes the key to `~/.config/sops/age/keys.txt`, which sops checks automati
 ## Network Layout
 
 - LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` is isolated)
-- Control plane: `10.10.0.200` (`amd-w-minipc`, single node, schedulable)
+- Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
+- Worker: `10.10.0.201` (`intel-w-acemagic`, rejoined 2026-08-23)
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`

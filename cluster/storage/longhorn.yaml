@@ -38,14 +38,18 @@ spec:
     persistence:
       # 2, not 3. replica-soft-anti-affinity is false, so replicas must sit on
       # separate nodes - a 3-replica volume can never be healthy on a cluster
-      # with fewer than 3 nodes. This one has 2 (amd-w-minipc, plus
-      # intel-w-acemagic once it joins), which is why 11 volumes report
-      # `degraded` with `precheck new replica failed`.
+      # with fewer than 3 nodes. This one has 2: amd-w-minipc and
+      # intel-w-acemagic, which rejoined on 2026-08-23. All 16 volumes on this
+      # class are healthy at 2 replicas; the `precheck new replica failed`
+      # degradation seen while it was a single node has cleared.
       defaultClassReplicaCount: 2
     defaultSettings:
       createDefaultDiskLabeledNodes: false
       defaultDataPath: /var/lib/longhorn
-      defaultReplicaCount: 1
+      # Matches defaultClassReplicaCount above. This is the fallback for volumes
+      # created without an explicit count - it was 1 while the cluster had a
+      # single node. Existing volumes keep whatever count they were made with.
+      defaultReplicaCount: 2
       nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
       taintToleration: "node-role.kubernetes.io/control-plane:NoSchedule;node-role.kubernetes.io/master:NoSchedule"
       # Off-cluster, deliberately. The previous target was an in-cluster NFS
