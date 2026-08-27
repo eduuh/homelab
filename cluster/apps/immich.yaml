@@ -101,10 +101,16 @@ spec:
           main:
             image:
               tag: v2.4.1
+            # Right-sized from measurement. This container idles near 1.2Gi and
+            # peaked at 1477Mi over 24h, against a 1 full-core CPU request while
+            # actually using 4m. The 4Gi limit is deliberately kept: it OOMKilled
+            # 21 times during the initial library import, and that headroom is
+            # what a future bulk import needs. The last OOM was 2d17h ago, so the
+            # limit is not the current problem - the request was.
             resources:
               requests:
-                cpu: 1000m
-                memory: 1Gi
+                cpu: 200m
+                memory: 1536Mi
               limits:
                 memory: 4Gi
             env:
