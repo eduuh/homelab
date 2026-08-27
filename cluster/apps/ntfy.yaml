@@ -1,0 +1,211 @@
+# ntfy - push notifications to phone and browser, from anything that can make
+# an HTTP request. Apache-2.0 / GPL-2.0, no open-core carve-outs.
+#
+# The point of this in a homelab is that n8n, cron jobs, Alertmanager and shell
+# scripts can all reach a phone with one curl, without going through a third
+# party. Alertmanager already talks to Discord; ntfy is for the things that
+# should reach a person rather than a channel.
+#
+# REACHABILITY: a phone only receives notifications if it can reach
+# ntfy.eduuh.com. On the LAN that is true. Outside the house it is not - this
+# cluster is not internet-facing and the Tailscale operator is not running
+# (its secret is still REPLACE_ME). Push works at home today; away from home
+# needs one of those two to change. See the upstream-base-url note below for
+# the iOS-specific part of this.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ntfy
+  labels:
+    name: ntfy
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ntfy-config
+  namespace: ntfy
+data:
+  server.yml: |
+    # Must match exactly what clients use, or web push and the UI break.
+    base-url: "https://ntfy.eduuh.com"
+    listen-http: ":8080"
+
+    # Behind ingress-nginx: without this every visitor looks like the ingress
+    # controller and they all share one rate-limit bucket.
+    behind-proxy: true
+
+    cache-file: "/var/lib/ntfy/cache.db"
+    cache-duration: "12h"
+    auth-file: "/var/lib/ntfy/user.db"
+
+    # Nothing is readable or writable without credentials. Users, ACL and
+    # tokens are provisioned declaratively from the SOPS secret, so the
+    # database is rebuildable from git rather than from remembered CLI runs.
+    auth-default-access: "deny-all"
+
+    attachment-cache-dir: "/var/lib/ntfy/attachments"
+    attachment-total-size-limit: "2G"
+    attachment-file-size-limit: "15M"
+    attachment-expiry-duration: "6h"
+
+    # Browser background notifications. The private key comes from the secret.
+    web-push-file: "/var/lib/ntfy/webpush.db"
+    web-push-public-key: "BFxX1VFI2ZlzDe-Bp7bb12HWM_YWoeB2biDvvXtblulr_Bm3q-rXfeqxWvHwUaTW44_MDGP0FNgE_Q6iYKbzJPo"
+    web-push-email-address: "<email>"
+
+    # No self-service accounts - this server has exactly the users in the
+    # secret. Login stays on so the web UI can authenticate.
+    enable-signup: false
+    enable-login: true
+    enable-reservations: false
+
+    keepalive-interval: "45s"
+
+    # iOS ONLY: the ntfy iOS app cannot hold a background connection, so timely
+    # delivery requires bouncing a contentless "poll_request" through ntfy.sh
+    # to reach APNs. That leaks message IDs and topic names to a third party,
+    # which is why it is off. Uncomment if you use the iOS app and accept that.
+    # upstream-base-url: "https://ntfy.sh"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ntfy-data
+  namespace: ntfy
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy
+  namespace: ntfy
+  labels:
+    app: ntfy
+spec:
+  replicas: 1
+  # SQLite on an RWO volume: never two pods at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ntfy
+  template:
+    metadata:
+      labels:
+        app: ntfy
+    spec:
+      securityContext:
+        # The image sets no USER, so it would otherwise run as root.
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: ntfy
+        image: binwiederhier/ntfy:v2.28.0
+        # The image's entrypoint is `ntfy` with no default command.
+        args: ["serve"]
+        ports:
+        - containerPort: 8080
+          name: http
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        envFrom:
+        - secretRef:
+            name: ntfy-secret
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "25m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        readinessProbe:
+          httpGet:
+            path: /v1/health
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /v1/health
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - name: config
+          mountPath: /etc/ntfy/server.yml
+          subPath: server.yml
+        - name: data
+          mountPath: /var/lib/ntfy
+      volumes:
+      - name: config
+        configMap:
+          name: ntfy-config
+      - name: data
+        persistentVolumeClaim:
+          claimName: ntfy-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ntfy
+  namespace: ntfy
+spec:
+  ports:
+  - port: 80
+    targetPort: http
+    protocol: TCP
+    name: http
+  selector:
+    app: ntfy
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ntfy
+  namespace: ntfy
+  annotations:
+    # Subscribers hold /json and /sse streams open indefinitely; the 60s
+    # default would drop every listener every minute.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    # Streaming endpoints must not be buffered or messages arrive in batches
+    # when the buffer flushes instead of when they are published.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    # Matches attachment-file-size-limit.
+    nginx.ingress.kubernetes.io/proxy-body-size: 15m
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - ntfy.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: ntfy.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: ntfy
+            port:
+              name: http
