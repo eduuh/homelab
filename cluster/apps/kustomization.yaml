@@ -14,8 +14,8 @@ resources:
   - n8n.yaml
   - vaultwarden.yaml
   - postgres.yaml
-  # - media.yaml
-  # - media-secret.yaml
+  - media.yaml
+  - media-secret.yaml
   - syncthing.yaml
 
 # Homepage config as a hashed ConfigMap. The hash suffix changes whenever any

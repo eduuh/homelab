@@ -33,6 +33,28 @@
         icon: element
         description: Matrix chat
 
+- Media:
+    - Jellyfin:
+        href: https://jellyfin.eduuh.com
+        siteMonitor: http://jellyfin.media.svc.cluster.local:8096
+        icon: jellyfin
+    - Sonarr:
+        href: https://sonarr.eduuh.com
+        siteMonitor: http://sonarr.media.svc.cluster.local:8989
+        icon: sonarr
+    - Radarr:
+        href: https://radarr.eduuh.com
+        siteMonitor: http://radarr.media.svc.cluster.local:7878
+        icon: radarr
+    - Prowlarr:
+        href: https://prowlarr.eduuh.com
+        siteMonitor: http://prowlarr.media.svc.cluster.local:9696
+        icon: prowlarr
+    - qBittorrent:
+        href: https://qbittorrent.eduuh.com
+        siteMonitor: http://qbittorrent.media.svc.cluster.local:8080
+        icon: qbittorrent
+
 - Monitoring:
     - Homepage:
         href: https://homepage.eduuh.com

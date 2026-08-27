@@ -1,0 +1,27 @@
+---
+# Single-replica, node-local StorageClass for bulk media.
+#
+# Media is re-downloadable, so replication buys little and costs a lot: the
+# default `longhorn` class (numberOfReplicas: 2) would consume 400GB of a ~1TB
+# pool for a 200Gi volume. One replica halves that.
+#
+# dataLocality: best-effort keeps the replica on the same node as the workload,
+# so Jellyfin reads and qBittorrent writes stay on local NVMe instead of
+# crossing the network. The media pods are pinned to intel-w-acemagic, so in
+# practice the replica settles there too.
+#
+# reclaimPolicy: Retain so deleting the PVC does not delete the media.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-media
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "1"
+  dataLocality: "best-effort"
+  staleReplicaTimeout: "2880"
+  fromBackup: ""
+  fsType: ext4

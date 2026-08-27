@@ -4,6 +4,7 @@ resources:
   - longhorn.yaml
   - longhorn-ingress.yaml
   - longhorn-storageclass-single.yaml
+  - longhorn-media-storageclass.yaml
   # These consume longhorn.io and monitoring.coreos.com CRDs. Enabled because
   # the cluster is past bootstrap and both HelmReleases have installed theirs.
   - longhorn-recurring-jobs.yaml

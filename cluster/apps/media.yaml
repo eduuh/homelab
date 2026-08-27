@@ -13,9 +13,12 @@ metadata:
   name: media-storage
   namespace: media
 spec:
-  storageClassName: longhorn
+  # Single-replica, node-local: media is re-downloadable, and RWO avoids
+  # depending on Longhorn's NFS share-manager. Every consumer is pinned to
+  # intel-w-acemagic so they can share this volume.
+  storageClassName: longhorn-media
   accessModes:
-    - ReadWriteMany
+    - ReadWriteOnce
   resources:
     requests:
       storage: 200Gi
@@ -103,6 +106,8 @@ spec:
       labels:
         app: qbittorrent
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
       initContainers:
         - name: config-init
           image: busybox:1.37
@@ -245,7 +250,39 @@ spec:
       labels:
         app: sonarr
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
       initContainers:
+        # Pin the app's API key to the value in recyclarr-secrets. On a fresh
+        # /config the app would otherwise generate a random key, which then
+        # would not match what media-init and Recyclarr authenticate with.
+        # Seeding a minimal config.xml is enough - the app fills in the rest.
+        - name: apikey-init
+          image: busybox:1.37
+          env:
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: SONARR_API_KEY
+          command:
+            - sh
+            - -c
+            - |
+              CFG=/config/config.xml
+              if [ ! -f "$CFG" ]; then
+                printf '<Config>\n  <ApiKey>%s</ApiKey>\n</Config>\n' "$API_KEY" > "$CFG"
+                chown 1000:1000 "$CFG"
+                echo "seeded config.xml with managed API key"
+              elif ! grep -q "<ApiKey>${API_KEY}</ApiKey>" "$CFG"; then
+                sed -i "s#<ApiKey>[^<]*</ApiKey>#<ApiKey>${API_KEY}</ApiKey>#" "$CFG"
+                echo "reset API key in existing config.xml"
+              else
+                echo "API key already correct"
+              fi
+          volumeMounts:
+            - name: config
+              mountPath: /config
         - name: media-setup
           image: busybox:1.37
           command:
@@ -278,6 +315,20 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: web
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: web
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 5
           resources:
             requests:
               cpu: 100m
@@ -347,6 +398,39 @@ spec:
       labels:
         app: radarr
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
+      initContainers:
+        # Pin the app's API key to the value in recyclarr-secrets. On a fresh
+        # /config the app would otherwise generate a random key, which then
+        # would not match what media-init and Recyclarr authenticate with.
+        # Seeding a minimal config.xml is enough - the app fills in the rest.
+        - name: apikey-init
+          image: busybox:1.37
+          env:
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: RADARR_API_KEY
+          command:
+            - sh
+            - -c
+            - |
+              CFG=/config/config.xml
+              if [ ! -f "$CFG" ]; then
+                printf '<Config>\n  <ApiKey>%s</ApiKey>\n</Config>\n' "$API_KEY" > "$CFG"
+                chown 1000:1000 "$CFG"
+                echo "seeded config.xml with managed API key"
+              elif ! grep -q "<ApiKey>${API_KEY}</ApiKey>" "$CFG"; then
+                sed -i "s#<ApiKey>[^<]*</ApiKey>#<ApiKey>${API_KEY}</ApiKey>#" "$CFG"
+                echo "reset API key in existing config.xml"
+              else
+                echo "API key already correct"
+              fi
+          volumeMounts:
+            - name: config
+              mountPath: /config
       containers:
         - name: radarr
           image: lscr.io/linuxserver/radarr:6.3.0
@@ -366,6 +450,20 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: web
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: web
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 5
           resources:
             requests:
               cpu: 100m
@@ -435,6 +533,39 @@ spec:
       labels:
         app: prowlarr
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
+      initContainers:
+        # Pin the app's API key to the value in recyclarr-secrets. On a fresh
+        # /config the app would otherwise generate a random key, which then
+        # would not match what media-init and Recyclarr authenticate with.
+        # Seeding a minimal config.xml is enough - the app fills in the rest.
+        - name: apikey-init
+          image: busybox:1.37
+          env:
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: PROWLARR_API_KEY
+          command:
+            - sh
+            - -c
+            - |
+              CFG=/config/config.xml
+              if [ ! -f "$CFG" ]; then
+                printf '<Config>\n  <ApiKey>%s</ApiKey>\n</Config>\n' "$API_KEY" > "$CFG"
+                chown 1000:1000 "$CFG"
+                echo "seeded config.xml with managed API key"
+              elif ! grep -q "<ApiKey>${API_KEY}</ApiKey>" "$CFG"; then
+                sed -i "s#<ApiKey>[^<]*</ApiKey>#<ApiKey>${API_KEY}</ApiKey>#" "$CFG"
+                echo "reset API key in existing config.xml"
+              else
+                echo "API key already correct"
+              fi
+          volumeMounts:
+            - name: config
+              mountPath: /config
       containers:
         - name: prowlarr
           image: lscr.io/linuxserver/prowlarr:1.32.2
@@ -452,6 +583,20 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: web
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: web
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 5
           resources:
             requests:
               cpu: 50m
@@ -518,6 +663,8 @@ spec:
       labels:
         app: jellyfin
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
       containers:
         - name: jellyfin
           image: jellyfin/jellyfin:10.11.11
@@ -839,9 +986,12 @@ data:
 
     # Wait for all services to be ready
     wait_for_service "${QBITTORRENT_URL}/api/v2/app/version" "qBittorrent"
-    wait_for_service "${SONARR_URL}/api/v3/system/status" "Sonarr" || wait_for_service "${SONARR_URL}/ping" "Sonarr"
-    wait_for_service "${RADARR_URL}/api/v3/system/status" "Radarr" || wait_for_service "${RADARR_URL}/ping" "Radarr"
-    wait_for_service "${PROWLARR_URL}/api/v1/system/status" "Prowlarr" || wait_for_service "${PROWLARR_URL}/ping" "Prowlarr"
+    # /ping is unauthenticated; /api/*/system/status returns 401 without an API
+    # key, so probing it first burned the full 30-attempt budget (150s) per
+    # service before falling back. Probe /ping first.
+    wait_for_service "${SONARR_URL}/ping" "Sonarr"
+    wait_for_service "${RADARR_URL}/ping" "Radarr"
+    wait_for_service "${PROWLARR_URL}/ping" "Prowlarr"
 
     # --- Configure Sonarr ---
     echo "Configuring Sonarr..."
