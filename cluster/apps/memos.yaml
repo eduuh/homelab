@@ -17,6 +17,11 @@ metadata:
     app: memos
 spec:
   replicas: 1
+  # memos-data is a ReadWriteOnce PVC, so the old pod must release it before
+  # the new one mounts. Recreate also gives the 0.25 -> 0.30 schema migration
+  # a single-writer window.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: memos
@@ -34,7 +39,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: memos
-        image: neosmemo/memos:0.25.3
+        image: neosmemo/memos:0.30.0
         env:
         - name: MEMOS_PORT
           value: "5230"

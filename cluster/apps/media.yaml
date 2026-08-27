@@ -151,7 +151,7 @@ spec:
               mountPath: /config
       containers:
         - name: qbittorrent
-          image: lscr.io/linuxserver/qbittorrent:5.0.4
+          image: lscr.io/linuxserver/qbittorrent:5.2.3
           imagePullPolicy: IfNotPresent
           env:
             - name: PUID
@@ -261,7 +261,7 @@ spec:
               mountPath: /media
       containers:
         - name: sonarr
-          image: lscr.io/linuxserver/sonarr:4.0.14
+          image: lscr.io/linuxserver/sonarr:4.0.19
           imagePullPolicy: IfNotPresent
           env:
             - name: PUID
@@ -349,7 +349,7 @@ spec:
     spec:
       containers:
         - name: radarr
-          image: lscr.io/linuxserver/radarr:6.0.4
+          image: lscr.io/linuxserver/radarr:6.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: PUID
@@ -520,7 +520,7 @@ spec:
     spec:
       containers:
         - name: jellyfin
-          image: jellyfin/jellyfin:10.10.6
+          image: jellyfin/jellyfin:10.11.11
           imagePullPolicy: IfNotPresent
           env:
             - name: JELLYFIN_PublishedServerUrl
