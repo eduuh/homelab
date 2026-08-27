@@ -58,6 +58,12 @@ spec:
       enabled: false
     grafana:
       enabled: true
+      # Its PVC is ReadWriteOnce and the chart defaults to RollingUpdate, so
+      # with two nodes the new pod can be scheduled opposite the old one and
+      # deadlocks: "Multi-Attach error for volume ... already used by pod".
+      # That is exactly how the 80.x -> 88.x upgrade stalled.
+      deploymentStrategy:
+        type: Recreate
       admin:
         existingSecret: grafana-admin-secret
         userKey: admin-user
