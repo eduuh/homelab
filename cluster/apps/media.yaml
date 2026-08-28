@@ -181,6 +181,65 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
+        # Surfshark VPN tunnel. qBittorrent shares this pod's network namespace,
+        # so ALL of its traffic egresses through the tunnel. gluetun's firewall
+        # is the kill switch: if the tunnel drops, traffic is blocked rather
+        # than leaking to the WAN.
+        #
+        # Declared as a native sidecar (restartPolicy: Always on an init
+        # container) so Kubernetes waits for its readiness probe before starting
+        # qBittorrent - a plain sidecar would race, and could leak packets
+        # before the tunnel came up.
+        - name: gluetun
+          image: qmcgaw/gluetun:v3.40.0
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          securityContext:
+            capabilities:
+              add:
+                - NET_ADMIN
+          env:
+            - name: VPN_SERVICE_PROVIDER
+              value: "surfshark"
+            - name: VPN_TYPE
+              value: "wireguard"
+            - name: WIREGUARD_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: surfshark-vpn
+                  key: WIREGUARD_PRIVATE_KEY
+            - name: WIREGUARD_ADDRESSES
+              valueFrom:
+                secretKeyRef:
+                  name: surfshark-vpn
+                  key: WIREGUARD_ADDRESSES
+            - name: SERVER_COUNTRIES
+              valueFrom:
+                secretKeyRef:
+                  name: surfshark-vpn
+                  key: SERVER_COUNTRIES
+            # Cluster traffic must bypass the tunnel or the WebUI Service,
+            # the *arr download clients and kubelet probes cannot reach the
+            # pod: pods / services / node network respectively.
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: "10.244.0.0/16,10.96.0.0/12,10.10.0.0/24"
+            - name: TZ
+              value: "UTC"
+          volumeMounts:
+            - name: dev-tun
+              mountPath: /dev/net/tun
+          readinessProbe:
+            exec:
+              command: ["/gluetun-entrypoint", "healthcheck"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
       containers:
         - name: qbittorrent
           image: lscr.io/linuxserver/qbittorrent:5.2.3
@@ -221,6 +280,10 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: dev-tun
+          hostPath:
+            path: /dev/net/tun
+            type: CharDevice
 ---
 apiVersion: v1
 kind: Service
