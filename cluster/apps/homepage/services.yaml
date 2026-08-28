@@ -59,6 +59,10 @@
         href: https://qbittorrent.eduuh.com
         siteMonitor: http://qbittorrent.media.svc.cluster.local:8080
         icon: qbittorrent
+    - SABnzbd:
+        href: https://sabnzbd.eduuh.com
+        siteMonitor: http://sabnzbd.media.svc.cluster.local:8080
+        icon: sabnzbd
 
 - Monitoring:
     - Homepage:
