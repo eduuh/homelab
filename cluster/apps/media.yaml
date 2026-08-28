@@ -109,18 +109,35 @@ spec:
       nodeSelector:
         kubernetes.io/hostname: intel-w-acemagic
       initContainers:
+        # Seeds qBittorrent.conf with a real WebUI credential. The previous
+        # version disabled auth entirely for 10.0.0.0/8 via AuthSubnetWhitelist,
+        # which left the WebUI open to anyone on the LAN. The password hash comes
+        # from the recyclarr-secrets Secret and is re-asserted on every start, so
+        # the credential stays the one git knows about.
         - name: config-init
           image: busybox:1.37
+          env:
+            - name: QBT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: QBITTORRENT_USER
+            - name: QBT_PBKDF2
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: QBITTORRENT_PASSWORD_PBKDF2
           command:
             - sh
             - -c
             - |
+              set -e
               CONFIG_DIR="/config/qBittorrent"
               CONFIG_FILE="${CONFIG_DIR}/qBittorrent.conf"
               mkdir -p "${CONFIG_DIR}"
               if [ ! -f "${CONFIG_FILE}" ]; then
                 echo "Creating initial qBittorrent config..."
-                cat > "${CONFIG_FILE}" << 'EOF'
+                cat > "${CONFIG_FILE}" << EOF
               [AutoRun]
               enabled=false
 
@@ -133,24 +150,34 @@ spec:
               General\Locale=en
               WebUI\Address=*
               WebUI\Port=8080
-              WebUI\LocalHostAuth=false
-              WebUI\AuthSubnetWhitelistEnabled=true
-              WebUI\AuthSubnetWhitelist=10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+              WebUI\LocalHostAuth=true
+              WebUI\AuthSubnetWhitelistEnabled=false
               WebUI\CSRFProtection=false
+              WebUI\Username=${QBT_USER}
+              WebUI\Password_PBKDF2="${QBT_PBKDF2}"
               Downloads\SavePath=/media/downloads
               Downloads\TempPath=/media/downloads/incomplete
               Downloads\TempPathEnabled=true
               EOF
-                chown -R 1000:1000 "${CONFIG_DIR}"
                 echo "Config created."
               else
-                # Ensure auth bypass is configured for existing configs
-                if ! grep -q "AuthSubnetWhitelistEnabled=true" "${CONFIG_FILE}"; then
-                  echo "Updating existing config with auth bypass..."
-                  sed -i '/\[Preferences\]/a WebUI\\AuthSubnetWhitelistEnabled=true\nWebUI\\AuthSubnetWhitelist=10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16\nWebUI\\CSRFProtection=false' "${CONFIG_FILE}"
-                fi
-                echo "Config already exists."
+                echo "Config exists - re-asserting auth settings..."
+                # Drop the old LAN auth bypass and any stale credential lines.
+                sed -i '/AuthSubnetWhitelist/d; /LocalHostAuth/d; /WebUI.Username=/d; /WebUI.Password_PBKDF2=/d' "${CONFIG_FILE}"
+                grep -q '^\[Preferences\]' "${CONFIG_FILE}" || echo '[Preferences]' >> "${CONFIG_FILE}"
+                # awk, not sed: sed's `a` command strips the backslashes that
+                # qBittorrent's "WebUI\Key=value" syntax depends on.
+                awk -v u="${QBT_USER}" -v p="${QBT_PBKDF2}" '
+                  { print }
+                  /^\[Preferences\]$/ {
+                    print "WebUI\\LocalHostAuth=true"
+                    print "WebUI\\AuthSubnetWhitelistEnabled=false"
+                    print "WebUI\\Username=" u
+                    print "WebUI\\Password_PBKDF2=\"" p "\""
+                  }' "${CONFIG_FILE}" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "${CONFIG_FILE}"
               fi
+              chown -R 1000:1000 "${CONFIG_DIR}"
+              echo "Auth configured for user ${QBT_USER}."
           volumeMounts:
             - name: config
               mountPath: /config
@@ -996,6 +1023,8 @@ data:
     QBITTORRENT_URL="http://qbittorrent.media.svc.cluster.local:8080"
     QBITTORRENT_HOST="qbittorrent.media.svc.cluster.local"
     QBITTORRENT_PORT="8080"
+    # QBITTORRENT_USER / QBITTORRENT_PASSWORD arrive via envFrom recyclarr-secrets.
+    # The WebUI now requires auth, so the download client must present them.
 
     # Wait for a service to be ready
     wait_for_service() {
@@ -1050,8 +1079,8 @@ data:
             {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
             {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
             {"name": "useSsl", "value": false},
-            {"name": "username", "value": ""},
-            {"name": "password", "value": ""},
+            {"name": "username", "value": "'"${QBITTORRENT_USER}"'"},
+            {"name": "password", "value": "'"${QBITTORRENT_PASSWORD}"'"},
             {"name": "tvCategory", "value": "tv"},
             {"name": "tvImportedCategory", "value": ""},
             {"name": "recentTvPriority", "value": 0},
@@ -1105,8 +1134,8 @@ data:
             {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
             {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
             {"name": "useSsl", "value": false},
-            {"name": "username", "value": ""},
-            {"name": "password", "value": ""},
+            {"name": "username", "value": "'"${QBITTORRENT_USER}"'"},
+            {"name": "password", "value": "'"${QBITTORRENT_PASSWORD}"'"},
             {"name": "movieCategory", "value": "movies"},
             {"name": "movieImportedCategory", "value": ""},
             {"name": "recentMoviePriority", "value": 0},
