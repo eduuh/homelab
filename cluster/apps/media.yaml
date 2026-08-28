@@ -78,6 +78,19 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
+  name: sabnzbd-config
+  namespace: media
+spec:
+  storageClassName: longhorn
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
   name: jellyfin-config
   namespace: media
 spec:
@@ -786,6 +799,167 @@ spec:
       hosts:
         - jellyfin.eduuh.com
 ---
+# SABnzbd - Usenet Download Client
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sabnzbd
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sabnzbd
+  template:
+    metadata:
+      labels:
+        app: sabnzbd
+    spec:
+      # Shares the RWO media volume with the rest of the stack.
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-acemagic
+      initContainers:
+        # Two things SABnzbd gets wrong out of the box for this setup:
+        #  - it generates a random api_key on first run, which Sonarr and
+        #    Radarr then cannot be configured against declaratively;
+        #  - it returns 403 for any request whose Host header is not in
+        #    host_whitelist, which breaks both the ingress hostname and the
+        #    in-cluster Service DNS name.
+        # Seed both, and re-assert them on every start.
+        - name: config-init
+          image: busybox:1.37
+          env:
+            - name: SAB_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: SABNZBD_API_KEY
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              CFG=/config/sabnzbd.ini
+              WHITELIST='sabnzbd.eduuh.com, sabnzbd.media.svc.cluster.local, sabnzbd, localhost'
+              mkdir -p /config /media/downloads/usenet/incomplete
+              if [ ! -f "$CFG" ]; then
+                echo "Creating initial sabnzbd.ini..."
+                cat > "$CFG" << EOF
+              __version__ = 19
+              [misc]
+              host = 0.0.0.0
+              port = 8080
+              api_key = ${SAB_API_KEY}
+              nzb_key = ${SAB_API_KEY}
+              host_whitelist = ${WHITELIST}
+              download_dir = /media/downloads/usenet/incomplete
+              complete_dir = /media/downloads/usenet
+              permissions = 775
+              auto_browser = 0
+              EOF
+              else
+                echo "Config exists - re-asserting api_key and host_whitelist..."
+                sed -i '/^api_key /d; /^nzb_key /d; /^host_whitelist /d' "$CFG"
+                awk -v k="${SAB_API_KEY}" -v w="${WHITELIST}" '
+                  { print }
+                  /^\[misc\]$/ {
+                    print "api_key = " k
+                    print "nzb_key = " k
+                    print "host_whitelist = " w
+                  }' "$CFG" > "${CFG}.tmp" && mv "${CFG}.tmp" "$CFG"
+              fi
+              chown -R 1000:1000 /config /media/downloads/usenet
+              echo "SABnzbd config ready."
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /media
+      containers:
+        - name: sabnzbd
+          image: lscr.io/linuxserver/sabnzbd:5.1.2
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "UTC"
+          ports:
+            - name: web
+              containerPort: 8080
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /media
+          # tcpSocket, not httpGet: SABnzbd 403s any request whose Host header
+          # is not whitelisted, and kubelet probes address the pod by IP.
+          readinessProbe:
+            tcpSocket:
+              port: web
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: web
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 2Gi
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: sabnzbd-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-storage
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sabnzbd
+  namespace: media
+spec:
+  selector:
+    app: sabnzbd
+  ports:
+    - name: web
+      port: 8080
+      targetPort: web
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sabnzbd
+  namespace: media
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: sabnzbd.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sabnzbd
+                port:
+                  number: 8080
+  tls:
+    - secretName: eduuh-wildcard-tls
+      hosts:
+        - sabnzbd.eduuh.com
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -996,6 +1170,9 @@ data:
     QBITTORRENT_URL="http://qbittorrent.media.svc.cluster.local:8080"
     QBITTORRENT_HOST="qbittorrent.media.svc.cluster.local"
     QBITTORRENT_PORT="8080"
+    SABNZBD_HOST="sabnzbd.media.svc.cluster.local"
+    SABNZBD_PORT="8080"
+    # SABNZBD_API_KEY arrives via envFrom recyclarr-secrets.
 
     # Wait for a service to be ready
     wait_for_service() {
@@ -1071,6 +1248,39 @@ data:
       echo "  qBittorrent already configured in Sonarr"
     fi
 
+    # SABnzbd (Usenet). Added alongside qBittorrent so Sonarr can use either
+    # protocol; SABnzbd's api_key is pinned by its config-init container.
+    EXISTING_SAB=$(curl -s "${SONARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${SONARR_API_KEY}" | grep -c "SABnzbd" || true)
+    if [ "$EXISTING_SAB" = "0" ]; then
+      echo "  Adding SABnzbd download client to Sonarr..."
+      RESULT=$(curl -s -X POST "${SONARR_URL}/api/v3/downloadclient" \
+        -H "X-Api-Key: ${SONARR_API_KEY}" \
+        -H "Content-Type: application/json" \
+        -d '{
+          "enable": true,
+          "protocol": "usenet",
+          "priority": 1,
+          "name": "SABnzbd",
+          "implementation": "Sabnzbd",
+          "configContract": "SabnzbdSettings",
+          "fields": [
+            {"name": "host", "value": "'"${SABNZBD_HOST}"'"},
+            {"name": "port", "value": '"${SABNZBD_PORT}"'},
+            {"name": "useSsl", "value": false},
+            {"name": "apiKey", "value": "'"${SABNZBD_API_KEY}"'"},
+            {"name": "tvCategory", "value": "tv"}
+          ],
+          "tags": []
+        }')
+      if echo "$RESULT" | grep -q '"id"'; then
+        echo "  SABnzbd added to Sonarr"
+      else
+        echo "  WARNING: Failed to add SABnzbd to Sonarr: $RESULT"
+      fi
+    else
+      echo "  SABnzbd already configured in Sonarr"
+    fi
+
     # Check if root folder exists
     EXISTING_RF=$(curl -s "${SONARR_URL}/api/v3/rootfolder" -H "X-Api-Key: ${SONARR_API_KEY}" | grep -c "/media/tv" || true)
     if [ "$EXISTING_RF" = "0" ]; then
@@ -1125,6 +1335,40 @@ data:
     else
       echo "  qBittorrent already configured in Radarr"
     fi
+
+    # SABnzbd (Usenet). Added alongside qBittorrent so Radarr can use either
+    # protocol; SABnzbd's api_key is pinned by its config-init container.
+    EXISTING_SAB=$(curl -s "${RADARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${RADARR_API_KEY}" | grep -c "SABnzbd" || true)
+    if [ "$EXISTING_SAB" = "0" ]; then
+      echo "  Adding SABnzbd download client to Radarr..."
+      RESULT=$(curl -s -X POST "${RADARR_URL}/api/v3/downloadclient" \
+        -H "X-Api-Key: ${RADARR_API_KEY}" \
+        -H "Content-Type: application/json" \
+        -d '{
+          "enable": true,
+          "protocol": "usenet",
+          "priority": 1,
+          "name": "SABnzbd",
+          "implementation": "Sabnzbd",
+          "configContract": "SabnzbdSettings",
+          "fields": [
+            {"name": "host", "value": "'"${SABNZBD_HOST}"'"},
+            {"name": "port", "value": '"${SABNZBD_PORT}"'},
+            {"name": "useSsl", "value": false},
+            {"name": "apiKey", "value": "'"${SABNZBD_API_KEY}"'"},
+            {"name": "movieCategory", "value": "movies"}
+          ],
+          "tags": []
+        }')
+      if echo "$RESULT" | grep -q '"id"'; then
+        echo "  SABnzbd added to Radarr"
+      else
+        echo "  WARNING: Failed to add SABnzbd to Radarr: $RESULT"
+      fi
+    else
+      echo "  SABnzbd already configured in Radarr"
+    fi
+
 
     # Check if root folder exists
     EXISTING_RF=$(curl -s "${RADARR_URL}/api/v3/rootfolder" -H "X-Api-Key: ${RADARR_API_KEY}" | grep -c "/media/movies" || true)
