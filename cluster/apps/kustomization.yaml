@@ -4,6 +4,7 @@ resources:
   - drawio.yaml
   - excalidraw.yaml
   - firewall.yaml
+  - external-hosts.yaml
   - homepage.yaml
   - it-tools.yaml
   - matrix-secret.yaml

@@ -88,16 +88,34 @@
         siteMonitor: http://longhorn-frontend.longhorn-system.svc.cluster.local:80
         icon: longhorn
 
+# These boxes are outside the cluster; the hostnames are reverse proxies defined
+# in ../external-hosts.yaml (and firewall.yaml). If the cluster is down the names
+# stop working - reach them at their IPs instead, listed in each description.
 - Local Network:
     - Proxmox:
-        href: https://10.10.0.2:8006
+        href: https://proxmox.eduuh.com
         icon: proxmox
+        description: 10.10.0.2:8006
+    - OPNsense:
+        href: https://firewall.eduuh.com
+        icon: opnsense
+        description: 10.10.0.1
+    - Home Assistant:
+        href: https://hass.eduuh.com
+        icon: home-assistant
+        description: 10.10.0.52
+    - MikroTik:
+        href: https://mikrotik.eduuh.com
+        icon: mikrotik
+        description: 10.10.0.3
     - Pi-hole 1:
-        href: http://10.10.0.105:8080/admin/
+        href: https://pihole.eduuh.com
         icon: pi-hole
+        description: 10.10.0.105:8080
     - Pi-hole 2:
-        href: http://10.10.0.106/admin/
+        href: https://pihole2.eduuh.com
         icon: pi-hole
+        description: 10.10.0.106
     - Solar Assistant:
         href: http://10.10.0.105
         icon: mdi-solar-power

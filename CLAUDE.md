@@ -75,7 +75,8 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
 
 - **`cluster/`**: Kubernetes manifests (Flux source of truth). Changes here auto-deploy.
   - `flux-system/`: Flux components
-  - `networking/`: MetalLB, Ingress-Nginx, CoreDNS, External-DNS
+  - `networking/`: MetalLB, Ingress-Nginx. (CoreDNS and External-DNS were removed
+    in the 2026-08-22 DNS rework - see `cluster/README-DNS.md`.)
   - `cert-manager/`: SSL certificate automation
   - `storage/`: Longhorn distributed storage
   - `monitoring/`: Prometheus, Grafana
@@ -100,13 +101,31 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
 
 4. **Storage.** Use `longhorn` storage class for all PVCs. Do not use `local-path`.
 
-5. **New applications.** Add to `cluster/apps/`, update the dashboard config in
-   `cluster/apps/homepage-config.yml`, and add the namespace to both reflector
+5. **New applications.** Add to `cluster/apps/`, list the file in
+   `cluster/apps/kustomization.yaml`, add a tile to
+   `cluster/apps/homepage/services.yaml`, and add the namespace to both reflector
    annotation lists in `cluster/cert-manager/wildcard-certificate.yaml`.
+   The dashboard config is the six files under `cluster/apps/homepage/`, assembled
+   into a hashed ConfigMap by the `configMapGenerator` in the same kustomization -
+   editing one rolls the homepage pod automatically. Namespace `default` is already
+   in both reflector lists.
 
 6. **Ingress with SSL.** Reference the shared wildcard: `secretName: eduuh-wildcard-tls`.
    Do **not** add a `cert-manager.io/cluster-issuer` annotation - one wildcard
    certificate is issued centrally and mirrored by reflector. See `cluster/README-DNS.md`.
+
+7. **Non-cluster boxes** (Proxmox, Pi-holes, Home Assistant, MikroTik, OPNsense)
+   get a `*.eduuh.com` name via reverse proxy, not DNS: a selector-less Service +
+   hand-written EndpointSlice + Ingress, in `cluster/apps/external-hosts.yaml`
+   (OPNsense is in `firewall.yaml`). Never `type: ExternalName` with an IP - it
+   must be a DNS name and ingress-nginx 1.15 serves 503 for an IP.
+   DNS needs no change; the `*.eduuh.com` wildcard already points at the ingress.
+
+   If the proxied app filters on client IP, trust the **node** IPs
+   (`10.10.0.200`, `10.10.0.201`) - Flannel's `--ip-masq` SNATs pod traffic, so
+   the pod CIDR never reaches the device, and ingress-nginx is a DaemonSet so
+   both nodes must be trusted. This is what makes Home Assistant return `400`.
+   See `docs/operational-gotchas.md`, "Proxied apps see the NODE IP".
 
 ## SOPS Encryption
 
