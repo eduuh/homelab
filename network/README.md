@@ -155,13 +155,48 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
   user.cfg, firewall rules — is never sealed. Rebuilding the host means
   re-creating guests from `plain/proxmox.txt` by hand rather than restoring a
   config the way OPNsense and MikroTik can be restored.
-- **The guest backups live on the host they protect.** The nightly vzdump job
-  writes to `storage local` on the Proxmox node itself, `keep-last=2`. If that
-  disk goes, OPNsense, Pi-hole 2 and Home Assistant go with it. This directory
-  holds their *config*; nothing here or there holds a second copy of their disks.
+- **The guest backups survive a disk, not the house.** Two vzdump jobs now run
+  nightly to two different physical NVMes — 03:00 to `local` on nvme0n1, 04:30 to
+  `pve-dump-alt` on nvme1n1 — so losing either disk still leaves a full copy of
+  OPNsense, Pi-hole 2 and Home Assistant. Both copies are still in the same box,
+  so fire, theft or a board failure takes both. There is no off-site copy.
 - **Home Assistant has no sealed state.** No database, no `secrets.yaml`, no
   add-on state — `plain/homeassistant.txt` records the shape only. HA's own
   nightly backup is still the only thing that can actually restore it.
+
+### Second backup disk
+
+```
+nvme0n1  1TB   pve-root (/) + pve-data thinpool: every VM disk
+                 /var/lib/vz/dump        <- vzdump 03:00, keep-last=2
+nvme1n1  1TB   /srv/longhorn-backup
+                 backupstore/            <- Longhorn, NFS-exported to the nodes
+                 pve-dump/dump/          <- vzdump 04:30, keep-last=2
+```
+
+Before this, every VM disk *and* every backup of those VMs sat on nvme0n1. One
+NVMe failure would have taken OPNsense, Pi-hole 2 and Home Assistant along with
+the backups that were supposed to bring them back, while the second disk sat at
+4% used.
+
+Two details in that storage definition are load-bearing:
+
+- **`is_mountpoint /srv/longhorn-backup`.** Without it, a boot where nvme1n1
+  fails to mount would let Proxmox recreate `pve-dump/` on the root filesystem
+  and write the "second copy" straight back onto the disk it exists to survive —
+  reporting success the whole time. With it, the storage is simply offline.
+- **`chmod o+x /srv/longhorn-backup`.** Backing up the *unprivileged* Pi-hole
+  container runs `tar` inside a user namespace as uid 100000, which has none of
+  root's ability to ignore directory permissions. The mount is
+  `drwxrwx--- nobody:nogroup` for the NFS export, so the mapped uid could not
+  even traverse it and the backup died with `Cannot open: Permission denied`.
+  The traverse bit alone fixes it — no read, no write, and `backupstore/` stays
+  `drwx------`. Only container backups hit this; the two QEMU guests back up as
+  root and would have succeeded, which is exactly how you end up with a job that
+  looks fine and is quietly missing a guest.
+
+Found by running the job rather than by reading the config: it was configured
+correctly and failed anyway, and the only notification target is mail to root.
 
 ## macOS note
 

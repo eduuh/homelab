@@ -35,7 +35,27 @@ ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "cat /var/log/netstats/$MONTH.csv 2>/
 python3 - "$WHAT" "$MONTH" "$TMP" <<'PY'
 import sys, csv, io, time, datetime as dt
 what, month = sys.argv[1], sys.argv[2]
-rows = list(csv.DictReader(open(sys.argv[3])))
+
+# An unclean shutdown leaves NUL padding where the last appended samples were:
+# ext4 journals the file's new size but not the data blocks, so after the crash
+# that tail reads back as zero bytes. The 2026-08 file carries one such line,
+# from the run of power cuts between the 17th and the 21st.
+#
+# csv itself raises on an embedded NUL, and every int(r["ts"]) downstream raises
+# too, so a single corrupt line took the entire report down with a ValueError.
+# Drop unparseable lines and SAY how many: silently skipping them would report a
+# month with a hole in it as though it were complete, which is the failure this
+# whole directory exists to avoid.
+_raw = open(sys.argv[3], newline="", errors="replace").read()
+_lines = _raw.splitlines()
+_clean = [ln for ln in _lines if "\x00" not in ln and ln.strip()]
+_dropped = len([ln for ln in _lines if ln.strip()]) - len(_clean)
+rows = list(csv.DictReader(io.StringIO("\n".join(_clean))))
+rows = [r for r in rows if (r.get("ts") or "").strip().isdigit()]
+_dropped += len(_clean) - 1 - len(rows) if len(_clean) else 0
+if _dropped > 0:
+    print(f"  note: skipped {_dropped} unreadable sample(s) — "
+          f"almost certainly an unclean shutdown; that window is missing\n")
 if not rows:
     print("no samples yet"); raise SystemExit
 
