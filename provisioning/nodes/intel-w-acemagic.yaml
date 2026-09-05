@@ -25,6 +25,20 @@ machine:
           physical: true
         dhcp: true
 
+  # Pin the time source. This node takes its address by DHCP, and Talos will
+  # otherwise use the NTP server handed out in DHCP option 42 - 10.10.0.1, the
+  # gateway. That server answers, but advertises itself as unsynchronised
+  # (stratum 0, leap 3 = alarm) with nonsense offsets, so Talos correctly
+  # discards every sample and the kernel clock is never disciplined:
+  # node_timex_sync_status stays 0 and NodeClockNotSynchronising fires.
+  #
+  # The control plane never hit this: it is statically addressed, so it is
+  # handed no DHCP time server and falls back to the same public source.
+  time:
+    disabled: false
+    servers:
+      - time.cloudflare.com
+
 # NOTE: /dev/sdb user disk removed 2026-04-19 - physical HDD not detected on
 # this node (get disks shows only nvme0n1). Re-add once the drive is
 # reattached and enumerated. Longhorn `hdd`/`bulk` tags depend on this.
