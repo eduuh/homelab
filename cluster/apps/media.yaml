@@ -122,18 +122,35 @@ spec:
       nodeSelector:
         kubernetes.io/hostname: intel-w-acemagic
       initContainers:
+        # Seeds qBittorrent.conf with a real WebUI credential. The previous
+        # version disabled auth entirely for 10.0.0.0/8 via AuthSubnetWhitelist,
+        # which left the WebUI open to anyone on the LAN. The password hash comes
+        # from the recyclarr-secrets Secret and is re-asserted on every start, so
+        # the credential stays the one git knows about.
         - name: config-init
           image: busybox:1.37
+          env:
+            - name: QBT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: QBITTORRENT_USER
+            - name: QBT_PBKDF2
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: QBITTORRENT_PASSWORD_PBKDF2
           command:
             - sh
             - -c
             - |
+              set -e
               CONFIG_DIR="/config/qBittorrent"
               CONFIG_FILE="${CONFIG_DIR}/qBittorrent.conf"
               mkdir -p "${CONFIG_DIR}"
               if [ ! -f "${CONFIG_FILE}" ]; then
                 echo "Creating initial qBittorrent config..."
-                cat > "${CONFIG_FILE}" << 'EOF'
+                cat > "${CONFIG_FILE}" << EOF
               [AutoRun]
               enabled=false
 
@@ -146,27 +163,96 @@ spec:
               General\Locale=en
               WebUI\Address=*
               WebUI\Port=8080
-              WebUI\LocalHostAuth=false
-              WebUI\AuthSubnetWhitelistEnabled=true
-              WebUI\AuthSubnetWhitelist=10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+              WebUI\LocalHostAuth=true
+              WebUI\AuthSubnetWhitelistEnabled=false
               WebUI\CSRFProtection=false
+              WebUI\Username=${QBT_USER}
+              WebUI\Password_PBKDF2="${QBT_PBKDF2}"
               Downloads\SavePath=/media/downloads
               Downloads\TempPath=/media/downloads/incomplete
               Downloads\TempPathEnabled=true
               EOF
-                chown -R 1000:1000 "${CONFIG_DIR}"
                 echo "Config created."
               else
-                # Ensure auth bypass is configured for existing configs
-                if ! grep -q "AuthSubnetWhitelistEnabled=true" "${CONFIG_FILE}"; then
-                  echo "Updating existing config with auth bypass..."
-                  sed -i '/\[Preferences\]/a WebUI\\AuthSubnetWhitelistEnabled=true\nWebUI\\AuthSubnetWhitelist=10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16\nWebUI\\CSRFProtection=false' "${CONFIG_FILE}"
-                fi
-                echo "Config already exists."
+                echo "Config exists - re-asserting auth settings..."
+                # Drop the old LAN auth bypass and any stale credential lines.
+                sed -i '/AuthSubnetWhitelist/d; /LocalHostAuth/d; /WebUI.Username=/d; /WebUI.Password_PBKDF2=/d' "${CONFIG_FILE}"
+                grep -q '^\[Preferences\]' "${CONFIG_FILE}" || echo '[Preferences]' >> "${CONFIG_FILE}"
+                # awk, not sed: sed's `a` command strips the backslashes that
+                # qBittorrent's "WebUI\Key=value" syntax depends on.
+                awk -v u="${QBT_USER}" -v p="${QBT_PBKDF2}" '
+                  { print }
+                  /^\[Preferences\]$/ {
+                    print "WebUI\\LocalHostAuth=true"
+                    print "WebUI\\AuthSubnetWhitelistEnabled=false"
+                    print "WebUI\\Username=" u
+                    print "WebUI\\Password_PBKDF2=\"" p "\""
+                  }' "${CONFIG_FILE}" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "${CONFIG_FILE}"
               fi
+              chown -R 1000:1000 "${CONFIG_DIR}"
+              echo "Auth configured for user ${QBT_USER}."
           volumeMounts:
             - name: config
               mountPath: /config
+        # Surfshark VPN tunnel. qBittorrent shares this pod's network namespace,
+        # so ALL of its traffic egresses through the tunnel. gluetun's firewall
+        # is the kill switch: if the tunnel drops, traffic is blocked rather
+        # than leaking to the WAN.
+        #
+        # Declared as a native sidecar (restartPolicy: Always on an init
+        # container) so Kubernetes waits for its readiness probe before starting
+        # qBittorrent - a plain sidecar would race, and could leak packets
+        # before the tunnel came up.
+        - name: gluetun
+          image: qmcgaw/gluetun:v3.40.0
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          securityContext:
+            capabilities:
+              add:
+                - NET_ADMIN
+          env:
+            - name: VPN_SERVICE_PROVIDER
+              value: "surfshark"
+            - name: VPN_TYPE
+              value: "wireguard"
+            - name: WIREGUARD_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: surfshark-vpn
+                  key: WIREGUARD_PRIVATE_KEY
+            - name: WIREGUARD_ADDRESSES
+              valueFrom:
+                secretKeyRef:
+                  name: surfshark-vpn
+                  key: WIREGUARD_ADDRESSES
+            - name: SERVER_COUNTRIES
+              valueFrom:
+                secretKeyRef:
+                  name: surfshark-vpn
+                  key: SERVER_COUNTRIES
+            # Cluster traffic must bypass the tunnel or the WebUI Service,
+            # the *arr download clients and kubelet probes cannot reach the
+            # pod: pods / services / node network respectively.
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: "10.244.0.0/16,10.96.0.0/12,10.10.0.0/24"
+            - name: TZ
+              value: "UTC"
+          volumeMounts:
+            - name: dev-tun
+              mountPath: /dev/net/tun
+          readinessProbe:
+            exec:
+              command: ["/gluetun-entrypoint", "healthcheck"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
       containers:
         - name: qbittorrent
           image: lscr.io/linuxserver/qbittorrent:5.2.3
@@ -207,6 +293,10 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: dev-tun
+          hostPath:
+            path: /dev/net/tun
+            type: CharDevice
 ---
 apiVersion: v1
 kind: Service
@@ -1170,6 +1260,8 @@ data:
     QBITTORRENT_URL="http://qbittorrent.media.svc.cluster.local:8080"
     QBITTORRENT_HOST="qbittorrent.media.svc.cluster.local"
     QBITTORRENT_PORT="8080"
+    # QBITTORRENT_USER / QBITTORRENT_PASSWORD arrive via envFrom recyclarr-secrets.
+    # The WebUI now requires auth, so the download client must present them.
     SABNZBD_HOST="sabnzbd.media.svc.cluster.local"
     SABNZBD_PORT="8080"
     # SABNZBD_API_KEY arrives via envFrom recyclarr-secrets.
@@ -1227,8 +1319,8 @@ data:
             {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
             {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
             {"name": "useSsl", "value": false},
-            {"name": "username", "value": ""},
-            {"name": "password", "value": ""},
+            {"name": "username", "value": "'"${QBITTORRENT_USER}"'"},
+            {"name": "password", "value": "'"${QBITTORRENT_PASSWORD}"'"},
             {"name": "tvCategory", "value": "tv"},
             {"name": "tvImportedCategory", "value": ""},
             {"name": "recentTvPriority", "value": 0},
@@ -1315,8 +1407,8 @@ data:
             {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
             {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
             {"name": "useSsl", "value": false},
-            {"name": "username", "value": ""},
-            {"name": "password", "value": ""},
+            {"name": "username", "value": "'"${QBITTORRENT_USER}"'"},
+            {"name": "password", "value": "'"${QBITTORRENT_PASSWORD}"'"},
             {"name": "movieCategory", "value": "movies"},
             {"name": "movieImportedCategory", "value": ""},
             {"name": "recentMoviePriority", "value": 0},
