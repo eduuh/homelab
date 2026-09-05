@@ -127,8 +127,11 @@ The cluster is **not** internet-facing. Cloudflare should hold `*.eduuh.com` as
 (orange cloud) record makes Cloudflare try to reach a non-existent origin and
 return `522`.
 
-Remote access is via Tailscale. Most apps already declare a second,
-`tailscale`-class ingress alongside the nginx one.
+Remote access is via Tailscale. Note that **no app currently declares a
+`tailscale`-class ingress** — all ingresses are `nginx`, and `kubectl get
+ingressclass` returns only `nginx`. The Tailscale operator is not running; its
+secret is still `REPLACE_ME` (`cluster/apps/ntfy.yaml`). The diagram above is the
+intended design, not today's state.
 
 ## Adding a service
 
@@ -137,6 +140,53 @@ Remote access is via Tailscale. Most apps already declare a second,
 3. Add the namespace to both reflector annotation lists in
    `cluster/cert-manager/wildcard-certificate.yaml`.
 4. DNS needs no change — the wildcard already covers it.
+
+## Adding a box that isn't in the cluster
+
+Proxmox, the Pi-holes, Home Assistant, the MikroTik and OPNsense all answer on
+`*.eduuh.com` without any DNS record of their own. They ride the same wildcard
+into ingress-nginx, which reverse-proxies back out to the LAN IP.
+
+The pattern is a selector-less `Service` + a hand-written `EndpointSlice` holding
+the IP + an `Ingress`. It lives in `cluster/apps/external-hosts.yaml`
+(`firewall.yaml` holds OPNsense). Use `namespace: default` — it is already in both
+reflector lists, so step 3 above is a no-op.
+
+Do **not** use `type: ExternalName` with an IP address. ExternalName is a CNAME
+target and must be a DNS name; ingress-nginx 1.11 passed IPs through by accident
+and 1.15 resolves them properly, serving 503.
+
+Two gotchas worth knowing before adding another one:
+
+- Some devices reject a proxied `Host` header. OPNsense's DNS-rebind protection
+  needed `nginx.ingress.kubernetes.io/upstream-vhost: "10.10.0.1"`. Proxmox, both
+  Pi-holes and the MikroTik do not — they were tested and answer normally.
+- Home Assistant rejects `X-Forwarded-For` from an untrusted proxy with a `400`,
+  and nginx sets that header on every request. HA needs
+  `http.use_x_forwarded_for: true` plus `trusted_proxies` in its own
+  `configuration.yaml`. Anything else fronting a proxy-aware app may need the
+  equivalent.
+
+  **Trust the node IPs, not the pod CIDR.** Flannel runs with `--ip-masq`, so pod
+  egress to a LAN address is SNAT'd to the node it runs on. Measured by connecting
+  from each controller pod to a listener: pod `10.244.0.108` arrives as
+  `10.10.0.200`, pod `10.244.1.243` arrives as `10.10.0.201`. ingress-nginx is a
+  DaemonSet, so either node can be the source and **both** IPs must be trusted:
+
+  ```yaml
+  http:
+    use_x_forwarded_for: true
+    trusted_proxies:
+      - 10.10.0.200   # amd-w-minipc
+      - 10.10.0.201   # intel-w-acemagic
+  ```
+
+  Add a new node's IP here if the cluster grows, or the app starts 400ing only for
+  requests that happen to land on that node.
+
+These names only work while the cluster does. The IPs remain the way back in
+during an outage — which matters most for Proxmox, since it hosts OPNsense,
+Pi-hole 2 and Home Assistant.
 
 ## Testing
 

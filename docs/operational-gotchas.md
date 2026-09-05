@@ -76,3 +76,65 @@ off-LAN the name still resolves to the blog. Grey-clouding or repointing the
 wildcard to "fix" a 522 can break the blog. A LAN 522 almost always means the
 client resolved via the wrong DNS server (e.g. a second NIC on another subnet),
 not a cluster problem.
+
+## Proxied apps see the NODE IP, not the pod IP
+
+Non-cluster boxes get a `*.eduuh.com` name by being reverse-proxied through
+ingress-nginx (`cluster/apps/external-hosts.yaml`, `firewall.yaml`). Any app
+behind that proxy which cares about client IP - allowlists, IP bans, login
+throttling - has to be told which address to trust, and the obvious answer is
+wrong.
+
+Flannel runs with `--ip-masq`, so a pod talking to a LAN address is SNAT'd to the
+node it happens to be running on. The pod CIDR never appears on the wire.
+Measured by connecting from each controller pod to a listener:
+
+| Controller pod | Node | Source IP the device sees |
+| -------------- | ---- | ------------------------- |
+| `10.244.0.108` | `amd-w-minipc` | `10.10.0.200` |
+| `10.244.1.243` | `intel-w-acemagic` | `10.10.0.201` |
+
+ingress-nginx is a **DaemonSet**, so either node can originate the request.
+Trusting only one produces the worst kind of bug: it works, then fails on
+refresh, depending on which node took the connection. Trust both, and add a
+third if the cluster grows.
+
+### Home Assistant is the case that bites
+
+nginx sets `proxy_set_header X-Forwarded-For` on every server block
+unconditionally. HA rejects that header outright unless it is configured to trust
+the sender - it fails closed on purpose, because X-Forwarded-For is spoofable and
+HA uses client IP for login throttling and IP bans.
+
+Isolated by sending each header directly to `10.10.0.52`: `X-Forwarded-For` alone
+returns **400**, while `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Real-IP` and a
+rewritten `Host` all return 200.
+
+Setup - edit `configuration.yaml` on VM 102 (File Editor or Terminal add-on, or
+the Proxmox console; HA OS has **no SSH** on 22 or 22222 unless the add-on is
+installed), then restart Home Assistant:
+
+```yaml
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 10.10.0.200   # amd-w-minipc
+    - 10.10.0.201   # intel-w-acemagic
+```
+
+Verified against Home Assistant 2026.9.0 in a throwaway container, testing each
+case on a **freshly created** container (a `docker restart` answers before the
+config reloads and reports a false pass):
+
+| `trusted_proxies` | Result | Log line |
+| ----------------- | ------ | -------- |
+| no `http:` block | `400` | `...but your HTTP integration is not set-up for reverse proxies` |
+| the pod CIDR `10.244.0.0/16` | `400` | `Received X-Forwarded-For header from an untrusted proxy <ip>` |
+| the actual source IP | `302` | none |
+
+The two failures log *different* messages. `not set-up for reverse proxies` means
+`use_x_forwarded_for` is missing; `untrusted proxy` means it is set but the
+address is wrong - and the message names the address you should have trusted.
+
+The same reasoning applies to anything else proxied that filters on client IP;
+Proxmox, both Pi-holes and the MikroTik do not, and need nothing.

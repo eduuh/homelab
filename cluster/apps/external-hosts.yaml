@@ -1,0 +1,345 @@
+# Boxes that live outside the cluster, reachable by name instead of IP:port.
+#
+# Each one is the same three-resource pattern proven by firewall.yaml (OPNsense):
+# a selector-less Service, a hand-written EndpointSlice holding the LAN IP, and
+# an Ingress on the nginx class. No selector means the endpoint controller
+# leaves the slice alone.
+#
+# Do NOT switch these to `type: ExternalName`. ExternalName is a CNAME target
+# and must be a DNS name, never an IP - ingress-nginx 1.11 passed IPs through by
+# accident, 1.15 resolves them properly and serves 503. See firewall.yaml.
+#
+# DNS needs no change: `address=/eduuh.com/10.10.0.54` on both Pi-holes already
+# sends every subdomain to the ingress. TLS is the shared wildcard mirrored by
+# reflector, so there is deliberately no cert-manager.io/cluster-issuer
+# annotation - adding one makes cert-manager fight the mirror.
+#
+# These names depend on the cluster being up. When it is not, the raw IPs still
+# work and are the way back in: https://10.10.0.2:8006 in particular, since
+# Proxmox hosts OPNsense, Pi-hole 2 and Home Assistant.
+#
+# firewall.eduuh.com -> 10.10.0.1 lives in firewall.yaml, not here.
+
+# --- Proxmox VE -------------------------------------------------------------
+# HTTPS on 8006 with a self-signed PVE cert (CN=firewall.lan), hence
+# proxy-ssl-verify off. The noVNC/xterm.js console is a long-lived WebSocket;
+# the default 60s read timeout cuts it mid-session, so both timeouts go to 3600.
+# Unlike OPNsense this box has no DNS-rebind check - it answers 200 to a foreign
+# Host header - so no upstream-vhost is needed. If the console misbehaves,
+# `upstream-vhost: "10.10.0.2:8006"` is the first thing to try.
+apiVersion: v1
+kind: Service
+metadata:
+  name: proxmox-external
+  namespace: default
+spec:
+  ports:
+  - name: https
+    port: 8006
+    targetPort: 8006
+    protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: proxmox-external-ipv4
+  namespace: default
+  labels:
+    kubernetes.io/service-name: proxmox-external
+addressType: IPv4
+ports:
+  - name: https
+    port: 8006
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.10.0.2
+    conditions:
+      ready: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: proxmox
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+    nginx.ingress.kubernetes.io/proxy-ssl-verify: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - proxmox.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: proxmox.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: proxmox-external
+            port:
+              name: https
+---
+# --- Pi-hole 1 (Raspberry Pi / Solar Assistant appliance) --------------------
+# Pi-hole's API rides on :8080 here; :80 on the same box is Solar Assistant, a
+# different service entirely - hence the ingress is named for the service, not
+# the host. Bare `/` returns 403 and only /admin answers, so app-root 302s the
+# root. app-root rewrites nothing else, so /api stays reachable.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pihole1-external
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: pihole1-external-ipv4
+  namespace: default
+  labels:
+    kubernetes.io/service-name: pihole1-external
+addressType: IPv4
+ports:
+  - name: http
+    port: 8080
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.10.0.105
+    conditions:
+      ready: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pihole1
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/app-root: /admin
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - pihole.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: pihole.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: pihole1-external
+            port:
+              name: http
+---
+# --- Pi-hole 2 (Proxmox LXC 101) --------------------------------------------
+# Serves on :80. Its admin API still has no password set, so anyone on the LAN
+# can repoint its DNS - a memorable hostname makes that easier to stumble onto.
+# Run `pihole setpassword` in LXC 101. See docs/operational-gotchas.md.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pihole2-external
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
+    protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: pihole2-external-ipv4
+  namespace: default
+  labels:
+    kubernetes.io/service-name: pihole2-external
+addressType: IPv4
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.10.0.106
+    conditions:
+      ready: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pihole2
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/app-root: /admin
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - pihole2.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: pihole2.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: pihole2-external
+            port:
+              name: http
+---
+# --- Home Assistant (Proxmox VM 102) ----------------------------------------
+# Serves on :80, NOT :8123 - :8123 refuses outright, which reads like the
+# service being down.
+#
+# REQUIRES a matching change on the HA box or every request 400s. nginx sets
+# `proxy_set_header X-Forwarded-For` on every server block unconditionally, and
+# HA rejects that header from a proxy it does not trust. Isolated by testing
+# each header against 10.10.0.52 directly: X-Forwarded-For alone gives 400,
+# while X-Forwarded-Proto, X-Forwarded-Host, X-Real-IP and a rewritten Host all
+# give 200.
+#
+# trusted_proxies must be the NODE IPs, not the pod CIDR. Flannel runs with
+# --ip-masq, so pod egress to a LAN address is SNAT'd to the node. Measured by
+# connecting from each controller pod to a listener: pod 10.244.0.108 arrives as
+# 10.10.0.200, pod 10.244.1.243 arrives as 10.10.0.201. The controller is a
+# DaemonSet, so either node can be the source and BOTH are required. Add a new
+# node's IP here if the cluster grows.
+#
+# Add to configuration.yaml on VM 102 and restart HA:
+#
+#   http:
+#     use_x_forwarded_for: true
+#     trusted_proxies:
+#       - 10.10.0.200   # amd-w-minipc
+#       - 10.10.0.201   # intel-w-acemagic
+#
+# Timeouts are raised because the HA frontend holds an open WebSocket.
+apiVersion: v1
+kind: Service
+metadata:
+  name: hass-external
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
+    protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: hass-external-ipv4
+  namespace: default
+  labels:
+    kubernetes.io/service-name: hass-external
+addressType: IPv4
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.10.0.52
+    conditions:
+      ready: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hass
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - hass.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: hass.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: hass-external
+            port:
+              name: http
+---
+# --- MikroTik RB2011 webfig -------------------------------------------------
+# HTTP only; https://10.10.0.3 does not answer. Management rides the untagged
+# native VLAN of its uplink, so it answers on TRUSTED and stays unreachable from
+# the IoT segment it polices - proxying it here does not change that.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mikrotik-external
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
+    protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: mikrotik-external-ipv4
+  namespace: default
+  labels:
+    kubernetes.io/service-name: mikrotik-external
+addressType: IPv4
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.10.0.3
+    conditions:
+      ready: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mikrotik
+  namespace: default
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - mikrotik.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: mikrotik.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: mikrotik-external
+            port:
+              name: http
