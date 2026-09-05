@@ -1224,6 +1224,20 @@ data:
       return 1
     }
 
+    # Find a download client's id by name. The *arr APIs return pretty-printed
+    # JSON and this image has no jq, so walk the top-level objects with awk:
+    # only the client object carries an "id", the field objects do not.
+    dc_id() {
+      echo "$1" | awk -v want="$2" '
+        /^  \{/ { buf = "" }
+        { buf = buf $0 "\n" }
+        /^  \}/ {
+          if (buf ~ ("\"name\": \"" want "\"") && match(buf, /"id": [0-9]+/)) {
+            s = substr(buf, RSTART, RLENGTH); gsub(/[^0-9]/, "", s); print s; exit
+          }
+        }'
+    }
+
     echo "=== Media Stack Init ==="
 
     # Wait for all services to be ready
@@ -1240,14 +1254,10 @@ data:
     # --- Configure Sonarr ---
     echo "Configuring Sonarr..."
 
-    # Check if qBittorrent download client exists
-    EXISTING_DC=$(curl -s "${SONARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${SONARR_API_KEY}" | grep -c "qBittorrent" || true)
-    if [ "$EXISTING_DC" = "0" ]; then
-      echo "  Adding qBittorrent download client to Sonarr..."
-      RESULT=$(curl -s -X POST "${SONARR_URL}/api/v3/downloadclient" \
-        -H "X-Api-Key: ${SONARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{
+    # qBittorrent. Create it if absent, otherwise PUT over the existing one:
+    # the credentials are defined here, so an existing client with stale (or
+    # empty) ones must be corrected rather than skipped.
+    QBT_BODY='{
           "enable": true,
           "protocol": "torrent",
           "priority": 1,
@@ -1269,14 +1279,25 @@ data:
             {"name": "firstAndLast", "value": false}
           ],
           "tags": []
-        }')
-      if echo "$RESULT" | grep -q '"id"'; then
-        echo "  qBittorrent added to Sonarr"
-      else
-        echo "  WARNING: Failed to add qBittorrent to Sonarr: $RESULT"
-      fi
+        }'
+    QBT_ID=$(dc_id "$(curl -s "${SONARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${SONARR_API_KEY}")" "qBittorrent")
+    if [ -z "${QBT_ID}" ]; then
+      echo "  Adding qBittorrent download client to Sonarr..."
+      RESULT=$(curl -s -X POST "${SONARR_URL}/api/v3/downloadclient" \
+        -H "X-Api-Key: ${SONARR_API_KEY}" \
+        -H "Content-Type: application/json" \
+        -d "${QBT_BODY}")
     else
-      echo "  qBittorrent already configured in Sonarr"
+      echo "  Updating qBittorrent in Sonarr (id ${QBT_ID})..."
+      RESULT=$(curl -s -X PUT "${SONARR_URL}/api/v3/downloadclient/${QBT_ID}" \
+        -H "X-Api-Key: ${SONARR_API_KEY}" \
+        -H "Content-Type: application/json" \
+        -d "$(echo "${QBT_BODY}" | sed 's/^{/{"id": '"${QBT_ID}"',/')")
+    fi
+    if echo "$RESULT" | grep -q '"id"'; then
+      echo "  qBittorrent configured in Sonarr"
+    else
+      echo "  WARNING: Failed to configure qBittorrent in Sonarr: $RESULT"
     fi
 
     # SABnzbd (Usenet). Added alongside qBittorrent so Sonarr can use either
@@ -1328,14 +1349,10 @@ data:
     # --- Configure Radarr ---
     echo "Configuring Radarr..."
 
-    # Check if qBittorrent download client exists
-    EXISTING_DC=$(curl -s "${RADARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${RADARR_API_KEY}" | grep -c "qBittorrent" || true)
-    if [ "$EXISTING_DC" = "0" ]; then
-      echo "  Adding qBittorrent download client to Radarr..."
-      RESULT=$(curl -s -X POST "${RADARR_URL}/api/v3/downloadclient" \
-        -H "X-Api-Key: ${RADARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{
+    # qBittorrent. Create it if absent, otherwise PUT over the existing one:
+    # the credentials are defined here, so an existing client with stale (or
+    # empty) ones must be corrected rather than skipped.
+    QBT_BODY='{
           "enable": true,
           "protocol": "torrent",
           "priority": 1,
@@ -1357,14 +1374,25 @@ data:
             {"name": "firstAndLast", "value": false}
           ],
           "tags": []
-        }')
-      if echo "$RESULT" | grep -q '"id"'; then
-        echo "  qBittorrent added to Radarr"
-      else
-        echo "  WARNING: Failed to add qBittorrent to Radarr: $RESULT"
-      fi
+        }'
+    QBT_ID=$(dc_id "$(curl -s "${RADARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${RADARR_API_KEY}")" "qBittorrent")
+    if [ -z "${QBT_ID}" ]; then
+      echo "  Adding qBittorrent download client to Radarr..."
+      RESULT=$(curl -s -X POST "${RADARR_URL}/api/v3/downloadclient" \
+        -H "X-Api-Key: ${RADARR_API_KEY}" \
+        -H "Content-Type: application/json" \
+        -d "${QBT_BODY}")
     else
-      echo "  qBittorrent already configured in Radarr"
+      echo "  Updating qBittorrent in Radarr (id ${QBT_ID})..."
+      RESULT=$(curl -s -X PUT "${RADARR_URL}/api/v3/downloadclient/${QBT_ID}" \
+        -H "X-Api-Key: ${RADARR_API_KEY}" \
+        -H "Content-Type: application/json" \
+        -d "$(echo "${QBT_BODY}" | sed 's/^{/{"id": '"${QBT_ID}"',/')")
+    fi
+    if echo "$RESULT" | grep -q '"id"'; then
+      echo "  qBittorrent configured in Radarr"
+    else
+      echo "  WARNING: Failed to configure qBittorrent in Radarr: $RESULT"
     fi
 
     # SABnzbd (Usenet). Added alongside qBittorrent so Radarr can use either
@@ -1476,7 +1504,7 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "4"
+    media-init/version: "5"
 spec:
   ttlSecondsAfterFinished: 300
   template:
