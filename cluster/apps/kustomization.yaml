@@ -4,6 +4,7 @@ resources:
   - drawio.yaml
   - excalidraw.yaml
   - firewall.yaml
+  - glance.yaml
   - external-hosts.yaml
   - homepage.yaml
   - it-tools.yaml
@@ -35,3 +36,10 @@ configMapGenerator:
       - homepage/bookmarks.yaml
       - homepage/kubernetes.yaml
       - homepage/docker.yaml
+
+  # Glance's config is a single file, generated and hashed the same way, so
+  # editing cluster/apps/glance/glance.yml rolls the glance pod too.
+  - name: glance-config
+    namespace: glance
+    files:
+      - glance/glance.yml
