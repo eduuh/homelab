@@ -135,6 +135,11 @@ pages:
                 url: https://sonarr.eduuh.com
                 check-url: http://sonarr.media.svc.cluster.local:8989
                 icon: di:sonarr
+                # Sonarr answers 401 on / without an API key, and glance
+                # counts only 200 as OK - a 401 still proves it is serving.
+                # The other *arrs return their login page as 200.
+                alt-status-codes:
+                  - 401
               - title: Radarr
                 url: https://radarr.eduuh.com
                 check-url: http://radarr.media.svc.cluster.local:7878
