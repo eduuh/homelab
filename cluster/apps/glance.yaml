@@ -1,0 +1,142 @@
+# Glance - second dashboard, alongside homepage. Same shape as homepage.yaml:
+# stateless, config from a hashed ConfigMap, two replicas spread across the
+# nodes. It needs no Kubernetes API access, so unlike homepage there is no
+# ServiceAccount, ClusterRole or ClusterRoleBinding here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: glance
+  labels:
+    name: glance
+    # A static Go binary that only reads its config - it holds up under the
+    # restricted profile, so enforce it rather than copying homepage's
+    # privileged namespace.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: glance
+  namespace: glance
+  labels:
+    app: glance
+spec:
+  # No PVC and no database, so a second copy is free availability. maxSurge 0
+  # because the hard spread constraint leaves nowhere to place a third pod on
+  # a two-node cluster - the rollout would stall waiting for a node.
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: glance
+  template:
+    metadata:
+      labels:
+        app: glance
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: glance
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: glance
+        image: docker.io/glanceapp/glance:v0.8.6
+        # The image's entrypoint already points at /app/config/glance.yml,
+        # which is where the ConfigMap is mounted. Glance never writes to it -
+        # that is why the ConfigMap can be mounted directly, with no init
+        # container copying it to a writable volume the way homepage needs.
+        ports:
+          - containerPort: 8080
+        volumeMounts:
+          - name: config
+            mountPath: /app/config
+            readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        livenessProbe:
+          httpGet:
+            path: /api/healthz
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /api/healthz
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+        - name: config
+          configMap:
+            name: glance-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: glance
+  namespace: glance
+spec:
+  ports:
+    - port: 80
+      targetPort: 8080
+  selector:
+    app: glance
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: glance
+  namespace: glance
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - glance.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+    - host: glance.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: glance
+                port:
+                  number: 80
+---
+# Keeps one replica up through a node drain or a Talos upgrade.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: glance
+  namespace: glance
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: glance

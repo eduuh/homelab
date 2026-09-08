@@ -69,6 +69,11 @@
         href: https://homepage.eduuh.com
         siteMonitor: http://homepage.homepage.svc.cluster.local:80
         icon: homepage
+    - Glance:
+        href: https://glance.eduuh.com
+        siteMonitor: http://glance.glance.svc.cluster.local:80
+        icon: glance
+        description: Second dashboard
     - Grafana:
         href: https://grafana.eduuh.com
         siteMonitor: http://monitoring-kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80
