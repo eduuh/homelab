@@ -33,6 +33,47 @@ pages:
 
       - size: full
         widgets:
+          # Incidents: what Alertmanager currently considers firing, which is
+          # the same set that reaches the Home Assistant receiver. Asking
+          # Alertmanager rather than Prometheus means silenced and inhibited
+          # alerts stay out of the list, so silencing something here makes it
+          # disappear from the dashboard too.
+          #
+          # Watchdog is filtered out server-side: it is the always-firing
+          # alert that proves the pipeline works, so it is noise here. The
+          # filter is a matcher in Alertmanager's v2 API syntax.
+          - type: custom-api
+            title: Incidents
+            title-url: https://alertmanager.eduuh.com
+            cache: 30s
+            url: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093/api/v2/alerts
+            parameters:
+              active: "true"
+              silenced: "false"
+              inhibited: "false"
+              filter: alertname!="Watchdog"
+            template: |
+              {{ $alerts := sortByTime "startsAt" "RFC3339" "desc" (.JSON.Array "") }}
+              {{ if eq (len $alerts) 0 }}
+                <p class="color-positive size-h4">No active incidents</p>
+              {{ else }}
+                <ul class="list list-gap-10 collapsible-container" data-collapse-after="5">
+                  {{ range $alerts }}
+                    {{ $severity := .String "labels.severity" }}
+                    <li>
+                      <a class="size-h4 block text-truncate {{ if eq $severity "critical" }}color-negative{{ else }}color-highlight{{ end }}" href="{{ .String "generatorURL" }}" target="_blank" rel="noreferrer">{{ .String "labels.alertname" }}</a>
+                      <p class="size-h5 color-paragraph text-truncate">{{ .String "annotations.summary" }}</p>
+                      <ul class="list-horizontal-text">
+                        <li {{ .String "startsAt" | parseTime "RFC3339" | toRelativeTime }}></li>
+                        <li>{{ $severity }}</li>
+                        {{ $namespace := .String "labels.namespace" }}
+                        {{ if ne $namespace "" }}<li>{{ $namespace }}</li>{{ end }}
+                      </ul>
+                    </li>
+                  {{ end }}
+                </ul>
+              {{ end }}
+
           - type: search
             search-engine: google
             new-tab: true
