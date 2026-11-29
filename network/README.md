@@ -169,12 +169,27 @@ on a headless host has no agent and nobody to approve a prompt.
 
 ### Getting into the MikroTik hEX
 
-The hEX (RB750Gr3) is the main router. Until the cut-over it sits on the ISP
-router's LAN at `192.168.100.12`; afterwards it is `10.10.0.1`.
+The hEX (RB750Gr3) is a LAN switch behind OPNsense: all five ports are on
+`bridgeLocal`, and it takes `10.10.0.100` from Kea. The internet path is
+
+```
+Huawei ONT ── OPNsense WAN (Proxmox nic1, passed through)
+              OPNsense LAN (Proxmox nic2 / vmbr0) ── hEX ether3 ── rest of the LAN
+```
+
+Never cable the ONT into the hEX while OPNsense's WAN also hangs off it: with
+every port on one bridge, OPNsense's WAN DHCP request reaches its own LAN and
+Kea answers it (it took `10.10.0.101`), so WAN and LAN share a subnet and
+nothing routes.
 
 ```bash
-ssh -o IdentitiesOnly=yes -i network/keys/mikrotik-hex.pub admin@192.168.100.12
+ssh -o IdentitiesOnly=yes -i network/keys/mikrotik-hex.pub admin@10.10.0.100
 ```
+
+If its address is unknown (after a reset it has none on the LAN until DHCP
+answers), it still has an IPv6 link-local address derived from the bridge MAC
+`04:f4:1c:db:b6:f2`: `ssh ... 'admin@fe80::6f4:1cff:fedb:b6f2%<iface>'` from any
+host on the same wire.
 
 Approve the 1Password prompt that appears. Two things in that command matter:
 
@@ -192,7 +207,7 @@ Optional, so plain `ssh hex` works - add to `~/.ssh/config`:
 
 ```
 Host hex
-  HostName 192.168.100.12
+  HostName 10.10.0.100
   User admin
   IdentityFile <repo>/network/keys/mikrotik-hex.pub
   IdentitiesOnly yes
@@ -203,7 +218,7 @@ expired password and no keys. The expired password still runs commands, so the
 key can go in before a password is set:
 
 ```bash
-ssh -o PubkeyAuthentication=no admin@192.168.100.12 \
+ssh -o PubkeyAuthentication=no admin@<hex-ip> \
   "/user ssh-keys add user=admin key=\"$(cat network/keys/mikrotik-hex.pub)\""
 ```
 
