@@ -192,13 +192,27 @@ on a headless host has no agent and nobody to approve a prompt.
 
 ### Getting into the MikroTik hEX
 
-The hEX (RB750Gr3) is a LAN switch behind OPNsense: all five ports are on
-`bridgeLocal`, and it takes `10.10.0.100` from Kea. The internet path is
+The hEX (RB750Gr3) is the LAN/IoT switch behind OPNsense. One cable from
+OPNsense carries both networks; the hEX splits them onto ports with VLAN
+filtering on `bridgeLocal`. It takes `10.10.0.100` from Kea on the LAN.
 
 ```
 Huawei ONT ── OPNsense WAN (Proxmox nic1, passed through)
-              OPNsense LAN (Proxmox nic2 / vmbr0) ── hEX ether3 ── rest of the LAN
+              OPNsense LAN vtnet0 (untagged) + IOT vlan01 (VLAN 30 tagged)
+                 └─ Proxmox nic2 / vmbr0 ── hEX ether3 (trunk)
 ```
+
+| hEX port | Network | Bridge port |
+|---|---|---|
+| `ether3` | **trunk**: LAN untagged + VLAN 30 tagged | `pvid=1`, admit-all |
+| `ether1` | LAN `10.10.0.0/24` (laptop) | `pvid=1`, untagged only |
+| `ether2` | LAN - `amd-w-minipc` (`10.10.0.200`) | `pvid=1`, untagged only |
+| `ether4`, `ether5` | IoT `10.30.0.0/24` (Kea on OPNsense `vlan01`) | `pvid=30`, untagged only |
+
+All ports have `ingress-filtering=yes`, and the switch chip keeps hardware
+offload with VLAN filtering on. Checked 2026-11-30: a VLAN 30 client on the
+hEX took `10.30.0.100` from OPNsense. To move a port between networks change
+its `pvid` and its membership in `/interface bridge vlan` (VLAN 30 `untagged`).
 
 Never cable the ONT into the hEX while OPNsense's WAN also hangs off it: with
 every port on one bridge, OPNsense's WAN DHCP request reaches its own LAN and
