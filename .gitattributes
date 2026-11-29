@@ -10,7 +10,8 @@ network/secrets/.plaintext-sha256 merge=text
 # The readable views are sealed as well. diff=sops decrypts them for git diff
 # (driver registered by ./network/install-hooks.sh).
 network/plain/* merge=sops diff=sops
-network/secrets/* diff=sops
+# secrets/ deliberately has NO diff=sops: its raw configs hold password
+# hashes and the wireless PSK, which must never print in a git diff.
 # The plaintext-hash ledgers are ordinary text: keep the normal diff.
 network/plain/.plaintext-sha256 merge=text !diff
 network/secrets/.plaintext-sha256 !diff
