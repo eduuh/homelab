@@ -6,8 +6,8 @@ spec:
   acme:
     # The ACME server URL
     server: https://acme-v02.api.letsencrypt.org/directory
-    # Email address used for ACME registration
-    email: <email>
+    # No registration email: Let's Encrypt stopped sending expiry mail in 2025,
+    # and cert-manager cannot read this field from a Secret (the repo is public).
     # Name of a secret used to store the ACME account private key
     privateKeySecretRef:
       name: letsencrypt-prod
@@ -15,7 +15,6 @@ spec:
     solvers:
     - dns01:
         cloudflare:
-          email: <email>
           apiTokenSecretRef:
             name: cloudflare-api-token
             key: api-token

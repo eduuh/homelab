@@ -13,16 +13,12 @@
     "tag:k8s": ["tag:k8s-operator"]
   },
 
-  "groups": {
-    // Add your Tailscale user email(s)
-    "group:admins": ["<email>"]
-  },
-
   "acls": [
-    // Admins can access everything
+    // Admins can access everything. autogroup:admin is the tailnet's admins,
+    // so no account email has to live in this (public) file.
     {
       "action": "accept",
-      "src": ["group:admins"],
+      "src": ["autogroup:admin"],
       "dst": ["*:*"]
     },
 
@@ -53,7 +49,7 @@
   "ssh": [
     {
       "action": "accept",
-      "src": ["group:admins"],
+      "src": ["autogroup:admin"],
       "dst": ["tag:k8s"],
       "users": ["autogroup:nonroot"]
     }
