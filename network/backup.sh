@@ -10,9 +10,11 @@
 #   secrets/  raw configs, SOPS-encrypted. These contain password hashes,
 #             TLS private keys and API tokens, so they are encrypted before
 #             they ever touch the working tree.
-#   plain/    derived, human-readable views with secrets stripped. These are
-#             what you actually read in a PR diff, and what tells you at a
-#             glance when something drifted.
+#   plain/    derived, human-readable views with secrets stripped - also
+#             SOPS-encrypted, because together they are a full map of the
+#             network (firewall rules, every MAC, VPN layout) and the repo is
+#             public. `git diff` still shows them as text once
+#             ./network/install-hooks.sh has registered the sops textconv.
 #
 # Authentication is SSH public key only — no passwords live in this repo.
 # See README.md for the one-time key setup.
@@ -21,8 +23,13 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NET_DIR="$REPO_ROOT/network"
-PLAIN="$NET_DIR/plain"
+VIEWS="$NET_DIR/plain"
 SECRETS="$NET_DIR/secrets"
+# The collectors write readable views into $PLAIN; that is a private scratch
+# directory, and each view is sealed into $VIEWS after the run. The plaintext
+# never lands in the working tree.
+PLAIN=$(mktemp -d)
+trap 'rm -rf "$PLAIN"' EXIT
 
 # shellcheck source=/dev/null
 source "$NET_DIR/hosts.env"
@@ -39,7 +46,7 @@ SSH_OPTS=(
   -o ConnectTimeout=8
 )
 
-mkdir -p "$PLAIN" "$SECRETS"
+mkdir -p "$VIEWS" "$SECRETS"
 
 log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[skip]\033[0m %s\n' "$*" >&2; }
@@ -69,13 +76,16 @@ reachable() {
 # plaintext alone would have happily "skipped" every file as unchanged and left
 # the whole secrets/ tree encrypted to a key nobody holds — a backup that reports
 # success and cannot be restored.
+#
+# Usage: seal NAME [DIR]   - DIR defaults to secrets/; plain/ views pass $VIEWS.
 seal() {
   # NOT `local name="$1" out="$SECRETS/$name"` on one line: bash expands every
   # argument to `local` before performing any of the assignments, so $name is
   # still unset at expansion time and `set -u` kills the run.
   local name="$1"
-  local out="$SECRETS/$name"
-  local sums="$SECRETS/.plaintext-sha256"
+  local dir="${2:-$SECRETS}"
+  local out="$dir/$name"
+  local sums="$dir/.plaintext-sha256"
   local tmp new old policy
   tmp=$(mktemp)
   cat > "$tmp"
@@ -102,7 +112,7 @@ seal() {
   fi
 
   sops --encrypt --input-type binary --output-type binary \
-    --filename-override "network/secrets/$name" "$tmp" > "$out"
+    --filename-override "${out#"$REPO_ROOT"/}" "$tmp" > "$out"
   { awk -v n="$name" '$3 != n' "$sums" 2>/dev/null || true
     printf '%s  %s  %s\n' "$new" "$policy" "$name"; } \
     | sort -k3 > "$sums.tmp" && mv "$sums.tmp" "$sums"
@@ -519,6 +529,13 @@ for t in "${targets[@]}"; do
     ha|homeassistant) backup_homeassistant ;;
     *)        die "unknown target: $t (all|opnsense|proxmox|mikrotik|pihole)" ;;
   esac
+done
+
+# Seal the readable views. Only views produced this run are touched, so a
+# device that was unreachable keeps its previous sealed copy.
+for view in "$PLAIN"/*; do
+  [[ -e "$view" ]] || continue
+  seal "${view##*/}" "$VIEWS" < "$view" || warn "could not seal plain/${view##*/}"
 done
 
 log "done — review with: git -C '$REPO_ROOT' diff network/"

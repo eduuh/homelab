@@ -86,7 +86,8 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
 - **`network/`**: The devices outside the cluster - OPNsense, Proxmox, MikroTik,
   Pi-hole, Home Assistant. `backup.sh` snapshots each one into
   `network/secrets/` (SOPS-encrypted raw configs) and `network/plain/`
-  (readable, secret-stripped views for diffing). A backup, not GitOps: none of
+  (secret-stripped views for diffing, also SOPS-encrypted; `git diff`
+  decrypts them via the `sops` textconv). A backup, not GitOps: none of
   it reconciles. See `network/README.md`.
 - **`docs/`**: Operational documentation
   - `operational-gotchas.md`: non-obvious failure modes from the single-node revive (MetalLB exclude-lb, cert-manager DNS-01 vs OPNsense, Pi-hole `dnsmasq_lines`, CRD bootstrap ordering)

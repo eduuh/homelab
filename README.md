@@ -48,7 +48,7 @@ reach nothing else.
 |---|---|
 | `network/` | everything that runs the house today |
 | `network/homeassistant/` | automations, templates, scripts, dashboard — the versioned copy of what is on the appliance |
-| `network/plain/` | readable config snapshots per device |
+| `network/plain/` | config snapshots per device (SOPS-encrypted, readable via `git diff`) |
 | `network/secrets/` | raw device configs, SOPS-encrypted (OPNsense carries password hashes and API tokens; the MikroTik export carries the wireless PSK) |
 | `network/*.sh` | the collectors and guards, and their deploy scripts |
 | `docs/network-plan.md` | how the segments are designed |

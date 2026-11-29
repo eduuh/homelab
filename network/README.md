@@ -15,10 +15,17 @@ shown up in a diff. That is what this directory is for.
 |---|---|---|
 | `backup.sh` | the collector | script |
 | `hosts.env` | device inventory — addresses and usernames only | plaintext |
-| `plain/` | derived, human-readable views with secrets stripped | plaintext |
+| `plain/` | derived, human-readable views with secrets stripped | **SOPS-encrypted** |
 | `secrets/` | raw device configs | **SOPS-encrypted** |
 
 `plain/` is the part you read. `secrets/` is the part you restore from.
+
+`plain/` is sealed too because the repo is public: on their own the views hold
+no passwords, but together they are a complete map of the network - firewall
+rules, every device's MAC and reservation, the VPN layout. `git diff` still
+shows them as text once `./network/install-hooks.sh` has registered the `sops`
+diff driver and the age key is on the machine. Without the key the diff is
+ciphertext, the same as `secrets/`.
 
 ## Usage
 
@@ -114,7 +121,10 @@ DHCP, DNS, users, certificates.
 every `qm config` / `pct config`. Re-create guests with `qm create` / `pct
 create` from those, and paste the interfaces file back followed by `ifreload -a`.
 
-**MikroTik** — `plain/mikrotik.rsc` is a RouterOS script. Restore with:
+Every `plain/` file is sealed, so decrypt it first, the same way as `secrets/`:
+`sops -d --input-type binary --output-type binary network/plain/proxmox.txt`.
+
+**MikroTik** — `plain/mikrotik.rsc` (decrypted) is a RouterOS script. Restore with:
 
 ```
 /import file-name=mikrotik.rsc
