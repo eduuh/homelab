@@ -158,7 +158,8 @@ half never reaches disk. The repo holds only **public** keys, in
 | 1Password item (vault Private) | What it is |
 |---|---|
 | `MikroTik Router SSH (homelab)` | SSH key for `admin` on the hEX - public half is `network/keys/mikrotik-hex.pub` |
-| `MikroTik Router` | the hEX `admin` password (WebFig / Winbox, and recovery if the key is lost) |
+| `MikroTik hEX (homelab)` | the hEX `admin` password (WebFig / Winbox only - SSH is key-only, `password-authentication=no`) |
+| `MikroTik Router` | older login, kept for the RB2011 |
 | `OPNsense SSH (homelab)` | SSH key for `root@10.10.0.1` - public half is `network/keys/opnsense.pub` |
 | `Proxmox SSH (homelab)` | SSH key for `root@10.10.0.2` - public half is `network/keys/proxmox.pub` |
 | `Talos Age Key` | the SOPS age key, pulled by `./setup-sops-key.sh` |
