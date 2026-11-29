@@ -7,8 +7,8 @@ The homelab is being rebuilt around networking rather than Kubernetes. This
 document is both the design and the record of what has been built.
 
 > Device configs are snapshotted into [`network/`](../network/README.md) —
-> readable views in `network/plain/`, raw configs SOPS-encrypted in
-> `network/secrets/`. Run `./network/backup.sh` before and after any change;
+> secret-stripped views in `network/plain/` and raw configs in
+> `network/secrets/`, both SOPS-encrypted. Run `./network/backup.sh` before and after any change;
 > the diff between two snapshots *is* the change record. This exists because
 > the outage below was caused entirely by config nothing surfaced as an error.
 
@@ -492,7 +492,7 @@ whole house.
 
 ```
 exit IP from 10.10.0.210 : 154.47.30.101   (Johannesburg, ZA — Datacamp)
-exit IP from 10.10.0.150 : <home ISP IP>    (ISP, unchanged)
+exit IP from 10.10.0.150 : <home ISP IP>   (ISP, unchanged)
 TRUSTED reachable        : yes
 DNS via 10.10.0.1        : yes
 
