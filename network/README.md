@@ -159,11 +159,23 @@ half never reaches disk. The repo holds only **public** keys, in
 |---|---|
 | `MikroTik Router SSH (homelab)` | SSH key for `admin` on the hEX - public half is `network/keys/mikrotik-hex.pub` |
 | `MikroTik Router` | the hEX `admin` password (WebFig / Winbox, and recovery if the key is lost) |
+| `OPNsense SSH (homelab)` | SSH key for `root@10.10.0.1` - public half is `network/keys/opnsense.pub` |
+| `Proxmox SSH (homelab)` | SSH key for `root@10.10.0.2` - public half is `network/keys/proxmox.pub` |
 | `Talos Age Key` | the SOPS age key, pulled by `./setup-sops-key.sh` |
 | `OPNsense Router API` | OPNsense API credentials |
 
-Still outside 1Password: the RB2011 key (`id_rsa_mikrotik`) and the
-`id_ed25519` used for OPNsense and Proxmox. The exception that has to stay a
+```bash
+ssh -o IdentitiesOnly=yes -i network/keys/opnsense.pub root@10.10.0.1
+ssh -o IdentitiesOnly=yes -i network/keys/proxmox.pub  root@10.10.0.2
+```
+
+**OPNsense: add keys through the Edit User dialog, not the API.**
+`/api/auth/user/set` stores the key in `config.xml` and answers `saved`, but sshd
+keeps refusing it - only the dialog's Save writes `/root/.ssh/authorized_keys`.
+
+Still outside 1Password: the RB2011 key (`id_rsa_mikrotik`), and the older keys
+already on OPNsense and Proxmox root (labelled `root@firewall` and with the
+noreply address). The exception that has to stay a
 file is Proxmox's own keys for the 07:00 `nethealth` cron - an unattended job
 on a headless host has no agent and nobody to approve a prompt.
 
