@@ -147,6 +147,73 @@ blocklist section says so instead of going quietly blank — it spent a while
 printing an empty heading, which reads as "no blocklists configured" and is the
 opposite of the truth.
 
+### Keys live in 1Password
+
+Private keys belong in 1Password, not in `~/.ssh/` and never in this repo. The
+1Password SSH agent (`~/.1password/agent.sock`, already the `IdentityAgent`
+for `Host *`) signs on your behalf after you approve the prompt, so the private
+half never reaches disk. The repo holds only **public** keys, in
+`network/keys/`, which is what lets any machine with the agent reach a device.
+
+| 1Password item (vault Private) | What it is |
+|---|---|
+| `MikroTik Router SSH (homelab)` | SSH key for `admin` on the hEX - public half is `network/keys/mikrotik-hex.pub` |
+| `MikroTik Router` | the hEX `admin` password (WebFig / Winbox, and recovery if the key is lost) |
+| `Talos Age Key` | the SOPS age key, pulled by `./setup-sops-key.sh` |
+| `OPNsense Router API` | OPNsense API credentials |
+
+Still outside 1Password: the RB2011 key (`id_rsa_mikrotik`) and the
+`id_ed25519` used for OPNsense and Proxmox. The exception that has to stay a
+file is Proxmox's own keys for the 07:00 `nethealth` cron - an unattended job
+on a headless host has no agent and nobody to approve a prompt.
+
+### Getting into the MikroTik hEX
+
+The hEX (RB750Gr3) is the main router. Until the cut-over it sits on the ISP
+router's LAN at `192.168.100.12`; afterwards it is `10.10.0.1`.
+
+```bash
+ssh -o IdentitiesOnly=yes -i network/keys/mikrotik-hex.pub admin@192.168.100.12
+```
+
+Approve the 1Password prompt that appears. Two things in that command matter:
+
+- **`-i` points at the `.pub` file.** With an agent, `-i` only selects *which*
+  key to use; ssh asks the agent to sign with the matching private key.
+- **`IdentitiesOnly=yes`.** Without it ssh offers every key in the agent in
+  turn, and RouterOS can close the connection before it reaches the right one.
+  It shows up as `Permission denied (publickey,password)` with no sign that
+  the right key was never tried.
+
+If nobody is at the machine to approve the prompt, the signature is never made
+and the login fails the same way - with no error mentioning 1Password.
+
+Optional, so plain `ssh hex` works - add to `~/.ssh/config`:
+
+```
+Host hex
+  HostName 192.168.100.12
+  User admin
+  IdentityFile <repo>/network/keys/mikrotik-hex.pub
+  IdentitiesOnly yes
+```
+
+**Installing the key on a reset router.** A reset hEX has `admin` with a blank,
+expired password and no keys. The expired password still runs commands, so the
+key can go in before a password is set:
+
+```bash
+ssh -o PubkeyAuthentication=no admin@192.168.100.12 \
+  "/user ssh-keys add user=admin key=\"$(cat network/keys/mikrotik-hex.pub)\""
+```
+
+Then set a password interactively (log in without the key and RouterOS
+forces the change), generated in and saved to the `MikroTik Router` item.
+
+A reset also regenerates the router's host key, so ssh refuses with
+`REMOTE HOST IDENTIFICATION HAS CHANGED`. That is expected after a reset - clear
+it with `ssh-keygen -R <ip>`. At any other time, stop and find out why.
+
 ### Known gaps
 
 Every device in `hosts.env` is now collected. What is still *not* in here:
