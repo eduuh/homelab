@@ -15,10 +15,17 @@ shown up in a diff. That is what this directory is for.
 |---|---|---|
 | `backup.sh` | the collector | script |
 | `hosts.env` | device inventory — addresses and usernames only | plaintext |
-| `plain/` | derived, human-readable views with secrets stripped | plaintext |
+| `plain/` | derived, human-readable views with secrets stripped | **SOPS-encrypted** |
 | `secrets/` | raw device configs | **SOPS-encrypted** |
 
 `plain/` is the part you read. `secrets/` is the part you restore from.
+
+`plain/` is sealed too because the repo is public: on their own the views hold
+no passwords, but together they are a complete map of the network - firewall
+rules, every device's MAC and reservation, the VPN layout. `git diff` still
+shows them as text once `./network/install-hooks.sh` has registered the `sops`
+diff driver and the age key is on the machine. Without the key the diff is
+ciphertext, the same as `secrets/`.
 
 ## Usage
 
@@ -114,7 +121,10 @@ DHCP, DNS, users, certificates.
 every `qm config` / `pct config`. Re-create guests with `qm create` / `pct
 create` from those, and paste the interfaces file back followed by `ifreload -a`.
 
-**MikroTik** — `plain/mikrotik.rsc` is a RouterOS script. Restore with:
+Every `plain/` file is sealed, so decrypt it first, the same way as `secrets/`:
+`sops -d --input-type binary --output-type binary network/plain/proxmox.txt`.
+
+**MikroTik** — `plain/mikrotik.rsc` (decrypted) is a RouterOS script. Restore with:
 
 ```
 /import file-name=mikrotik.rsc
@@ -146,6 +156,101 @@ is read through passwordless `sudo`. If that sudo rule is ever removed the
 blocklist section says so instead of going quietly blank — it spent a while
 printing an empty heading, which reads as "no blocklists configured" and is the
 opposite of the truth.
+
+### Keys live in 1Password
+
+Private keys belong in 1Password, not in `~/.ssh/` and never in this repo. The
+1Password SSH agent (`~/.1password/agent.sock`, already the `IdentityAgent`
+for `Host *`) signs on your behalf after you approve the prompt, so the private
+half never reaches disk. The repo holds only **public** keys, in
+`network/keys/`, which is what lets any machine with the agent reach a device.
+
+| 1Password item (vault Private) | What it is |
+|---|---|
+| `MikroTik Router SSH (homelab)` | SSH key for `admin` on the hEX - public half is `network/keys/mikrotik-hex.pub` |
+| `MikroTik hEX (homelab)` | the hEX `admin` password (WebFig / Winbox only - SSH is key-only, `password-authentication=no`) |
+| `MikroTik Router` | older login, kept for the RB2011 |
+| `OPNsense SSH (homelab)` | SSH key for `root@10.10.0.1` - public half is `network/keys/opnsense.pub` |
+| `Proxmox SSH (homelab)` | SSH key for `root@10.10.0.2` - public half is `network/keys/proxmox.pub` |
+| `Talos Age Key` | the SOPS age key, pulled by `./setup-sops-key.sh` |
+| `OPNsense Router API` | OPNsense API credentials |
+
+```bash
+ssh -o IdentitiesOnly=yes -i network/keys/opnsense.pub root@10.10.0.1
+ssh -o IdentitiesOnly=yes -i network/keys/proxmox.pub  root@10.10.0.2
+```
+
+**OPNsense: add keys through the Edit User dialog, not the API.**
+`/api/auth/user/set` stores the key in `config.xml` and answers `saved`, but sshd
+keeps refusing it - only the dialog's Save writes `/root/.ssh/authorized_keys`.
+
+Still outside 1Password: the RB2011 key (`id_rsa_mikrotik`), and the older keys
+already on OPNsense and Proxmox root (labelled `root@firewall` and with the
+noreply address). The exception that has to stay a
+file is Proxmox's own keys for the 07:00 `nethealth` cron - an unattended job
+on a headless host has no agent and nobody to approve a prompt.
+
+### Getting into the MikroTik hEX
+
+The hEX (RB750Gr3) is a LAN switch behind OPNsense: all five ports are on
+`bridgeLocal`, and it takes `10.10.0.100` from Kea. The internet path is
+
+```
+Huawei ONT ── OPNsense WAN (Proxmox nic1, passed through)
+              OPNsense LAN (Proxmox nic2 / vmbr0) ── hEX ether3 ── rest of the LAN
+```
+
+Never cable the ONT into the hEX while OPNsense's WAN also hangs off it: with
+every port on one bridge, OPNsense's WAN DHCP request reaches its own LAN and
+Kea answers it (it took `10.10.0.101`), so WAN and LAN share a subnet and
+nothing routes.
+
+```bash
+ssh -o IdentitiesOnly=yes -i network/keys/mikrotik-hex.pub admin@10.10.0.100
+```
+
+If its address is unknown (after a reset it has none on the LAN until DHCP
+answers), it still has an IPv6 link-local address derived from the bridge MAC
+`04:f4:1c:db:b6:f2`: `ssh ... 'admin@fe80::6f4:1cff:fedb:b6f2%<iface>'` from any
+host on the same wire.
+
+Approve the 1Password prompt that appears. Two things in that command matter:
+
+- **`-i` points at the `.pub` file.** With an agent, `-i` only selects *which*
+  key to use; ssh asks the agent to sign with the matching private key.
+- **`IdentitiesOnly=yes`.** Without it ssh offers every key in the agent in
+  turn, and RouterOS can close the connection before it reaches the right one.
+  It shows up as `Permission denied (publickey,password)` with no sign that
+  the right key was never tried.
+
+If nobody is at the machine to approve the prompt, the signature is never made
+and the login fails the same way - with no error mentioning 1Password.
+
+Optional, so plain `ssh hex` works - add to `~/.ssh/config`:
+
+```
+Host hex
+  HostName 10.10.0.100
+  User admin
+  IdentityFile <repo>/network/keys/mikrotik-hex.pub
+  IdentitiesOnly yes
+```
+
+**Installing the key on a reset router.** A reset hEX has `admin` with a blank,
+expired password and no keys. The expired password still runs commands, so the
+key can go in before a password is set:
+
+```bash
+ssh -o PubkeyAuthentication=no admin@<hex-ip> \
+  "/user ssh-keys add user=admin key=\"$(cat network/keys/mikrotik-hex.pub)\""
+```
+
+Then set a password interactively (log in without the key and RouterOS
+forces the change), generated in and saved to the `MikroTik Router` item.
+
+A reset also regenerates the router's host key, so ssh refuses with
+`REMOTE HOST IDENTIFICATION HAS CHANGED`. That is expected after a reset - clear
+it with `ssh-keygen -R <ip>`. At any other time, stop and find out why.
 
 ### Known gaps
 

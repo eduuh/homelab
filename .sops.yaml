@@ -6,7 +6,10 @@ creation_rules:
   # Keyed to the current age recipient. The files committed on
   # docs/network-plan predate the re-key and are encrypted to the old,
   # lost recipient - re-collect them with ./network/backup.sh.
-  - path_regex: network/secrets/.*
+  #
+  # network/plain/ holds the readable views. Sealed the same way: they are a
+  # complete map of the network (firewall rules, MACs, VPN layout).
+  - path_regex: network/(secrets|plain)/.*
     age: "age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6"
 
   # Encrypt Talos machine configurations

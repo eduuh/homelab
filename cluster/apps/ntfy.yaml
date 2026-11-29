@@ -54,7 +54,7 @@ data:
     # Browser background notifications. The private key comes from the secret.
     web-push-file: "/var/lib/ntfy/webpush.db"
     web-push-public-key: "BFxX1VFI2ZlzDe-Bp7bb12HWM_YWoeB2biDvvXtblulr_Bm3q-rXfeqxWvHwUaTW44_MDGP0FNgE_Q6iYKbzJPo"
-    web-push-email-address: "<email>"
+    # web-push-email-address comes from the ntfy-webpush Secret (env).
 
     # No self-service accounts - this server has exactly the users in the
     # secret. Login stays on so the web UI can authenticate.
@@ -127,6 +127,8 @@ spec:
         envFrom:
         - secretRef:
             name: ntfy-secret
+        - secretRef:
+            name: ntfy-webpush
         resources:
           requests:
             memory: "64Mi"

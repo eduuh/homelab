@@ -36,6 +36,12 @@ git config merge.sops.name "three-way merge of SOPS-sealed files, on their plain
 git config merge.sops.driver './network/sops-merge.sh %O %A %B %L %P'
 log "registered merge driver 'sops' (see .gitattributes)"
 
+# plain/ views are sealed too; decrypt them for `git diff` / `git log -p` so the
+# drift they exist to show stays readable. Needs the age key locally.
+git config diff.sops.textconv 'sops --decrypt --input-type binary --output-type binary'
+git config diff.sops.cachetextconv true
+log "registered diff driver 'sops' (readable diffs of network/plain/)"
+
 command -v sops >/dev/null \
   || log "note: sops is not on PATH — the merge driver will report conflicts it cannot resolve"
 
