@@ -39,7 +39,8 @@ log "registered merge driver 'sops' (see .gitattributes)"
 # plain/ views are sealed too; decrypt them for `git diff` / `git log -p` so the
 # drift they exist to show stays readable. Needs the age key locally.
 git config diff.sops.textconv 'sops --decrypt --input-type binary --output-type binary'
-git config diff.sops.cachetextconv true
+# No cachetextconv: it would store the decrypted text in refs/notes/textconv.
+git config --unset diff.sops.cachetextconv 2>/dev/null || true
 log "registered diff driver 'sops' (readable diffs of network/plain/)"
 
 command -v sops >/dev/null \
