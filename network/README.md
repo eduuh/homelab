@@ -172,7 +172,8 @@ half never reaches disk. The repo holds only **public** keys, in
 | `MikroTik Router` | older login, kept for the RB2011 |
 | `OPNsense SSH (homelab)` | SSH key for `root@10.10.0.1` - public half is `network/keys/opnsense.pub` |
 | `Proxmox SSH (homelab)` | SSH key for `root@10.10.0.2` - public half is `network/keys/proxmox.pub` |
-| `Talos Age Key` | the SOPS age key, pulled by `./setup-sops-key.sh` |
+| `sops-age-key` (vault `homelab`) | the SOPS age key the repo encrypts to (`age1sv5n…`), pulled by `./setup-sops-key.sh` and `./setup-flux-secrets.sh` |
+| `Talos Age Key` | an **older, different** age key - it does not decrypt this repo |
 | `OPNsense Router API` | OPNsense API credentials |
 
 ```bash
