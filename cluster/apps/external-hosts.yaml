@@ -287,10 +287,10 @@ spec:
             port:
               name: http
 ---
-# --- MikroTik RB2011 webfig -------------------------------------------------
-# HTTP only; https://10.10.0.3 does not answer. Management rides the untagged
-# native VLAN of its uplink, so it answers on TRUSTED and stays unreachable from
-# the IoT segment it polices - proxying it here does not change that.
+# --- MikroTik hEX webfig ---------------------------------------------------
+# HTTP only. The hEX (10.10.0.100, from Kea) replaced the RB2011 at .3. Its
+# management address is on the untagged LAN, so it answers on TRUSTED and stays
+# unreachable from the IoT ports it splits off - proxying it here does not change that.
 apiVersion: v1
 kind: Service
 metadata:
@@ -317,7 +317,7 @@ ports:
     protocol: TCP
 endpoints:
   - addresses:
-      - 10.10.0.3
+      - 10.10.0.100   # hEX RB750Gr3 (the RB2011 at .3 is retired)
     conditions:
       ready: true
 ---
