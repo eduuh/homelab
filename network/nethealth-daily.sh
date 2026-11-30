@@ -33,8 +33,10 @@ SSH="ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev
 # handed to /bin/sh explicitly. Skipping this makes checks fail silently and
 # look like the network is broken when it is the shell that is wrong.
 opn() { $SSH -i /root/.ssh/id_ed25519 root@10.10.0.1 "/bin/sh -c $(printf '%q' "$1")" 2>/dev/null; }
-mtk() { $SSH -i /root/.ssh/id_rsa_mikrotik -o HostKeyAlgorithms=+ssh-rsa \
-        -o PubkeyAcceptedKeyTypes=+ssh-rsa admin@10.10.0.3 "$1" 2>/dev/null; }
+# The hEX (RB750Gr3) replaced the RB2011. nethealth logs in as a READ-ONLY
+# `nethealth` user with Proxmox's own key: an unattended cron job has no
+# 1Password agent to sign with.
+mtk() { $SSH -i /root/.ssh/id_ed25519_hex nethealth@10.10.0.100 "$1" 2>/dev/null; }
 
 results=()
 add() { # add <id> <ok|fail> <detail>
@@ -46,7 +48,7 @@ probe() { # probe <id> <detail-on-fail> <command...>
 }
 
 # -- reachability -------------------------------------------------------------
-for e in "10.10.0.1:opnsense" "10.10.0.3:mikrotik" "10.10.0.105:pihole1" "10.10.0.106:pihole2"; do
+for e in "10.10.0.1:opnsense" "10.10.0.100:mikrotik" "10.10.0.105:pihole1" "10.10.0.106:pihole2"; do
   probe "reach.${e##*:}" "${e%%:*} not responding" ping -c2 -W2 "${e%%:*}"
 done
 probe "reach.internet" "no HTTPS egress" curl -sf -o /dev/null --max-time 12 https://example.com
@@ -182,31 +184,43 @@ for p in 443 53; do
   fi
 done
 
-# -- switch policy: config drift on the IoT access layer ----------------------
-# horizon and ingress-filtering are what keep IoT devices apart. They are one
-# fat-fingered winbox click from being off, and nothing else would notice.
+# -- switch policy: config drift on the hEX ------------------------------------
+# One trunk from OPNsense (via an unmanaged switch) carries LAN untagged + IoT
+# VLAN 30; the hEX splits it. A port left in the wrong role fails quietly - an
+# uplink in a LAN-only port kept every IoT device offline without any error.
 # Parsed in shell rather than as a RouterOS loop: multi-line :foreach over ssh
 # returns mangled output, which once reported "161126152142152 ports drifted".
-ports=$(mtk ':foreach p in=[/interface bridge port find] do={:put ([/interface bridge port get $p interface] . " " . [/interface bridge port get $p pvid] . " " . [:tostr [/interface bridge port get $p horizon]] . " " . [:tostr [/interface bridge port get $p ingress-filtering]])}' | tr -d '\r')
-bad=0; drifted=""
-while read -r pname ppvid phor ping_; do
+declare -A want_pvid=([ether1]=1 [ether2]=1 [ether3]=1 [ether4]=30 [ether5]=30)
+ports=$(mtk ':foreach p in=[/interface bridge port find] do={:put ([/interface bridge port get $p interface] . " " . [/interface bridge port get $p pvid] . " " . [:tostr [/interface bridge port get $p ingress-filtering]])}' | tr -d '\r')
+drifted=""
+while read -r pname ppvid pingf; do
   [ -z "$pname" ] && continue
-  [ "$pname" = "ether5" ] && continue
-  if [ "$ppvid" != "30" ] || [ "$phor" != "1" ] || [ "$ping_" != "true" ]; then
-    bad=$((bad+1)); drifted="${drifted} $pname"
+  [ -n "${want_pvid[$pname]:-}" ] || continue
+  if [ "$ppvid" != "${want_pvid[$pname]}" ] || [ "$pingf" != "true" ]; then
+    drifted="${drifted} $pname(pvid=$ppvid,ingress=$pingf)"
   fi
 done <<< "$ports"
-[ -z "$ports" ] && { bad=-1; drifted=" (no response from switch)"; }
-vf=$(mtk ':put [/interface bridge get [find name=bridge1] vlan-filtering]' | tr -d '\r\n ')
+# RouterOS prints lists semicolon-separated: "ether1;ether3".
+tagged=$(mtk ':put [/interface bridge vlan get [find vlan-ids=30] tagged]' | tr -d '\r\n ' | tr ';' ',')
+case ",$tagged," in *,ether1,*) ;; *) drifted="$drifted ether1-not-tagged-vlan30";; esac
+case ",$tagged," in *,ether3,*) ;; *) drifted="$drifted ether3-not-tagged-vlan30";; esac
+if [ -z "$ports" ]; then add switch.port_policy fail "no response from the hEX"
+elif [ -z "$drifted" ]; then add switch.port_policy ok ""
+else add switch.port_policy fail "drifted:$drifted"; fi
+vf=$(mtk ':put [/interface bridge get [find name=bridgeLocal] vlan-filtering]' | tr -d '\r\n ')
 [ "$vf" = "true" ] && add switch.vlan_filtering ok "" \
-  || add switch.vlan_filtering fail "vlan-filtering is $vf"
+  || add switch.vlan_filtering fail "vlan-filtering is ${vf:-unknown}"
 
 # -- stale config: every address referenced must answer -----------------------
 # The failure mode of this network. A reservation for a retired subnet once made
 # Kea refuse its whole config while looking healthy.
+# Pool boundaries are ranges, not hosts; read them from Kea itself rather than
+# hardcoding them (the LAN pool ends at .199 and the list here once said .200).
+pools=" $(opn "grep -E '\"pool\"' /usr/local/etc/kea/kea-dhcp4.conf | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'" | tr '\n' ' ') "
 stale=0
 for ip in $(opn "grep -oE '(10|172|192)\.[0-9]+\.[0-9]+\.[0-9]+' /usr/local/etc/kea/kea-dhcp4.conf | sort -u"); do
-  case "$ip" in *.0|*.255|10.10.0.100|10.10.0.200|10.30.0.100|10.30.0.200) continue ;; esac
+  case "$ip" in *.0|*.255) continue ;; esac
+  case "$pools" in *" $ip "*) continue ;; esac
   ping -c1 -W2 "$ip" >/dev/null 2>&1 || { stale=$((stale+1)); staleips="${staleips:-} $ip"; }
 done
 [ "$stale" -eq 0 ] && add config.no_stale_refs ok "" \
