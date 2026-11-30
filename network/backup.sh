@@ -38,13 +38,19 @@ source "$NET_DIR/hosts.env"
 # host is plainly reachable; routing the connection through nc(1) sidesteps it
 # and is harmless everywhere else.
 SSH_OPTS=(
-  -o "ProxyCommand=nc %h %p"
   -o BatchMode=yes
   -o StrictHostKeyChecking=no
   -o UserKnownHostsFile=/dev/null
   -o LogLevel=ERROR
   -o ConnectTimeout=8
 )
+
+[[ "$(uname)" == Darwin ]] && SSH_OPTS+=(-o "ProxyCommand=nc %h %p")
+
+# Keys are PUBLIC halves (network/keys/); the 1Password agent signs. IdentitiesOnly
+# stops ssh offering every agent key in turn and hitting the server's auth limit.
+OPN_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$OPN_KEY")
+PVE_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$PVE_KEY")
 
 mkdir -p "$VIEWS" "$SECRETS"
 
@@ -57,7 +63,7 @@ command -v sops >/dev/null || die "sops not installed (brew install sops)"
 reachable() {
   local host=$1
   [[ -n "$host" ]] || return 1
-  nc -z -w 3 "$host" 22 >/dev/null 2>&1
+  timeout 4 bash -c "</dev/tcp/$host/22" >/dev/null 2>&1
 }
 
 # Encrypt stdin straight into secrets/ — the plaintext never lands on disk.
@@ -126,10 +132,10 @@ backup_opnsense() {
   reachable "$OPN_HOST" || { warn "OPNsense $OPN_HOST unreachable"; return; }
   log "OPNsense $OPN_HOST"
 
-  ssh "${SSH_OPTS[@]}" "$OPN_USER@$OPN_HOST" 'cat /conf/config.xml' \
+  ssh "${OPN_SSH[@]}" "$OPN_USER@$OPN_HOST" 'cat /conf/config.xml' \
     | seal opnsense-config.xml
 
-  ssh "${SSH_OPTS[@]}" "$OPN_USER@$OPN_HOST" 'sh -s' > "$PLAIN/opnsense.txt" <<'REMOTE'
+  ssh "${OPN_SSH[@]}" "$OPN_USER@$OPN_HOST" 'sh -s' > "$PLAIN/opnsense.txt" <<'REMOTE'
 echo "### version"
 opnsense-version
 
@@ -238,7 +244,7 @@ backup_proxmox() {
   reachable "$PVE_HOST" || { warn "Proxmox $PVE_HOST unreachable"; return; }
   log "Proxmox $PVE_HOST"
 
-  ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" 'bash -s' > "$PLAIN/proxmox.txt" <<'REMOTE'
+  ssh "${PVE_SSH[@]}" "$PVE_USER@$PVE_HOST" 'bash -s' > "$PLAIN/proxmox.txt" <<'REMOTE'
 echo "### version"
 pveversion
 
@@ -297,34 +303,27 @@ REMOTE
 # ---------------------------------------------------------------- MikroTik --
 
 backup_mikrotik() {
-  if [[ -z "${MTK_HOST:-}" ]]; then
-    warn "MikroTik not yet in inventory (set MTK_HOST in hosts.env)"
+  if [[ -z "${HEX_HOST:-}" ]]; then
+    warn "MikroTik hEX not in inventory (set HEX_HOST in hosts.env)"
     return
   fi
-  reachable "$MTK_HOST" || { warn "MikroTik $MTK_HOST unreachable"; return; }
-  log "MikroTik $MTK_HOST"
+  reachable "$HEX_HOST" || { warn "MikroTik hEX $HEX_HOST unreachable"; return; }
+  log "MikroTik hEX $HEX_HOST"
 
-  # RouterOS 6 rejects ed25519 and needs the legacy ssh-rsa algorithm
-  # explicitly re-enabled on modern OpenSSH clients.
-  local mtk_opts=(
-    "${SSH_OPTS[@]}"
-    -i "${MTK_KEY/#\~/$HOME}"
-    -o HostKeyAlgorithms=+ssh-rsa
-    -o PubkeyAcceptedKeyTypes=+ssh-rsa
-  )
+  local mtk_opts=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$HEX_KEY")
 
-  # In RouterOS *6*, a bare `/export` includes the wireless PSK in clear —
-  # `hide-sensitive` is opt-in here, unlike v7 where it is the default.
-  # Getting this backwards commits the WiFi passphrase in plaintext.
+  # RouterOS 7: a bare `/export` HIDES sensitive values (the reverse of v6,
+  # where hide-sensitive was opt-in), so the readable view is the plain export
+  # and the sealed full copy needs `show-sensitive`.
   # RouterOS stamps the export with the current time. That is provenance the git
   # commit already records, and leaving it in means every run produces a diff -
   # and, now that seal() hashes the plaintext, a pointless re-encrypt every time.
-  # Drop just that line; the `# model =` / `# software id` lines stay.
-  local strip_stamp='/^# [a-z]{3}\/[0-9]{1,2}\/[0-9]{4} [0-9:]+ by RouterOS/d'
+  # Drop just that line (v6 and v7 formats); `# model =` / `# software id` stay.
+  local strip_stamp='/^# ([a-z]{3}\/[0-9]{1,2}\/[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2}) [0-9:]+ by RouterOS/d'
 
-  ssh "${mtk_opts[@]}" "$MTK_USER@$MTK_HOST" '/export hide-sensitive' \
+  ssh "${mtk_opts[@]}" "$HEX_USER@$HEX_HOST" '/export' \
     | tr -d '\r' | sed -E "$strip_stamp" > "$PLAIN/mikrotik.rsc"
-  ssh "${mtk_opts[@]}" "$MTK_USER@$MTK_HOST" '/export' \
+  ssh "${mtk_opts[@]}" "$HEX_USER@$HEX_HOST" '/export show-sensitive' \
     | tr -d '\r' | sed -E "$strip_stamp" | seal mikrotik-full.rsc
 
   log "wrote plain/mikrotik.rsc"
@@ -334,7 +333,7 @@ backup_mikrotik() {
 
 backup_homeassistant() {
   if [[ -z "${HA_HOST:-}" ]]; then warn "Home Assistant not in inventory"; return; fi
-  if ! nc -z -w 3 "$HA_HOST" 80 >/dev/null 2>&1; then
+  if ! timeout 4 bash -c "</dev/tcp/$HA_HOST/80" >/dev/null 2>&1; then
     warn "Home Assistant $HA_HOST unreachable"; return
   fi
   log "Home Assistant $HA_HOST"
@@ -350,7 +349,7 @@ try:
 except Exception: print('  (not readable — already onboarded, which is fine)')" 2>/dev/null
     echo
     echo "### VM definition (this is what you rebuild from)"
-    ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "qm config ${HA_CTID:-102}" 2>/dev/null | sed "s/^/  /"
+    ssh "${PVE_SSH[@]}" "$PVE_USER@$PVE_HOST" "qm config ${HA_CTID:-102}" 2>/dev/null | sed "s/^/  /"
 
     # Read the inside of the VM through the qemu guest agent. Not a substitute
     # for HA's own backup — it captures no database and no secrets — but it puts
@@ -364,7 +363,7 @@ except Exception: print('  (not readable — already onboarded, which is fine)')
     # dirty against itself. Keeping the wire pure ASCII removes the question.
     ha_read() {
       local b64; b64=$(printf '%s' "$1" | base64 | tr -d '\n')
-      ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
+      ssh "${PVE_SSH[@]}" "$PVE_USER@$PVE_HOST" \
         "qm guest exec ${HA_CTID:-102} -- /bin/sh -c 'echo $b64 | base64 -d | /bin/sh | base64 -w0'" 2>/dev/null \
         | python3 -c "import sys,json,base64
 try:
@@ -485,7 +484,7 @@ esac
     echo
     echo "### Pi-hole 2 — Proxmox CT $PIHOLE2_CTID"
     if reachable "$PVE_HOST"; then
-      ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
+      ssh "${PVE_SSH[@]}" "$PVE_USER@$PVE_HOST" \
         "pct exec $PIHOLE2_CTID -- bash -c $(printf '%q' "$probe")" \
         2>/dev/null || echo "  (ct not running)"
     else
@@ -510,7 +509,7 @@ esac
       | seal pihole-1.toml || warn "could not seal pihole-1.toml"
   fi
   if reachable "$PVE_HOST"; then
-    ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
+    ssh "${PVE_SSH[@]}" "$PVE_USER@$PVE_HOST" \
       "pct exec $PIHOLE2_CTID -- cat /etc/pihole/pihole.toml" 2>/dev/null \
       | seal pihole-2.toml || warn "could not seal pihole-2.toml"
   fi
