@@ -2,7 +2,7 @@
 
 Two generations of the same house, kept side by side.
 
-The repo is called `kube-homelab` because it started as a Kubernetes cluster.
+This repo started as a Kubernetes cluster.
 That cluster is gone. What runs the house now is a single Proxmox box, a
 segmented network, and a solar system that Home Assistant can see and act on.
 Both are in here: the current one because it is live, the old one because it

@@ -29,7 +29,7 @@ This document provides a snapshot of the current cluster configuration and statu
 
 The cluster is managed by Flux v2.
 
-* **Source**: `github.com/eduuh/kube-homelab` (Branch: `main`)
+* **Source**: `github.com/eduuh/homelab` (Branch: `main`)
 * **Sync Status**: ✅ Ready
 * **Managed Resources**:
   * `flux-system` (Core components)

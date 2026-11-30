@@ -1,5 +1,5 @@
 #!/bin/sh
-# kube-homelab pre-commit
+# homelab pre-commit
 #
 # Two jobs, in order:
 #   1. run the shared dotfiles guard (branch protection) — its veto still stands

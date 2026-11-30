@@ -1,7 +1,7 @@
 #!/bin/zsh
 
 # Cache directory for decrypted kubeconfig
-KUBE_CACHE_DIR="${HOME}/.cache/kube-homelab"
+KUBE_CACHE_DIR="${HOME}/.cache/homelab"
 KUBECONFIG_CACHE="${KUBE_CACHE_DIR}/kubeconfig"
 CACHE_MAX_AGE=86400  # 24 hours in seconds
 

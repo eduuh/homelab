@@ -212,7 +212,7 @@ docs/
 
 1. Edit the webhook secret:
    ```bash
-   cd /path/to/kube-homelab
+   cd /path/to/homelab
    sops cluster/security/discord-webhooks-secret.yaml
    ```
 
