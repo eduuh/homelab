@@ -1,0 +1,24 @@
+# Longhorn node for the worker named intel-w-acemagic. Since 2026-11-30 that name
+# runs on a Dell laptop (the ACEMAGIC hardware died), through a USB NIC at
+# 10.10.0.201. Disk key matches what Longhorn registered on first join.
+---
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: intel-w-acemagic
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    default-disk-1030400000000:
+      allowScheduling: true
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/lib/longhorn
+      storageReserved: 107374182400  # 100GB reserved (10%)
+      tags:
+        - nvme
+        - fast
+  evictionRequested: false
+  name: intel-w-acemagic
+  tags: []

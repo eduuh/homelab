@@ -11,11 +11,16 @@ Use these tags in StorageClasses or volume selectors for workload placement:
 | `nvme` | `/var/lib/longhorn` on `amd-w-minipc` and `intel-w-acemagic` | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 
-`intel-w-acemagic` died on 2026-09-10 and is not coming back, so the cluster
-is effectively **one** node (`amd-w-minipc`). Its Longhorn replicas were lost;
-the copies on `amd-w-minipc` were mid-rebuild and never became healthy, so
-faulted volumes come back from the nightly backups (NFS on Proxmox,
-`nfs://10.10.0.2:/srv/longhorn-backup`), not by salvage.
+The cluster has **two** nodes: `amd-w-minipc` (control plane) and the worker
+named `intel-w-acemagic`. That name is historical: the ACEMAGIC hardware died on
+2026-09-10, and since 2026-11-30 the worker is a **Dell laptop** running the
+same Talos config, on a USB NIC (`80:6d:97:2a:ac:7e`, Kea-reserved at
+`10.10.0.201`); its built-in NIC has no link. Its battery holds ~10% of design
+capacity, so it is no UPS.
+
+When the ACEMAGIC died, the replicas on `amd-w-minipc` were mid-rebuild and
+never became healthy, so faulted volumes came back from the nightly backups
+(NFS on Proxmox, `nfs://10.10.0.2:/srv/longhorn-backup`), not by salvage.
 `intel-c-firewall` is still absent and its node config stays commented out in
 `cluster/storage/kustomization.yaml`; the `hdd` and `bulk` tags still have no
 backing disks.
@@ -163,7 +168,7 @@ This writes the key to `~/.config/sops/age/keys.txt`, which sops checks automati
 
 - LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` is isolated)
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
-- Worker: `10.10.0.201` (`intel-w-acemagic`, dead since 2026-09-10)
+- Worker: `10.10.0.201` (`intel-w-acemagic` - a Dell laptop since 2026-11-30, USB NIC)
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
