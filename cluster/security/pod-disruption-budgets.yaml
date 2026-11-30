@@ -14,18 +14,6 @@ spec:
     matchLabels:
       app: immich-postgres
 ---
-# Vaultwarden - password manager (critical)
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: vaultwarden-pdb
-  namespace: vaultwarden
-spec:
-  minAvailable: 1
-  selector:
-    matchLabels:
-      app: vaultwarden
----
 # Immich Valkey (Redis) - caching layer for Immich
 apiVersion: policy/v1
 kind: PodDisruptionBudget

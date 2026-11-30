@@ -12,7 +12,7 @@ Pod Security Standards are Kubernetes built-in policies that enforce security be
 
 Application namespaces are currently in **audit mode** - they do not enforce restrictions but log violations:
 
-- `glance`, `immich`, `memos`, `nextcloud`, `pihole`, `uptime-kuma`, `vaultwarden`, `n8n`, `stalwart`, `media`, `speedtest-tracker`
+- `glance`, `immich`, `memos`, `nextcloud`, `pihole`, `uptime-kuma`, `n8n`, `stalwart`, `media`, `speedtest-tracker`
   - **Enforce**: `privileged` (no blocking)
   - **Audit**: `restricted` (log violations)
   - **Warn**: `restricted` (warn on violations)
@@ -47,7 +47,6 @@ The **restricted** policy will be enforced on application namespaces after fixin
 - `nextcloud` - File sharing
 - `pihole` - DNS filtering
 - `uptime-kuma` - Uptime monitoring
-- `vaultwarden` - Password manager
 - `n8n` - Workflow automation
 - `stalwart` - Email server
 - `media` - Media server stack

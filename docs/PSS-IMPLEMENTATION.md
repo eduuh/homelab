@@ -24,7 +24,7 @@ The following infrastructure namespaces now **enforce** the `baseline` security 
 
 The following application namespaces are in **audit mode** with the `restricted` policy:
 
-- `glance`, `immich`, `memos`, `nextcloud`, `pihole`, `uptime-kuma`, `vaultwarden`, `n8n`, `stalwart`, `media`, `speedtest-tracker`
+- `glance`, `immich`, `memos`, `nextcloud`, `pihole`, `uptime-kuma`, `n8n`, `stalwart`, `media`, `speedtest-tracker`
 
 **Current state**:
 - Enforce: `privileged` (not blocking anything yet)

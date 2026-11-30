@@ -10,7 +10,7 @@
   "packageRules": [
     {
       "matchUpdateTypes": ["patch"],
-      "matchPackagePatterns": ["vaultwarden", "cert-manager", "ingress-nginx"],
+      "matchPackagePatterns": ["cert-manager", "ingress-nginx"],
       "automerge": true
     },
     {

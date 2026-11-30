@@ -65,7 +65,6 @@ The cluster is managed by Flux v2.
 | **Immich** | Tailscale | Photo & Video Backup |
 | **n8n** | Tailscale | Workflow Automation |
 | **Memos** | Tailscale | Note Taking |
-| **Bitwarden (Vaultwarden)** | Tailscale | Password Manager |
 | **Syncthing** | `https://sync.eduuh.com` | File Synchronisation |
 | **Sokoni** | Tailscale | Marketplace |
 
