@@ -16,7 +16,7 @@ echo ""
 # Check if SOPS_AGE_KEY is set
 if [ -z "$SOPS_AGE_KEY" ]; then
     echo -e "${YELLOW}Warning: SOPS_AGE_KEY environment variable is not set${NC}"
-    echo -e "Please set it with: ${GREEN}export SOPS_AGE_KEY=\$(op read \"op://Personal/Talos Age Key/notesPlain\")${NC}"
+    echo -e "Please set it with: ${GREEN}export SOPS_AGE_KEY=\$(op read \"op://homelab/sops-age-key/private-key\")${NC}"
     echo -e "Or load from file: ${GREEN}export SOPS_AGE_KEY_FILE=./keys.txt${NC}"
     echo ""
     read -p "Continue anyway? (y/N) " -n 1 -r

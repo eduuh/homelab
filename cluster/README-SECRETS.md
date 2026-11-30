@@ -64,4 +64,4 @@ done
 
 `~/.config/sops/age/keys.txt` is the only thing that can read any of this.
 Losing it is what forced the 2026-08 rebuild. Store it in 1Password
-(`op://Personal/Talos Age Key/notesPlain`, which `setup-sops-key.sh` reads).
+(`op://homelab/sops-age-key/private-key`, which `setup-sops-key.sh` reads).
