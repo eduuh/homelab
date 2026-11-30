@@ -16,7 +16,6 @@ resources:
   - ntfy-secret.yaml
   - ntfy-webpush-secret.yaml
   - ntfy.yaml
-  - vaultwarden.yaml
   - postgres.yaml
   - media.yaml
   - media-secret.yaml

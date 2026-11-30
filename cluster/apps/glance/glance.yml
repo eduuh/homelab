@@ -87,10 +87,6 @@ pages:
                 url: https://images.eduuh.com
                 check-url: http://immich-immich-server.immich.svc.cluster.local:2283
                 icon: di:immich
-              - title: Vaultwarden
-                url: https://bitwarden.eduuh.com
-                check-url: http://vaultwarden.vaultwarden.svc.cluster.local:80
-                icon: di:vaultwarden
               - title: Memos
                 url: https://memos.eduuh.com
                 check-url: http://memos.memos.svc.cluster.local:80
