@@ -36,7 +36,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a GitOps-managed Kubernetes home lab running on Talos Linux. Infrastructure is declarative—changes to `cluster/` are automatically applied by Flux v2.
 
-**Stack:** Talos Linux, Kubernetes, Flux v2, SOPS/Age encryption, Longhorn storage, MetalLB, Ingress-Nginx, cert-manager
+**Stack:** Talos Linux, Kubernetes, Flux v2, External Secrets + 1Password Connect, SOPS/Age encryption, Longhorn storage, MetalLB, Ingress-Nginx, cert-manager
 
 ## Essential Commands
 
@@ -116,7 +116,10 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
 
 ## Critical Rules
 
-1. **Never commit plaintext secrets.** All secrets must be SOPS-encrypted. Use `sops --encrypt --in-place`.
+1. **Never commit plaintext secrets.** App/cluster Secret values live in the 1Password
+   vault `homelab`, item `<namespace>.<name>`, and are declared as an `ExternalSecret`
+   (see `cluster/README-SECRETS.md`). SOPS (`sops --encrypt --in-place`) is only for
+   the Connect bootstrap Secrets, `provisioning/` and `network/`.
 
 2. **GitOps workflow.** Don't manually `kubectl apply` for production changes—commit to git and let Flux sync. Manual apply is only for fast iteration.
 
@@ -154,7 +157,7 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
 Configured in `.sops.yaml`:
 - Talos configs: encrypts sensitive fields only (token, ca, crt, key, secret, password)
 - kubeconfig/talosconfig: encrypts entire file
-- Kubernetes Secrets in `cluster/`: encrypts `data` and `stringData` fields
+- Kubernetes Secrets in `cluster/`: encrypts `data` and `stringData` fields (now only the two Connect bootstrap Secrets in `cluster/external-secrets/`)
 
 One-time setup (pulls age key from 1Password and stores locally):
 ```bash

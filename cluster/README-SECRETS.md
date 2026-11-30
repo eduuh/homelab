@@ -1,67 +1,71 @@
 # Secrets
 
-Every Secret under `cluster/` is SOPS-encrypted to the age recipient in
-`.sops.yaml`. Flux decrypts them in-cluster with the `sops-age` Secret created
-by `./setup-flux-secrets.sh`.
+Secret values live in the 1Password vault **`homelab`**, not in git. Each
+Kubernetes Secret is declared as an `ExternalSecret`; External Secrets Operator
+reads the vault through an in-cluster 1Password Connect server and writes the
+real Secret, refreshing hourly. Setup is in `external-secrets/`.
 
-The one exception is `security/alertmanager-config-secret.yaml`: it is a Secret
-by type only. It holds Alertmanager routing rules and *file paths*, no
-credentials, so it stays readable in diffs.
-
-## Editing
-
-```bash
-sops <file>                       # decrypt, open $EDITOR, re-encrypt
-sops -d <file>                    # print decrypted
-sops --encrypt --in-place <file>  # encrypt a file written in plaintext
+```
+1Password vault "homelab" --> Connect (external-secrets ns) --> ESO --> Secret
 ```
 
-Never `git add` a Secret that lacks a `sops:` block. To check the whole tree:
+## Conventions
+
+- Item title: `<namespace>.<secret-name>` (e.g. `monitoring.grafana-admin-secret`).
+  No `/` in titles - it breaks `op://` references.
+- One concealed field per Secret key; the field label is the key.
+- The ExternalSecret keeps the Secret's original filename, so kustomizations
+  are unchanged.
+
+## Editing a value
 
 ```bash
-for f in $(grep -rl '^kind: Secret' cluster/ --include='*.yaml' --include='*.yml'); do
+op item edit "monitoring.grafana-admin-secret" --vault homelab 'admin-password=<new>'
+```
+
+ESO picks it up within the hour; to apply now, force a sync:
+
+```bash
+kubectl -n monitoring annotate externalsecret grafana-admin-secret force-sync=$(date +%s) --overwrite
+```
+
+ESO updates the Secret only. Pods that read it as environment variables keep
+the old value until they restart.
+
+## Adding a Secret
+
+1. Create the item in the `homelab` vault, titled `<namespace>.<name>`.
+2. Copy any file in this tree with `kind: ExternalSecret` and list one `data`
+   entry per key.
+
+## What is still SOPS
+
+SOPS (age recipient in `.sops.yaml`) stays for what cannot come from Connect:
+
+| File | Why |
+|---|---|
+| `external-secrets/op-credentials.yaml` | Connect's own credentials - the bootstrap |
+| `external-secrets/onepassword-connect-token.yaml` | the read-only token ESO uses |
+| `provisioning/*` | Talos configs, talosconfig, kubeconfig - not cluster objects |
+| `network/secrets/*`, `network/plain/*` | device-config backups |
+
+Flux decrypts those with the `sops-age` Secret from `./setup-flux-secrets.sh`.
+Never `git add` a `kind: Secret` that lacks a `sops:` block:
+
+```bash
+for f in $(grep -rl '^kind: Secret' cluster/ --include='*.yaml'); do
   grep -q '^sops:' "$f" || echo "PLAINTEXT: $f"
 done
 ```
 
-## Inventory
+## Recovery copies in the vault
 
-Values were regenerated during the 2026-08 rebuild; the previous age key was
-lost, so nothing from before could be recovered. Every database backing these
-is empty, so freshly generated credentials are the correct ones.
+| Item | What |
+|---|---|
+| `sops-age-key` | the age key (`private-key` field) - reads every SOPS file above |
+| `connect.homelab-k8s` | Connect credentials JSON + ESO token |
+| `talos.*` | `controlplane.yaml`, `worker.yaml`, `talosconfig`, `kubeconfig` (documents) |
+| `flux-system.flux-system` | Flux's Git deploy key |
+| `forge.forge-secret` | backup only - `forge` is applied by hand, outside this repo |
 
-| File | Secret | Source of truth |
-|---|---|---|
-| `apps/immich-secret.yaml` | `immich-secret` | generated - also seeds the shared `immich-postgres` StatefulSet |
-| `apps/nextcloud-secret.yaml` | `nextcloud-secret` | generated (app disabled in kustomization) |
-| `apps/matrix-secret.yaml` | `matrix-secrets` | generated - Continuwuity registration token |
-| `apps/ntfy-secret.yaml` | `ntfy-secret` | generated - ntfy users, ACL, token, web-push private key |
-| `apps/sokoni-secret.yaml` | `sokoni-secret` | generated - `connection-string` must keep matching `db-password` |
-| `monitoring/grafana-secret.yaml` | `grafana-admin-secret` | generated |
-| `monitoring/speedtest-tracker-secret.yaml` | `speedtest-tracker-secret` | generated Laravel `APP_KEY` |
-
-These six are self-contained. The rest hold `REPLACE_ME_*` placeholders and
-need a credential issued outside this repo before the workload will run:
-
-| File | Where to get it | Blast radius if left unset |
-|---|---|---|
-| `cert-manager/cloudflare-api-token.yaml` | Cloudflare -> API Tokens (`Zone:DNS:Edit` + `Zone:Zone:Read`, `eduuh.com` only) | **no TLS anywhere** - the wildcard cert never issues |
-| `apps/acr-pull-secret.yaml` | Azure Portal -> `wira360` registry -> Access keys | Sokoni `ImagePullBackOff` |
-| `networking/tailscale/tailscale-secret.yaml` | Tailscale admin -> OAuth clients (`tag:k8s-operator`) | no remote access; operator crashloops |
-| `monitoring/opnsense-exporter-secret.yaml` | OPNsense -> System -> Access -> Users -> API keys | firewall metrics missing |
-| `security/discord-webhooks-secret.yaml` | Discord -> Server Settings -> Integrations -> Webhooks | alerts fire but are never delivered |
-| `apps/media-secret.yaml` | each *arr app's Settings -> General -> API Key, after first start | Recyclarr CronJob fails (stack disabled anyway) |
-
-To list what is still unset:
-
-```bash
-for f in $(grep -rl '^sops:' cluster/ --include='*.yaml'); do
-  sops -d "$f" | grep -q REPLACE_ME && echo "$f"
-done
-```
-
-## Back up the age key
-
-`~/.config/sops/age/keys.txt` is the only thing that can read any of this.
-Losing it is what forced the 2026-08 rebuild. Store it in 1Password
-(`op://homelab/sops-age-key/private-key`, which `setup-sops-key.sh` reads).
+The `talos.*` documents are copies; `provisioning/` stays the source.

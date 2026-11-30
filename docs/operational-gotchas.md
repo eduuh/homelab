@@ -52,7 +52,8 @@ dual-stack client can 522 on the proxied record.
 
 kustomize-controller dry-runs every object before applying any, so a custom
 resource (Certificate, ClusterIssuer, IPAddressPool, RecurringJob,
-ServiceMonitor, PrometheusRule, longhorn Node) whose CRD is installed by a
+ServiceMonitor, PrometheusRule, longhorn Node, ClusterSecretStore,
+ExternalSecret) whose CRD is installed by a
 HelmRelease *in the same Kustomization* fails the whole apply - including the
 release that would create the CRD. On a from-scratch bootstrap, comment those
 resources out, let the controllers install, then re-enable them. Steady state
