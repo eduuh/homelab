@@ -51,6 +51,7 @@ SSH_OPTS=(
 # stops ssh offering every agent key in turn and hitting the server's auth limit.
 OPN_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$OPN_KEY")
 PVE_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$PVE_KEY")
+PI1_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$PIHOLE1_KEY")
 
 mkdir -p "$VIEWS" "$SECRETS"
 
@@ -475,7 +476,7 @@ esac
   {
     echo "### Pi-hole 1 — $PIHOLE1_HOST"
     if reachable "$PIHOLE1_HOST"; then
-      ssh "${SSH_OPTS[@]}" "$PIHOLE1_USER@$PIHOLE1_HOST" "$probe" \
+      ssh "${PI1_SSH[@]}" "$PIHOLE1_USER@$PIHOLE1_HOST" "$probe" \
         2>/dev/null || echo "  (ssh key not authorised for $PIHOLE1_USER@$PIHOLE1_HOST)"
     else
       echo "  (offline)"
@@ -505,7 +506,7 @@ esac
   # holds the wildcard/split-horizon dnsmasq_lines and the API password hash -
   # none of it is in GitOps, so it is the part a rebuild would actually lose.
   if reachable "$PIHOLE1_HOST"; then
-    ssh "${SSH_OPTS[@]}" "$PIHOLE1_USER@$PIHOLE1_HOST" 'cat /etc/pihole/pihole.toml' 2>/dev/null \
+    ssh "${PI1_SSH[@]}" "$PIHOLE1_USER@$PIHOLE1_HOST" 'cat /etc/pihole/pihole.toml' 2>/dev/null \
       | seal pihole-1.toml || warn "could not seal pihole-1.toml"
   fi
   if reachable "$PVE_HOST"; then
