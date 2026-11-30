@@ -197,6 +197,62 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
+        # All qBittorrent traffic leaves through Surfshark. gluetun's firewall
+        # drops everything else, so a dropped tunnel stops torrents instead of
+        # leaking the home IP. Native sidecar: qBittorrent waits for it.
+        - name: gluetun
+          image: qmcgaw/gluetun:v3.40.0
+          restartPolicy: Always
+          securityContext:
+            capabilities:
+              add: ["NET_ADMIN"]
+          env:
+            - name: VPN_SERVICE_PROVIDER
+              value: surfshark
+            - name: VPN_TYPE
+              value: wireguard
+            # Talos ships the WireGuard module, so no /dev/net/tun is needed.
+            - name: WIREGUARD_IMPLEMENTATION
+              value: kernel
+            - name: WIREGUARD_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: qbittorrent-vpn
+                  key: WIREGUARD_PRIVATE_KEY
+            - name: WIREGUARD_ADDRESSES
+              value: "10.14.0.2/16"
+            - name: SERVER_COUNTRIES
+              value: "South Africa"
+            # WebUI reachable from the ingress and Sonarr/Radarr.
+            - name: FIREWALL_INPUT_PORTS
+              value: "8080"
+            # Pod, service and LAN ranges stay off the tunnel.
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: "10.244.0.0/16,10.96.0.0/12,10.10.0.0/24"
+            - name: TZ
+              value: UTC
+          startupProbe:
+            exec:
+              command: ["/gluetun-entrypoint", "healthcheck"]
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            exec:
+              command: ["/gluetun-entrypoint", "healthcheck"]
+            periodSeconds: 60
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      # Resolve through gluetun (DNS over TLS inside the tunnel), so tracker
+      # lookups don't leak to the home resolver. qBittorrent needs no
+      # cluster DNS names.
+      dnsPolicy: None
+      dnsConfig:
+        nameservers: ["127.0.0.1"]
       containers:
         - name: qbittorrent
           image: lscr.io/linuxserver/qbittorrent:5.2.3
