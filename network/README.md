@@ -336,11 +336,10 @@ The network checks itself every morning without being asked.
 Proxmox 10.10.0.2   07:00 cron  →  /usr/local/bin/nethealth
   always on                          writes /var/log/nethealth/YYYY-MM-DD.json
                                      ssh → OPNsense, ssh → MikroTik
-        │
+                                     checks the Longhorn backupstore (/srv/longhorn-backup)
+        │  any failure
         ▼
-Laptop  09:00 bn cron  →  bn job "net-health"
-                            ~/projects/branch-notes/jobs/net-health.sh
-                            pulls results → bn attn ingest --replace
+ntfy.sh/<topic>  →  push to the ntfy app on the phone
 ```
 
 **The check runs on Proxmox on purpose.** A monitor that only runs when a laptop
@@ -350,18 +349,25 @@ reach every device.
 
 **Only failures are reported.** A monitor that files "everything is fine" every
 morning gets muted within a week, and then the one morning it matters gets muted
-too. Each failure is filed once, keyed on date + check.
+too. A push only goes out when at least one check fails.
+
+**Why a push, and why from Proxmox.** The laptop job that used to collect these
+(a `bn` job) went away with `bn`, and for months the failures sat in JSON nobody
+read: Pi-hole 1 was down and the cluster dead for 80 days without one alert.
+In-cluster alerting cannot cover that - it dies with the cluster.
+
+The ntfy topic is the only secret (anyone who knows it can read the alerts). It
+lives in `/etc/nethealth/ntfy-topic` (mode 600) and in the 1Password item
+`ntfy.sh homelab alerts topic`; subscribe to it in the ntfy app.
 
 | | |
 |---|---|
-| `nethealth-daily.sh` | the check. Runs on Proxmox, emits JSON, notifies nothing |
+| `nethealth-daily.sh` | the check. Runs on Proxmox, emits JSON, pushes failures to ntfy |
 | `deploy-nethealth.sh` | ships it there and installs the cron entry. Idempotent |
-| `net-health.sh` (in branch-notes) | laptop side, a **bn job**: pull results → `bn attn ingest --replace` |
-| `bn cron show net-health` | last run, exit code, captured output |
-| `bn run net-health --now` | run the collection immediately |
+| `ssh root@10.10.0.2 /usr/local/bin/nethealth` | run it now (pushes if anything fails) |
 
-Results live in `~/.local/state/nethealth/`, not in this repo — daily machine
-output would bury real config diffs in noise. Proxmox keeps 90 days.
+Results live on Proxmox in `/var/log/nethealth/`, not in this repo - daily
+machine output would bury real config diffs in noise. Proxmox keeps 90 days.
 
 ### What it checks
 
