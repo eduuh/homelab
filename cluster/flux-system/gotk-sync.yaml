@@ -7,12 +7,10 @@ spec:
   interval: 1m0s
   ref:
     branch: main
-  # Private repo, so source-controller needs credentials. This is a read-only
-  # deploy key scoped to this repo alone (secret: flux-system), not a personal
-  # access token - it cannot reach any other repo and cannot write to this one.
-  secretRef:
-    name: flux-system
-  url: ssh://git@github.com/eduuh/homelab.git
+  # Public repo: source-controller reads it over HTTPS with no credentials, so
+  # there is no deploy key to rotate. Everything sensitive in it is SOPS-sealed
+  # and decrypted in-cluster with the sops-age secret below.
+  url: https://github.com/eduuh/homelab.git
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
