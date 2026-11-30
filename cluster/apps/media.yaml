@@ -333,7 +333,8 @@ spec:
             - -c
             - |
               echo "Creating media directory structure..."
-              mkdir -p /media/tv /media/movies /media/downloads /media/downloads/incomplete
+              mkdir -p /media/tv /media/movies /media/downloads /media/downloads/incomplete \
+                /media/downloads/tv /media/downloads/movies
               chown -R 1000:1000 /media/tv /media/movies /media/downloads
               echo "Media directories created."
           volumeMounts:
@@ -886,7 +887,8 @@ spec:
               set -e
               CFG=/config/sabnzbd.ini
               WHITELIST='sabnzbd.eduuh.com, sabnzbd.media.svc.cluster.local, sabnzbd, localhost'
-              mkdir -p /config /media/downloads/usenet/incomplete
+              mkdir -p /config /media/downloads/usenet/incomplete \
+                /media/downloads/usenet/tv /media/downloads/usenet/movies
               if [ ! -f "$CFG" ]; then
                 echo "Creating initial sabnzbd.ini..."
                 cat > "$CFG" << EOF
@@ -1014,153 +1016,57 @@ metadata:
   namespace: media
 data:
   recyclarr.yml: |
+    # Recyclarr v8, following the official TRaSH templates
+    # (github.com/recyclarr/config-templates: sonarr web-1080p,
+    # radarr hd-bluray-web). Profiles are referenced by TRaSH id and their
+    # default custom-format groups sync automatically, so nothing here
+    # goes stale when the guide changes.
     sonarr:
       series:
         base_url: http://sonarr.media.svc.cluster.local:8989
         api_key: !env_var SONARR_API_KEY
 
+        delete_old_custom_formats: true
+
         quality_definition:
           type: series
 
         quality_profiles:
-          - name: WEB-1080p
+          - trash_id: 72dae194fc92bf828f32cde7744e51a1  # WEB-1080p
             reset_unmatched_scores:
               enabled: true
-            upgrade:
-              allowed: true
-              until_quality: WEB 1080p
-              until_score: 10000
-            min_format_score: 0
-            quality_sort: top
-            qualities:
-              - name: WEB 1080p
-                qualities:
-                  - WEBDL-1080p
-                  - WEBRip-1080p
-              - name: HDTV-1080p
-              - name: WEB 720p
-                qualities:
-                  - WEBDL-720p
-                  - WEBRip-720p
-              - name: HDTV-720p
-              - name: WEB 480p
-                qualities:
-                  - WEBDL-480p
-                  - WEBRip-480p
-              - name: DVD
-              - name: SDTV
 
-        custom_formats:
-          - trash_ids:
-              # Unwanted
-              - 85c61753df5da1fb2aab6f2a47426b09  # BR-DISK
-              - 9c11cd3f07101cdba90a2d81cf0e56b4  # LQ
-              - e2315f990da2e2cbfc9fa5b7a6c3c371  # LQ (Release Title)
-              - 47435ece6b99a0b477caf360e79ba0bb  # x265 (HD)
-              - fbcb31d8dabd2a319072b84fc0b7249c  # Extras
-            assign_scores_to:
-              - name: WEB-1080p
-
-          - trash_ids:
-              # Streaming Services
-              - d660701077794679fd59e8bdf4ce3a29  # AMZN
-              - f67c9ca88f463a48346062e8ad07713f  # ATVP
-              - 36b72f59f4ea20aad9316f475f2d9fbb  # DCU
-              - 89358767a60cc28783cdc3d0be9388a4  # DSNP
-              - 7a235133c87f7da4c8571571b3d4c80e  # HBO
-              - a880d6abc21e7c16f2c85c52f724f04d  # HMAX
-              - f6cce30f1733d5c8194222a7507909bb  # HULU
-              - 0ac24a2a68a9700bcb7eeca8e5cd644c  # iT
-              - 81d1fbf600e2540cee87f3a23f9d3c1c  # MAX
-              - d34870697c9db575f17700212167be23  # NF
-              - 1656adc6d7bb2c8cca6acfb6592db421  # PCOK
-              - c67a75ae4a1715f2bb4d492f17f46d63  # PMTP
-              - 3ac5d84fce98bab1b531393e9c82f467  # QIBI
-              - c30d2571f44d0b2a80abf3997fdc63c8  # RED
-              - ae58039e1319178e6be73caab5c42166  # SHO
-              - 1efe8c3e7e5967086ed0d8e0be62f55f  # STAN
-              - 5d2317d99af813b6529c7ebf01c83533  # VDL
-              - 77a7b25585c18af08f60b1547bb9b4fb  # CC
-            assign_scores_to:
-              - name: WEB-1080p
+        # TRaSH naming, Jellyfin variant (TVDB id in the folder name).
+        media_naming:
+          series: jellyfin-tvdb
+          season: default
+          episodes:
+            rename: true
+            standard: default
+            daily: default
+            anime: default
 
     radarr:
       movies:
         base_url: http://radarr.media.svc.cluster.local:7878
         api_key: !env_var RADARR_API_KEY
 
+        delete_old_custom_formats: true
+
         quality_definition:
           type: movie
 
         quality_profiles:
-          - name: HD Bluray + WEB
+          - trash_id: d1d67249d3890e49bc12e275d989a7e9  # HD Bluray + WEB
             reset_unmatched_scores:
               enabled: true
-            upgrade:
-              allowed: true
-              until_quality: Bluray-1080p
-              until_score: 10000
-            min_format_score: 0
-            quality_sort: top
-            qualities:
-              - name: Bluray-1080p
-              - name: WEB 1080p
-                qualities:
-                  - WEBDL-1080p
-                  - WEBRip-1080p
-              - name: Bluray-720p
-              - name: WEB 720p
-                qualities:
-                  - WEBDL-720p
-                  - WEBRip-720p
-              - name: Bluray-576p
-              - name: Bluray-480p
-              - name: WEB 480p
-                qualities:
-                  - WEBDL-480p
-                  - WEBRip-480p
-              - name: DVD
-              - name: SDTV
 
-        custom_formats:
-          - trash_ids:
-              # Unwanted
-              - ed38b889b31be83fda192888e2286d83  # BR-DISK
-              - 90a6f9a284dff5103f6346090e6280c8  # LQ
-              - e204b80c87be9497a8a6eaff48f72905  # LQ (Release Title)
-              - dc98083864ea246d05a42df0d05f81cc  # x265 (HD)
-              - b8cd450cbfa689c0259a01d9e29ba3d6  # 3D
-              - 0a3f082873eb454bde444150b70253cc  # Extras
-            assign_scores_to:
-              - name: HD Bluray + WEB
-
-          - trash_ids:
-              # Streaming Services
-              - b3b3a6ac74ecbd56bcdbefa4799fb9df  # AMZN
-              - 40e9380490e748672c2522eaaeb692f7  # ATVP
-              - cc5e51a9e85a6296ceefe097a77f12f4  # BCORE
-              - 16622a6911d1ab5d5b8b713f5f3f3d4  # CRiT
-              - 84272245b2988854bfb76a16e60baea5  # DSNP
-              - 509e5f41146e278f9eab1f8db4f04f5e  # HBO
-              - 5763d1b0ce84aff3b21038eea8e9b8ad  # HMAX
-              - 526d445d4c16214309f0b47e8dc2c649  # HULU
-              - 2a6039655313bf5dab1e43523b62c374  # MA
-              - 6a061313d22e51e0f25b7cd4dc065233  # MAX
-              - 170b1d363bd8516fbf3a3eb05d4a82b0  # NF
-              - c9fd353f8f5f1baf56dc601c4cb29920  # PCOK
-              - e36a0ba1bc902b26ee40818a1d59b8bd  # PMTP
-              - bf7e73dd1d85b12cc527dc619761c840  # PATHE
-              - fb1a91cdc0f26f7ca0696e0e95274f89  # OViD
-              - 900c69c9d69dfc0f73a71f315a7e5cb0  # STRP
-            assign_scores_to:
-              - name: HD Bluray + WEB
-
-          - trash_ids:
-              # HQ Release Groups
-              - ed27ebfef2f323e964fb1f61f242c5cb  # BHDStudio
-              - c20c8647f2746a1f4c4262b0fbbeeeae  # HQ-HD
-            assign_scores_to:
-              - name: HD Bluray + WEB
+        # TRaSH naming, Jellyfin variant (TMDB id in folder and file names).
+        media_naming:
+          folder: jellyfin-tmdb
+          movie:
+            rename: true
+            standard: jellyfin-tmdb
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -1179,7 +1085,7 @@ spec:
           restartPolicy: OnFailure
           containers:
             - name: recyclarr
-              image: ghcr.io/recyclarr/recyclarr:7.4.1
+              image: ghcr.io/recyclarr/recyclarr:8.8.1
               imagePullPolicy: IfNotPresent
               args: ["sync"]
               envFrom:
@@ -1276,6 +1182,21 @@ data:
         echo "  $3 configured"
       else
         echo "  WARNING: Failed to configure $3 at $1: $RESULT"
+      fi
+    }
+
+    # TRaSH media management: import srt subtitles alongside the video, and
+    # let custom-format scores (not propers/repacks) decide upgrades.
+    tune_mm() {
+      MM=$(curl -s "$1/api/v3/config/mediamanagement" -H "X-Api-Key: $2" | sed -E \
+        -e 's/"importExtraFiles": (true|false)/"importExtraFiles": true/' \
+        -e 's/"extraFileExtensions": "[^"]*"/"extraFileExtensions": "srt"/' \
+        -e 's/"downloadPropersAndRepacks": "[^"]*"/"downloadPropersAndRepacks": "doNotPrefer"/')
+      if curl -s -X PUT "$1/api/v3/config/mediamanagement" -H "X-Api-Key: $2" \
+          -H "Content-Type: application/json" -d "$MM" | grep -q '"downloadPropersAndRepacks": "doNotPrefer"'; then
+        echo "  Media management set ($1)"
+      else
+        echo "  WARNING: media management update failed ($1)"
       fi
     }
 
@@ -1455,6 +1376,35 @@ data:
       echo "  Root folder already configured in Radarr"
     fi
 
+    tune_mm "${SONARR_URL}" "${SONARR_API_KEY}"
+    tune_mm "${RADARR_URL}" "${RADARR_API_KEY}"
+
+    # --- qBittorrent categories (TRaSH) ---
+    # Each category saves to its own folder on the library volume, so imports
+    # are hardlinks; automatic torrent management keeps torrents in them.
+    echo "Configuring qBittorrent categories..."
+    QJ=/tmp/qbt.cookies
+    # qBittorrent 5 answers a good login with 204 and no body (4.x: 200 "Ok.").
+    QS=$(curl -s -o /dev/null -w '%{http_code}' -c "$QJ" \
+      --data-urlencode "username=${QBITTORRENT_USER}" \
+      --data-urlencode "password=${QBITTORRENT_PASSWORD}" \
+      "${QBITTORRENT_URL}/api/v2/auth/login" || true)
+    if [ "$QS" = "204" ] || { [ "$QS" = "200" ] && grep -q SID "$QJ"; }; then
+      for c in tv movies; do
+        curl -s -b "$QJ" -o /dev/null --data "category=$c&savePath=/media/downloads/$c" \
+          "${QBITTORRENT_URL}/api/v2/torrents/createCategory" || true
+        curl -s -b "$QJ" -o /dev/null --data "category=$c&savePath=/media/downloads/$c" \
+          "${QBITTORRENT_URL}/api/v2/torrents/editCategory" || true
+      done
+      curl -s -b "$QJ" -o /dev/null --data-urlencode \
+        'json={"auto_tmm_enabled":true,"category_changed_tmm_enabled":true}' \
+        "${QBITTORRENT_URL}/api/v2/app/setPreferences" || true
+      echo "  qBittorrent categories set"
+    else
+      echo "  WARNING: could not log in to qBittorrent to set categories"
+    fi
+    rm -f "$QJ"
+
     # --- Configure Prowlarr ---
     echo "Configuring Prowlarr..."
 
@@ -1497,7 +1447,7 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "6"
+    media-init/version: "7"
 spec:
   ttlSecondsAfterFinished: 300
   template:
