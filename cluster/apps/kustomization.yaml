@@ -21,6 +21,7 @@ resources:
   - postgres.yaml
   - media.yaml
   - media-secret.yaml
+  - sabnzbd-login-secret.yaml
   - syncthing.yaml
 
 # Homepage config as a hashed ConfigMap. The hash suffix changes whenever any
