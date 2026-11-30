@@ -24,7 +24,7 @@ if ! command -v op &> /dev/null; then
 fi
 
 echo "Retrieving age key from 1Password..."
-AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
+AGE_KEY=$(op read "op://Private/Talos Age Key/notesPlain")
 
 if [ -z "$AGE_KEY" ]; then
     echo "Error: Failed to retrieve key from 1Password."
