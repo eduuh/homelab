@@ -1521,9 +1521,26 @@ spec:
       labels:
         app: flaresolverr
     spec:
+      # FlareSolverr fetches any URL it is asked to, so it runs with nothing
+      # extra: non-root, no capabilities, no privilege escalation, and no
+      # service-account token. (Flannel does not enforce NetworkPolicy, so
+      # this is the containment that actually applies.)
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # The image's USER is the name "flaresolverr"; the kubelet needs the
+        # numeric id to verify non-root. It is Debian's first useradd uid.
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: flaresolverr
           image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: LOG_LEVEL
               value: info
