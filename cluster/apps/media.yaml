@@ -1035,6 +1035,10 @@ data:
           - trash_id: 72dae194fc92bf828f32cde7744e51a1  # WEB-1080p
             reset_unmatched_scores:
               enabled: true
+          # 4K, picked per series. TRaSH: WEB only, no 2160p remux/bluray.
+          - trash_id: d1498e7d189fbe6c7110ceaabb7473e6  # WEB-2160p
+            reset_unmatched_scores:
+              enabled: true
 
         # TRaSH naming, Jellyfin variant (TVDB id in the folder name).
         media_naming:
@@ -1058,6 +1062,10 @@ data:
 
         quality_profiles:
           - trash_id: d1d67249d3890e49bc12e275d989a7e9  # HD Bluray + WEB
+            reset_unmatched_scores:
+              enabled: true
+          # 4K, picked per movie. Encodes, not remuxes (~20-60 GB each).
+          - trash_id: 64fb5f9858489bdac2af690e27c8f42f  # UHD Bluray + WEB
             reset_unmatched_scores:
               enabled: true
 
