@@ -15,7 +15,7 @@ metadata:
 spec:
   # Single-replica, node-local: media is re-downloadable, and RWO avoids
   # depending on Longhorn's NFS share-manager. Every consumer is pinned to
-  # intel-w-acemagic so they can share this volume.
+  # amd-w-minipc (intel-w-acemagic died 2026-09-10) so they can share this volume.
   storageClassName: longhorn-media
   accessModes:
     - ReadWriteOnce
@@ -120,7 +120,7 @@ spec:
         app: qbittorrent
     spec:
       nodeSelector:
-        kubernetes.io/hostname: intel-w-acemagic
+        kubernetes.io/hostname: amd-w-minipc
       initContainers:
         # Seeds qBittorrent.conf with a real WebUI credential. The previous
         # version disabled auth entirely for 10.0.0.0/8 via AuthSubnetWhitelist,
@@ -291,7 +291,7 @@ spec:
         app: sonarr
     spec:
       nodeSelector:
-        kubernetes.io/hostname: intel-w-acemagic
+        kubernetes.io/hostname: amd-w-minipc
       initContainers:
         # Pin the app's API key to the value in recyclarr-secrets. On a fresh
         # /config the app would otherwise generate a random key, which then
@@ -448,7 +448,7 @@ spec:
         app: radarr
     spec:
       nodeSelector:
-        kubernetes.io/hostname: intel-w-acemagic
+        kubernetes.io/hostname: amd-w-minipc
       initContainers:
         # Pin the app's API key to the value in recyclarr-secrets. On a fresh
         # /config the app would otherwise generate a random key, which then
@@ -592,7 +592,7 @@ spec:
         app: prowlarr
     spec:
       nodeSelector:
-        kubernetes.io/hostname: intel-w-acemagic
+        kubernetes.io/hostname: amd-w-minipc
       initContainers:
         # Pin the app's API key to the value in recyclarr-secrets. On a fresh
         # /config the app would otherwise generate a random key, which then
@@ -731,7 +731,7 @@ spec:
         app: jellyfin
     spec:
       nodeSelector:
-        kubernetes.io/hostname: intel-w-acemagic
+        kubernetes.io/hostname: amd-w-minipc
       containers:
         - name: jellyfin
           image: jellyfin/jellyfin:10.11.11
@@ -846,7 +846,7 @@ spec:
     spec:
       # Shares the RWO media volume with the rest of the stack.
       nodeSelector:
-        kubernetes.io/hostname: intel-w-acemagic
+        kubernetes.io/hostname: amd-w-minipc
       initContainers:
         # Two things SABnzbd gets wrong out of the box for this setup:
         #  - it generates a random api_key on first run, which Sonarr and
