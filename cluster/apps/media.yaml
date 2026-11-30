@@ -165,7 +165,7 @@ spec:
               WebUI\Port=8080
               WebUI\LocalHostAuth=true
               WebUI\AuthSubnetWhitelistEnabled=false
-              WebUI\CSRFProtection=false
+              WebUI\CSRFProtection=true
               WebUI\Username=${QBT_USER}
               WebUI\Password_PBKDF2="${QBT_PBKDF2}"
               Downloads\SavePath=/media/downloads
@@ -176,7 +176,7 @@ spec:
               else
                 echo "Config exists - re-asserting auth settings..."
                 # Drop the old LAN auth bypass and any stale credential lines.
-                sed -i '/AuthSubnetWhitelist/d; /LocalHostAuth/d; /WebUI.Username=/d; /WebUI.Password_PBKDF2=/d' "${CONFIG_FILE}"
+                sed -i '/AuthSubnetWhitelist/d; /LocalHostAuth/d; /WebUI.Username=/d; /WebUI.Password_PBKDF2=/d; /WebUI.CSRFProtection=/d' "${CONFIG_FILE}"
                 grep -q '^\[Preferences\]' "${CONFIG_FILE}" || echo '[Preferences]' >> "${CONFIG_FILE}"
                 # awk, not sed: sed's `a` command strips the backslashes that
                 # qBittorrent's "WebUI\Key=value" syntax depends on.
@@ -185,6 +185,9 @@ spec:
                   /^\[Preferences\]$/ {
                     print "WebUI\\LocalHostAuth=true"
                     print "WebUI\\AuthSubnetWhitelistEnabled=false"
+                    # CSRF on: the ingress passes Host through unchanged, and
+                    # Sonarr/Radarr call the API without Origin/Referer.
+                    print "WebUI\\CSRFProtection=true"
                     print "WebUI\\Username=" u
                     print "WebUI\\Password_PBKDF2=\"" p "\""
                   }' "${CONFIG_FILE}" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "${CONFIG_FILE}"
@@ -854,7 +857,10 @@ spec:
         #  - it returns 403 for any request whose Host header is not in
         #    host_whitelist, which breaks both the ingress hostname and the
         #    in-cluster Service DNS name.
-        # Seed both, and re-assert them on every start.
+        #  - it ships with no WebUI login, so anyone on the LAN (or the tailnet)
+        #    could drive it. The credential lives in 1Password and the
+        #    sabnzbd-login SOPS secret.
+        # Seed all three, and re-assert them on every start.
         - name: config-init
           image: busybox:1.37
           env:
@@ -863,6 +869,16 @@ spec:
                 secretKeyRef:
                   name: recyclarr-secrets
                   key: SABNZBD_API_KEY
+            - name: SAB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: sabnzbd-login
+                  key: username
+            - name: SAB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sabnzbd-login
+                  key: password
           command:
             - sh
             - -c
@@ -881,20 +897,24 @@ spec:
               api_key = ${SAB_API_KEY}
               nzb_key = ${SAB_API_KEY}
               host_whitelist = ${WHITELIST}
+              username = ${SAB_USERNAME}
+              password = ${SAB_PASSWORD}
               download_dir = /media/downloads/usenet/incomplete
               complete_dir = /media/downloads/usenet
               permissions = 775
               auto_browser = 0
               EOF
               else
-                echo "Config exists - re-asserting api_key and host_whitelist..."
-                sed -i '/^api_key /d; /^nzb_key /d; /^host_whitelist /d' "$CFG"
-                awk -v k="${SAB_API_KEY}" -v w="${WHITELIST}" '
+                echo "Config exists - re-asserting api_key, host_whitelist and login..."
+                sed -i '/^api_key /d; /^nzb_key /d; /^host_whitelist /d; /^username /d; /^password /d' "$CFG"
+                awk -v k="${SAB_API_KEY}" -v w="${WHITELIST}" -v u="${SAB_USERNAME}" -v pw="${SAB_PASSWORD}" '
                   { print }
                   /^\[misc\]$/ {
                     print "api_key = " k
                     print "nzb_key = " k
                     print "host_whitelist = " w
+                    print "username = " u
+                    print "password = " pw
                   }' "$CFG" > "${CFG}.tmp" && mv "${CFG}.tmp" "$CFG"
               fi
               chown -R 1000:1000 /config /media/downloads/usenet
