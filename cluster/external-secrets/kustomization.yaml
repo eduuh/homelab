@@ -8,3 +8,4 @@ resources:
   - onepassword-connect-token.yaml
   - onepassword-connect.yaml
   - external-secrets.yaml
+  - cluster-secret-store.yaml

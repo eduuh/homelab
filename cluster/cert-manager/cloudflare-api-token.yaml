@@ -2,27 +2,24 @@
 # Scope it narrowly: Zone:DNS:Edit + Zone:Zone:Read, restricted to eduuh.com.
 #
 # To set the real value:
-#   sops cluster/cert-manager/cloudflare-api-token.yaml
-apiVersion: v1
-kind: Secret
+#   op item edit "cert-manager.cloudflare-api-token" --vault homelab
+#
+# Values live in 1Password: vault `homelab`, item `cert-manager.cloudflare-api-token`, one field per key.
+# External Secrets syncs them hourly (cluster/external-secrets/).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
+  name: cloudflare-api-token
+  namespace: cert-manager
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
     name: cloudflare-api-token
-    namespace: cert-manager
-type: Opaque
-stringData:
-    api-token: ENC[AES256_GCM,data:rimwT+CbeJfJrrxSnU4rm0zyjMNzHHfV7ON5zaMNp5dAiqCv90KaM23A7a6nT08TzGl0wR4=,iv:WBstaWIIfldFDlRAo4ZwXXT9npWbRpYtud77qqQ2v3I=,tag:85GuP4dVtw4slaRnsliWyw==,type:str]
-sops:
-    age:
-        - recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
-          enc: |
-            -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBxNlV5V1N3OG9FeGNNam1F
-            RXN4a3J6MGZQUlZHbjRYVm9GL1JXNHdHNndBCi9BdHNvb3NjbmkvZmNJVHcrLzB5
-            MGlLejNNdDdVVXpHZEk4Y1VKdUR0cGsKLS0tIEhoY2p4a2sxZTFCVkFTdmIwNm9L
-            T0VBUm43VVBlT2tHZzNOSitiM1RLY00KYQjLUfzICg3yxWfgFMWnS2fHqGim+/s1
-            vPa+Nyz6ZPy+jp+wtkJlOL2W7jaxklITjiu8X7WcQh41I4pSDgChUQ==
-            -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-08-23T00:30:10Z"
-    mac: ENC[AES256_GCM,data:YV1h4qIo+4Va+Y0apF/QC9bpV9+x3DjMMT7dECF0s1E1CWiwupP7XVNbDQ4nCBVjelkOREYZ6dpo7vHL1GukKI2Y/llSiJjkvsZ7Qf9/SYGdL1A0X+sm+cxLxV4u83Cp49a5ZQIDcSAwbQDA/Jzs1jAbQVHzMX0CUnx2q5HrzOA=,iv:7thc8cXE30FQV1kSlXYyHEqYykEI08QeIW6WDtAhHTM=,tag:7mv03sNPaE3FAiHtJaWVpw==,type:str]
-    encrypted_regex: ^(data|stringData)$
-    version: 3.11.0
+  data:
+    - secretKey: api-token
+      remoteRef:
+        key: cert-manager.cloudflare-api-token
+        property: api-token
