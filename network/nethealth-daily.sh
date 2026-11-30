@@ -7,9 +7,13 @@
 # want to know about. Proxmox is the only thing in this house that is always on
 # and can reach every other device.
 #
-# Emits one JSON file per day to /var/log/nethealth/. The laptop picks those up
-# later (sync-health.sh) and turns failures into bn daily items. This script
-# never notifies anything itself — it records, and something else decides.
+# Emits one JSON file per day to /var/log/nethealth/, and when any check fails
+# pushes the failures to a phone via ntfy.sh. The laptop-side collector it used
+# to rely on (a bn job) is gone, and for months failures sat in JSON that nobody
+# read - Pi-hole 1 was down and the cluster dead without a single alert.
+#
+# The ntfy topic is the only secret: anyone who knows it can read the alerts.
+# It lives in /etc/nethealth/ntfy-topic (mode 600) and in 1Password, never here.
 #
 # Deploy:  ./network/deploy-nethealth.sh
 # Manual:  ssh root@10.10.0.2 /usr/local/bin/nethealth
@@ -236,6 +240,17 @@ fails=$(printf '%s\n' "${results[@]}" | grep -c '"status":"fail"')
 
 # keep a rolling quarter of history; enough to see drift, small enough to ignore
 find "$LOGDIR" -name '*.json' -mtime +90 -delete 2>/dev/null
+
+# -- notify: only failures, so a push always means "look at this" --------------
+TOPIC_FILE=/etc/nethealth/ntfy-topic
+if [ "$fails" -gt 0 ] && [ -s "$TOPIC_FILE" ]; then
+  msg=$(printf '%s\n' "${results[@]}" | grep '"status":"fail"' \
+        | sed -E 's/.*"check":"([^"]*)".*"detail":"([^"]*)".*/- \1: \2/')
+  curl -s -o /dev/null --max-time 15 \
+    -H "Title: homelab: $fails check(s) failing" -H "Priority: high" -H "Tags: warning" \
+    -d "$msg" "https://ntfy.sh/$(cat "$TOPIC_FILE")" \
+    || echo "ntfy push failed" >&2
+fi
 
 echo "$OUT ($fails failures)"
 [ "$fails" -eq 0 ]
