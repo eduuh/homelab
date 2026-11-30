@@ -1258,6 +1258,27 @@ data:
         }'
     }
 
+    # upsert URL KEY NAME BODY: create the named entry, or overwrite it in
+    # place, so a key rotated in recyclarr-secrets reaches the app next run.
+    upsert() {
+      ID=$(dc_id "$(curl -s "$1" -H "X-Api-Key: $2")" "$3")
+      if [ -z "$ID" ]; then
+        echo "  Adding $3 at $1..."
+        RESULT=$(curl -s -X POST "$1" -H "X-Api-Key: $2" \
+          -H "Content-Type: application/json" -d "$4")
+      else
+        echo "  Updating $3 at $1 (id $ID)..."
+        RESULT=$(curl -s -X PUT "$1/$ID" -H "X-Api-Key: $2" \
+          -H "Content-Type: application/json" \
+          -d "$(echo "$4" | sed 's/^{/{"id": '"$ID"',/')")
+      fi
+      if echo "$RESULT" | grep -q '"id"'; then
+        echo "  $3 configured"
+      else
+        echo "  WARNING: Failed to configure $3 at $1: $RESULT"
+      fi
+    }
+
     echo "=== Media Stack Init ==="
 
     # Wait for all services to be ready
@@ -1322,13 +1343,7 @@ data:
 
     # SABnzbd (Usenet). Added alongside qBittorrent so Sonarr can use either
     # protocol; SABnzbd's api_key is pinned by its config-init container.
-    EXISTING_SAB=$(curl -s "${SONARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${SONARR_API_KEY}" | grep -c "SABnzbd" || true)
-    if [ "$EXISTING_SAB" = "0" ]; then
-      echo "  Adding SABnzbd download client to Sonarr..."
-      RESULT=$(curl -s -X POST "${SONARR_URL}/api/v3/downloadclient" \
-        -H "X-Api-Key: ${SONARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{
+    upsert "${SONARR_URL}/api/v3/downloadclient" "${SONARR_API_KEY}" "SABnzbd" '{
           "enable": true,
           "protocol": "usenet",
           "priority": 1,
@@ -1343,15 +1358,7 @@ data:
             {"name": "tvCategory", "value": "tv"}
           ],
           "tags": []
-        }')
-      if echo "$RESULT" | grep -q '"id"'; then
-        echo "  SABnzbd added to Sonarr"
-      else
-        echo "  WARNING: Failed to add SABnzbd to Sonarr: $RESULT"
-      fi
-    else
-      echo "  SABnzbd already configured in Sonarr"
-    fi
+        }'
 
     # Check if root folder exists
     EXISTING_RF=$(curl -s "${SONARR_URL}/api/v3/rootfolder" -H "X-Api-Key: ${SONARR_API_KEY}" | grep -c "/media/tv" || true)
@@ -1417,13 +1424,7 @@ data:
 
     # SABnzbd (Usenet). Added alongside qBittorrent so Radarr can use either
     # protocol; SABnzbd's api_key is pinned by its config-init container.
-    EXISTING_SAB=$(curl -s "${RADARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${RADARR_API_KEY}" | grep -c "SABnzbd" || true)
-    if [ "$EXISTING_SAB" = "0" ]; then
-      echo "  Adding SABnzbd download client to Radarr..."
-      RESULT=$(curl -s -X POST "${RADARR_URL}/api/v3/downloadclient" \
-        -H "X-Api-Key: ${RADARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{
+    upsert "${RADARR_URL}/api/v3/downloadclient" "${RADARR_API_KEY}" "SABnzbd" '{
           "enable": true,
           "protocol": "usenet",
           "priority": 1,
@@ -1438,15 +1439,7 @@ data:
             {"name": "movieCategory", "value": "movies"}
           ],
           "tags": []
-        }')
-      if echo "$RESULT" | grep -q '"id"'; then
-        echo "  SABnzbd added to Radarr"
-      else
-        echo "  WARNING: Failed to add SABnzbd to Radarr: $RESULT"
-      fi
-    else
-      echo "  SABnzbd already configured in Radarr"
-    fi
+        }'
 
 
     # Check if root folder exists
@@ -1466,13 +1459,7 @@ data:
     echo "Configuring Prowlarr..."
 
     # Add Sonarr to Prowlarr
-    EXISTING_APP=$(curl -s "${PROWLARR_URL}/api/v1/applications" -H "X-Api-Key: ${PROWLARR_API_KEY}" | grep -c "Sonarr" || true)
-    if [ "$EXISTING_APP" = "0" ]; then
-      echo "  Adding Sonarr to Prowlarr..."
-      curl -s -X POST "${PROWLARR_URL}/api/v1/applications" \
-        -H "X-Api-Key: ${PROWLARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{
+    upsert "${PROWLARR_URL}/api/v1/applications" "${PROWLARR_API_KEY}" "Sonarr" '{
           "name": "Sonarr",
           "syncLevel": "fullSync",
           "implementation": "Sonarr",
@@ -1484,20 +1471,10 @@ data:
             {"name": "syncCategories", "value": [5000, 5010, 5020, 5030, 5040, 5045, 5050]}
           ],
           "tags": []
-        }' > /dev/null
-      echo "  Sonarr added to Prowlarr"
-    else
-      echo "  Sonarr already configured in Prowlarr"
-    fi
+        }'
 
     # Add Radarr to Prowlarr
-    EXISTING_APP=$(curl -s "${PROWLARR_URL}/api/v1/applications" -H "X-Api-Key: ${PROWLARR_API_KEY}" | grep -c "Radarr" || true)
-    if [ "$EXISTING_APP" = "0" ]; then
-      echo "  Adding Radarr to Prowlarr..."
-      curl -s -X POST "${PROWLARR_URL}/api/v1/applications" \
-        -H "X-Api-Key: ${PROWLARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{
+    upsert "${PROWLARR_URL}/api/v1/applications" "${PROWLARR_API_KEY}" "Radarr" '{
           "name": "Radarr",
           "syncLevel": "fullSync",
           "implementation": "Radarr",
@@ -1509,11 +1486,7 @@ data:
             {"name": "syncCategories", "value": [2000, 2010, 2020, 2030, 2040, 2045, 2050, 2060]}
           ],
           "tags": []
-        }' > /dev/null
-      echo "  Radarr added to Prowlarr"
-    else
-      echo "  Radarr already configured in Prowlarr"
-    fi
+        }'
 
     echo "=== Media Stack Init Complete ==="
 ---
@@ -1524,7 +1497,7 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "5"
+    media-init/version: "6"
 spec:
   ttlSecondsAfterFinished: 300
   template:
