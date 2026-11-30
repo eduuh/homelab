@@ -38,10 +38,9 @@ spec:
     persistence:
       # 2, not 3. replica-soft-anti-affinity is false, so replicas must sit on
       # separate nodes - a 3-replica volume can never be healthy on a cluster
-      # with fewer than 3 nodes. This one has 2: amd-w-minipc and
-      # intel-w-acemagic, which rejoined on 2026-08-23. All 16 volumes on this
-      # class are healthy at 2 replicas; the `precheck new replica failed`
-      # degradation seen while it was a single node has cleared.
+      # with fewer than 3 nodes. Today it has ONE: intel-w-acemagic died on
+      # 2026-09-10, so 2-replica volumes run degraded on amd-w-minipc until a
+      # second node joins. Kept at 2 so they heal automatically when it does.
       defaultClassReplicaCount: 2
     defaultSettings:
       createDefaultDiskLabeledNodes: false
