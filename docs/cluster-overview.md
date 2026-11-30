@@ -35,7 +35,7 @@ The cluster is managed by Flux v2.
   * `flux-system` (Core components)
   * `networking` (Ingress, MetalLB, ExternalDNS, Cert-Manager)
   * `storage` (Longhorn)
-  * `apps` (Homepage, applications, monitoring)
+  * `apps` (Glance, applications, monitoring)
 
 ## 🛠️ Network
 
@@ -59,7 +59,7 @@ The cluster is managed by Flux v2.
 
 | Application | URL | Description |
 | ----------- | --- | ----------- |
-| **Homepage** | `https://homepage.eduuh.com` | Main Dashboard |
+| **Glance** | `https://glance.eduuh.com` | Dashboard |
 | **Excalidraw** | Tailscale | Collaborative Whiteboard |
 | **IT Tools** | Tailscale | Developer Utilities |
 | **Immich** | Tailscale | Photo & Video Backup |

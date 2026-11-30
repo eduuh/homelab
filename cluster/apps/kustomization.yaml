@@ -6,7 +6,6 @@ resources:
   - firewall.yaml
   - glance.yaml
   - external-hosts.yaml
-  - homepage.yaml
   - it-tools.yaml
   - matrix-secret.yaml
   - matrix.yaml
@@ -24,23 +23,10 @@ resources:
   - sabnzbd-login-secret.yaml
   - syncthing.yaml
 
-# Homepage config as a hashed ConfigMap. The hash suffix changes whenever any
-# of these files change, which changes the Deployment's pod template, so Flux
-# rolls the homepage pod automatically - no manual restart needed for the
-# init-container copy to pick up new config.
+# Glance's config as a hashed ConfigMap. The hash suffix changes whenever the
+# file changes, which changes the Deployment's pod template, so editing
+# cluster/apps/glance/glance.yml rolls the glance pod automatically.
 configMapGenerator:
-  - name: homepage-config
-    namespace: homepage
-    files:
-      - homepage/settings.yaml
-      - homepage/services.yaml
-      - homepage/widgets.yaml
-      - homepage/bookmarks.yaml
-      - homepage/kubernetes.yaml
-      - homepage/docker.yaml
-
-  # Glance's config is a single file, generated and hashed the same way, so
-  # editing cluster/apps/glance/glance.yml rolls the glance pod too.
   - name: glance-config
     namespace: glance
     files:
