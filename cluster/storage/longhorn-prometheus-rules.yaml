@@ -109,6 +109,20 @@ spec:
             summary: "Longhorn backup failures detected"
             description: "Backup errors have occurred in the last hour. Check Longhorn UI for details."
 
+        # Silence is the failure mode that cost us: backups simply stopped and
+        # nothing errored. The daily job runs at 02:00 UTC, so 26h without a
+        # successful run means it is not running. (A dead cluster cannot fire
+        # this - nethealth on Proxmox checks the backupstore for that case.)
+        - alert: LonghornDailyBackupStale
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="longhorn-system", cronjob="daily-backup"} > 26 * 3600
+          for: 15m
+          labels:
+            severity: critical
+            category: storage
+          annotations:
+            summary: "Longhorn daily backup has not succeeded in 26h"
+            description: "The daily-backup CronJob last succeeded {{ $value | humanizeDuration }} ago."
+
         # Replica rebuild alerts
         - alert: LonghornReplicaRebuildSlowly
           expr: longhorn_volume_actual_size_bytes > 0 and longhorn_volume_robustness == 2 and time() - longhorn_volume_last_degraded_at > 1800
