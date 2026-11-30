@@ -27,8 +27,9 @@ homepage.eduuh.com alive for hours, in preference to the
 Note `pihole restartdns` does not clear that cache - it reloads lists and leaves
 FTL running, uptime unchanged. Only `systemctl restart pihole-FTL` does.
 
-All three segments now receive `10.10.0.105,10.10.0.106`, and IOT gained a pass
-rule for `.105` to match the one it already had for `.106`. Verified from
+All three segments now receive `10.10.0.106,10.10.0.105` (Pi-hole 2 first since
+2026-11-30, when Pi-hole 1 was down and every lookup waited on it), and IOT gained
+a pass rule for `.105` to match the one it already had for `.106`. Verified from
 OFFICE and IOT source addresses against both resolvers.
 
 The original problem, kept for the record:
@@ -126,3 +127,29 @@ lives on the MikroTik, which is currently a box nobody can log into.
 Note also that `10.30.0.101` reported "blocked" in the same test, and that result
 is worth nothing — plenty of IoT devices simply ignore ICMP. A negative from a
 host that may not answer anyway is not evidence.
+
+## Split horizon covers subdomains only (2026-11-30)
+
+`misc.dnsmasq_lines` on **both** Pi-holes:
+
+```
+address=/*.eduuh.com/10.10.0.54      # homelab subdomains -> ingress
+address=/*.eduuh.com/::
+server=/www.eduuh.com/#              # www -> public DNS
+server=/_acme-challenge.eduuh.com/#  # ACME TXT -> public DNS
+```
+
+It used to be `local=/eduuh.com/` + `address=/eduuh.com/...`, which matches the
+apex and every type. Two things broke:
+
+- **The public site.** `eduuh.com` and `www.eduuh.com` (Cloudflare) resolved to
+  the ingress from inside the house, so the blog failed with a certificate error.
+- **Certificate renewal.** TXT for `_acme-challenge.eduuh.com` came back empty,
+  cert-manager's DNS-01 self-check waited forever, and the wildcard certificate
+  expired on 2026-11-20.
+
+The `*.` prefix (dnsmasq 2.86+) matches subdomains but not the apex; `server=/.../#`
+sends those names to the normal upstream servers. Apply on a Pi-hole with
+`sudo pihole-FTL --config misc.dnsmasq_lines '[...]'`. The previous config is
+saved beside it as `/etc/pihole/pihole.toml.bak-split-horizon`.
+
