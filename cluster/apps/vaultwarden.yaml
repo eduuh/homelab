@@ -28,7 +28,9 @@ metadata:
   labels:
     app: vaultwarden
 spec:
-  replicas: 1
+  # Parked: moving to 1Password, and the volume held nothing worth keeping.
+  # Manifests, Secret and PVC stay so it can come back with replicas: 1.
+  replicas: 0
   selector:
     matchLabels:
       app: vaultwarden
