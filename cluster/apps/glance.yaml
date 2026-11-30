@@ -1,7 +1,6 @@
-# Glance - second dashboard, alongside homepage. Same shape as homepage.yaml:
-# stateless, config from a hashed ConfigMap, two replicas spread across the
-# nodes. It needs no Kubernetes API access, so unlike homepage there is no
-# ServiceAccount, ClusterRole or ClusterRoleBinding here.
+# Glance - the cluster dashboard. Stateless, config from a hashed ConfigMap,
+# two replicas spread across the nodes. It needs no Kubernetes API access, so
+# there is no ServiceAccount, ClusterRole or ClusterRoleBinding here.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -9,8 +8,7 @@ metadata:
   labels:
     name: glance
     # A static Go binary that only reads its config - it holds up under the
-    # restricted profile, so enforce it rather than copying homepage's
-    # privileged namespace.
+    # restricted profile, so enforce it.
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted
@@ -59,7 +57,7 @@ spec:
         # The image's entrypoint already points at /app/config/glance.yml,
         # which is where the ConfigMap is mounted. Glance never writes to it -
         # that is why the ConfigMap can be mounted directly, with no init
-        # container copying it to a writable volume the way homepage needs.
+        # container copying it to a writable volume.
         ports:
           - containerPort: 8080
         volumeMounts:

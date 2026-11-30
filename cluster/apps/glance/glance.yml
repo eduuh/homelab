@@ -1,9 +1,6 @@
-# Glance - the second dashboard, next to homepage.
-#
-# homepage.eduuh.com stays the tile grid of "what runs here"; glance.eduuh.com
-# is the reading view: uptime checks with response times, upstream releases to
-# upgrade to, search, clock, calendar. Neither replaces the other and they
-# share no state, so both can be edited independently.
+# Glance - the cluster's only dashboard: uptime checks with response times,
+# links to every app and box on the LAN, upstream releases to upgrade to,
+# search, clock, calendar.
 #
 # This file is assembled into the hashed `glance-config` ConfigMap by the
 # configMapGenerator in ../kustomization.yaml - editing it rolls the pod.
@@ -11,7 +8,7 @@
 # new pod anyway.
 
 theme:
-  # Dark slate, to match homepage's `theme: dark` / `color: slate`.
+  # Dark slate.
   background-color: 220 13 12
   primary-color: 210 55 72
   negative-color: 0 70 70
@@ -81,7 +78,7 @@ pages:
           # `url` is where the tile links to; `check-url` is what glance
           # actually probes. Probing the in-cluster Service skips ingress,
           # DNS and TLS, so a red light here means the app is down rather
-          # than the path to it. Same split as homepage's href/siteMonitor.
+          # than the path to it.
           - type: monitor
             title: Applications
             cache: 1m
@@ -172,7 +169,6 @@ pages:
               - fluxcd/flux2
               - longhorn/longhorn
               - kubernetes/kubernetes
-              - gethomepage/homepage
               - glanceapp/glance
               - immich-app/immich
               - jellyfin/jellyfin
@@ -187,10 +183,6 @@ pages:
             title: Platform
             cache: 1m
             sites:
-              - title: Homepage
-                url: https://homepage.eduuh.com
-                check-url: http://homepage.homepage.svc.cluster.local:80
-                icon: di:homepage
               - title: Grafana
                 url: https://grafana.eduuh.com
                 check-url: http://monitoring-kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80
