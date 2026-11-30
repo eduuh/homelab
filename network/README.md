@@ -165,15 +165,26 @@ for `Host *`) signs on your behalf after you approve the prompt, so the private
 half never reaches disk. The repo holds only **public** keys, in
 `network/keys/`, which is what lets any machine with the agent reach a device.
 
-| 1Password item (vault Private) | What it is |
+The device items live in the `homelab` vault. The agent only serves vaults
+listed in `~/.config/1Password/ssh/agent.toml`, so each machine needs:
+
+```toml
+[[ssh-keys]]
+vault = "Private"
+
+[[ssh-keys]]
+vault = "homelab"
+```
+
+| 1Password item (vault `homelab`) | What it is |
 |---|---|
 | `MikroTik Router SSH (homelab)` | SSH key for `admin` on the hEX - public half is `network/keys/mikrotik-hex.pub` |
 | `MikroTik hEX (homelab)` | the hEX `admin` password (WebFig / Winbox only - SSH is key-only, `password-authentication=no`) |
 | `MikroTik Router` | older login, kept for the RB2011 |
 | `OPNsense SSH (homelab)` | SSH key for `root@10.10.0.1` - public half is `network/keys/opnsense.pub` |
 | `Proxmox SSH (homelab)` | SSH key for `root@10.10.0.2` - public half is `network/keys/proxmox.pub` |
-| `sops-age-key` (vault `homelab`) | the SOPS age key the repo encrypts to (`age1sv5n…`), pulled by `./setup-sops-key.sh` and `./setup-flux-secrets.sh` |
-| `Talos Age Key` | an **older, different** age key - it does not decrypt this repo |
+| `sops-age-key` | the SOPS age key the repo encrypts to (`age1sv5n…`), pulled by `./setup-sops-key.sh` and `./setup-flux-secrets.sh` |
+| `sops-age-key-old` | an **older, different** age key (`age123qz…`) - it does not decrypt this repo |
 | `OPNsense Router API` | OPNsense API credentials |
 
 ```bash
