@@ -213,7 +213,7 @@ spec:
               value: wireguard
             # Talos ships the WireGuard module, so no /dev/net/tun is needed.
             - name: WIREGUARD_IMPLEMENTATION
-              value: kernel
+              value: kernelspace
             - name: WIREGUARD_PRIVATE_KEY
               valueFrom:
                 secretKeyRef:
