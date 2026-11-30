@@ -40,12 +40,12 @@ This is a GitOps-managed Kubernetes home lab running on Talos Linux. Infrastruct
 
 ## Essential Commands
 
-Cluster credentials live in 1Password (vault `Private`, items prefixed `Talos`).
+Cluster credentials live in 1Password (vault `homelab`, items prefixed `talos.`).
 Stream them straight into the tools so nothing lands on disk:
 
 ```bash
-talosctl --talosconfig <(op document get "Talos talosconfig (homelab)" --vault Private) -e 10.10.0.200 -n 10.10.0.200 health
-kubectl --kubeconfig <(op document get "Talos kubeconfig (homelab)" --vault Private) get nodes
+talosctl --talosconfig <(op document get talos.talosconfig --vault homelab) -e 10.10.0.200 -n 10.10.0.200 health
+kubectl --kubeconfig <(op document get talos.kubeconfig --vault homelab) get nodes
 ```
 
 `flux ... --with-source` reads the kubeconfig twice and fails with `<(...)`; trigger
