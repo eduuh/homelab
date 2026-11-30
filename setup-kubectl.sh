@@ -17,7 +17,7 @@ if [ -z "${SOPS_AGE_KEY:-}" ] && [ ! -f "$AGE_KEY_FILE" ]; then
     fi
     echo "Fetching age key from 1Password..."
     mkdir -p "$(dirname "$AGE_KEY_FILE")"
-    op read "op://Personal/Talos Age Key/notesPlain" > "$AGE_KEY_FILE"
+    op read "op://homelab/sops-age-key/private-key" > "$AGE_KEY_FILE"
     chmod 600 "$AGE_KEY_FILE"
     echo "Age key saved to $AGE_KEY_FILE"
 fi

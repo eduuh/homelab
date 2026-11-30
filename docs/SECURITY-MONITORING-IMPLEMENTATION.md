@@ -203,7 +203,7 @@ docs/
 
 3. **SOPS Age Key**: Ensure encryption key is loaded:
    ```bash
-   export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
+   export SOPS_AGE_KEY=$(op read "op://homelab/sops-age-key/private-key")
    ```
 
 ### Installation Steps

@@ -15,7 +15,7 @@ fi
 if [ -z "$SOPS_AGE_KEY" ] && [ -z "$SOPS_AGE_KEY_FILE" ]; then
     if command -v op &> /dev/null; then
         echo "Attempting to retrieve key from 1Password..."
-        export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
+        export SOPS_AGE_KEY=$(op read "op://homelab/sops-age-key/private-key")
     fi
 fi
 

@@ -89,7 +89,7 @@ route:
 
 2. **SOPS Age Key**: Ensure you have the Age encryption key loaded:
    ```bash
-   export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
+   export SOPS_AGE_KEY=$(op read "op://homelab/sops-age-key/private-key")
    ```
 
 ### Installation Steps

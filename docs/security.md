@@ -29,11 +29,11 @@ We use [sops](https://github.com/getsops/sops) with [age](https://github.com/Fil
 To securely manage the private key, you can store it in 1Password:
 
 1. Copy the content of `keys.txt`.
-2. Save it in a 1Password item (e.g., "Talos Age Key").
+2. Save it as the `private-key` field of the `sops-age-key` item in the `homelab` vault.
 3. Use the 1Password CLI (`op`) to set the variable:
 
     ```bash
-    export SOPS_AGE_KEY=$(op read "op://Personal/Talos Age Key/notesPlain")
+    export SOPS_AGE_KEY=$(op read "op://homelab/sops-age-key/private-key")
     ```
 
 ## Encrypting Files
