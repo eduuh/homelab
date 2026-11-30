@@ -1404,8 +1404,10 @@ data:
         curl -s -b "$QJ" -o /dev/null --data "category=$c&savePath=/media/downloads/$c" \
           "${QBITTORRENT_URL}/api/v2/torrents/editCategory" || true
       done
+      # TRaSH: no UPnP (never let a pod open ports on the router), and refuse
+      # executables and shortcuts, which fake releases use to carry malware.
       curl -s -b "$QJ" -o /dev/null --data-urlencode \
-        'json={"auto_tmm_enabled":true,"category_changed_tmm_enabled":true}' \
+        'json={"auto_tmm_enabled":true,"category_changed_tmm_enabled":true,"upnp":false,"excluded_file_names_enabled":true,"excluded_file_names":"*.exe\n*.bat\n*.cmd\n*.com\n*.scr\n*.lnk\n*.msi\n*.vbs\n*.js\n*.jar\n*.ps1\n*.apk\n*.zipx\n*.arj"}' \
         "${QBITTORRENT_URL}/api/v2/app/setPreferences" || true
       echo "  qBittorrent categories set"
     else
@@ -1415,6 +1417,25 @@ data:
 
     # --- Configure Prowlarr ---
     echo "Configuring Prowlarr..."
+
+    # FlareSolverr gets Cloudflare-protected indexers past their browser
+    # check. Prowlarr only routes indexers tagged "flaresolverr" through it.
+    curl -s -o /dev/null -X POST "${PROWLARR_URL}/api/v1/tag" -H "X-Api-Key: ${PROWLARR_API_KEY}" \
+      -H "Content-Type: application/json" -d '{"label":"flaresolverr"}' || true
+    FS_TAG=$(curl -s "${PROWLARR_URL}/api/v1/tag" -H "X-Api-Key: ${PROWLARR_API_KEY}" \
+      | tr -d '\n ' | sed -n 's/.*{"label":"flaresolverr","id":\([0-9]*\)}.*/\1/p')
+    [ -n "$FS_TAG" ] || FS_TAG=$(curl -s "${PROWLARR_URL}/api/v1/tag" -H "X-Api-Key: ${PROWLARR_API_KEY}" \
+      | tr -d '\n ' | sed -n 's/.*{"id":\([0-9]*\),"label":"flaresolverr"}.*/\1/p')
+    upsert "${PROWLARR_URL}/api/v1/indexerProxy" "${PROWLARR_API_KEY}" "FlareSolverr" '{
+          "name": "FlareSolverr",
+          "implementation": "FlareSolverr",
+          "configContract": "FlareSolverrSettings",
+          "fields": [
+            {"name": "host", "value": "http://flaresolverr.media.svc.cluster.local:8191/"},
+            {"name": "requestTimeout", "value": 60}
+          ],
+          "tags": ['"${FS_TAG}"']
+        }'
 
     # Add Sonarr to Prowlarr
     upsert "${PROWLARR_URL}/api/v1/applications" "${PROWLARR_API_KEY}" "Sonarr" '{
@@ -1455,7 +1476,7 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "7"
+    media-init/version: "8"
 spec:
   ttlSecondsAfterFinished: 300
   template:
@@ -1482,3 +1503,56 @@ spec:
           configMap:
             name: media-init-script
             defaultMode: 0755
+---
+# FlareSolverr: a headless browser Prowlarr uses to pass Cloudflare checks on
+# indexers tagged "flaresolverr". Internal only, no ingress.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flaresolverr
+  namespace: media
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flaresolverr
+  template:
+    metadata:
+      labels:
+        app: flaresolverr
+    spec:
+      containers:
+        - name: flaresolverr
+          image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+          env:
+            - name: LOG_LEVEL
+              value: info
+            - name: TZ
+              value: UTC
+          ports:
+            - name: http
+              containerPort: 8191
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8191
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flaresolverr
+  namespace: media
+spec:
+  selector:
+    app: flaresolverr
+  ports:
+    - name: http
+      port: 8191
+      targetPort: 8191
