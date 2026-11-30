@@ -199,15 +199,25 @@ filtering on `bridgeLocal`. It takes `10.10.0.100` from Kea on the LAN.
 ```
 Huawei ONT ── OPNsense WAN (Proxmox nic1, passed through)
               OPNsense LAN vtnet0 (untagged) + IOT vlan01 (VLAN 30 tagged)
-                 └─ Proxmox nic2 / vmbr0 ── hEX ether3 (trunk)
+                 └─ Proxmox nic2 / vmbr0 ── unmanaged switch ── hEX ether1 (trunk)
 ```
+
+The unmanaged switch between OPNsense and the hEX passes the VLAN 30 tags
+through untouched, so both networks still arrive on one cable. It does not
+enforce them: its other ports are plain LAN, and tagged IoT frames reach them
+too (LAN devices ignore them). Isolation only holds on the hEX IoT ports.
 
 | hEX port | Network | Bridge port |
 |---|---|---|
-| `ether3` | **trunk**: LAN untagged + VLAN 30 tagged | `pvid=1`, admit-all |
-| `ether1` | LAN `10.10.0.0/24` (laptop) | `pvid=1`, untagged only |
-| `ether2` | LAN - `amd-w-minipc` (`10.10.0.200`) | `pvid=1`, untagged only |
+| `ether1` | **trunk (uplink from the switch)**: LAN untagged + VLAN 30 tagged | `pvid=1`, admit-all |
+| `ether3` | **trunk** (spare uplink): LAN untagged + VLAN 30 tagged | `pvid=1`, admit-all |
+| `ether2` | LAN | `pvid=1`, untagged only |
 | `ether4`, `ether5` | IoT `10.30.0.0/24` (Kea on OPNsense `vlan01`) | `pvid=30`, untagged only |
+
+An uplink in a LAN-only port fails quietly: LAN works, but the port drops the
+tagged VLAN 30 frames, so IoT devices get no lease. If IoT dies after recabling,
+check which port the hEX learns OPNsense's MAC (`BC:24:11:BE:CA:1D`) on with
+`vid=30` - that port must be in VLAN 30's `tagged` list.
 
 All ports have `ingress-filtering=yes`, and the switch chip keeps hardware
 offload with VLAN filtering on. Checked 2026-11-30: a VLAN 30 client on the
