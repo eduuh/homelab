@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Last updated: 2026-08-28
+> Last updated: 2026-11-30
 
 ## Longhorn Disk Tags
 
@@ -11,7 +11,11 @@ Use these tags in StorageClasses or volume selectors for workload placement:
 | `nvme` | `/var/lib/longhorn` on `amd-w-minipc` and `intel-w-acemagic` | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 
-`intel-w-acemagic` rejoined on 2026-08-23, so the cluster has **two** nodes.
+`intel-w-acemagic` died on 2026-09-10 and is not coming back, so the cluster
+is effectively **one** node (`amd-w-minipc`). Its Longhorn replicas were lost;
+the copies on `amd-w-minipc` were mid-rebuild and never became healthy, so
+faulted volumes come back from the nightly backups (NFS on Proxmox,
+`nfs://10.10.0.2:/srv/longhorn-backup`), not by salvage.
 `intel-c-firewall` is still absent and its node config stays commented out in
 `cluster/storage/kustomization.yaml`; the `hdd` and `bulk` tags still have no
 backing disks.
@@ -30,6 +34,19 @@ This is a GitOps-managed Kubernetes home lab running on Talos Linux. Infrastruct
 **Stack:** Talos Linux, Kubernetes, Flux v2, SOPS/Age encryption, Longhorn storage, MetalLB, Ingress-Nginx, cert-manager
 
 ## Essential Commands
+
+Cluster credentials live in 1Password (vault `Private`, items prefixed `Talos`).
+Stream them straight into the tools so nothing lands on disk:
+
+```bash
+talosctl --talosconfig <(op document get "Talos talosconfig (homelab)" --vault Private) -e 10.10.0.200 -n 10.10.0.200 health
+kubectl --kubeconfig <(op document get "Talos kubeconfig (homelab)" --vault Private) get nodes
+```
+
+`flux ... --with-source` reads the kubeconfig twice and fails with `<(...)`; trigger
+a sync with `kubectl annotate --overwrite gitrepository/flux-system -n flux-system
+reconcile.fluxcd.io/requestedAt=$(date +%s)` instead. Flux pulls this public repo
+over HTTPS with no deploy key.
 
 ```bash
 # Load kubeconfig (REQUIRED before kubectl/flux commands)
@@ -146,7 +163,7 @@ This writes the key to `~/.config/sops/age/keys.txt`, which sops checks automati
 
 - LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` is isolated)
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
-- Worker: `10.10.0.201` (`intel-w-acemagic`, rejoined 2026-08-23)
+- Worker: `10.10.0.201` (`intel-w-acemagic`, dead since 2026-09-10)
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
