@@ -212,7 +212,7 @@ pages:
                     url: https://proxmox.eduuh.com
                   - title: OPNsense (10.10.0.1)
                     url: https://firewall.eduuh.com
-                  - title: MikroTik (10.10.0.3)
+                  - title: MikroTik hEX (10.10.0.100)
                     url: https://mikrotik.eduuh.com
               - title: Home
                 color: 200 50 50
