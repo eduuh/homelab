@@ -686,7 +686,7 @@ spec:
               mountPath: /config
       containers:
         - name: prowlarr
-          image: lscr.io/linuxserver/prowlarr:1.32.2
+          image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls170
           imagePullPolicy: IfNotPresent
           env:
             - name: PUID
