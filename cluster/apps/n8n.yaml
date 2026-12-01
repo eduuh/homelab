@@ -61,6 +61,13 @@ spec:
           value: "https"
         - name: WEBHOOK_URL
           value: "https://n8n.eduuh.com/"
+        # Without this n8n defaults to America/New_York, so the "Nightly 03:00"
+        # schedule ran at 11:00 local time. GENERIC_TIMEZONE drives Schedule
+        # triggers; TZ makes logs and Date() in Code nodes agree.
+        - name: GENERIC_TIMEZONE
+          value: "Africa/Nairobi"
+        - name: TZ
+          value: "Africa/Nairobi"
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
