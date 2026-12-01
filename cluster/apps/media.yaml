@@ -982,6 +982,13 @@ spec:
                     print "password = " pw
                   }' "$CFG" > "${CFG}.tmp" && mv "${CFG}.tmp" "$CFG"
               fi
+              # Night-only downloads, in the container's TZ (Africa/Nairobi):
+              # resume at 23:00, pause at 07:00, every day. On start SABnzbd
+              # applies whichever of the two ran last, so a daytime restart
+              # stays paused. Re-asserted on every start, like the login.
+              sed -i '/^schedlines /d' "$CFG"
+              awk '{ print } /^\[misc\]$/ { print "schedlines = 1 0 23 1234567 resume , 1 0 7 1234567 pause " }' \
+                "$CFG" > "${CFG}.tmp" && mv "${CFG}.tmp" "$CFG"
               chown -R 1000:1000 /config /media/downloads/usenet
               echo "SABnzbd config ready."
           volumeMounts:
@@ -999,7 +1006,7 @@ spec:
             - name: PGID
               value: "1000"
             - name: TZ
-              value: "UTC"
+              value: "Africa/Nairobi"
           ports:
             - name: web
               containerPort: 8080
