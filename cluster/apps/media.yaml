@@ -1346,6 +1346,8 @@ data:
           "enable": true,
           "protocol": "usenet",
           "priority": 1,
+          "removeCompletedDownloads": true,
+          "removeFailedDownloads": true,
           "name": "SABnzbd",
           "implementation": "Sabnzbd",
           "configContract": "SabnzbdSettings",
@@ -1427,6 +1429,8 @@ data:
           "enable": true,
           "protocol": "usenet",
           "priority": 1,
+          "removeCompletedDownloads": true,
+          "removeFailedDownloads": true,
           "name": "SABnzbd",
           "implementation": "Sabnzbd",
           "configContract": "SabnzbdSettings",
@@ -1585,7 +1589,7 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "9"
+    media-init/version: "10"
 spec:
   ttlSecondsAfterFinished: 300
   template:
