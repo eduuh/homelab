@@ -20,7 +20,7 @@ spec:
           # Pinned. `:latest` gave no way to tell which build was running,
           # and produced a BackOff pulling image event during the restart
           # loop earlier - a moving tag on a crashlooping pod.
-          image: ghcr.io/athennamind/opnsense-exporter:0.0.16
+          image: ghcr.io/athennamind/opnsense-exporter:0.0.20
           imagePullPolicy: Always
           ports:
             - name: metrics

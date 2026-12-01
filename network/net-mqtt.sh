@@ -24,6 +24,7 @@ MQTT_USER="${MQTT_USER:-homeassistant}"
 MQTT_PASS_FILE="${MQTT_PASS_FILE:-/etc/power-guard.pass}"
 OPN_HOST="${OPN_HOST:-10.10.0.1}"
 PIHOLE_CT="${PIHOLE_CT:-101}"
+PH_PASS_FILE="${PH_PASS_FILE:-/etc/net-mqtt/pihole.pass}"
 NETSTATS_DIR="${NETSTATS_DIR:-/var/log/netstats}"
 
 DRY=0; ANNOUNCE=0
@@ -59,10 +60,22 @@ WAN_LOSS=$(gw_field WAN_DHCP 4)
 VPN_MS=$(gw_field SURFSHARK_GW 2  | awk '{printf "%.1f", $1/1000}')
 VPN_LOSS=$(gw_field SURFSHARK_GW 4)
 
-# Pi-hole v6 answers /api/stats/summary unauthenticated over loopback, which is
-# why this goes through pct exec rather than hitting the container over the
-# network — no token to store, nothing to rotate.
-PH=$(pct exec "$PIHOLE_CT" -- curl -s -m 6 http://localhost/api/stats/summary 2>/dev/null)
+# Pi-hole v6 answered /api/stats/summary without auth until a web password was
+# set on 2026-11-30. After that it returned 401, the parser below turned the
+# error into "0 0 0", and Home Assistant showed a busy resolver answering zero
+# queries. Now: log in with the password in $PH_PASS_FILE (root, mode 600),
+# read, and log out so the runs do not pile up against max_sessions.
+# The password travels on stdin, never on a command line.
+PH=""
+if [ -r "$PH_PASS_FILE" ]; then
+  PH=$(python3 -c 'import json,sys; print(json.dumps({"password": open(sys.argv[1]).read().strip()}))' "$PH_PASS_FILE" |
+    pct exec "$PIHOLE_CT" -- sh -c '
+      sid=$(curl -s -m 6 -X POST -H "Content-Type: application/json" --data @- http://localhost/api/auth |
+            grep -o "\"sid\":\"[^\"]*\"" | cut -d\" -f4)
+      [ -n "$sid" ] || exit 1
+      curl -s -m 6 -H "X-FTL-SID: $sid" http://localhost/api/stats/summary
+      curl -s -m 6 -X DELETE -H "X-FTL-SID: $sid" http://localhost/api/auth >/dev/null' 2>/dev/null)
+fi
 
 # Parsed with a real JSON reader, not sed. The payload nests a "types" object
 # that also contains counts, and a greedy regex happily returns one of those
@@ -74,7 +87,7 @@ try:
     q = json.load(sys.stdin)["queries"]
     print(int(q["total"]), int(q["blocked"]), round(float(q["percent_blocked"]), 1))
 except Exception:
-    print(0, 0, 0)
+    print("null", "null", "null")
 ' 2>/dev/null)"
 
 # netstats stores per-sample deltas, so summing today's rows survives the
@@ -118,9 +131,9 @@ read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print
   ann wan_loss      "WAN loss"         wan_loss    "%"    mdi:close-network ""     wan_loss
   ann vpn_latency   "VPN latency"      vpn_ms      ms     mdi:vpn          duration vpn_ms
   ann vpn_loss      "VPN loss"         vpn_loss    "%"    mdi:vpn          ""       vpn_loss
-  ann dns_queries   "DNS queries"      dns_total   ""     mdi:dns
-  ann dns_blocked   "DNS blocked"      dns_blocked ""     mdi:shield-check
-  ann dns_pct       "DNS block rate"   dns_pct     "%"    mdi:shield-percent
+  ann dns_queries   "DNS queries"      dns_total   ""     mdi:dns            ""     dns_total
+  ann dns_blocked   "DNS blocked"      dns_blocked ""     mdi:shield-check   ""     dns_total
+  ann dns_pct       "DNS block rate"   dns_pct     "%"    mdi:shield-percent ""     dns_total
   ann usage_today   "Data used today"  gb_today    GB     mdi:download     data_size
   ann speed_down    "Last speed down"  down_mbps   Mbit/s mdi:download-network
   ann speed_up      "Last speed up"    up_mbps     Mbit/s mdi:upload-network
@@ -159,5 +172,5 @@ up_from_loss() {
 pub homelab/network/state "$(printf '{"wan_ms":%s,"wan_loss":%s,"wan_up":%s,"vpn_ms":%s,"vpn_loss":%s,"vpn_up":%s,"dns_total":%s,"dns_blocked":%s,"dns_pct":%s,"gb_today":%s,"down_mbps":%s,"up_mbps":%s}' \
   "${WAN_MS:-null}"   "${WAN_LOSS:-null}" "$(up_from_loss "${WAN_LOSS:-}")" \
   "${VPN_MS:-null}"   "${VPN_LOSS:-null}" "$(up_from_loss "${VPN_LOSS:-}")" \
-  "${PH_TOTAL:-0}" "${PH_BLOCKED:-0}" "${PH_PCT:-0}" \
+  "${PH_TOTAL:-null}" "${PH_BLOCKED:-null}" "${PH_PCT:-null}" \
   "${TODAY_GB:-0}" "${SPD_DOWN:-0}"   "${SPD_UP:-0}")"

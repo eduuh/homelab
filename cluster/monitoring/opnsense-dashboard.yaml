@@ -27,7 +27,7 @@ data:
           },
           "gridPos": { "h": 4, "w": 6, "x": 0, "y": 1 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "round(increase(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[24h]) + increase(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[24h]))", "refId": "A", "instant": true }],
+          "targets": [{ "expr": "round(sum(increase(opnsense_interfaces_received_bytes_total{device=\"igc0\"}[24h])) + sum(increase(opnsense_interfaces_transmitted_bytes_total{device=\"igc0\"}[24h])))", "refId": "A", "instant": true }],
           "title": "Today",
           "type": "stat"
         },
@@ -38,7 +38,7 @@ data:
           },
           "gridPos": { "h": 4, "w": 6, "x": 6, "y": 1 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "round(increase(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[30d]) + increase(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[30d]))", "refId": "A", "instant": true }],
+          "targets": [{ "expr": "round(sum(increase(opnsense_interfaces_received_bytes_total{device=\"igc0\"}[30d])) + sum(increase(opnsense_interfaces_transmitted_bytes_total{device=\"igc0\"}[30d])))", "refId": "A", "instant": true }],
           "title": "This Month",
           "type": "stat"
         },
@@ -58,8 +58,8 @@ data:
           "gridPos": { "h": 4, "w": 12, "x": 12, "y": 1 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
-            { "expr": "rate(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[5m]) * 8", "legendFormat": "Download", "refId": "A" },
-            { "expr": "rate(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[5m]) * 8", "legendFormat": "Upload", "refId": "B" }
+            { "expr": "sum(rate(opnsense_interfaces_received_bytes_total{device=\"igc0\"}[5m])) * 8", "legendFormat": "Download", "refId": "A" },
+            { "expr": "sum(rate(opnsense_interfaces_transmitted_bytes_total{device=\"igc0\"}[5m])) * 8", "legendFormat": "Upload", "refId": "B" }
           ],
           "title": "Live Bandwidth",
           "type": "timeseries"
@@ -80,7 +80,7 @@ data:
           },
           "gridPos": { "h": 3, "w": 4, "x": 0, "y": 6 },
           "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "opnsense_up", "refId": "A" }],
+          "targets": [{ "expr": "max(opnsense_up)", "refId": "A" }],
           "title": "OPNsense",
           "type": "stat"
         },
@@ -88,14 +88,14 @@ data:
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "fieldConfig": {
             "defaults": {
-              "mappings": [{ "options": { "0": { "color": "red", "text": "Down" }, "1": { "color": "green", "text": "Up" } }, "type": "value" }],
-              "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+              "mappings": [{ "options": { "0": { "color": "orange", "text": "Errors" }, "1": { "color": "green", "text": "OK" } }, "type": "value" }],
+              "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 1 }] }
             }
           },
           "gridPos": { "h": 3, "w": 4, "x": 4, "y": 6 },
           "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "opnsense_firewall_status", "refId": "A" }],
-          "title": "Firewall",
+          "targets": [{ "expr": "max(opnsense_firewall_status)", "refId": "A" }],
+          "title": "Firewall health check",
           "type": "stat"
         },
         {
@@ -108,7 +108,7 @@ data:
           },
           "gridPos": { "h": 3, "w": 4, "x": 8, "y": 6 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "opnsense_services_running_total", "refId": "A" }],
+          "targets": [{ "expr": "max(opnsense_services_running_total)", "refId": "A" }],
           "title": "Services Running",
           "type": "stat"
         },
@@ -122,7 +122,7 @@ data:
           },
           "gridPos": { "h": 3, "w": 4, "x": 12, "y": 6 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "opnsense_services_stopped_total", "refId": "A" }],
+          "targets": [{ "expr": "max(opnsense_services_stopped_total)", "refId": "A" }],
           "title": "Services Stopped",
           "type": "stat"
         },
@@ -130,13 +130,13 @@ data:
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "fieldConfig": {
             "defaults": {
-              "mappings": [{ "options": { "0": { "color": "green", "text": "No" }, "1": { "color": "orange", "text": "Yes" } }, "type": "value" }],
-              "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }] }
+              "mappings": [{ "options": { "-1": { "color": "text", "text": "Unknown" }, "0": { "color": "green", "text": "No" }, "1": { "color": "orange", "text": "Yes" } }, "type": "value" }],
+              "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }, { "color": "green", "value": 0 }, { "color": "orange", "value": 1 }] }
             }
           },
           "gridPos": { "h": 3, "w": 4, "x": 16, "y": 6 },
           "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "opnsense_firmware_needs_reboot", "refId": "A" }],
+          "targets": [{ "expr": "(max(opnsense_firmware_needs_reboot{needs_reboot=\"1\"}) or max(opnsense_firmware_needs_reboot{needs_reboot=\"0\"}) * 0 or vector(-1))", "refId": "A" }],
           "title": "Needs Reboot",
           "type": "stat"
         },
@@ -150,7 +150,7 @@ data:
           },
           "gridPos": { "h": 3, "w": 4, "x": 20, "y": 6 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "opnsense_firmware_new_packages", "refId": "A" }],
+          "targets": [{ "expr": "max(opnsense_firmware_new_packages)", "refId": "A" }],
           "title": "New Packages",
           "type": "stat"
         },
@@ -203,7 +203,7 @@ data:
         {
           "collapsed": false,
           "gridPos": { "h": 1, "w": 24, "x": 0, "y": 17 },
-          "title": "LAN Traffic (vtnet1)",
+          "title": "LAN Traffic (vtnet0)",
           "type": "row"
         },
         {
@@ -222,8 +222,8 @@ data:
           "gridPos": { "h": 6, "w": 12, "x": 0, "y": 18 },
           "options": { "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
-            { "expr": "rate(opnsense_interfaces_received_bytes_total{device=\"vtnet1\"}[5m]) * 8", "legendFormat": "RX", "refId": "A" },
-            { "expr": "rate(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet1\"}[5m]) * 8", "legendFormat": "TX", "refId": "B" }
+            { "expr": "sum(rate(opnsense_interfaces_received_bytes_total{device=\"vtnet0\"}[5m])) * 8", "legendFormat": "RX", "refId": "A" },
+            { "expr": "sum(rate(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet0\"}[5m])) * 8", "legendFormat": "TX", "refId": "B" }
           ],
           "title": "LAN Bandwidth",
           "type": "timeseries"
@@ -244,10 +244,10 @@ data:
           "gridPos": { "h": 6, "w": 12, "x": 12, "y": 18 },
           "options": { "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
-            { "expr": "rate(opnsense_interfaces_received_bytes_total{device=\"vtnet2\"}[5m]) * 8", "legendFormat": "RX", "refId": "A" },
-            { "expr": "rate(opnsense_interfaces_transmitted_bytes_total{device=\"vtnet2\"}[5m]) * 8", "legendFormat": "TX", "refId": "B" }
+            { "expr": "sum(rate(opnsense_interfaces_received_bytes_total{device=\"vlan01\"}[5m])) * 8", "legendFormat": "RX", "refId": "A" },
+            { "expr": "sum(rate(opnsense_interfaces_transmitted_bytes_total{device=\"vlan01\"}[5m])) * 8", "legendFormat": "TX", "refId": "B" }
           ],
-          "title": "OPT Bandwidth (vtnet2)",
+          "title": "IOT Bandwidth (vlan01)",
           "type": "timeseries"
         },
         {
@@ -268,9 +268,9 @@ data:
           "gridPos": { "h": 5, "w": 8, "x": 0, "y": 25 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
-            { "expr": "rate(opnsense_interfaces_input_errors_total{device=\"vtnet0\"}[5m])", "legendFormat": "WAN", "refId": "A" },
-            { "expr": "rate(opnsense_interfaces_input_errors_total{device=\"vtnet1\"}[5m])", "legendFormat": "LAN", "refId": "B" },
-            { "expr": "rate(opnsense_interfaces_input_errors_total{device=\"vtnet2\"}[5m])", "legendFormat": "OPT", "refId": "C" }
+            { "expr": "sum(rate(opnsense_interfaces_input_errors_total{device=\"igc0\"}[5m]))", "legendFormat": "WAN", "refId": "A" },
+            { "expr": "sum(rate(opnsense_interfaces_input_errors_total{device=\"vtnet0\"}[5m]))", "legendFormat": "LAN", "refId": "B" },
+            { "expr": "sum(rate(opnsense_interfaces_input_errors_total{device=\"vlan01\"}[5m]))", "legendFormat": "IOT", "refId": "C" }
           ],
           "title": "Input Errors",
           "type": "timeseries"
@@ -287,9 +287,9 @@ data:
           "gridPos": { "h": 5, "w": 8, "x": 8, "y": 25 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
-            { "expr": "rate(opnsense_interfaces_output_errors_total{device=\"vtnet0\"}[5m])", "legendFormat": "WAN", "refId": "A" },
-            { "expr": "rate(opnsense_interfaces_output_errors_total{device=\"vtnet1\"}[5m])", "legendFormat": "LAN", "refId": "B" },
-            { "expr": "rate(opnsense_interfaces_output_errors_total{device=\"vtnet2\"}[5m])", "legendFormat": "OPT", "refId": "C" }
+            { "expr": "sum(rate(opnsense_interfaces_output_errors_total{device=\"igc0\"}[5m]))", "legendFormat": "WAN", "refId": "A" },
+            { "expr": "sum(rate(opnsense_interfaces_output_errors_total{device=\"vtnet0\"}[5m]))", "legendFormat": "LAN", "refId": "B" },
+            { "expr": "sum(rate(opnsense_interfaces_output_errors_total{device=\"vlan01\"}[5m]))", "legendFormat": "IOT", "refId": "C" }
           ],
           "title": "Output Errors",
           "type": "timeseries"
@@ -304,7 +304,7 @@ data:
           },
           "gridPos": { "h": 5, "w": 8, "x": 16, "y": 25 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "opnsense_arp_table_entries", "refId": "A" }],
+          "targets": [{ "expr": "max(opnsense_arp_table_entries)", "refId": "A" }],
           "title": "ARP Entries",
           "type": "stat"
         },

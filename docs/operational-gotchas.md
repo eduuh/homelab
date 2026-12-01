@@ -111,9 +111,17 @@ Isolated by sending each header directly to `10.10.0.52`: `X-Forwarded-For` alon
 returns **400**, while `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Real-IP` and a
 rewritten `Host` all return 200.
 
-Setup - edit `configuration.yaml` on VM 102 (File Editor or Terminal add-on, or
-the Proxmox console; HA OS has **no SSH** on 22 or 22222 unless the add-on is
-installed), then restart Home Assistant:
+Setup on HA 2026.8 and later: **Settings → System → Network → Reverse proxy**.
+Turn on *Trust X-Forwarded-For*, add `10.10.0.200/32` and `10.10.0.201/32` as
+trusted proxies, then *Save and restart*. HA stores this in `.storage/http`.
+An `http:` block in `configuration.yaml` is **ignored** on these versions
+(`.storage/http` has `yaml_migration_done: true`): on 2026-12-01 the block below
+passed `ha core check`, HA restarted, and it still logged `not set-up for
+reverse proxies` until the UI setting was saved.
+
+On older versions, edit `configuration.yaml` on VM 102 (File Editor or Terminal
+add-on, or the Proxmox console; HA OS has **no SSH** on 22 or 22222 unless the
+add-on is installed), then restart Home Assistant:
 
 ```yaml
 http:
