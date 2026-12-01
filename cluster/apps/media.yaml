@@ -1151,6 +1151,10 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      # A failed Job keeps KubeJobFailed firing until the Job is deleted, even
+      # after later runs succeed. Expire it after a day: a one-off failure
+      # clears itself, a persistent one is re-raised by the next run.
+      ttlSecondsAfterFinished: 86400
       template:
         spec:
           restartPolicy: OnFailure

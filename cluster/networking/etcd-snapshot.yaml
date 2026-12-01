@@ -39,6 +39,9 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      # Expire finished Jobs after a day so a single failed run does not keep
+      # KubeJobFailed firing forever; a persistent failure recurs nightly.
+      ttlSecondsAfterFinished: 86400
       backoffLimit: 2
       template:
         spec:
