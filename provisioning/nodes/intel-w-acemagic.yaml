@@ -10,6 +10,10 @@
 # address as the running control plane: duplicate IP, ARP flapping, and the
 # API server unreachable. docs/usage.md used to document the unpatched form.
 machine:
+  # Image Factory schematic: iscsi-tools, util-linux-tools, i915 + intel-ucode.
+  # The GPU extensions expose /dev/dri for Jellyfin hardware transcoding.
+  install:
+    image: factory.talos.dev/installer/249d9135de54962744e917cfe654117000cba369f9152fbab9d055a00aa3664f:v1.13.9
   network:
     hostname: intel-w-acemagic
 

@@ -1,3 +1,7 @@
 machine:
+  # Image Factory schematic: iscsi-tools, util-linux-tools, amdgpu + amd-ucode.
+  # The GPU extensions expose /dev/dri for Jellyfin hardware transcoding.
+  install:
+    image: factory.talos.dev/installer/65cf8364cd0de4cf7b851dc7067a2db83d0ba04f11d8635c6cd3334be6ffb825:v1.13.9
   network:
     hostname: amd-w-minipc

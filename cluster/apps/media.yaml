@@ -809,6 +809,10 @@ spec:
               mountPath: /cache
             - name: media
               mountPath: /media
+            # Radeon GPU (amdgpu, Talos extension) for VAAPI transcoding.
+            # renderD128 is 0666 on Talos, so no extra group is needed.
+            - name: dri
+              mountPath: /dev/dri
               readOnly: true
           resources:
             requests:
@@ -843,6 +847,10 @@ spec:
             claimName: jellyfin-config
         - name: cache
           emptyDir: {}
+        - name: dri
+          hostPath:
+            path: /dev/dri
+            type: Directory
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
