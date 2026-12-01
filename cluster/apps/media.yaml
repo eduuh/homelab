@@ -809,11 +809,11 @@ spec:
               mountPath: /cache
             - name: media
               mountPath: /media
+              readOnly: true
             # Radeon GPU (amdgpu, Talos extension) for VAAPI transcoding.
             # renderD128 is 0666 on Talos, so no extra group is needed.
             - name: dri
               mountPath: /dev/dri
-              readOnly: true
           resources:
             requests:
               cpu: 500m
