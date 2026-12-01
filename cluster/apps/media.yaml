@@ -818,7 +818,7 @@ spec:
               memory: 4Gi
               # Radeon render node for VAAPI transcoding, injected by the
               # generic-device-plugin (gpu-device-plugin.yaml).
-              squat.ai/dri: "1"
+              devic.es/dri: "1"
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

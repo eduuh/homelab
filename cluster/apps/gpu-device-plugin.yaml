@@ -2,7 +2,7 @@
 # Jellyfin gets /dev/dri/renderD128 (and the device-cgroup permission to open
 # it) without being privileged or mounting /dev/dri from the host.
 #
-# Pods request:   resources.limits["squat.ai/dri"]: "1"
+# Pods request:   resources.limits["devic.es/dri"]: "1"
 # Each node's render node is shareable by up to 4 pods (VAAPI is multi-client).
 # Needs the Talos GPU extensions (amdgpu / i915) - see provisioning/nodes/.
 #
