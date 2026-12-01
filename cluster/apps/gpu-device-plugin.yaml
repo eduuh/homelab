@@ -1,0 +1,69 @@
+# Hands the node GPUs' render device to pods that request it, so a pod like
+# Jellyfin gets /dev/dri/renderD128 (and the device-cgroup permission to open
+# it) without being privileged or mounting /dev/dri from the host.
+#
+# Pods request:   resources.limits["squat.ai/dri"]: "1"
+# Each node's render node is shareable by up to 4 pods (VAAPI is multi-client).
+# Needs the Talos GPU extensions (amdgpu / i915) - see provisioning/nodes/.
+#
+# Upstream: github.com/squat/generic-device-plugin, release 0.2.0 (7626d56).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: generic-device-plugin
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: generic-device-plugin
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: generic-device-plugin
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: generic-device-plugin
+    spec:
+      priorityClassName: system-node-critical
+      tolerations:
+        - operator: Exists
+          effect: NoExecute
+        - operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: generic-device-plugin
+          image: squat/generic-device-plugin:7626d56
+          args:
+            - --device
+            - |
+              name: dri
+              groups:
+                - count: 4
+                  paths:
+                    - path: /dev/dri/renderD128
+          ports:
+            - name: http
+              containerPort: 8080
+          # Privileged is required: it registers with the kubelet and scans
+          # /dev. It is the only GPU-related container that needs it.
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: device-plugin
+              mountPath: /var/lib/kubelet/device-plugins
+            - name: dev
+              mountPath: /dev
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: device-plugin
+          hostPath:
+            path: /var/lib/kubelet/device-plugins
+        - name: dev
+          hostPath:
+            path: /dev
