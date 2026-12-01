@@ -545,14 +545,26 @@ staticroutes: 1.1.1.1/32 -> SURFSHARK_GW
 `route add -net 1.1.1.1/32 10.14.0.1` proves it in one line: 100% loss becomes
 66ms. Without the route, the monitor is measuring the wrong path entirely.
 
-#### Status: built, and currently carrying the TV
+#### Status: built, currently carrying nothing (checked 2026-12-01)
 
-`vpn_clients` holds exactly one host: `10.10.0.50`, the Google TV. A `/32`
-rather than a range, deliberately — the MacBook ended up back on the tunnel
-once by renewing into a reservation that happened to fall inside a `/28`.
+`vpn_clients` is the range `10.10.0.208/28` again, and **no device sits in
+it**. It used to hold one host, `10.10.0.50` (the Google TV), as a `/32` -
+the MacBook once ended up back on the tunnel by renewing into a reservation
+that happened to fall inside a `/28`, which is worth remembering before
+handing out addresses in that range.
+
+The Google TV has since moved to the **IoT VLAN** (VLAN 30, `10.30.0.0/24`,
+leases `10.30.0.32` "tv" / `10.30.0.36` "googletv"). IoT cannot reach
+TRUSTED, so the Jellyfin app on the TV reaches `jellyfin.eduuh.com` through
+**Tailscale** (OPNsense advertises `10.10.0.0/24`), signed in as the
+non-admin `tv` user. A narrower option, not built: allow IoT -> the ingress
+`10.10.0.54:443` only.
 
 Everything else on TRUSTED goes straight out. Adding an address to the alias
 turns the tunnel on for that host and nothing else changes.
+
+qBittorrent does not use this range: pods leave through the node IP, so it
+has its own Surfshark tunnel in a gluetun sidecar (see `cluster/apps/media.yaml`).
 
 That is not because the design failed — it is because the tunnel costs too much
 here to run by default:
