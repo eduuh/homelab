@@ -810,16 +810,19 @@ spec:
             - name: media
               mountPath: /media
               readOnly: true
-            # Radeon GPU (amdgpu, Talos extension) for VAAPI transcoding.
-            # renderD128 is 0666 on Talos, so no extra group is needed.
-            - name: dri
-              mountPath: /dev/dri
           resources:
             requests:
               cpu: 500m
               memory: 512Mi
             limits:
               memory: 4Gi
+              # Radeon render node for VAAPI transcoding, injected by the
+              # generic-device-plugin (gpu-device-plugin.yaml).
+              squat.ai/dri: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["MKNOD", "NET_RAW"]
           # Guard the on-disk migration an upgrade runs at first boot. Without this,
           # livenessProbe starts counting immediately and kills the container mid-
           # migration; liveness only begins once startup has succeeded once.
@@ -847,10 +850,6 @@ spec:
             claimName: jellyfin-config
         - name: cache
           emptyDir: {}
-        - name: dri
-          hostPath:
-            path: /dev/dri
-            type: Directory
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
