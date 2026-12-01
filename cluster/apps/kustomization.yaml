@@ -20,6 +20,7 @@ resources:
   - media.yaml
   - gpu-device-plugin.yaml
   - media-secret.yaml
+  - usenet-provider-secret.yaml
   - sabnzbd-login-secret.yaml
   - qbittorrent-vpn-secret.yaml
   - syncthing.yaml

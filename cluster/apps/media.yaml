@@ -1454,6 +1454,45 @@ data:
     tune_mm "${SONARR_URL}" "${SONARR_API_KEY}"
     tune_mm "${RADARR_URL}" "${RADARR_API_KEY}"
 
+    # --- Usenet provider in SABnzbd ---
+    # set_config creates or updates the server by name, so a changed login
+    # in the usenet-provider secret is picked up on the next run.
+    if [ -n "${USENET_HOST:-}" ]; then
+      echo "Configuring usenet server ${USENET_NAME} in SABnzbd..."
+      SAB_API="http://${SABNZBD_HOST}:${SABNZBD_PORT}/api"
+      R=$(curl -s -G "${SAB_API}" --data-urlencode "apikey=${SABNZBD_API_KEY}" \
+        --data-urlencode "mode=set_config" --data-urlencode "section=servers" \
+        --data-urlencode "keyword=${USENET_NAME}" --data-urlencode "name=${USENET_NAME}" \
+        --data-urlencode "displayname=${USENET_NAME}" \
+        --data-urlencode "host=${USENET_HOST}" --data-urlencode "port=${USENET_PORT}" \
+        --data-urlencode "username=${USENET_USER}" --data-urlencode "password=${USENET_PASS}" \
+        --data-urlencode "connections=${USENET_CONNECTIONS}" \
+        --data-urlencode "ssl=1" --data-urlencode "ssl_verify=2" \
+        --data-urlencode "enable=1" --data-urlencode "priority=0" \
+        --data-urlencode "output=json" || true)
+      if echo "$R" | grep -q "${USENET_HOST}"; then
+        echo "  ${USENET_NAME} configured in SABnzbd"
+      else
+        echo "  WARNING: SABnzbd server config failed: $(echo "$R" | cut -c1-200)"
+      fi
+    else
+      echo "No usenet-provider secret; skipping SABnzbd server setup"
+    fi
+
+    # Prefer usenet: the default delay profile picks usenet releases first and
+    # only takes a torrent when usenet has nothing acceptable.
+    for APP in "${SONARR_URL}|${SONARR_API_KEY}" "${RADARR_URL}|${RADARR_API_KEY}"; do
+      U=${APP%%|*}; KEY=${APP#*|}
+      DP=$(curl -s "$U/api/v3/delayprofile/1" -H "X-Api-Key: $KEY" \
+        | sed -E 's/"preferredProtocol": "[a-z]+"/"preferredProtocol": "usenet"/; s/"enableUsenet": false/"enableUsenet": true/; s/"enableTorrent": false/"enableTorrent": true/')
+      if curl -s -X PUT "$U/api/v3/delayprofile/1" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
+          -d "$DP" | grep -q '"preferredProtocol": "usenet"'; then
+        echo "  Usenet preferred ($U)"
+      else
+        echo "  WARNING: could not set preferred protocol ($U)"
+      fi
+    done
+
     # --- qBittorrent categories (TRaSH) ---
     # Each category saves to its own folder on the library volume, so imports
     # are hardlinks; automatic torrent management keeps torrents in them.
@@ -1543,7 +1582,7 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "8"
+    media-init/version: "9"
 spec:
   ttlSecondsAfterFinished: 300
   template:
@@ -1556,6 +1595,11 @@ spec:
           envFrom:
             - secretRef:
                 name: recyclarr-secrets
+            # Usenet provider login; optional so the stack still starts
+            # without one.
+            - secretRef:
+                name: usenet-provider
+                optional: true
           volumeMounts:
             - name: scripts
               mountPath: /scripts
