@@ -34,8 +34,10 @@ SSH="ssh -n -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=
 opn() { $SSH -i /root/.ssh/id_ed25519 root@10.10.0.1 "/bin/sh -c $(printf '%q' "$1")" 2>/dev/null; }
 tcp() { timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
 
-# The IOT probe namespace uses a fixed, locally administered MAC and a static
-# address outside Kea's pool, so it never shows up as an "unknown device".
+# The IOT probe uses a static address outside Kea's pool. Its MAC is NOT
+# exempted from the unknown-device check (this repo is public, so an intruder
+# could borrow it): the inventory is read before the probe runs, and the probe's
+# ARP entry is deleted afterwards.
 PROBE_MAC=02:6e:67:00:00:30
 PROBE_IP=10.30.0.250
 
@@ -43,21 +45,28 @@ PROBE_IP=10.30.0.250
 # id<TAB>detail. MACs from ARP on every inside interface plus unexpired Kea leases
 # (a device asleep right now still holds a lease), Tailscale nodes, WireGuard peers.
 # Hostnames come from the devices themselves (DHCP option 12), so an intruder
-# chooses them. Reduce every field to plain characters before it reaches the
-# known file or an alert.
-clean() { tr -cd '[:alnum:] \t\n._:/+=()-' | cut -c1-120; }
-inventory() { inventory_raw | clean; }
+# chooses them. Each field is cleaned on its own (no tab or newline survives, so
+# a hostname cannot forge a second record), and a record whose id is not a MAC,
+# ts:<name> or wg:<key> is dropped - otherwise `approve` could pre-approve a
+# forged id.
+clean() { tr -cd '[:alnum:] ._:/+=()-' | cut -c1-120; }
+inventory() {
+  inventory_raw | while IFS=$'\t' read -r id detail; do
+    id=$(printf '%s' "$id" | clean); detail=$(printf '%s' "$detail" | clean)
+    [[ "$id" =~ ^([0-9a-f]{2}:){5}[0-9a-f]{2}$|^ts:[A-Za-z0-9._-]+$|^wg:[A-Za-z0-9+/]{43}=$ ]] || continue
+    printf '%s\t%s\n' "$id" "$detail"
+  done
+}
 inventory_raw() {
-  opn "arp -an" | awk '$4 ~ /:/ && $6 ~ /^(vtnet0|vlan01|vtnet1)$/ {gsub(/[()]/,"",$2); print $4"\t"$2" on "$6}'
+  opn "arp -an" | awk '$4 ~ /^([0-9a-f][0-9a-f]:){5}[0-9a-f][0-9a-f]$/ && $6 ~ /^(vtnet0|vlan01|vtnet1)$/ {gsub(/[()]/,"",$2); print $4"\t"$2" on "$6}'
   local now; now=$(date +%s)
   opn "cat /var/db/kea/kea-leases4.csv" | awk -F, -v now="$now" \
-    'NR>1 && $5>now && $2 ~ /:/ {print $2"\t"$1" lease "($9==""?"(no name)":$9)}'
+    'NR>1 && $5>now && $2 ~ /^([0-9a-f][0-9a-f]:){5}[0-9a-f][0-9a-f]$/ {h=$9; gsub(/[^A-Za-z0-9._-]/,"",h); print $2"\t"$1" lease "(h==""?"(no name)":h)}'
   opn "tailscale status" | awk '$1 ~ /^100\./ && $2 != "opnsense" {print "ts:"$2"\t"$4" "$1}'
   opn "for i in \$(wg show interfaces); do wg show \$i peers | awk -v i=\$i '{print \"wg:\" \$1 \"\t\" i \" peer\"}'; done"
 }
 unknown() {
   inventory | sort -u -t$'\t' -k1,1 | while IFS=$'\t' read -r id detail; do
-    [ "$id" = "$PROBE_MAC" ] && continue
     # First field only, exactly: a substring match let one entry's note
     # approve a different device.
     awk -v id="${id,,}" 'tolower($1)==id {f=1} END {exit !f}' "$KNOWN" || printf '%s\t%s\n' "$id" "$detail"
@@ -110,7 +119,7 @@ since=$(date -u -d '-20 min' +%Y-%m-%dT%H:%M)
 # sshd logs "Accepted publickey for root from 1.2.3.4"; the web GUI logs
 # "successful login for user 'root' from: 1.2.3.4".
 odd=$(opn "grep -hE 'Accepted|successful login' /var/log/audit/latest.log" | awk -v s="$since" 'substr($2,1,16) >= s' \
-      | grep -oE "(for [^ ]+|user '[^']+') from:? [0-9.]+" | grep -vE 'from:? 10\.10\.0\.' | sort -u | tr '\n' ';')
+      | grep -oE "(for [^ ]+|user '[^']+') from:? [0-9a-fA-F:.]+" | grep -vE 'from:? 10\.10\.0\.' | sort -u | tr '\n' ';')
 [ -z "$odd" ] && add login.outside_lan ok "" || add login.outside_lan fail "OPNsense login from outside the LAN: $odd"
 fi
 
@@ -129,6 +138,9 @@ fi
 
 # IoT -> anything inside: from a namespace on VLAN 30, so the probe has no other
 # path out. 10.30.0.1:53 must answer (control); the inside must not.
+# Inventory first: the probe below briefly adds its own MAC to OPNsense's ARP.
+new=$(unknown)
+
 ns=ngchk; ip netns del $ns 2>/dev/null; ip link del ng.30 2>/dev/null
 if ip link add link vmbr0 name ng.30 address $PROBE_MAC type vlan id 30 2>/dev/null; then
   ip netns add $ns; ip link set ng.30 netns $ns
@@ -146,6 +158,7 @@ if ip link add link vmbr0 name ng.30 address $PROBE_MAC type vlan id 30 2>/dev/n
     add iot.cannot_reach_inside fail "probe could not reach the IOT gateway - test is blind"
   fi
   ip netns del $ns 2>/dev/null; ip link del ng.30 2>/dev/null
+  [ $OPN = 1 ] && opn "arp -d $PROBE_IP" >/dev/null
 else
   add iot.cannot_reach_inside fail "could not create the VLAN 30 probe interface"
 fi
@@ -175,7 +188,6 @@ done
 
 # -- report, and notify only on change -------------------------------------------------
 msg=""
-new=$(unknown)
 while IFS=$'\t' read -r id detail; do
   [ -z "$id" ] && continue
   echo "NEW    $id  $detail"

@@ -12,12 +12,19 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/hosts.env"
 
-SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+# Host keys are pinned in network/keys/known_hosts (public keys, verified
+# 2026-12-07 against each host's own key file). A mismatch aborts the deploy.
+KH="$REPO_ROOT/network/keys/known_hosts"
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$KH"
           -o LogLevel=ERROR -o ConnectTimeout=8)
 
 echo "==> shipping netguard to $PVE_HOST"
 ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" 'cat > /usr/local/bin/netguard && chmod +x /usr/local/bin/netguard' \
   < "$REPO_ROOT/network/netguard.sh"
+
+echo "==> pinning OPNsense's host key for netguard"
+grep "^$OPN_HOST " "$KH" | ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
+  'mkdir -p /etc/netguard && cat > /etc/netguard/known_hosts && ssh-keygen -lf /etc/netguard/known_hosts'
 
 echo "==> installing cron entry (every 15 minutes)"
 ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" 'bash -s' <<'REMOTE'
@@ -29,12 +36,6 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 CRON
 chmod 644 /etc/cron.d/netguard
 mkdir -p /var/lib/netguard /etc/netguard
-# Pin OPNsense's host key once (trust on first use). netguard refuses any other
-# key afterwards. If OPNsense is reinstalled, delete the file and re-deploy.
-if [ ! -s /etc/netguard/known_hosts ]; then
-  ssh-keyscan -t ed25519 10.10.0.1 2>/dev/null > /etc/netguard/known_hosts
-  echo "  pinned: $(ssh-keygen -lf /etc/netguard/known_hosts)"
-fi
 REMOTE
 
 echo "==> run now"
