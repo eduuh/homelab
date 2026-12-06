@@ -171,3 +171,14 @@ Both Pi-holes carry one regex deny entry, added with `pihole --regex`:
 That is every TCL backend the TV queried over 14 days. `tcl.com` is left alone
 because it is also the public website. Expect TCL-only features (TCL channels,
 firmware update prompts) to stop working; Google TV itself is unaffected.
+
+A second regex deny entry covers Transsion (Tecno/Infinix/itel phone OS
+telemetry, app store and ad network), seen from a visitor's phone on IOT:
+
+```
+(^|\.)(shalltry\.com|transsion-os\.com|transsion\.com|palmplaystore\.com|hisavana\.com|eagllwin\.com)$
+```
+
+DNS blocking did not stop the TV on its own: it kept reconnecting to IPs it
+already held. The firewall rule against alias `tcl_cloud` does that; see
+`docs/network-plan.md`, "Inbound to IoT, and the TCL TV".
