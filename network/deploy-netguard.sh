@@ -28,7 +28,13 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */15 * * * * root /usr/local/bin/netguard > /var/lib/netguard/last-run.txt 2>&1
 CRON
 chmod 644 /etc/cron.d/netguard
-mkdir -p /var/lib/netguard
+mkdir -p /var/lib/netguard /etc/netguard
+# Pin OPNsense's host key once (trust on first use). netguard refuses any other
+# key afterwards. If OPNsense is reinstalled, delete the file and re-deploy.
+if [ ! -s /etc/netguard/known_hosts ]; then
+  ssh-keyscan -t ed25519 10.10.0.1 2>/dev/null > /etc/netguard/known_hosts
+  echo "  pinned: $(ssh-keygen -lf /etc/netguard/known_hosts)"
+fi
 REMOTE
 
 echo "==> run now"

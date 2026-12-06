@@ -26,7 +26,9 @@ touch "$KNOWN" "$STATE/alerted" "$STATE/status"
 
 # -n: never read stdin. Without it the first ssh swallows the rest of any script
 # piped into a shell that calls netguard.
-SSH="ssh -n -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+# OPNsense's host key is pinned (deploy-netguard.sh writes it once). Every check
+# trusts what OPNsense reports, so a box impersonating it must fail, not pass.
+SSH="ssh -n -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$ETC/known_hosts \
      -o LogLevel=ERROR -o ConnectTimeout=8"
 # OPNsense's root shell is csh; every command goes through /bin/sh (see nethealth).
 opn() { $SSH -i /root/.ssh/id_ed25519 root@10.10.0.1 "/bin/sh -c $(printf '%q' "$1")" 2>/dev/null; }
@@ -40,7 +42,12 @@ PROBE_IP=10.30.0.250
 # -- who is here ----------------------------------------------------------------
 # id<TAB>detail. MACs from ARP on every inside interface plus unexpired Kea leases
 # (a device asleep right now still holds a lease), Tailscale nodes, WireGuard peers.
-inventory() {
+# Hostnames come from the devices themselves (DHCP option 12), so an intruder
+# chooses them. Reduce every field to plain characters before it reaches the
+# known file or an alert.
+clean() { tr -cd '[:alnum:] \t\n._:/+=()-' | cut -c1-120; }
+inventory() { inventory_raw | clean; }
+inventory_raw() {
   opn "arp -an" | awk '$4 ~ /:/ && $6 ~ /^(vtnet0|vlan01|vtnet1)$/ {gsub(/[()]/,"",$2); print $4"\t"$2" on "$6}'
   local now; now=$(date +%s)
   opn "cat /var/db/kea/kea-leases4.csv" | awk -F, -v now="$now" \
@@ -51,14 +58,16 @@ inventory() {
 unknown() {
   inventory | sort -u -t$'\t' -k1,1 | while IFS=$'\t' read -r id detail; do
     [ "$id" = "$PROBE_MAC" ] && continue
-    grep -qiF -- "$id " "$KNOWN" 2>/dev/null || grep -qixF -- "$id" "$KNOWN" || printf '%s\t%s\n' "$id" "$detail"
+    # First field only, exactly: a substring match let one entry's note
+    # approve a different device.
+    awk -v id="${id,,}" 'tolower($1)==id {f=1} END {exit !f}' "$KNOWN" || printf '%s\t%s\n' "$id" "$detail"
   done
 }
 
 case "${1:-}" in
   unknown) unknown; exit 0 ;;
   approve)
-    if [ -n "${2:-}" ]; then echo "$2 ${3:-approved $(date +%F)}" >> "$KNOWN"; echo "approved $2"
+    if [ -n "${2:-}" ]; then echo "$2 ${3:-approved $(date +%F)}" | clean >> "$KNOWN"; echo "approved $2"
     else unknown | while IFS=$'\t' read -r id detail; do echo "$id $detail (approved $(date +%F))" >> "$KNOWN"; echo "approved $id  $detail"; done
     fi
     exit 0 ;;
@@ -78,6 +87,12 @@ else
 fi
 
 if [ $OPN = 1 ]; then
+# An empty inventory makes every device look approved. The house always has the
+# firewall, Proxmox, Pi-holes and Home Assistant, so fewer than 5 is a broken read.
+inv=$(inventory | grep -c .)
+[ "$inv" -ge 5 ] && add inventory.readable ok "$inv items" \
+  || add inventory.readable fail "only $inv items read - unknown-device detection is blind"
+
 # -- ways in from the internet ----------------------------------------------------
 n=$(opn "pfctl -sn" | grep -c '^rdr')
 [ "$n" -eq 0 ] && add wan.port_forwards ok "" || add wan.port_forwards fail "$n port-forward (rdr) rule(s) on OPNsense"
@@ -164,7 +179,7 @@ new=$(unknown)
 while IFS=$'\t' read -r id detail; do
   [ -z "$id" ] && continue
   echo "NEW    $id  $detail"
-  grep -qxF "$id" "$STATE/alerted" || { msg="${msg}NEW: $id ($detail)\n"; echo "$id" >> "$STATE/alerted"; }
+  grep -qxF "$id" "$STATE/alerted" || { msg+="NEW: $id ($detail)"$'\n'; echo "$id" >> "$STATE/alerted"; }
 done <<< "$new"
 
 fails=0
@@ -175,8 +190,8 @@ for r in "${results[@]}"; do
   echo "$check $status" >> "$STATE/status.new"
   [ "$status" = fail ] && fails=$((fails+1))
   was=$(awk -v c="$check" '$1==c {print $2}' "$STATE/status")
-  if [ "$status" = fail ] && [ "$was" != fail ]; then msg="${msg}FAIL $check: $detail\n"
-  elif [ "$status" = ok ] && [ "$was" = fail ]; then msg="${msg}fixed: $check\n"; fi
+  if [ "$status" = fail ] && [ "$was" != fail ]; then msg+="FAIL $check: $detail"$'\n'
+  elif [ "$status" = ok ] && [ "$was" = fail ]; then msg+="fixed: $check"$'\n'; fi
 done
 mv "$STATE/status.new" "$STATE/status"
 echo "$(date -Is) fails=$fails unknown=$(grep -c . <<< "$new")" >> /var/log/netguard.log
@@ -184,6 +199,6 @@ echo "$(date -Is) fails=$fails unknown=$(grep -c . <<< "$new")" >> /var/log/netg
 TOPIC_FILE=/etc/nethealth/ntfy-topic
 if [ -n "$msg" ] && [ -s "$TOPIC_FILE" ]; then
   curl -s -o /dev/null --max-time 15 -H "Title: homelab netguard" -H "Priority: high" -H "Tags: rotating_light" \
-    --data-binary "$(printf '%b' "$msg")" "https://ntfy.sh/$(cat "$TOPIC_FILE")" || echo "ntfy push failed" >&2
+    --data-binary "$msg" "https://ntfy.sh/$(cat "$TOPIC_FILE")" || echo "ntfy push failed" >&2
 fi
 [ "$fails" -eq 0 ] && [ -z "$new" ]
