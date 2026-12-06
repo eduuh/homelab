@@ -153,3 +153,21 @@ sends those names to the normal upstream servers. Apply on a Pi-hole with
 `sudo pihole-FTL --config misc.dnsmasq_lines '[...]'`. The previous config is
 saved beside it as `/etc/pihole/pihole.toml.bak-split-horizon`.
 
+
+## TCL TV telemetry is blocked (2026-12-07)
+
+The Google TV on IOT (`10.30.0.36`) is TCL-built. Its firmware held about seven
+connections open at all times to `*.api.leiniao.com` (TCL's Shenzhen software
+arm: push messages, launcher, ads, upgrades), hosted on Alibaba Cloud Singapore
+(`8.219.0.0/16`, `8.222.0.0/16`, `47.236.0.0/14`) on ports 6177/6179. None of it
+is needed by Netflix, YouTube, Prime Video or Jellyfin.
+
+Both Pi-holes carry one regex deny entry, added with `pihole --regex`:
+
+```
+(^|\.)(leiniao\.com|tcllauncher\.com|huan\.tv|cedock\.com|tclking\.com)$
+```
+
+That is every TCL backend the TV queried over 14 days. `tcl.com` is left alone
+because it is also the public website. Expect TCL-only features (TCL channels,
+firmware update prompts) to stop working; Google TV itself is unaffected.
