@@ -891,8 +891,7 @@ Third octet matches the VLAN ID throughout.
 | MEDIA | 60 | trunk `nic2` | `10.60.0.0/24` | `10.60.0.1` |
 | MGMT | 99 | trunk `nic2` tagged | `10.99.0.0/24` | `10.99.0.1` |
 
-The old flat `10.0.0.0/24` is retired. Nothing depends on it now that the
-cluster is gone.
+The old flat `10.0.0.0/24` is retired; the cluster moved to `10.10.0.0/24`.
 
 ### Host allocations
 
