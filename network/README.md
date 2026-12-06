@@ -423,6 +423,38 @@ in Kea's config is dead; and capacity on both hosts.
   option arrives as three shredded arguments and every copy fails silently.
   Hold ssh options in positional params and pass `"$@"`.
 
+## Intrusion watch (netguard)
+
+`nethealth` asks "is it working"; `netguard` asks "is anyone here who should not
+be, and is any way in open". Same host, same ntfy topic, but every 15 minutes,
+and it pushes only on **change**: a new device, a check going red, a fix.
+
+| | |
+|---|---|
+| `netguard.sh` | the check. Runs on Proxmox from `/etc/cron.d/netguard` |
+| `deploy-netguard.sh` | ships it and installs the cron entry. Idempotent |
+| `ssh root@10.10.0.2 netguard unknown` | what it sees that is not approved |
+| `ssh root@10.10.0.2 netguard approve [<mac\|ts:name\|wg:key> [note]]` | approve one, or everything unknown |
+
+**Who is here:** every MAC in OPNsense's ARP on LAN, IOT and OFFICE plus
+unexpired Kea leases, every Tailscale node (OPNsense advertises
+`10.10.0.0/24`, so any tailnet node is on the LAN) and every WireGuard peer,
+against `/etc/netguard/known`. That list stays on Proxmox: this repo is public.
+Phones with "private Wi-Fi address" set to rotate will show up as new.
+
+**Ways in:** no port forwards, no UPnP, no non-DHCP pass rule on the WAN, no
+global IPv6 inside; no OPNsense ssh/GUI login from outside `10.10.0.0/24`; the
+IoT walls tested with packets (LAN cannot reach the TV's ADB or Tuya `:6668`;
+a VLAN 30 namespace cannot reach anything inside); the inbound and `tcl_cloud`
+rules still loaded; the TV holding no TCL connections; both Pi-holes still
+answering `0.0.0.0` for TCL and Transsion.
+
+Each packet test carries a control (TV cast `:8009` from the LAN, the IOT
+gateway `:53` from the namespace). Without one, a powered-off TV or a broken
+probe reads as "blocked". If ssh to OPNsense fails, the firewall checks are
+skipped and `opnsense.reachable` goes red, because "zero bad rules found" over
+a dead link is not a pass.
+
 ## Internet usage and speed tracking
 
 ```
