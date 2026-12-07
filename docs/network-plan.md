@@ -138,28 +138,13 @@ ahead of these. Outbound NAT is on `automatic`, which already covers `vlan01`.
 The blocks log, so `Firewall → Log Files` shows exactly what an IoT device tried
 to reach — which is the point of putting them on their own segment.
 
-#### Inbound to IoT, and the TCL TV (added 2026-12-07)
+#### Inbound to IoT (2026-12-07)
 
-Six OPNsense **Automation** rules (Firewall → Automation → Filter). pf loads
-them ahead of the legacy interface rules above, so `quick` on them wins:
-
-| # | Interface | Action | Match | Why |
-|---|---|---|---|---|
-| 10 | IOT | **block** + log | `10.30.0.36` → alias `tcl_cloud` | TCL firmware push/telemetry; DNS blocking alone did not stop it |
-| 20 | LAN | pass | `10.10.0.52` (Home Assistant) → `10.30.0.0/24` | Tuya local `:6668`, Cast `:8009` |
-| 21 | LAN | pass tcp | LAN net → `10.30.0.36` port alias `tv_cast_ports` | casting and the Android TV Remote app (mdns-repeater bridges discovery) |
-| 22–25 | LAN, WireGuard, Tailscale, OFFICE | **block** + log | any → `10.30.0.0/24` | everything else, notably the TV's open **ADB on `:5555`** |
-
-`tcl_cloud` holds Alibaba Cloud Singapore (`8.219.0.0/16`, `8.222.0.0/16`,
-`47.236.0.0/14`, `47.240.0.0/14`), scoped to the TV only. Before these rules,
-LAN rule "pass from LAN net to any" let every LAN host reach every IoT port.
-
-The internet side needed nothing: no port forwards, no UPnP, no global IPv6,
-WAN passes only DHCP, and the ISP router NATs in front of it.
-
-Testing gotcha: this laptop's Surfshark client routes `10.30.0.0/24` into its
-tunnel, so probes from it prove nothing. Test from the Proxmox host
-(`ip route get 10.30.0.36` shows `via 10.10.0.1`).
+Firewall Automation rules (evaluated before the interface rules above) limit
+who may open connections into IOT: Home Assistant, and casting from the LAN.
+Everything else from LAN, remote-access and OFFICE interfaces is blocked and
+logged. A few per-device outbound blocks exist too. Device-level detail is kept
+out of this repo, which is public; `network/netguard.sh` checks these rules hold.
 
 #### Device-to-device isolation
 
