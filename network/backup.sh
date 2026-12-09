@@ -118,8 +118,15 @@ seal() {
     return
   fi
 
-  sops --encrypt --input-type binary --output-type binary \
-    --filename-override "${out#"$REPO_ROOT"/}" "$tmp" > "$out"
+  # Encrypt beside the target, not into it: `> "$out"` truncates before sops
+  # runs, so a sops that fails to start left a 0-byte sealed copy behind.
+  if ! sops --encrypt --input-type binary --output-type binary \
+    --filename-override "${out#"$REPO_ROOT"/}" "$tmp" > "$out.new"; then
+    warn "sops failed to seal $name (keeping previous copy)"
+    rm -f "$tmp" "$out.new"
+    return 1
+  fi
+  mv "$out.new" "$out"
   { awk -v n="$name" '$3 != n' "$sums" 2>/dev/null || true
     printf '%s  %s  %s\n' "$new" "$policy" "$name"; } \
     | sort -k3 > "$sums.tmp" && mv "$sums.tmp" "$sums"
