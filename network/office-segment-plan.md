@@ -180,10 +180,13 @@ The OPNsense side can be left assigned but disabled; nothing else references
 
 ## Decisions still open
 
-1. **How isolated?** This plan treats OFFICE exactly like IOT — internet only,
-   no reach into anything. If office machines need a printer, a NAS, or your
-   desktop, those are explicit allow rules that have to be named. Cheaper to
-   decide now than to debug later.
+1. ~~**How isolated?**~~ **Settled 9 Dec 2026** — OFFICE reaches the whole LAN.
+   One pass rule, `OFFICE: allow access to LAN 10.10.0.0/24`, sits after the
+   DNS blocks and before `block lateral to 10.0.0.0/8`, so DNS still goes only
+   to the Pi-holes, and IOT (`10.30.0.0/24`) and the firewall itself (`(self)`)
+   stay blocked. Verified from a namespace on `vmbr1`: ingress `.54:443`,
+   Pi-hole `.106:80` and the k8s API `.200:6443` open; OPNsense `:443` and
+   `10.30.0.1` blocked.
 2. ~~**DNS path.**~~ **Settled 23 Aug 2026** — office clients resolve through
    Pi-hole `10.10.0.106`. The hole into TRUSTED is two pass rules, tcp/udp 53 to
    two named hosts, and nothing else. See *Pi-hole DNS for OFFICE* at the end of
