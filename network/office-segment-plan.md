@@ -187,6 +187,16 @@ The OPNsense side can be left assigned but disabled; nothing else references
    stay blocked. Verified from a namespace on `vmbr1`: ingress `.54:443`,
    Pi-hole `.106:80` and the k8s API `.200:6443` open; OPNsense `:443` and
    `10.30.0.1` blocked.
+
+   **LAN → OFFICE** needs no rule for ordinary hosts: `Default allow LAN to
+   any` already covers it. Two things still sent the traffic into a tunnel:
+   - `vpn_clients` (`10.10.0.208/28`) are policy-routed into Surfshark for
+     anything outside TRUSTED. `VPN: reach OFFICE 10.20.0.0/24 directly` now
+     sits next to the TRUSTED pass rule, ahead of the `route-to wg0` rule.
+   - A laptop running its own Surfshark client routes everything not in its
+     main table into the tunnel. Give that connection the route itself:
+     `nmcli con mod "<wifi>" +ipv4.routes "10.20.0.0/24 10.10.0.1"`, then
+     `nmcli dev reapply <dev>`. Verified from `10.10.0.121` to `10.20.0.100`.
 2. ~~**DNS path.**~~ **Settled 23 Aug 2026** — office clients resolve through
    Pi-hole `10.10.0.106`. The hole into TRUSTED is two pass rules, tcp/udp 53 to
    two named hosts, and nothing else. See *Pi-hole DNS for OFFICE* at the end of

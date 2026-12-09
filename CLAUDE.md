@@ -168,7 +168,7 @@ This writes the key to `~/.config/sops/age/keys.txt`, which sops checks automati
 
 ## Network Layout
 
-- LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` reaches the LAN but not IOT or the firewall)
+- LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` and the LAN reach each other; OFFICE cannot reach IOT or the firewall)
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
 - Worker: `10.10.0.201` (`intel-w-acemagic` - a Dell laptop since 2026-11-30, USB NIC)
 - Pod CIDR: `10.244.0.0/16`
