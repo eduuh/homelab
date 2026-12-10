@@ -1123,14 +1123,28 @@ data:
 
         delete_old_custom_formats: true
 
+        # TRaSH leaves 2160p uncapped, which let 40-90 GB files eat a third of
+        # the 2 TB Safaricom FUP in two days. 150 MB/min is ~18 GB for a 2h film.
         quality_definition:
           type: movie
+          qualities:
+            - name: WEBDL-2160p
+              preferred: 140
+              max: 150
+            - name: WEBRip-2160p
+              preferred: 140
+              max: 150
+            - name: Bluray-2160p
+              preferred: 140
+              max: 150
 
         quality_profiles:
           - trash_id: d1d67249d3890e49bc12e275d989a7e9  # HD Bluray + WEB
             reset_unmatched_scores:
               enabled: true
-          # 4K, picked per movie. Encodes, not remuxes (~20-60 GB each).
+          # 4K, picked per movie. Encodes, not remuxes (capped ~18-30 GB above).
+          # Pick this in Radarr's add dialog: its built-in "Any" profile
+          # allows BR-DISK ISOs, which Jellyfin plays as the wrong 26-min title.
           - trash_id: 64fb5f9858489bdac2af690e27c8f42f  # UHD Bluray + WEB
             reset_unmatched_scores:
               enabled: true
