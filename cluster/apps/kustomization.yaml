@@ -13,6 +13,7 @@ resources:
   - immich.yaml
   - memos.yaml
   - n8n.yaml
+  - open-seo-secret.yaml
   - ntfy-secret.yaml
   - ntfy-webpush-secret.yaml
   - ntfy.yaml
