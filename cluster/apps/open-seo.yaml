@@ -19,13 +19,18 @@ metadata:
   name: open-seo-nginx
   namespace: open-seo
 data:
-  # Upstream's nginx.conf, except X-Forwarded-Proto: behind ingress-nginx
-  # $scheme is http, and Better Auth must see the https origin.
+  # Upstream's nginx.conf, plus real_ip and a fixed X-Forwarded-Proto: behind
+  # ingress-nginx $scheme is http, and Better Auth must see the https origin.
   default.conf: |
     server {
       listen 80;
       server_tokens off;
       client_max_body_size 20m;
+      # Take the client IP from ingress-nginx, so Better Auth's per-IP rate
+      # limit sees real clients rather than one ingress pod for everyone.
+      set_real_ip_from 10.244.0.0/16;
+      real_ip_header X-Forwarded-For;
+      real_ip_recursive on;
       location = /api/standalone/import { return 404; }
       location = /api/standalone/admin { return 404; }
       location / {
