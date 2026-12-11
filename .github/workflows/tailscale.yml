@@ -5,10 +5,19 @@ on:
     branches: ["main"]
     paths:
       - "tailscale/policy.hujson"
+      - ".github/workflows/tailscale.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "tailscale/policy.hujson"
+      - ".github/workflows/tailscale.yml"
+
+# OIDC trust credential (Tailscale admin console > Trust credentials, "homelab ACL sync":
+# issuer GitHub, subject repo:eduuh/homelab:*, scope Policy File write). No secret: the job
+# proves who it is with a GitHub identity token, so it needs id-token: write.
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   acls:
@@ -22,9 +31,9 @@ jobs:
         id: deploy-acl
         uses: tailscale/gitops-acl-action@v1
         with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tailnet: ${{ secrets.TS_TAILNET }}
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tailnet: ${{ vars.TS_TAILNET }}
           policy-file: tailscale/policy.hujson
           action: apply
 
@@ -33,8 +42,8 @@ jobs:
         id: test-acl
         uses: tailscale/gitops-acl-action@v1
         with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tailnet: ${{ secrets.TS_TAILNET }}
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tailnet: ${{ vars.TS_TAILNET }}
           policy-file: tailscale/policy.hujson
           action: test
