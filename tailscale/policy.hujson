@@ -19,10 +19,11 @@
     },
   ],
 
-  // SSH access rules
+  // SSH access rules. "accept", not "check": workspan's mesh runs ssh between your own machines
+  // in the background (BatchMode), and a check's browser login hangs it.
   "ssh": [
     {
-      "action": "check",
+      "action": "accept",
       "src": ["autogroup:member"],
       "dst": ["autogroup:self"],
       "users": ["autogroup:nonroot", "root"],
