@@ -95,6 +95,10 @@ pages:
                 url: https://n8n.eduuh.com
                 check-url: http://n8n.n8n.svc.cluster.local:80
                 icon: di:n8n
+              - title: OpenSEO
+                url: https://seo.eduuh.com
+                check-url: http://open-seo.open-seo.svc.cluster.local:80/api/health
+                icon: mdi:magnify
               - title: Element
                 url: https://element.eduuh.com
                 check-url: http://element.matrix.svc.cluster.local:80

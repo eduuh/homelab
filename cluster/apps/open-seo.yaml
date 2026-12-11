@@ -1,0 +1,279 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: open-seo
+  labels:
+    name: open-seo
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Upstream's deploy/standalone/compose.yaml run as one pod. init.sh reaches the
+# runtime on 127.0.0.1, so the services must share a network namespace; native
+# sidecars reproduce compose's start order (storage -> runtime -> init ->
+# crawl-gateway + web), and hostAliases resolves the compose service names
+# baked into the generated config (S3_ENDPOINT, CRAWL_GATEWAY_URL).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: open-seo-nginx
+  namespace: open-seo
+data:
+  # Upstream's nginx.conf, plus real_ip and a fixed X-Forwarded-Proto: behind
+  # ingress-nginx $scheme is http, and Better Auth must see the https origin.
+  default.conf: |
+    server {
+      listen 80;
+      server_tokens off;
+      client_max_body_size 20m;
+      # Take the client IP from ingress-nginx, so Better Auth's per-IP rate
+      # limit sees real clients rather than one ingress pod for everyone.
+      set_real_ip_from 10.244.0.0/16;
+      real_ip_header X-Forwarded-For;
+      real_ip_recursive off;
+      location = /api/standalone/import { return 404; }
+      location = /api/standalone/admin { return 404; }
+      location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        # Better Auth reads CF-Connecting-IP before X-Real-IP; only Cloudflare may set it.
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: open-seo
+  namespace: open-seo
+  labels:
+    app: open-seo
+spec:
+  replicas: 1
+  # Three ReadWriteOnce PVCs, and celld holds a node lease on its bucket.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: open-seo
+  template:
+    metadata:
+      labels:
+        app: open-seo
+    spec:
+      terminationGracePeriodSeconds: 60
+      hostAliases:
+        - ip: 127.0.0.1
+          hostnames: [storage, runtime, crawl-gateway]
+      # The open-seo image runs as node (1000), RustFS as 10001; fsGroup
+      # gives both write access to every volume.
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: storage
+          image: rustfs/rustfs:1.0.3@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          restartPolicy: Always
+          env:
+            - name: RUSTFS_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: open-seo-secret, key: STORAGE_ACCESS_KEY } }
+            - name: RUSTFS_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: open-seo-secret, key: STORAGE_SECRET_KEY } }
+          startupProbe:
+            httpGet: { path: /health, port: 9000 }
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /health, port: 9000 }
+            periodSeconds: 30
+          volumeMounts:
+            - { name: storage-data, mountPath: /data }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 1Gi }
+        - name: runtime
+          image: ghcr.io/every-app/open-seo-standalone:v0.1.35
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          restartPolicy: Always
+          env:
+            - { name: CELLD_BUCKET, value: openseo }
+            - { name: S3_ENDPOINT, value: "http://storage:9000" }
+            - { name: AWS_REGION, value: us-east-1 }
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: open-seo-secret, key: STORAGE_ACCESS_KEY } }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: open-seo-secret, key: STORAGE_SECRET_KEY } }
+            - { name: CELLD_MAX_RSS_MB, value: "1536" }
+            - { name: CELLD_MAX_RESIDENT_CELLS, value: "64" }
+            - { name: CELLD_V8_HEAP_LIMIT_MB, value: "256" }
+            - { name: CELLD_MAX_REQUEST_BODY_BYTES, value: "33554432" }
+            - { name: RUST_LOG, value: "warn,cell_console=info" }
+          # /api/health only passes once init has deployed the app, so the
+          # gates that run before init check the listener, not the app.
+          startupProbe:
+            tcpSocket: { port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket: { port: 8080 }
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /api/health, port: 8080 }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: runtime-data, mountPath: /data }
+            - { name: config, mountPath: /config, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 2Gi }
+        - name: init
+          image: ghcr.io/every-app/open-seo-standalone:v0.1.35
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          command: [sh, /opt/standalone/init.sh]
+          env:
+            - { name: CELLD_BUCKET, value: openseo }
+            - { name: S3_ENDPOINT, value: "http://storage:9000" }
+            - { name: AWS_REGION, value: us-east-1 }
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: open-seo-secret, key: STORAGE_ACCESS_KEY } }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: open-seo-secret, key: STORAGE_SECRET_KEY } }
+            - { name: AUTH_MODE, value: password }
+            - { name: BETTER_AUTH_URL, value: "https://seo.eduuh.com" }
+            - name: DATAFORSEO_API_KEY
+              valueFrom: { secretKeyRef: { name: open-seo-secret, key: DATAFORSEO_API_KEY } }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            # init.sh still writes upstream's nginx.conf here; web uses the ConfigMap.
+            - { name: web-config, mountPath: /web-config }
+      containers:
+        - name: crawl-gateway
+          image: ghcr.io/every-app/open-seo-standalone:v0.1.35
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          command: [node, /opt/standalone/crawl-gateway.mjs]
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+        - name: web
+          image: nginx:1.30-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3
+          ports:
+            - { containerPort: 80, name: http }
+          readinessProbe:
+            httpGet: { path: /api/health, port: 80 }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: nginx-conf, mountPath: /etc/nginx/conf.d, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 128Mi }
+      volumes:
+        - name: storage-data
+          persistentVolumeClaim: { claimName: open-seo-storage }
+        - name: config
+          persistentVolumeClaim: { claimName: open-seo-config }
+        - name: runtime-data
+          persistentVolumeClaim: { claimName: open-seo-runtime }
+        - name: web-config
+          emptyDir: {}
+        - name: nginx-conf
+          configMap: { name: open-seo-nginx }
+---
+# The bucket: every project, keyword and account lives here.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: open-seo-storage
+  namespace: open-seo
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
+---
+# secrets.json (BETTER_AUTH_SECRET and friends), generated on first boot.
+# Losing it invalidates every session and stored credential.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: open-seo-config
+  namespace: open-seo
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: open-seo-runtime
+  namespace: open-seo
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: open-seo
+  namespace: open-seo
+spec:
+  ports:
+    - port: 80
+      targetPort: 80
+  selector:
+    app: open-seo
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: open-seo
+  namespace: open-seo
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 20m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - seo.eduuh.com
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: seo.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: open-seo
+                port:
+                  number: 80
