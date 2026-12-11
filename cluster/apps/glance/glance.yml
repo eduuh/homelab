@@ -28,34 +28,6 @@ pages:
           - type: clock
             hour-format: 24h
 
-          # Not monitored, only linked. These boxes live outside the cluster
-          # and several of them answer a pod with 400 or a self-signed cert
-          # (see docs/operational-gotchas.md), which would show as permanent
-          # red lights rather than real outages. The IP is the way in when
-          # the cluster - and with it the *.eduuh.com names - is down.
-          - type: bookmarks
-            title: Local network
-            groups:
-              - title: Infrastructure
-                links:
-                  - title: Proxmox (10.10.0.2:8006)
-                    url: https://proxmox.eduuh.com
-                  - title: OPNsense (10.10.0.1)
-                    url: https://firewall.eduuh.com
-                  - title: MikroTik hEX (10.10.0.100)
-                    url: https://mikrotik.eduuh.com
-              - title: Home
-                color: 200 50 50
-                links:
-                  - title: Home Assistant (10.10.0.52)
-                    url: https://hass.eduuh.com
-                  - title: Pi-hole 1 (10.10.0.105:8080)
-                    url: https://pihole.eduuh.com
-                  - title: Pi-hole 2 (10.10.0.106)
-                    url: https://pihole2.eduuh.com
-                  - title: Solar Assistant (10.10.0.105)
-                    url: http://10.10.0.105
-
       - size: full
         widgets:
           # Incidents: what Alertmanager currently considers firing, which is
@@ -182,6 +154,46 @@ pages:
                 check-url: http://sabnzbd.media.svc.cluster.local:8080
                 icon: di:sabnzbd
 
+          # Boxes outside the cluster. The tile links to the *.eduuh.com
+          # proxy (cluster/apps/external-hosts.yaml); the check goes straight
+          # to the device IP, so it tests the box rather than the proxy, and
+          # skips Home Assistant's 400 for unknown X-Forwarded-For.
+          # allow-insecure: Proxmox and OPNsense serve self-signed certs.
+          - type: monitor
+            title: Home network
+            cache: 1m
+            sites:
+              - title: Home Assistant
+                url: https://hass.eduuh.com
+                check-url: http://10.10.0.52
+                icon: di:home-assistant
+              - title: Solar Assistant
+                url: http://10.10.0.105
+                check-url: http://10.10.0.105
+                icon: mdi:solar-power
+              - title: Proxmox
+                url: https://proxmox.eduuh.com
+                check-url: https://10.10.0.2:8006
+                allow-insecure: true
+                icon: di:proxmox
+              - title: OPNsense
+                url: https://firewall.eduuh.com
+                check-url: https://10.10.0.1
+                allow-insecure: true
+                icon: di:opnsense
+              - title: MikroTik hEX
+                url: https://mikrotik.eduuh.com
+                check-url: http://10.10.0.100
+                icon: di:mikrotik
+              - title: Pi-hole 1
+                url: https://pihole.eduuh.com
+                check-url: http://10.10.0.105:8080/admin/
+                icon: di:pi-hole
+              - title: Pi-hole 2
+                url: https://pihole2.eduuh.com
+                check-url: http://10.10.0.106/admin/
+                icon: di:pi-hole
+
       - size: small
         widgets:
           # What this lab is running, and what upstream has shipped since.
@@ -230,4 +242,4 @@ pages:
               - title: Speedtest Tracker
                 url: https://speedtest.eduuh.com
                 check-url: http://speedtest-tracker.speedtest-tracker.svc.cluster.local:80
-                icon: di:speedtest-tracker
+                icon: di:speedtest-tracker.png
