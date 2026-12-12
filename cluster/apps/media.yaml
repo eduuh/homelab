@@ -26,6 +26,22 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
+  name: media-bulk
+  namespace: media
+spec:
+  # The 2TB HDD on the Proxmox host over NFS (cluster/storage/csi-driver-nfs.yaml).
+  # One volume for every app so *arr hardlinks and atomic moves between
+  # /media/downloads and /media/movies stay on one filesystem.
+  storageClassName: nfs-bulk
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 1800Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
   name: qbittorrent-config
   namespace: media
 spec:
