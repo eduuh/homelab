@@ -172,6 +172,10 @@ views:
       vertical: false
       name: Data today
     - type: tile
+      entity: sensor.home_network_data_used_this_month
+      vertical: false
+      name: Data this month
+    - type: tile
       entity: sensor.home_network_dns_block_rate
       vertical: false
       name: Ads blocked
