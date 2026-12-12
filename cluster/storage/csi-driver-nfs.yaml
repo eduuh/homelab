@@ -29,6 +29,13 @@ spec:
         name: csi-driver-nfs
       interval: 1h0m0s
   targetNamespace: kube-system
+  # Helm's wait needs the csi-nfs-node DaemonSet on every node, so one dead
+  # node fails the release (it did on 2026-12-12, worker NotReady) and Flux
+  # stops retrying. The driver works per node regardless.
+  install:
+    disableWait: true
+  upgrade:
+    disableWait: true
   values:
     controller:
       replicas: 1
@@ -49,6 +56,9 @@ parameters:
   share: /srv/k8s-bulk
   subDir: ${pvc.metadata.namespace}-${pvc.metadata.name}
   onDelete: retain
+  # New subdirectories are root:root 0755 and NFS ignores fsGroup, so a
+  # non-root pod (the media stack runs as 1000) could not write without this.
+  mountPermissions: "0777"
 mountOptions:
   - nfsvers=4.2
   - hard

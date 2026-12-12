@@ -339,6 +339,23 @@ Two details in that storage definition are load-bearing:
 Found by running the job rather than by reading the config: it was configured
 correctly and failed anyway, and the only notification target is mail to root.
 
+### Cluster bulk disk
+
+```
+sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
+       /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to 10.10.0.200/.201
+```
+
+Added 2026-12-12, wiped from an old TrueNAS ZFS pool (`hddstorage`). The
+cluster's `nfs-bulk` StorageClass (`cluster/storage/csi-driver-nfs.yaml`)
+makes one subdirectory per PVC here. Unreplicated and not backed up: bulk,
+re-downloadable data only.
+
+The fstab line has `nofail`, so a dead disk cannot stop Proxmox booting, and
+each export carries `mountpoint=/srv/k8s-bulk`, so an unmounted disk is not
+exported and nothing writes into the empty directory on the root filesystem.
+The NVMe names do not match the table above on every boot; go by mountpoint.
+
 ## macOS note
 
 `backup.sh` routes SSH through `nc` via `ProxyCommand`. On this laptop `ssh`
