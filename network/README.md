@@ -356,6 +356,12 @@ each export carries `mountpoint=/srv/k8s-bulk`, so an unmounted disk is not
 exported and nothing writes into the empty directory on the root filesystem.
 The NVMe names do not match the table above on every boot; go by mountpoint.
 
+From a laptop, mount it over sshfs as `edd` (uid 1000, the same uid the apps
+write as; the `Proxmox SSH (homelab)` key is in edd's `authorized_keys`):
+`sshfs edd@10.10.0.2:/srv/k8s-bulk ~/mnt/k8s-bulk -o reconnect`. NFS from the
+office does not work: OPNsense NATs office-to-LAN traffic, so Proxmox sees
+every office device as `10.10.0.1` and a per-host export never matches.
+
 ## macOS note
 
 `backup.sh` routes SSH through `nc` via `ProxyCommand`. On this laptop `ssh`
