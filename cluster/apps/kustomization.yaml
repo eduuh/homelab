@@ -20,6 +20,7 @@ resources:
   - ntfy.yaml
   - postgres.yaml
   - media.yaml
+  - media-archiver.yaml
   - gpu-device-plugin.yaml
   - media-secret.yaml
   - usenet-provider-secret.yaml

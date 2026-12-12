@@ -29,9 +29,9 @@ metadata:
   name: media-bulk
   namespace: media
 spec:
-  # The 2TB HDD on the Proxmox host over NFS (cluster/storage/csi-driver-nfs.yaml).
-  # One volume for every app so *arr hardlinks and atomic moves between
-  # /media/downloads and /media/movies stay on one filesystem.
+  # Archive tier: the 2TB HDD on the Proxmox host over NFS
+  # (cluster/storage/csi-driver-nfs.yaml), mounted at /archive. Watched media
+  # moves here from media-storage nightly - see media-archiver.yaml.
   storageClassName: nfs-bulk
   accessModes:
     - ReadWriteMany
@@ -431,6 +431,8 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: archive
+              mountPath: /archive
           readinessProbe:
             httpGet:
               path: /ping
@@ -467,6 +469,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: archive
+          persistentVolumeClaim:
+            claimName: media-bulk
 ---
 apiVersion: v1
 kind: Service
@@ -575,6 +580,8 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: archive
+              mountPath: /archive
           readinessProbe:
             httpGet:
               path: /ping
@@ -611,6 +618,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: archive
+          persistentVolumeClaim:
+            claimName: media-bulk
 ---
 apiVersion: v1
 kind: Service
@@ -826,6 +836,9 @@ spec:
             - name: media
               mountPath: /media
               readOnly: true
+            - name: archive
+              mountPath: /archive
+              readOnly: true
           resources:
             requests:
               cpu: 500m
@@ -869,6 +882,10 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: archive
+          persistentVolumeClaim:
+            claimName: media-bulk
+            readOnly: true
 ---
 apiVersion: v1
 kind: Service
