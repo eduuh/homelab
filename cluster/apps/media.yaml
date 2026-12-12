@@ -26,6 +26,22 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
+  name: media-bulk
+  namespace: media
+spec:
+  # Archive tier: the 2TB HDD on the Proxmox host over NFS
+  # (cluster/storage/csi-driver-nfs.yaml), mounted at /archive. Watched media
+  # moves here from media-storage nightly - see media-archiver.yaml.
+  storageClassName: nfs-bulk
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 1800Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
   name: qbittorrent-config
   namespace: media
 spec:
@@ -415,6 +431,8 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: archive
+              mountPath: /archive
           readinessProbe:
             httpGet:
               path: /ping
@@ -451,6 +469,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: archive
+          persistentVolumeClaim:
+            claimName: media-bulk
 ---
 apiVersion: v1
 kind: Service
@@ -559,6 +580,8 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: archive
+              mountPath: /archive
           readinessProbe:
             httpGet:
               path: /ping
@@ -595,6 +618,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: archive
+          persistentVolumeClaim:
+            claimName: media-bulk
 ---
 apiVersion: v1
 kind: Service
@@ -810,6 +836,9 @@ spec:
             - name: media
               mountPath: /media
               readOnly: true
+            - name: archive
+              mountPath: /archive
+              readOnly: true
           resources:
             requests:
               cpu: 500m
@@ -853,6 +882,10 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: archive
+          persistentVolumeClaim:
+            claimName: media-bulk
+            readOnly: true
 ---
 apiVersion: v1
 kind: Service

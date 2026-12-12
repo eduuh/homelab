@@ -1,0 +1,188 @@
+# Media tiering: new downloads land on the fast Longhorn volume (/media,
+# media-storage). Every night this moves what has been watched to the 2TB HDD
+# (/archive, media-bulk on nfs-bulk).
+#
+# "Watched" is Jellyfin's played flag, for any user: a movie once played, a
+# series once every episode is played. Radarr/Sonarr do the move themselves
+# (editor API, moveFiles), so their database paths stay right. Jellyfin sees
+# the archive through extra paths in its Movies and Shows libraries.
+#
+# The job is self-configuring and idempotent: it creates the archive folders,
+# root folders and Jellyfin library paths if they are missing. DRY_RUN=1 logs
+# what it would move without moving anything.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: media-archiver
+  namespace: media
+data:
+  archiver.py: |
+    import json, os, sys, urllib.request
+
+    JELLYFIN = "http://jellyfin.media.svc.cluster.local:8096"
+    RADARR = "http://radarr.media.svc.cluster.local:7878"
+    SONARR = "http://sonarr.media.svc.cluster.local:8989"
+    DRY_RUN = os.environ.get("DRY_RUN") == "1"
+
+    # app: (hot root, archive root, Jellyfin library, item type, provider id)
+    TIERS = {
+        "radarr": ("/media/movies", "/archive/movies", "Movies", "Movie", "Tmdb"),
+        "sonarr": ("/media/tv", "/archive/tv", "Shows", "Series", "Tvdb"),
+    }
+
+    def call(method, url, headers, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(url, data=data, method=method, headers={
+            **headers, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw = r.read()
+            return json.loads(raw) if raw else None
+
+    jf_auth = {"Authorization": 'MediaBrowser Token="%s"' % os.environ["JELLYFIN_API_KEY"]}
+    arr = {
+        "radarr": (RADARR, {"X-Api-Key": os.environ["RADARR_API_KEY"]}, "movie"),
+        "sonarr": (SONARR, {"X-Api-Key": os.environ["SONARR_API_KEY"]}, "series"),
+    }
+
+    def jf(method, path, body=None):
+        return call(method, JELLYFIN + path, jf_auth, body)
+
+    def ensure_setup(app):
+        hot, archive, library, _, _ = TIERS[app]
+        os.makedirs(archive, exist_ok=True)
+        base, h, _ = arr[app]
+        if archive not in [r["path"].rstrip("/") for r in call("GET", base + "/api/v3/rootfolder", h)]:
+            print(f"{app}: adding root folder {archive}")
+            call("POST", base + "/api/v3/rootfolder", h, {"path": archive})
+        folders = {f["Name"]: f.get("Locations", []) for f in jf("GET", "/Library/VirtualFolders")}
+        if library not in folders:
+            sys.exit(f"Jellyfin has no library named {library!r}: {sorted(folders)}")
+        if archive not in folders[library]:
+            print(f"jellyfin: adding {archive} to library {library}")
+            jf("POST", "/Library/VirtualFolders/Paths?refreshLibrary=false",
+               {"Name": library, "PathInfo": {"Path": archive}})
+
+    def watched_ids(item_type, provider):
+        ids = set()
+        for user in jf("GET", "/Users"):
+            items = jf("GET", f"/Items?userId={user['Id']}&Recursive=true"
+                       f"&IncludeItemTypes={item_type}&Filters=IsPlayed&Fields=ProviderIds")
+            for item in items["Items"]:
+                pid = (item.get("ProviderIds") or {}).get(provider)
+                if pid:
+                    ids.add(str(pid))
+        return ids
+
+    moved = 0
+    for app, (hot, archive, _, item_type, provider) in TIERS.items():
+        ensure_setup(app)
+        watched = watched_ids(item_type, provider)
+        base, h, kind = arr[app]
+        id_field = provider.lower() + "Id"
+        todo = [m for m in call("GET", f"{base}/api/v3/{kind}", h)
+                if str(m.get(id_field)) in watched and m["path"].startswith(hot + "/")]
+        for m in todo:
+            print(f"{app}: {'would move' if DRY_RUN else 'moving'} {m['path']} -> {archive}")
+        if todo and not DRY_RUN:
+            call("PUT", f"{base}/api/v3/{kind}/editor", h, {
+                f"{kind}Ids": [m["id"] for m in todo],
+                "rootFolderPath": archive, "moveFiles": True})
+            moved += len(todo)
+        print(f"{app}: {len(watched)} watched in Jellyfin, {len(todo)} to archive")
+
+    if moved:
+        # Radarr/Sonarr move in the background; this scan catches the ones that
+        # have finished, and Jellyfin's scheduled scan catches the rest.
+        jf("POST", "/Library/Refresh")
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: media-archiver
+  namespace: media
+spec:
+  schedule: "30 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # Same reasoning as recyclarr: a failed Job keeps KubeJobFailed firing
+      # until deleted. Expire it after a day.
+      ttlSecondsAfterFinished: 86400
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: archiver
+              image: python:3.13-alpine
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-u", "/scripts/archiver.py"]
+              env:
+                - name: RADARR_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: recyclarr-secrets
+                      key: RADARR_API_KEY
+                - name: SONARR_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: recyclarr-secrets
+                      key: SONARR_API_KEY
+                - name: JELLYFIN_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: media-archiver
+                      key: JELLYFIN_API_KEY
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                # Only to create /archive/movies and /archive/tv as uid 1000.
+                - name: archive
+                  mountPath: /archive
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+          volumes:
+            - name: scripts
+              configMap:
+                name: media-archiver
+            - name: archive
+              persistentVolumeClaim:
+                claimName: media-bulk
+---
+# Jellyfin API key: Jellyfin -> Dashboard -> API Keys -> +, then
+#   op item create --vault homelab --category login --title media.media-archiver \
+#     JELLYFIN_API_KEY=<key>
+# Its own item, so a missing key cannot break the recyclarr-secrets sync.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: media-archiver
+  namespace: media
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: media-archiver
+  data:
+    - secretKey: JELLYFIN_API_KEY
+      remoteRef:
+        key: media.media-archiver
+        property: JELLYFIN_API_KEY
