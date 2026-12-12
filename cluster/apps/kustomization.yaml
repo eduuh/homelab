@@ -6,6 +6,8 @@ resources:
   - firewall.yaml
   - glance.yaml
   - external-hosts.yaml
+  - forge-secret.yaml
+  - forge.yaml
   - it-tools.yaml
   - matrix-secret.yaml
   - matrix.yaml

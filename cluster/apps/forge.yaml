@@ -1,0 +1,308 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: forge
+  labels:
+    name: forge
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: forge-postgres
+  namespace: forge
+spec:
+  serviceName: forge-postgres
+  replicas: 1
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app: forge-postgres
+  template:
+    metadata:
+      labels:
+        app: forge-postgres
+    spec:
+      securityContext:
+        fsGroup: 999
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: forge-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: forge-secret
+                  key: POSTGRES_PASSWORD
+            - { name: POSTGRES_DB, value: tracker }
+            - { name: POSTGRES_INITDB_ARGS, value: "--data-checksums" }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          livenessProbe:
+            exec:
+              command: [pg_isready, -U, "$(POSTGRES_USER)"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, "$(POSTGRES_USER)"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+  # Keep this name and claim template unchanged: they own the existing database.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forge-postgres
+  namespace: forge
+spec:
+  selector:
+    app: forge-postgres
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forge-api
+  namespace: forge
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: forge-api
+  template:
+    metadata:
+      labels:
+        app: forge-api
+    spec:
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: ghcr.io/eduuh/forge-api-host:sha-522274c
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          env:
+            - { name: ASPNETCORE_ENVIRONMENT, value: Production }
+            - { name: RUN_DB_MIGRATIONS, value: "true" }
+            - { name: PORT, value: "8080" }
+            - { name: HOME, value: /tmp }
+            - name: ConnectionStrings__DefaultConnection
+              valueFrom:
+                secretKeyRef:
+                  name: forge-secret
+                  key: DATABASE_URL
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: forge-secret
+                  key: DATABASE_URL
+            - name: Jwt__Secret
+              valueFrom:
+                secretKeyRef:
+                  name: forge-secret
+                  key: HOMELAB_JWT_SECRET
+            - name: Google__ClientId
+              valueFrom:
+                secretKeyRef:
+                  name: forge-secret
+                  key: GOOGLE_CLIENT_ID
+            - name: Google__ClientSecret
+              valueFrom:
+                secretKeyRef:
+                  name: forge-secret
+                  key: GOOGLE_CLIENT_SECRET
+            - name: Google__RedirectUri
+              value: https://forge-api.eduuh.com/api/auth/google/callback
+            - { name: Auth__AllowedApps__forge, value: "https://forge.eduuh.com" }
+            - { name: Auth__CookieDomain, value: ".eduuh.com" }
+            - { name: Cors__AllowedOrigins__0, value: "https://forge.eduuh.com" }
+            - { name: ForwardedHeaders__KnownNetworks__0, value: "10.244.0.0/16" }
+            - { name: ForwardedHeaders__KnownProxies__0, value: "10.10.0.200" }
+            - { name: ForwardedHeaders__KnownProxies__1, value: "10.10.0.201" }
+            - { name: BlobStorage__LocalPath, value: /data/images }
+            - { name: Mpesa__Environment, value: Sandbox }
+            - { name: Mpesa__CallbackBaseUrl, value: "https://forge-api.eduuh.com" }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 150m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          # /api/health requires authentication; HTTP probes would reject its 401.
+          startupProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 30
+          volumeMounts:
+            - { name: images, mountPath: /data/images }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: images
+          persistentVolumeClaim:
+            claimName: forge-images
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: forge-images
+  namespace: forge
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forge-api
+  namespace: forge
+spec:
+  selector:
+    app: forge-api
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forge-web
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: forge-web
+  template:
+    metadata:
+      labels:
+        app: forge-web
+    spec:
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/forge-web:sha-522274c
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forge-web
+  namespace: forge
+spec:
+  selector:
+    app: forge-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: forge-api
+  namespace: forge
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [forge-api.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: forge-api.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: forge-api
+                port: { name: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: forge-web
+  namespace: forge
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [forge.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: forge.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: forge-web
+                port: { name: http }
