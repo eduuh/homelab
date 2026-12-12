@@ -16,7 +16,13 @@ machine:
     hostname: intel-w-laptopvm
     # Static, below the OFFICE DHCP pool (.100-.200), so no Kea reservation is
     # needed. The MAC is fixed by laptop-vm.sh.
+    #
+    # The merge APPENDS to worker.yaml's list, which holds the control plane's
+    # static 10.10.0.200 on enp1s0 - and virtio's NIC here is also enp1s0.
+    # Delete that entry or this VM claims the control plane's address.
     interfaces:
+      - interface: enp1s0
+        $patch: delete
       - deviceSelector:
           hardwareAddr: "52:54:00:10:20:50"
         dhcp: false
@@ -25,10 +31,6 @@ machine:
         routes:
           - network: 0.0.0.0/0
             gateway: 10.20.0.1
-    # OFFICE may only resolve through the Pi-holes.
-    nameservers:
-      - 10.10.0.105
-      - 10.10.0.106
   nodeLabels:
     # MetalLB L2 announces from one speaker; one on the OFFICE subnet would
     # answer ARP for 10.10.0.5x where no LAN client can hear it.
@@ -37,3 +39,9 @@ machine:
     disabled: false
     servers:
       - time.cloudflare.com
+---
+# worker.yaml also carries HostnameConfig (auto: stable), which Talos rejects
+# alongside a static hostname. Drop it.
+apiVersion: v1alpha1
+kind: HostnameConfig
+$patch: delete
