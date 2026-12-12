@@ -1,6 +1,5 @@
 # Scheduled load management for the metered sockets.
 #
-#   deep freezer            off 03:00 - 07:00   thermal mass carries it
 #   dispenser               off 22:00 - 09:00   standby draw only
 #   TV                      off 02:00 - 09:00   at the socket, kills standby too
 #   living room home system off 02:00 - 09:00
@@ -14,36 +13,15 @@
 # boolean trigger ids and the automation loads as `unavailable` with nothing
 # useful in the log. That is exactly how the first version of this file failed.
 #
+# The deep freezer is never switched off by anything: no schedule, no load
+# shedding. The reconciler below turns it back on whenever it finds it off.
+#
 # The last automation is the important one. A schedule that switches something
-# off at 03:00 and on at 07:00 has a silent failure mode: if Home Assistant is
-# restarting or the plug is unreachable at 07:00, the "on" never happens and
-# the freezer stays off indefinitely with nothing reporting it. So the schedule
-# is treated as intent, re-asserted every 15 minutes, not as a one-shot event.
+# off and on again has a silent failure mode: if Home Assistant is restarting
+# or the plug is unreachable at switch-on time, the "on" never happens and the
+# load stays off with nothing reporting it. So the schedule is treated as
+# intent, re-asserted every 15 minutes, not as a one-shot event.
 
-alias: Load — deep freezer overnight off
-id: load_freezer_schedule
-description: Off 03:00-07:00. Safe because the reconciler re-asserts it.
-mode: single
-triggers:
-  - trigger: time
-    at: "03:00:00"
-    id: "off"
-  - trigger: time
-    at: "07:00:00"
-    id: "on"
-conditions: []
-actions:
-  - choose:
-      - conditions: [{ condition: trigger, id: "off" }]
-        sequence:
-          - action: switch.turn_off
-            target: { entity_id: switch.deep_freezer }
-      - conditions: [{ condition: trigger, id: "on" }]
-        sequence:
-          - action: switch.turn_on
-            target: { entity_id: switch.deep_freezer }
-
----
 alias: Load — dispenser overnight off
 id: load_dispenser_schedule
 description: Off 22:00-09:00. Nobody uses it while asleep.
@@ -115,25 +93,16 @@ triggers:
     minutes: "/15"
   - trigger: homeassistant
     event: start
-conditions:
-  # Stand down while load shedding is active. Without this, the reconciler
-  # would switch the freezer back on within 15 minutes of a battery crisis
-  # switching it off, and neither automation would look wrong on its own.
-  - condition: numeric_state
-    entity_id: input_number.load_shed_stage
-    below: 1
+conditions: []
 actions:
   - delay: { seconds: 20 }
 
+  # The freezer has no off-window and is never shed, so it is checked even
+  # while load shedding is active.
   - if:
       - condition: state
         entity_id: switch.deep_freezer
         state: "off"
-      - condition: not
-        conditions:
-          - condition: time
-            after: "03:00:00"
-            before: "07:00:00"
     then:
       - action: switch.turn_on
         target: { entity_id: switch.deep_freezer }
@@ -141,10 +110,17 @@ actions:
         data:
           severity: warning
           tag: load_reconcile
-          title: Freezer was off outside its schedule
+          title: Freezer was off
           message: >-
-            The deep freezer was off when it should have been running. A
-            switch-on was probably missed; it has been turned back on.
+            The deep freezer was found switched off. It should always be
+            running; it has been turned back on.
+
+  # Stand down for the rest while load shedding is active. Without this, the
+  # reconciler would switch a shed load back on within 15 minutes of a battery
+  # crisis switching it off, and neither automation would look wrong on its own.
+  - condition: numeric_state
+    entity_id: input_number.load_shed_stage
+    below: 1
 
   - if:
       - condition: state

@@ -183,8 +183,6 @@ views:
       entities:
       - type: section
         label: Schedules
-      - entity: automation.load_deep_freezer_overnight_off
-        name: Freezer off 03:00–07:00
       - entity: automation.load_dispenser_overnight_off
         name: Dispenser off 22:00–09:00
       - entity: automation.load_tv_and_home_system_overnight_off
