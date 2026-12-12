@@ -48,7 +48,7 @@
 alias: Inverter — grid carries heavy loads
 id: inverter_grid_assist_high_load
 description: >-
-  Above 1 kW, hand the load to the grid so the battery is spared. Only while
+  Above 1.3 kW, hand the load to the grid so the battery is spared. Only while
   mains is present, and only after the load has been sustained.
 mode: single
 triggers:
@@ -64,9 +64,12 @@ triggers:
   # threshold. It should never have switched at all. The instantaneous reading
   # was the wrong thing to trigger on, and a dwell longer than the burst is the
   # cheapest way to say "sustained" without adding a smoothing integration.
+  #
+  # The threshold is now 1300 W, just above that ~1250 W burst, so the dwell
+  # is a second line of defence rather than the only one.
   - trigger: numeric_state
     entity_id: sensor.growatt_spf_spe_load_power
-    above: 1000
+    above: 1300
     for:
       minutes: 3
 conditions:
@@ -108,7 +111,7 @@ actions:
 alias: Inverter — back to battery when the house is quiet
 id: inverter_back_to_battery
 description: >-
-  Below 600 W, return to Solar/Battery/Utility. The gap between 600 and 1000 is
+  Below 600 W, return to Solar/Battery/Utility. The gap between 600 and 1300 is
   deliberate: restoring at the same number it switches at would leave the
   inverter flipping around a single threshold.
 mode: single
