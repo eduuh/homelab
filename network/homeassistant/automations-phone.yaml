@@ -84,9 +84,8 @@ actions:
 # comfort cost at all.
 #
 # It only ever touches the TV and the home system. The freezer and fridge are
-# never included: an empty house is not a reason to let food spoil, and those
-# already have the shed ladder in automations-shed.yaml deciding when the
-# battery genuinely cannot carry them.
+# never included: an empty house is not a reason to let food spoil, and the
+# freezer is never switched off by any automation.
 #
 # THREE GUARDS, because "nobody is home" is a dangerous thing to be wrong about.
 # Switching the house off while somebody is sitting in it is the failure mode,
