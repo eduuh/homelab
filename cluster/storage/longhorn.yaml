@@ -26,7 +26,8 @@ spec:
   chart:
     spec:
       chart: longhorn
-      version: "1.7.x"
+      # One minor per step: Longhorn refuses to skip a minor version.
+      version: "1.8.2"
       sourceRef:
         kind: HelmRepository
         name: longhorn
@@ -51,6 +52,15 @@ spec:
       defaultReplicaCount: 2
       nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
       taintToleration: "node-role.kubernetes.io/control-plane:NoSchedule;node-role.kubernetes.io/master:NoSchedule"
+      storageMinimalAvailablePercentage: 15
+      recurringSuccessfulJobsHistoryLimit: 1
+      recurringFailedJobsHistoryLimit: 3
+      # Upgrade volume engines to the new engine image automatically after each
+      # Longhorn upgrade. "0" (the default) leaves them for manual upgrade.
+      concurrentAutomaticEngineUpgradePerNodeLimit: 3
+    # 1.8 moved the backup target out of defaultSettings into a BackupTarget
+    # resource; defaultSettings.backupTarget is ignored from 1.8 on.
+    defaultBackupStore:
       # Off-cluster, deliberately. The previous target was an in-cluster NFS
       # server whose own storage was a Longhorn PVC - so a Longhorn failure took
       # the backups with it - and whose Deployment sat at replicas: 0, so it had
@@ -60,9 +70,6 @@ spec:
       # ext4 volume of its own (the second NVMe, previously an abandoned Proxmox
       # install). Exported over NFS to the two node addresses only.
       backupTarget: "nfs://10.10.0.2:/srv/longhorn-backup"
-      storageMinimalAvailablePercentage: 15
-      recurringSuccessfulJobsHistoryLimit: 1
-      recurringFailedJobsHistoryLimit: 3
     longhornManager:
       tolerations:
       - key: "node-role.kubernetes.io/control-plane"
@@ -73,6 +80,3 @@ spec:
         effect: "NoSchedule"
     longhornUI:
       replicas: 2
-    longhornDriverDeployer:
-      nodeSelector:
-        node-role.kubernetes.io/worker: ""
