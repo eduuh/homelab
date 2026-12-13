@@ -145,6 +145,65 @@ spec:
             port:
               name: http
 ---
+# --- Solar Assistant (same Pi as Pi-hole 1, :80) ----------------------------
+# A Phoenix LiveView app: the dashboard streams over a WebSocket, so the read
+# timeout goes to 3600 or the live view reconnects every minute.
+apiVersion: v1
+kind: Service
+metadata:
+  name: solar-external
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
+    protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: solar-external-ipv4
+  namespace: default
+  labels:
+    kubernetes.io/service-name: solar-external
+addressType: IPv4
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.10.0.105
+    conditions:
+      ready: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: solar
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - solar.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+  - host: solar.eduuh.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: solar-external
+            port:
+              name: http
+---
 # --- Pi-hole 2 (Proxmox LXC 101) --------------------------------------------
 # Serves on :80. Its admin API still has no password set, so anyone on the LAN
 # can repoint its DNS - a memorable hostname makes that easier to stumble onto.
