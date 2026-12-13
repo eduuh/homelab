@@ -300,8 +300,8 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
   re-creating guests from `plain/proxmox.txt` by hand rather than restoring a
   config the way OPNsense and MikroTik can be restored.
 - **The guest backups survive a disk, not the house.** Two vzdump jobs now run
-  nightly to two different physical NVMes — 03:00 to `local` on nvme0n1, 04:30 to
-  `pve-dump-alt` on nvme1n1 — so losing either disk still leaves a full copy of
+  nightly to two different physical disks — 03:00 to `local` on the system NVMe,
+  04:30 to `pve-dump-alt` on the 2TB HDD — so losing either disk still leaves a full copy of
   OPNsense, Pi-hole 2 and Home Assistant. Both copies are still in the same box,
   so fire, theft or a board failure takes both. There is no off-site copy.
 - **Home Assistant has no sealed state.** No database, no `secrets.yaml`, no
@@ -311,12 +311,18 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
 ### Second backup disk
 
 ```
-nvme0n1  1TB   pve-root (/) + pve-data thinpool: every VM disk
+NVMe     1TB   pve-root (/) + pve-data thinpool: every VM disk
                  /var/lib/vz/dump        <- vzdump 03:00, keep-last=2
-nvme1n1  1TB   /srv/longhorn-backup
+sda      2TB   /srv/k8s-bulk/longhorn-backup, bind-mounted at /srv/longhorn-backup
                  backupstore/            <- Longhorn, NFS-exported to the nodes
                  pve-dump/dump/          <- vzdump 04:30, keep-last=2
+NVMe     1TB   /srv/shared - family SMB share, see "Shared disk" below
 ```
+
+Moved from the second NVMe to the HDD on 2026-12-13 to free that NVMe. The
+fstab bind line carries `x-systemd.requires-mounts-for=/srv/k8s-bulk`, and the
+source directory only exists on the HDD, so with the disk missing the bind
+fails and `is_mountpoint` below still keeps the storage offline.
 
 Before this, every VM disk *and* every backup of those VMs sat on nvme0n1. One
 NVMe failure would have taken OPNsense, Pi-hole 2 and Home Assistant along with
@@ -325,8 +331,8 @@ the backups that were supposed to bring them back, while the second disk sat at
 
 Two details in that storage definition are load-bearing:
 
-- **`is_mountpoint /srv/longhorn-backup`.** Without it, a boot where nvme1n1
-  fails to mount would let Proxmox recreate `pve-dump/` on the root filesystem
+- **`is_mountpoint /srv/longhorn-backup`.** Without it, a boot where the backup
+  disk fails to mount would let Proxmox recreate `pve-dump/` on the root filesystem
   and write the "second copy" straight back onto the disk it exists to survive —
   reporting success the whole time. With it, the storage is simply offline.
 - **`chmod o+x /srv/longhorn-backup`.** Backing up the *unprivileged* Pi-hole
@@ -346,7 +352,8 @@ correctly and failed anyway, and the only notification target is mail to root.
 
 ```
 sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
-       /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to 10.10.0.200/.201
+       /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to 10.10.0.200 and 10.20.0.50
+         longhorn-backup/  <- the backup store above (not an nfs-bulk PVC)
 ```
 
 Added 2026-12-12, wiped from an old TrueNAS ZFS pool (`hddstorage`). The
@@ -366,6 +373,38 @@ office does not work from a machine that reaches the LAN over Tailscale:
 OPNsense's Tailscale subnet router SNATs it, so Proxmox sees `10.10.0.1` and a
 per-host export never matches. Plain OFFICE traffic is routed, not NATed - the
 worker VM arrives as `10.20.0.50`.
+
+### Shared disk
+
+```
+NVMe 1TB (Samsung 990 PRO, serial S7LANS0YB14594Z)
+       /srv/shared   <- NTFS (ntfs3), label shared, fstab nofail
+```
+
+An SMB share for the household, `smb://files.eduuh.com/shared` (= `10.10.0.2`), one login
+(`family`; password in 1Password vault `Shared`, item "SMB share - firewall
+(shared)"). Samba answers only 10.10.0.0/24 and 10.20.0.0/24. NTFS so the disk
+still reads in Windows if pulled out. Not backed up. Anonymous share listing is
+off (`restrict anonymous = 2`).
+
+`files.eduuh.com` is defined twice, on purpose. On both Pi-holes,
+`address=/files.eduuh.com/10.10.0.2` in `misc.dnsmasq_lines` beats the
+`*.eduuh.com` -> ingress wildcard (SMB cannot go through the ingress). In public
+Cloudflare DNS it is a DNS-only A record to the same private IP, so a device on
+Tailscale resolves it with whatever resolver it has and reaches it over the
+`10.10.0.0/24` subnet route OPNsense advertises. Tailscale traffic is SNATed to
+`10.10.0.1`, which Samba's `hosts allow` covers. Off LAN and off Tailscale the
+name resolves but nothing answers.
+
+### NFS exports
+
+Both exports live on the HDD, and `/srv/longhorn-backup` is a bind mount of a
+directory on it, so the two would share a filehandle: mountd logs
+`same filehandle ... using first` and a client asking for the backup share
+can be handed the bulk share's root. The backup export carries `fsid=101` to
+keep them apart, and `mountpoint=` so an unmounted disk exports nothing.
+The worker's NFS traffic arrives as `10.20.0.50` (no NAT), so it is exported
+to that address.
 
 ## macOS note
 
