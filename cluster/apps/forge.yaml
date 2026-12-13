@@ -154,8 +154,14 @@ spec:
             - name: Google__RedirectUri
               value: https://forge-api.eduuh.com/api/auth/google/callback
             - { name: Auth__AllowedApps__forge, value: "https://forge.eduuh.com" }
+            - { name: Auth__AllowedApps__sokoni, value: "https://sokoni.eduuh.com" }
+            - { name: Auth__AllowedApps__admin, value: "https://admin.eduuh.com" }
+            - { name: Auth__AllowedApps__typing, value: "https://typing.eduuh.com" }
             - { name: Auth__CookieDomain, value: ".eduuh.com" }
             - { name: Cors__AllowedOrigins__0, value: "https://forge.eduuh.com" }
+            - { name: Cors__AllowedOrigins__1, value: "https://sokoni.eduuh.com" }
+            - { name: Cors__AllowedOrigins__2, value: "https://admin.eduuh.com" }
+            - { name: Cors__AllowedOrigins__3, value: "https://typing.eduuh.com" }
             - { name: ForwardedHeaders__KnownNetworks__0, value: "10.244.0.0/16" }
             - { name: ForwardedHeaders__KnownProxies__0, value: "10.10.0.200" }
             - { name: ForwardedHeaders__KnownProxies__1, value: "10.10.0.201" }
