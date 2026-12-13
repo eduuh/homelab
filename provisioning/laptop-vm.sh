@@ -43,7 +43,7 @@ fi
 if ! virsh dominfo $NAME >/dev/null 2>&1; then
   virt-install --name $NAME --osinfo linux2024 \
     --vcpus 4 --memory 8192 --cpu host-passthrough \
-    --disk size=100,bus=virtio,format=qcow2 \
+    --disk size=400,bus=virtio,format=qcow2 \
     --cdrom "$ISO" --boot hd,cdrom \
     --network bridge=br0,model=virtio,mac=$MAC \
     --channel unix,target.type=virtio,target.name=org.qemu.guest_agent.0 \
