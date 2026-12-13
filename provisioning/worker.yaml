@@ -8,10 +8,10 @@ machine:
     # Defines the role of the machine within the cluster.
     type: worker
     # The `token` is used by a machine to join the PKI of the cluster.
-    token: ENC[AES256_GCM,data:joGIehMAv6iZtHydaDypxUZRWicPTmA=,iv:6bcRwXj8KeNAn3aQJBO10lezGGiaVJ6tFG6ak+Oq7TY=,tag:YyxaV0kLJia5WYMLRIPCdA==,type:str]
+    token: ENC[AES256_GCM,data:G9fizv6b4D6b1E7pOXLT9YHRZNLPe64=,iv:pwfOxE326zw/zybY1sBLTfiMkEDGqQL9Ij9RM/7NlVg=,tag:IgDo609JkoOnsx7kysF3YA==,type:str]
     # The root certificate authority of the PKI.
     ca:
-        crt: ENC[AES256_GCM,data:JwwI4EHMHQpuIaxRXKwoQIkOoTmVF+SsiC7q3+wtLO4qxK49uEh6eSowRVus15iCw9xg40EYs+bZhPeqfMAiwmymdaeAhHSmOwGgOR4inh4jtqVrU9W82tzXguS1MwKi7H8a4jEeGH0POQtvJ+GbM05rM/kxkIx31Og1aYW+O5sbpN2nPXn86Nl7HLXwAeYmzlAZSeZYNcsxiHjMbEpb6OeSPC7jIVAzDTiqU6wz/z1a076IU39y0Dk4sHg04507u/9UBUePhPcg8OdNVTLt7Rk+ZkD+t1gJP7/koIpobVnNOgnImP7bfNGG1z2a1mWdgQdGL1eImW99ZLrp8s7MLooJ9EgvQDoKU93/Rtvo8RXV/tMzY2o917mYtQDA07sTRemgTqajGewZ2GDBs7QMLjYkDroYRmRxdLqA8f+W8dhSCkjqAK7BGDQwNGvwmJcRbj3toPUyeHsbWrsrs8bpLkMPDnVuZo3RK34fEWlh6TQO8SZ+uPVPS+U1UrG+bVv82DCDiH8L32nvMAGAuzNFFb8OPIL6F0uOyej+BbJuj/MgR37DXZ5I7GlfTJIRUJW2+w0uiWBYL9mbQYQFphy9CfjJw0S8GFjYUGO7J1mATVdsISsGFC8TTdfOGzWI65ey9BNiZz8wGijJUUH7VfQhDlJPXILcVZ55GS1+Xm4L9zmElH8iGlv62vFlGIXv4geQSE2JZY+pG8nkWe7+WSoXxC4rl4nrC+RF1Ol2ViH/3x9GuUUWv6s4ebl1ue8lnOWTlaSLlDcCGGCrfNULaYWd5r+WT+Z+INiyKREHhlkhpY/cC0Wd11pwkUE5ktIpT0XiEen0pOKcouyRx52++NqCwWjFcvU9WM3oOjBjqEY7hLnPROq+,iv:IHW8aGLR9jc1YgVCLPn4SEQxrG8u8UynDpcknS7ysRA=,tag:ZzM0hUAE0Qj48G73hQt9TQ==,type:str]
+        crt: ENC[AES256_GCM,data:8MCiLiMWwNiTplTi3O/+7zu6W5cbyPjmrK6N7xNmaUQTR4QhtmaZ4Z6PArScXxoAitMvfkyJT328gn9w3vujetn1UzMiCchyLxlCrSecSl1ZGVo5yx085OiIBCd0pDujmZXa8IEh2lW/TRQ1p6+pjN0GJtliT8E+SZKgITJHBE4200LChe3L33yqUzJW3kB84sJO5f22UcioC+N+d9P8sVEEiJa7X1ne+O6CNihjWrQgvmnA3EyWMcFYDOw+GrfKYX5kMCwNRGjuoGUuJxvaYxgGUFcPOdBdZ4pTPcJgvLv0FGlSx07cxr69Mofmncgxbmwy3yTfGHhNGMW3ZQQO5wF3dWVfhpKptDHH6SgPj8BpZotH15u7ud2jpPXP7ed2S+oc5QHawg8Mg5JbDSAehj0uZGMzIGaaxYjEYsUEVn48iJzSnRTuW8sI2Rk5pC01vkjejLNZESA4dT+lYGKKTg70lOcPNFyjKPyFQbtrcMX+MCwU3cbZonJtNPh0lk2qDn0fAWw3D0WFhJdrmA1F9V/smr2Eb54MizAF6G07JRfBcuMn+h5goYhMA6PiXbaoVxLotc391w5ZV82E8EwlhouO9cpbvacyLlE/mhOPEydbfSvURH2OaG573hMLGYdJlTkh80FYm+ivxLNQomMDP+Aa2sQ1DWoQ9beX/QfAHUBxwrHAQWHjtsRPP3URV6kbcnN5+P+54D2drEJzyjIkFhQhWvyt4vaiTqUUTL1hHW3qGH5g2XIf1OZuSXjt8sBMPWhMrsm82i98fRtaKMHhpP3/U56spBIlzGHwrBl5vbTEsakiCAx0jwCswEkAi+s6j76y/tWwkjZtZPUbHR+OMOk3Rvv2EQUcrztTQUXJPSljkzla,iv:0UuB1k25qL5WvEq6TLNMH+cWl86rqB0N+4TqHElmmug=,tag:Sl5JK1W0zor/zvcCbc4jng==,type:str]
         key: ""
     # Extra certificate subject alternative names for the machine's certificate.
     certSANs: []
@@ -22,7 +22,7 @@ machine:
     # Used to provide additional options to the kubelet.
     kubelet:
         # The `image` field is an optional reference to an alternative kubelet image.
-        image: ghcr.io/siderolabs/kubelet:v1.36.3
+        image: ghcr.io/siderolabs/kubelet:v1.37.4
         # The `extraMounts` field is used to add additional mounts to the kubelet container.
         extraMounts:
             # Destination is the absolute path where the mount will be placed in the container.
@@ -218,9 +218,9 @@ machine:
 # Provides cluster specific configuration options.
 cluster:
     # Globally unique identifier for this cluster (base64 encoded random 32 bytes).
-    id: ENC[AES256_GCM,data:ydc/LNKNk3g2GAHbRyOCuEsSqIHpIdfAsj8b/26eI9PXta9GkJMXajASic0=,iv:zH4EGrqvZ8MOWI2iLKAZ8/F5IEJZMWI3G1VcfxWM5tA=,tag:9vyCNSf9mOf3FZx6NMP/Pg==,type:str]
+    id: ENC[AES256_GCM,data:BoE/sAemgSA8T83wrHbvr2rziD3JC48ygZZwl/aXt7kEkJfhpB67XcipUNY=,iv:sJAs6lrWewjnUObS1usRvRrtYlOukcPtWu1xtp5o0lc=,tag:yG5zlTdaNzteY/JakWnHEg==,type:str]
     # Shared secret of cluster (base64 encoded random 32 bytes).
-    secret: ENC[AES256_GCM,data:yy5cFSD7daqTngxqJz8MPvmcrhmHBfmUh71xTrZ6b3JXsqAT60HxoWFOifc=,iv:SyCW4IOstM3EPikgwEs+9h2PjuA4ruclIwPGzF2eL1I=,tag:JlREGN009dzUdoVjm+7m6Q==,type:str]
+    secret: ENC[AES256_GCM,data:25JmIUe62m3Vn8IE1IGnQCwx96ot3wjZa0oE5+o6YLREl8Mjc9vw/rAiAtE=,iv:aK2ZFPgZ1uxloF9y9pAfSnT8mnRkrlmE3ank+oiQLa4=,tag:gSwEd5I4Ggkl1FIqN3Fo4w==,type:str]
     # Provides control plane specific configuration options.
     controlPlane:
         # Endpoint is the canonical controlplane endpoint, which can be an IP address or a DNS hostname.
@@ -244,10 +244,10 @@ cluster:
             #     urls:
             #         - https://raw.githubusercontent.com/projectcalico/calico/v3.31.5/manifests/canal.yaml
     # The [bootstrap token](https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/) used to join the cluster.
-    token: ENC[AES256_GCM,data:ELN+zbcnt8VE+r1kbvU6OvYRQ5GKdVQ=,iv:S6l76BnrCzq+s2L4AbWySa/+RBwQ/t7upZd2UvTN4YM=,tag:IxJA/RE5HdCSSEGDj0ShkQ==,type:str]
+    token: ENC[AES256_GCM,data:CUbzZ/1p2lbBKR1qDp8HevZfdj0xVCE=,iv:TgSV6ucQPgbcg/nXifw6cma+GFSHVXTosMxPq44Wj+0=,tag:Upbn4DePZEmPnGZKi5CkCw==,type:str]
     # The base64 encoded root certificate authority used by Kubernetes.
     ca:
-        crt: ENC[AES256_GCM,data:6XQT2MuzPvxNnEmhyQfEnZ8ue5dhkEuqP+TyiHD3yeB0qr+rS7i4TEvVHyvRne74dAXT5ourtgnzpXv/0ePBvTqJEocB71U3ONbjiIGUrO6v1xY8NJX6pid/l37EkEnjiHNS1Yco6/RJyOyb793MroxfaQkngzUqQKFg64r6TLnl7JP556jqVpYJnVKuyj5ZIGopNsgPNhWltyz28kW8o/uoS6dqNT5+h5r64HOAIzrypXSPq49oPown1pDalrbGi76ZI+F6eEIaoDAtuzf2evC4kubfrZ3vEYhdl7pe3mEawtvGb7x4UHf4L4iPPuTnoVWfUGFoh3wd+45vd+08Bk0MDBcKdx7ZtKfZhxX7zbQNxKgTcRSsOFGh/d3/Jgu+WyqwRDANMhO2D1rduloKKycOLZX8CT3c2A3YPsUVA8KaDPGEQpUpe3uY60jKWUYtsCxWLdPvv91Ss6Sqgx3AoFIm0u403tqQEVZFA2WNywQtt8oUteXTR72PXGZMl6NXqzbnhy+uVz/XJ7px/6egWdo96ezw8bT8rXWiNxCGVEVkyz6Wrkmyac3kOo13KJgBgVSsGlGKGDIU2nmW4ypYgPbwfKeBI63o5X34RMlIzNOLcxszZoXaPhBdVaHpgaZVI/Mz976+A42xOI+nuBP95zRihvSzn1NGU2XtBTfvMUov2HkDsCfBCMdSrzDc7c0aXh7SnYYAEwxsRy56IrgabXT8Z/rN6vCzNurbPOkcd3YVGHZ5MrzqWEeX0+s5POYjzcPHmOrpylv5YtkKfoGkfKkkSz4z59pClzGmQfeAhWrWNo83zAWYB1h+aWHyqcSLnHt1cImTVDWg9sHHXfh+QgbY4UgHwury4zOwzfnwra5SPgJlDgRsw934HegpxE+9QBaqTUU+kiiDyNYG1XeBLiB2wvk4gNo3hj6s9xMAZZNFDwe7Wp7xE9AlDWbhSZAT4gHIP/HkWSTkObNP7nLUQxXENwAvNLDHLLGYAVYAIsCxI7azwSdEXhA8ljKA3F6V5v1HBPYfu4SOzhAZemvi8aSslwo=,iv:haCirZif2y6mVGcspw7EJQBvoehJKRrgK8wKQL1sVvY=,tag:f/VqbfjLojPhJaCZburE/A==,type:str]
+        crt: ENC[AES256_GCM,data:hgY0FrfDRzQevusg4ycS5GRMErWOiaqzDmdcsvMFRILWWEa6MmvRWQkE2/BIBZNt7abs/JjoR25eBz2f1NOpV2O/b/z6mwGqDidBjVXEB63eq8v1iruGa7v1aTvu1JuMbBhCaRGSw3UqeY2lGbiey+XP9I5M5ge+ocv17in/y7e82/N0g+Vj+SMerMyApHcMP1QXgtT6cKemT6YcMTgU6OWoYG2LTCGBZghuY9l3mZ7jDngPDihRBQXbmj+5krL/dljr9WcEsxlnET/d3t1u+yCZ5KamVxzyKU8SrA/Fs5sLDnIrkVpVrsaPiPX197wgbnZCSUCSMou64aIayNi+RhdykagyoEG9X1ssDO5NCepG2C7wJbRCfTdBjKX9n3unoWplILRmDfrZwbwPKWjL7skNAcmihDTLJg07bDjtAsRLMt8T8nvRdDo3wIAk7G+E4hnZMXaJ8++Vxr5Tbb0TJ5in/6tEVJeqQnT+f6f4icOI7Iaq4y44BwUosNAAsbq0ZSwPF3ySAVdWhcq/D54Ymnlt6CiIcSEql4gjqeNYMBQVelle43cc8QbEUtUP00d+lNdgd2K5TCBDEmaiaUEU/EAojz1qB6dOD5gipTn+hWqmJ3GFPXzSvhfJmvdfVAjeVLY8mCg/DmipJ4XIlSm9R1OZlGxGuI3NKkNt8h42ZS2l2DwVKLl/10jeaurealHpkJIj7sGxIGFJEdVx4BSz1s/qzjDLbk2cnBjACoZrmGMy8lavxCCAc0WksUvNUagkR25qlkXQxy2SjeB/w6yGJn3V8Opp8Pqr15/qXKEVZBQsiFFg4/DgvhWLsPsECY9G4jE2prEom/MraJVW7Cr5Oe9MvciY6hcdbBJs+/zIEeOUhZOLCdv/EpPQPrbF4B9o1Qqe6vwUTqPv5e7eTBsP+BwfuH4jgPfDIzLow3yRVxFwpg3vylqndx8T7+Wk0Ep4m1ccC/P1zCegtiZv9J0hYsAeXr+ZkNp+JRMal/R4INl4zfHgD7oVYNw+lMlIYn82z5psxjNQcR6Kog8/wFw8YAGhaB0=,iv:PZ/1NWN7Mqr4lEto7RrMwDaKgzxMxSdjzaGVtuU1WUw=,tag:L6Yh6kzlkNcgu4QlIH7vKg==,type:str]
         key: ""
     # Configures cluster member discovery.
     discovery:
@@ -405,19 +405,19 @@ cluster:
     #     certLifetime: 1h0m0s # Admin kubeconfig certificate lifetime (default is 1 year).
 sops:
     age:
-        - recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
-          enc: |
+        - enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBsVFJlZE0vYzBxMUdGK1Uw
-            UHJBa1l5WGxCZFBnK1Y4dS9LWGYwQm5tNzNJCjd2aVEzRnBwbjQ2cXBzVkM4dUJ1
-            K0g5cm9MNFhCY1o1dk1veHBWMWduY1kKLS0tIDNqQVdQTXhTQUZyVVJUSDA3dWhs
-            TllqTHhVQ2JYMmQ3QzFnWGVGN1lFY1EK5rN0+z2ayAT6vvPmq/kGoh8TwUL6VeeC
-            aGCyP0KwtbfDI4pIILf51xdjTSDXitCihX6dvvDJeKUYJg+K5RDRdA==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSAzdEpmMHI2Yk4zVS9aTTJu
+            QVRxbmFNYkpSeFNFeS9KZmpybnJ5TDlIODBrCitGajRSN0RiUnpZeTVVN09VVGxu
+            WCtVM2VwNDFtdkFRVDNJb1UyeFhNdk0KLS0tIFlmVExzY1E5MVJXUWpyRkJuS3hG
+            aE0xb29aakthcTc2ZlNzMktzRHBNYUkKq4C/gNoY3Ix+QpMzFfCrT8bHVf6yR34j
+            8McDInA+/CLmkzqQHO3rThfQWdw8Em9nyA9MNfFHVCUaOZS7cApqtg==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-08-22T19:29:04Z"
-    mac: ENC[AES256_GCM,data:3y3c9ce3eEROJ0RpWcjIRZYCeBFZAPX2FWv1j3NYZ7NAZgB647mDcK94eO8DPqXJwBbXIULLdn1rYZLlX3+JxpR3X9AegdRrklvrd0ihrQBuLuD56JXLIULBxbHs3CJW7LoGHaNXnQX1pvHuIv/y6YqzDavjEw8NP19h2HWuRrY=,iv:Ht0+i/rJpBqYdiirq5BP7sMA8GLckxIX96PXzjD/6co=,tag:mS5NfekRpfx7HeE4O99Kfw==,type:str]
+          recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
     encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken|secretboxEncryptionSecret|aescbcEncryptionSecret)$
-    version: 3.11.0
+    lastmodified: "2026-12-13T19:34:01Z"
+    mac: ENC[AES256_GCM,data:0wpgyZ0FWQ36cjxG4I0IE/caCtb1GeUPsQddFj2c/fT4jDdlRxln5ld9RbQG+/xSLAys4NlSG9DjBIYYnuPlxseDrLZDds3v+wa/2suvr7eThI55uOp6Ya7sGZdY5Bn0uZDA4OazYMeLAu6S7U2uk92Gv3vS6Z6pHripvU4J0ec=,iv:j/t9wR9hFEehCuylSkooryYCPpZqZEkfVbSvmVK+N/c=,tag:IQfbjNvR1pUKvNAIpSGG1A==,type:str]
+    version: 3.13.3
 ---
 apiVersion: v1alpha1
 kind: HostnameConfig
@@ -428,16 +428,16 @@ auto: stable
 # hostname: controlplane1.example.org
 sops:
     age:
-        - recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
-          enc: |
+        - enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBsVFJlZE0vYzBxMUdGK1Uw
-            UHJBa1l5WGxCZFBnK1Y4dS9LWGYwQm5tNzNJCjd2aVEzRnBwbjQ2cXBzVkM4dUJ1
-            K0g5cm9MNFhCY1o1dk1veHBWMWduY1kKLS0tIDNqQVdQTXhTQUZyVVJUSDA3dWhs
-            TllqTHhVQ2JYMmQ3QzFnWGVGN1lFY1EK5rN0+z2ayAT6vvPmq/kGoh8TwUL6VeeC
-            aGCyP0KwtbfDI4pIILf51xdjTSDXitCihX6dvvDJeKUYJg+K5RDRdA==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSAzdEpmMHI2Yk4zVS9aTTJu
+            QVRxbmFNYkpSeFNFeS9KZmpybnJ5TDlIODBrCitGajRSN0RiUnpZeTVVN09VVGxu
+            WCtVM2VwNDFtdkFRVDNJb1UyeFhNdk0KLS0tIFlmVExzY1E5MVJXUWpyRkJuS3hG
+            aE0xb29aakthcTc2ZlNzMktzRHBNYUkKq4C/gNoY3Ix+QpMzFfCrT8bHVf6yR34j
+            8McDInA+/CLmkzqQHO3rThfQWdw8Em9nyA9MNfFHVCUaOZS7cApqtg==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-08-22T19:29:04Z"
-    mac: ENC[AES256_GCM,data:3y3c9ce3eEROJ0RpWcjIRZYCeBFZAPX2FWv1j3NYZ7NAZgB647mDcK94eO8DPqXJwBbXIULLdn1rYZLlX3+JxpR3X9AegdRrklvrd0ihrQBuLuD56JXLIULBxbHs3CJW7LoGHaNXnQX1pvHuIv/y6YqzDavjEw8NP19h2HWuRrY=,iv:Ht0+i/rJpBqYdiirq5BP7sMA8GLckxIX96PXzjD/6co=,tag:mS5NfekRpfx7HeE4O99Kfw==,type:str]
+          recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
     encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken|secretboxEncryptionSecret|aescbcEncryptionSecret)$
-    version: 3.11.0
+    lastmodified: "2026-12-13T19:34:01Z"
+    mac: ENC[AES256_GCM,data:0wpgyZ0FWQ36cjxG4I0IE/caCtb1GeUPsQddFj2c/fT4jDdlRxln5ld9RbQG+/xSLAys4NlSG9DjBIYYnuPlxseDrLZDds3v+wa/2suvr7eThI55uOp6Ya7sGZdY5Bn0uZDA4OazYMeLAu6S7U2uk92Gv3vS6Z6pHripvU4J0ec=,iv:j/t9wR9hFEehCuylSkooryYCPpZqZEkfVbSvmVK+N/c=,tag:IQfbjNvR1pUKvNAIpSGG1A==,type:str]
+    version: 3.13.3
