@@ -12,6 +12,13 @@ kind: PersistentVolumeClaim
 metadata:
   name: media-storage
   namespace: media
+  labels:
+    # No snapshots or backups: media is re-downloadable. Longhorn gives any
+    # volume without recurring-job labels the `default` group (6-hourly
+    # snapshots, daily + weekly backups), so name a group with no jobs instead.
+    # The source label makes Longhorn copy these labels onto the volume.
+    recurring-job-source.longhorn.io: enabled
+    recurring-job-group.longhorn.io/no-backup: enabled
 spec:
   # Single-replica, node-local: media is re-downloadable, and RWO avoids
   # depending on Longhorn's NFS share-manager. Every consumer is pinned to
