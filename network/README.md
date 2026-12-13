@@ -316,7 +316,7 @@ NVMe     1TB   pve-root (/) + pve-data thinpool: every VM disk
 sda      2TB   /srv/k8s-bulk/longhorn-backup, bind-mounted at /srv/longhorn-backup
                  backupstore/            <- Longhorn, NFS-exported to the nodes
                  pve-dump/dump/          <- vzdump 04:30, keep-last=2
-NVMe     1TB   unused since 2026-12-13 (backups moved off it; old copy left in place)
+NVMe     1TB   /srv/shared - family SMB share, see "Shared disk" below
 ```
 
 Moved from the second NVMe to the HDD on 2026-12-13 to free that NVMe. The
@@ -352,7 +352,7 @@ correctly and failed anyway, and the only notification target is mail to root.
 
 ```
 sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
-       /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to 10.10.0.200/.201
+       /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to 10.10.0.200 and 10.20.0.50
          longhorn-backup/  <- the backup store above (not an nfs-bulk PVC)
 ```
 
@@ -371,6 +371,28 @@ write as; the `Proxmox SSH (homelab)` key is in edd's `authorized_keys`):
 `sshfs edd@10.10.0.2:/srv/k8s-bulk ~/mnt/k8s-bulk -o reconnect`. NFS from the
 office does not work: OPNsense NATs office-to-LAN traffic, so Proxmox sees
 every office device as `10.10.0.1` and a per-host export never matches.
+
+### Shared disk
+
+```
+NVMe 1TB (Samsung 990 PRO, serial S7LANS0YB14594Z)
+       /srv/shared   <- NTFS (ntfs3), label shared, fstab nofail
+```
+
+An SMB share for the household, `smb://10.10.0.2/shared`, one login
+(`family`; password in 1Password vault `Shared`, item "SMB share - firewall
+(shared)"). Samba answers only 10.10.0.0/24 and 10.20.0.0/24. NTFS so the disk
+still reads in Windows if pulled out. Not backed up.
+
+### NFS exports
+
+Both exports live on the HDD, and `/srv/longhorn-backup` is a bind mount of a
+directory on it, so the two would share a filehandle: mountd logs
+`same filehandle ... using first` and a client asking for the backup share
+can be handed the bulk share's root. The backup export carries `fsid=101` to
+keep them apart, and `mountpoint=` so an unmounted disk exports nothing.
+The worker's NFS traffic arrives as `10.20.0.50` (no NAT), so it is exported
+to that address.
 
 ## macOS note
 
