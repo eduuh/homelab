@@ -169,7 +169,9 @@ no further setup.
 - Worker: `10.20.0.50` (`intel-w-laptopvm`, since 2026-12-12) - a libvirt VM on the
   Omarchy desktop, bridged (`br0`) onto the OFFICE segment, so OPNsense NATs its
   traffic to the LAN as `10.10.0.1`. Labelled out of MetalLB. Built by
-  `provisioning/laptop-vm.sh`; patch `provisioning/nodes/intel-w-laptopvm.yaml`
+  `provisioning/laptop-vm.sh`; patch `provisioning/nodes/intel-w-laptopvm.yaml`.
+  Static in Talos, and Kea-reserved on the OFFICE subnet for MAC
+  `52:54:00:10:20:50` (set in `laptop-vm.sh`) so nothing else is handed `.50`
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
