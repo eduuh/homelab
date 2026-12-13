@@ -27,7 +27,7 @@ spec:
     spec:
       chart: longhorn
       # One minor per step: Longhorn refuses to skip a minor version.
-      version: "1.12.2"
+      version: "1.13.0"
       sourceRef:
         kind: HelmRepository
         name: longhorn
@@ -79,4 +79,8 @@ spec:
         operator: "Exists"
         effect: "NoSchedule"
     longhornUI:
+      replicas: 2
+    # New in 1.13: one active leader plus warm standbys. The default 3 leaves a
+    # standby doubled up on a node; one per node is enough.
+    longhornGlobalManager:
       replicas: 2
