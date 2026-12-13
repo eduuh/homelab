@@ -1,4 +1,4 @@
-# Longhorn node for intel-w-laptopvm, the libvirt VM on the Omarchy laptop
+# Longhorn node for intel-w-laptopvm, the libvirt VM on the Omarchy desktop
 # (400 GB qcow2). Disk key matches what Longhorn registered on first join.
 ---
 apiVersion: longhorn.io/v1beta2

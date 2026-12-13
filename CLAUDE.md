@@ -12,7 +12,7 @@ Use these tags in StorageClasses or volume selectors for workload placement:
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 
 The cluster has **two** nodes: `amd-w-minipc` (control plane) and the worker
-`intel-w-laptopvm`, a libvirt VM on the Omarchy laptop, on the OFFICE segment
+`intel-w-laptopvm`, a libvirt VM on the Omarchy desktop, on the OFFICE segment
 at `10.20.0.50` (see Network Layout). The old worker `intel-w-acemagic` (ACEMAGIC
 hardware until 2026-09-10, then a Dell laptop) went down on 2026-12-02 and is
 gone for good; it was removed on 2026-12-12.
@@ -170,7 +170,7 @@ This writes the key to `~/.config/sops/age/keys.txt`, which sops checks automati
 - LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` and the LAN reach each other; OFFICE cannot reach IOT or the firewall)
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
 - Worker: `10.20.0.50` (`intel-w-laptopvm`, since 2026-12-12) - a libvirt VM on the
-  Omarchy laptop, bridged (`br0`) onto the OFFICE segment, so OPNsense NATs its
+  Omarchy desktop, bridged (`br0`) onto the OFFICE segment, so OPNsense NATs its
   traffic to the LAN as `10.10.0.1`. Labelled out of MetalLB. Built by
   `provisioning/laptop-vm.sh`; patch `provisioning/nodes/intel-w-laptopvm.yaml`
 - Pod CIDR: `10.244.0.0/16`

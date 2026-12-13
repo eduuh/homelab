@@ -23,7 +23,7 @@ network, and a solar system that Home Assistant can see and act on.
 | Host | Where | What |
 |---|---|---|
 | `amd-w-minipc` | `10.10.0.200` | Talos control plane, schedulable |
-| `intel-w-laptopvm` | `10.20.0.50` (OFFICE) | Talos worker, a libvirt VM on the Omarchy laptop |
+| `intel-w-laptopvm` | `10.20.0.50` (OFFICE) | Talos worker, a libvirt VM on the Omarchy desktop |
 | Proxmox | `10.10.0.2` | hypervisor for the network VMs |
 | OPNsense | VM 100, `10.10.0.1` | routing, four segments, DHCP, DNS forwarding |
 | Home Assistant | VM 102, `10.10.0.52` | automations, dashboards, the house |
