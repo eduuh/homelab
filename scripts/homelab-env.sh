@@ -18,7 +18,7 @@ _hl_load() {
   (umask 077 && mkdir -p "$_hl_dir") || return 1
 
   local token
-  token="$(secret-tool lookup service op-homelab-agent 2>/dev/null)"
+  token="$(secret-tool lookup service op-agent 2>/dev/null)"
 
   if [ ! -s "$_hl_dir/age.key" ]; then
     if [ -n "$token" ]; then
