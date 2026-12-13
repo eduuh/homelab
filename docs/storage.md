@@ -12,7 +12,6 @@ This cluster uses Longhorn for distributed block storage with automated backup t
 |------|------|--------------|------------|---------|
 | intel-c-firewall | control-plane | ~100GB NVMe | 1TB NVMe `/var/mnt/backup` | NFS backup server (primary) |
 | amd-w-minipc | worker | ~1TB NVMe | - | Primary Longhorn storage |
-| intel-w-acemagic | worker | ~1TB NVMe | SSD `/var/mnt/sdb` | Longhorn storage + NFS backup (secondary) |
 
 ### Disk Tags
 
@@ -22,7 +21,6 @@ Use these tags in StorageClasses or volume selectors:
 |-----|-------|----------|
 | `nvme` | System NVMe on both workers | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
-| `backup` | `/var/mnt/sdb` on intel-w-acemagic | Secondary backup location |
 
 ## Storage Classes
 
@@ -69,12 +67,9 @@ kubectl get pvc -n media -o jsonpath='{range .items[*]}{.spec.volumeName}{"\n"}{
 
 ## Backup Configuration
 
-### Backup Targets
+### Backup Target
 
-- **Primary**: `nfs://nfs-backup.backup.svc.cluster.local:/` (control plane)
-- **Secondary**: `nfs://nfs-backup-secondary.backup.svc.cluster.local:/` (intel-w-acemagic)
-
-Longhorn supports only a single configured backup target at a time. The primary NFS server is set as the global backup target in Longhorn settings; the secondary NFS server is available for redundancy but must be manually configured as the backup target (or used for manual backup operations) if the primary becomes unavailable.
+`nfs://10.10.0.2:/srv/longhorn-backup` (NFS on the Proxmox host, outside the cluster).
 
 ### Recurring Jobs
 
@@ -239,6 +234,5 @@ kubectl get svc -n backup
 | `cluster/storage/longhorn.yaml` | Longhorn Helm release & settings |
 | `cluster/storage/longhorn-storageclass-single.yaml` | Single-replica StorageClass for non-critical data |
 | `cluster/storage/longhorn-backup.yaml` | Primary NFS server (control plane) |
-| `cluster/storage/longhorn-backup-secondary.yaml` | Secondary NFS server (intel-w-acemagic) |
 | `cluster/storage/longhorn-recurring-jobs.yaml` | Recurring backup/snapshot jobs |
 | `cluster/storage/node-*.yaml` | Per-node disk configuration |

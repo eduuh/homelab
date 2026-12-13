@@ -12,7 +12,6 @@
 | [MONITORING.md](MONITORING.md) | Prometheus, Grafana, Alertmanager |
 | [monitoring-implementation.md](monitoring-implementation.md) | what was built, task by task |
 | [dashboard-previews.md](dashboard-previews.md) | Grafana dashboard layouts |
-| [SECURITY-MONITORING-IMPLEMENTATION.md](SECURITY-MONITORING-IMPLEMENTATION.md) | Trivy and Falco rollout |
 | [pod-security-standards.md](pod-security-standards.md) | PSS design |
 | [PSS-IMPLEMENTATION.md](PSS-IMPLEMENTATION.md) | PSS rollout |
 

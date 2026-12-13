@@ -1,8 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # Alertmanager configuration with Discord integration
-  - alertmanager-discord-config.yaml
+  # Alertmanager configuration (ExternalSecret from 1Password)
   - alertmanager-config-secret.yaml
 
   # Network Policies - Microsegmentation

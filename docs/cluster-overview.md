@@ -1,83 +1,57 @@
 # 🏗️ Cluster Overview
 
-This document provides a snapshot of the current cluster configuration and status.
+A snapshot of the cluster as it runs (checked 2026-12-13).
 
 ## 📊 Cluster Details
 
-* **Kubernetes Version**: `v1.34.1`
-* **Talos Version**: `v1.11.5`
-* **Kernel Version**: `6.12.57-talos`
-* **Container Runtime**: `containerd://2.1.5`
-* **Control Plane Endpoint**: `https://10.0.0.201:6443`
+* **Kubernetes Version**: `v1.36.3`
+* **Talos Version**: `v1.14.8`
+* **Kernel Version**: `6.18.67-talos`
+* **Container Runtime**: `containerd://2.3.8`
+* **Control Plane Endpoint**: `https://10.10.0.200:6443`
 
 ## 🖥️ Nodes
 
-| Name               | Role              | IP Address   | CPU | Memory | Primary Disk   | Additional Storage | OS Image        | Status |
-|--------------------|-------------------|--------------|-----|--------|----------------|--------------------|-----------------|--------|
-| `intel-c-firewall` | **Control Plane** | `10.0.0.201` | 4   | 6GB    | 100GB (VirtIO) | -                  | Talos (v1.11.5) | Ready  |
-| `amd-w-minipc`     | Worker            | `10.0.0.200` | 16  | 13GB   | 1TB (NVMe)     | -                  | Talos (v1.11.5) | Ready  |
-| `intel-w-acemagic` | Worker            | `10.0.0.202` | 4   | 16GB   | 1TB (NVMe)     | -                  | Talos (v1.11.5) | Ready  |
+| Name               | Role              | IP Address   | CPU | Memory  | Longhorn disk (`/var/lib/longhorn`) | Where |
+|--------------------|-------------------|--------------|-----|---------|-------------------------------------|-------|
+| `amd-w-minipc`     | **Control Plane** (schedulable) | `10.10.0.200` | 16 | ~12.5 GiB | ~930 GiB | AMD mini PC, LAN |
+| `intel-w-laptopvm` | Worker            | `10.20.0.50` | 8   | ~15.6 GiB | ~400 GiB | libvirt VM on the Omarchy desktop, OFFICE segment |
 
 ## 📊 Resource Capacity
 
-* **Total CPU**: 24 Cores
-* **Total Memory**: ~35 GB
-* **Total Storage**: ~2.1 TB (Raw)
-* **Max Pods**: 330 (110 per node)
+* **Total CPU**: 24 cores
+* **Total Memory**: ~28 GiB
+* **Total Longhorn Storage**: ~1.3 TiB (raw)
+* **Max Pods**: 220 (110 per node)
 
 ## 🔄 GitOps Status (Flux)
 
-The cluster is managed by Flux v2.
-
-* **Source**: `github.com/eduuh/homelab` (Branch: `main`)
-* **Sync Status**: ✅ Ready
-* **Managed Resources**:
-  * `flux-system` (Core components)
-  * `networking` (Ingress, MetalLB, ExternalDNS, Cert-Manager)
-  * `storage` (Longhorn)
-  * `apps` (Glance, applications, monitoring)
+The cluster is managed by Flux v2: one Kustomization, `flux-system`, applies
+`./cluster` from `github.com/eduuh/homelab` (branch `main`).
 
 ## 🛠️ Network
 
-* **CNI**: Flannel (Default Talos CNI)
-* **Service CIDR**: `10.96.0.0/12` (Default)
-* **Pod CIDR**: `10.244.0.0/16` (Default)
-* **Inter-node Throughput**: ~909 Mbits/sec (Measured via iperf3 between `intel-c-firewall` and `amd-w-minipc` on 2025-12-26)
-* **Load Balancer**: MetalLB (Layer 2 Mode)
-* **Ingress Controller**: Ingress-Nginx
+* **CNI**: Flannel (default Talos CNI)
+* **Service CIDR**: `10.96.0.0/12`
+* **Pod CIDR**: `10.244.0.0/16`
+* **Load Balancer**: MetalLB (Layer 2), pool `10.10.0.53-10.10.0.60`
+* **Ingress Controller**: Ingress-Nginx (`10.10.0.54`)
 
 ## 💾 Storage
 
-* **Provider**: Longhorn (v1.5.x)
+* **Provider**: Longhorn (v1.13.0)
 * **Type**: Distributed Block Storage
 * **Dashboard**: `https://longhorn.eduuh.com`
-* **Replicas**: 3 (Default)
+* **Replicas**: 2 (default; `longhorn-single` and `longhorn-media` use 1)
 
 ## 📱 Applications
 
-### General
+All under `*.eduuh.com` through Ingress-Nginx.
 
-| Application | URL | Description |
-| ----------- | --- | ----------- |
-| **Glance** | `https://glance.eduuh.com` | Dashboard |
-| **Excalidraw** | Tailscale | Collaborative Whiteboard |
-| **IT Tools** | Tailscale | Developer Utilities |
-| **Immich** | Tailscale | Photo & Video Backup |
-| **n8n** | Tailscale | Workflow Automation |
-| **Memos** | Tailscale | Note Taking |
-| **Syncthing** | `https://sync.eduuh.com` | File Synchronisation |
-| **Sokoni** | Tailscale | Marketplace |
-
-### Monitoring
-
-| Application | URL | Description |
-| ----------- | --- | ----------- |
-| **Grafana** | Tailscale | Metrics Dashboards |
-| **Prometheus** | Tailscale | Metrics Collection |
-| **Alertmanager** | Tailscale | Alert Routing |
-
-### Infrastructure
-
-| Application | URL | Description |
-| ----------- | --- | ----------- |
-| **Longhorn** | Tailscale | Distributed Storage Management |
+| Area | Hosts |
+| ---- | ----- |
+| Apps | `glance`, `images` (Immich), `sync` (Syncthing), `draw` (Excalidraw), `diagrams` (draw.io), `tools` (IT Tools), `memos`, `n8n`, `ntfy`, `matrix` + `element`, `blog`, `seo` (Open SEO), `speedtest` |
+| Forge | `forge`, `forge-api`, `sokoni`, `admin`, `typing` |
+| Media | `jellyfin`, `sonarr`, `radarr`, `prowlarr`, `sabnzbd`, `qbittorrent` |
+| Monitoring | `grafana`, `prometheus`, `alertmanager` |
+| Infrastructure | `longhorn`; proxies to devices outside the cluster: `firewall`, `proxmox`, `mikrotik`, `pihole`, `pihole2`, `hass`, `solar` |

@@ -133,7 +133,8 @@ spec:
             hosts:
               - alertmanager.eduuh.com
       alertmanagerSpec:
-        # Use external secret for Alertmanager config (Discord webhooks)
+        # Use external secret for Alertmanager config (warnings → Home Assistant;
+        # critical → Telegram via n8n + Home Assistant; Watchdog → n8n heartbeat)
         useExistingSecret: true
         configSecret: alertmanager-config
         storage:

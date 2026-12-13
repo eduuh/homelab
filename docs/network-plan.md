@@ -284,7 +284,7 @@ post](https://eduuh.com/blog/homelab-hardware) no longer exists:
 |---|---|---|
 | Glovary (`intel-c-firewall`) | Firewall + control plane | **Alive** — Proxmox bare metal, OPNsense as a VM |
 | AMD mini PC (`amd-w-minipc`) | Primary worker | Rebuilt as a **desktop**, out of the lab |
-| ACEMAGIC (`intel-w-acemagic`) | Storage worker | **Dead**, revival to be attempted |
+| ACEMAGIC (`intel-w-acemagic`) | Storage worker | **Retired** — died 2026-12-02, removed from the cluster 2026-12-12 |
 | Dell laptop (i7 8th gen) | Planned addition | Still available, unassigned |
 
 Kubernetes is **out of scope**. Talos, Flux, Longhorn and the in-cluster app
@@ -1747,7 +1747,6 @@ Ordered by how much they block the work.
       IoT isolation covers wired devices only — and most IoT is WiFi
 - [ ] Whether to route any segment through a commercial VPN (never OFFICE)
 - [ ] Where the Dell laptop lands — it has no assigned role in this plan
-- [ ] Whether the ACEMAGIC is recoverable, and what it becomes if so
 - [ ] Management access — confirm only HOME should reach the OPNsense and
       Proxmox GUIs
 
