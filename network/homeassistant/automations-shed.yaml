@@ -3,7 +3,7 @@
 #   45%   dispenser           nobody notices
 #   35%   TV                  at the socket, standby draw goes too
 #   30%   living room system
-#   25%   deep freezer        last, because food
+#   deep freezer is never shed: it stays on until the inverter cuts out
 #   ------------------------------------------------------------------
 #   20%   power-guard shuts the servers down   (on Proxmox, not here)
 #   15%   the inverter cuts everything          (hard limit)
@@ -14,7 +14,7 @@
 # THE STAGE COUNTER IS LOad-BEARING. `Load — reconcile scheduled loads` turns
 # things back on every 15 minutes when they are outside their off-window. That
 # is exactly right for a missed schedule and exactly wrong during shedding — it
-# would switch the freezer back on four minutes after the battery crisis
+# would switch the TV back on four minutes after the battery crisis
 # switched it off, and neither automation would look broken. So shedding raises
 # a stage number, and the reconciler stands down whenever it is above zero.
 
@@ -22,7 +22,7 @@ input_number:
   load_shed_stage:
     name: Load shedding stage
     min: 0
-    max: 4
+    max: 3
     step: 1
     icon: mdi:stairs-down
 
@@ -48,10 +48,6 @@ triggers:
     entity_id: sensor.growatt_spf_spe_battery_state_of_charge
     below: 30
     id: "s3"
-  - trigger: numeric_state
-    entity_id: sensor.growatt_spf_spe_battery_state_of_charge
-    below: 25
-    id: "s4"
 conditions:
   - condition: state
     entity_id: input_boolean.grid_outage
@@ -82,27 +78,20 @@ actions:
         sequence:
           - action: switch.turn_off
             target: { entity_id: switch.living_room_home_system }
-      - conditions: [{ condition: trigger, id: "s4" }]
-        sequence:
-          - action: switch.turn_off
-            target: { entity_id: switch.deep_freezer }
 
   - action: script.power_notify
     data:
-      severity: "{{ 'critical' if stage >= 4 else 'warning' }}"
+      severity: warning
       tag: load_shed
       title: >-
-        {% set n = {1:'Dispenser',2:'TV',3:'Home system',4:'Freezer'} %}
+        {% set n = {1:'Dispenser',2:'TV',3:'Home system'} %}
         {{ n[stage] }} switched off — battery {{ soc | round(0) }}%
       message: >-
-        {% set n = {1:'dispenser',2:'TV',3:'living room system',4:'deep freezer'} %}
+        {% set n = {1:'dispenser',2:'TV',3:'living room system'} %}
         Battery at {{ soc | round(0) }}% on battery power, so the {{ n[stage] }}
         has been switched off to extend runtime.
         Load is now {{ states('sensor.growatt_spf_spe_load_power') | round(0) }} W,
         roughly {{ states('sensor.battery_runtime_remaining') }} h remaining.
-        {% if stage >= 4 %}
-        The freezer is now off — the last load before the servers shut down at 20%.
-        {% endif %}
 
 ---
 alias: Power — restore shed loads

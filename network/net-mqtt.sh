@@ -7,7 +7,7 @@
 #
 #   OPNsense gateways  latency / loss / up-down, straight from dpinger
 #   Pi-hole 2          queries, blocked, block rate (local API, no auth needed)
-#   netstats           today's GB and the last speed test, from the CSVs
+#   netstats           today's and this month's GB and the last speed test, from the CSVs
 #
 # There is no HACS integration involved. Everything goes over the MQTT broker
 # already carrying the solar data, announced with HA discovery, so Home
@@ -96,6 +96,8 @@ CSV="$NETSTATS_DIR/$(date +%Y-%m).csv"
 TODAY_GB=$(awk -F, -v d="$(date +%Y-%m-%d)" 'NR>1 && $1!="" {
     if (strftime("%Y-%m-%d", $1) == d) { s += $6 + $7 }
   } END { printf "%.2f", s/1073741824 }' "$CSV" 2>/dev/null)
+# One CSV per month, so the month's total is every row in it.
+MONTH_GB=$(awk -F, 'NR>1 && $1!="" { s += $6 + $7 } END { printf "%.2f", s/1073741824 }' "$CSV" 2>/dev/null)
 read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print d, u}' "$CSV" 2>/dev/null)"
 
 # ---------------------------------------------------------------- announce --
@@ -112,7 +114,7 @@ read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print
 # showed Unavailable with no error anywhere. Solar Assistant's entities survived
 # the same restart purely because it re-announces continuously.
 #
-# So: re-announce every run. Twelve retained publishes every five minutes costs
+# So: re-announce every run. A dozen retained publishes every five minutes costs
 # nothing and makes the entities self-healing. --announce now only controls
 # whether it says so out loud.
 {
@@ -135,6 +137,7 @@ read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print
   ann dns_blocked   "DNS blocked"      dns_blocked ""     mdi:shield-check   ""     dns_total
   ann dns_pct       "DNS block rate"   dns_pct     "%"    mdi:shield-percent ""     dns_total
   ann usage_today   "Data used today"  gb_today    GB     mdi:download     data_size
+  ann usage_month   "Data used this month" gb_month GB     mdi:calendar-month data_size
   ann speed_down    "Last speed down"  down_mbps   Mbit/s mdi:download-network
   ann speed_up      "Last speed up"    up_mbps     Mbit/s mdi:upload-network
 
@@ -145,7 +148,7 @@ read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print
 "{\"name\":\"WAN up\",\"unique_id\":\"home_network_wan_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.wan_up else 'OFF' }}\",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.wan_up is not none else 'offline' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
   pub 'homeassistant/binary_sensor/home_network/vpn_up/config' \
 "{\"name\":\"VPN up\",\"unique_id\":\"home_network_vpn_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.vpn_up else 'OFF' }}\",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.vpn_up is not none else 'offline' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
-  if [ "$ANNOUNCE" = 1 ] && [ "$DRY" != 1 ]; then echo "announced 12 entities"; fi
+  if [ "$ANNOUNCE" = 1 ] && [ "$DRY" != 1 ]; then echo "announced 13 entities"; fi
 }
 
 # ----------------------------------------------------------------- publish --
@@ -169,8 +172,8 @@ up_from_loss() {
   if [ "${1%.*}" -lt 100 ] 2>/dev/null; then echo true; else echo false; fi
 }
 
-pub homelab/network/state "$(printf '{"wan_ms":%s,"wan_loss":%s,"wan_up":%s,"vpn_ms":%s,"vpn_loss":%s,"vpn_up":%s,"dns_total":%s,"dns_blocked":%s,"dns_pct":%s,"gb_today":%s,"down_mbps":%s,"up_mbps":%s}' \
+pub homelab/network/state "$(printf '{"wan_ms":%s,"wan_loss":%s,"wan_up":%s,"vpn_ms":%s,"vpn_loss":%s,"vpn_up":%s,"dns_total":%s,"dns_blocked":%s,"dns_pct":%s,"gb_today":%s,"gb_month":%s,"down_mbps":%s,"up_mbps":%s}' \
   "${WAN_MS:-null}"   "${WAN_LOSS:-null}" "$(up_from_loss "${WAN_LOSS:-}")" \
   "${VPN_MS:-null}"   "${VPN_LOSS:-null}" "$(up_from_loss "${VPN_LOSS:-}")" \
   "${PH_TOTAL:-null}" "${PH_BLOCKED:-null}" "${PH_PCT:-null}" \
-  "${TODAY_GB:-0}" "${SPD_DOWN:-0}"   "${SPD_UP:-0}")"
+  "${TODAY_GB:-0}" "${MONTH_GB:-0}" "${SPD_DOWN:-0}"   "${SPD_UP:-0}")"

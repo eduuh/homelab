@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Last updated: 2026-11-30
+> Last updated: 2026-12-12
 
 ## Longhorn Disk Tags
 
@@ -8,15 +8,14 @@ Use these tags in StorageClasses or volume selectors for workload placement:
 
 | Tag | Disks | Use Case |
 |-----|-------|----------|
-| `nvme` | `/var/lib/longhorn` on `amd-w-minipc` and `intel-w-acemagic` | Fast storage |
+| `nvme` | `/var/lib/longhorn` on `amd-w-minipc` and `intel-w-laptopvm` | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 
 The cluster has **two** nodes: `amd-w-minipc` (control plane) and the worker
-named `intel-w-acemagic`. That name is historical: the ACEMAGIC hardware died on
-2026-09-10, and since 2026-11-30 the worker is a **Dell laptop** running the
-same Talos config, on a USB NIC (`80:6d:97:2a:ac:7e`, Kea-reserved at
-`10.10.0.201`); its built-in NIC has no link. Its battery holds ~10% of design
-capacity, so it is no UPS.
+`intel-w-laptopvm`, a libvirt VM on the Omarchy laptop, on the OFFICE segment
+at `10.20.0.50` (see Network Layout). The old worker `intel-w-acemagic` (ACEMAGIC
+hardware until 2026-09-10, then a Dell laptop) went down on 2026-12-02 and is
+gone for good; it was removed on 2026-12-12.
 
 When the ACEMAGIC died, the replicas on `amd-w-minipc` were mid-rebuild and
 never became healthy, so faulted volumes came back from the nightly backups
@@ -147,9 +146,9 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
    DNS needs no change; the `*.eduuh.com` wildcard already points at the ingress.
 
    If the proxied app filters on client IP, trust the **node** IPs
-   (`10.10.0.200`, `10.10.0.201`) - Flannel's `--ip-masq` SNATs pod traffic, so
-   the pod CIDR never reaches the device, and ingress-nginx is a DaemonSet so
-   both nodes must be trusted. This is what makes Home Assistant return `400`.
+   (`10.10.0.200`) - Flannel's `--ip-masq` SNATs pod traffic, so the pod CIDR
+   never reaches the device. `intel-w-laptopvm` is behind the OFFICE NAT and
+   would arrive as `10.10.0.1`; never trust that, it is every office device. This is what makes Home Assistant return `400`.
    See `docs/operational-gotchas.md`, "Proxied apps see the NODE IP".
 
 ## SOPS Encryption
@@ -170,7 +169,10 @@ This writes the key to `~/.config/sops/age/keys.txt`, which sops checks automati
 
 - LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` and the LAN reach each other; OFFICE cannot reach IOT or the firewall)
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
-- Worker: `10.10.0.201` (`intel-w-acemagic` - a Dell laptop since 2026-11-30, USB NIC)
+- Worker: `10.20.0.50` (`intel-w-laptopvm`, since 2026-12-12) - a libvirt VM on the
+  Omarchy laptop, bridged (`br0`) onto the OFFICE segment, so OPNsense NATs its
+  traffic to the LAN as `10.10.0.1`. Labelled out of MetalLB. Built by
+  `provisioning/laptop-vm.sh`; patch `provisioning/nodes/intel-w-laptopvm.yaml`
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`

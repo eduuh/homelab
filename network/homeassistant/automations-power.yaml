@@ -176,8 +176,8 @@ actions:
 # 3. Load shedding  —  MOVED to automations-shed.yaml
 # ---------------------------------------------------------------------------
 # "Power — shed the TV at 30%" lived here and is gone. Staged shedding replaced
-# it: the TV now sheds at 35%, as one rung of a four-step ladder
-# (dispenser 45 / TV 35 / home system 30 / freezer 25) rather than the single
+# it: the TV now sheds at 35%, as one rung of a three-step ladder
+# (dispenser 45 / TV 35 / home system 30; the freezer is never shed) rather than the single
 # controllable load this file was written around.
 #
 # It was deleted from the appliance too. Leaving it in both places would have

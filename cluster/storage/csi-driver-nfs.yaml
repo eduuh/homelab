@@ -1,0 +1,65 @@
+# Bulk storage on the 2TB disk in the Proxmox host (10.10.0.2), exported over
+# NFS as /srv/k8s-bulk. Not Longhorn: Proxmox is not a cluster node.
+#
+# One unreplicated disk, so this is for re-downloadable or bulk data only.
+# Never put SQLite or databases here - SQLite over NFS corrupts. Longhorn
+# backups do not cover these volumes.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: csi-driver-nfs
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  url: https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: csi-driver-nfs
+  namespace: flux-system
+spec:
+  interval: 1h0m0s
+  chart:
+    spec:
+      chart: csi-driver-nfs
+      version: "4.x"
+      sourceRef:
+        kind: HelmRepository
+        name: csi-driver-nfs
+      interval: 1h0m0s
+  targetNamespace: kube-system
+  # Helm's wait needs the csi-nfs-node DaemonSet on every node, so one dead
+  # node fails the release (it did on 2026-12-12, worker NotReady) and Flux
+  # stops retrying. The driver works per node regardless.
+  install:
+    disableWait: true
+  upgrade:
+    disableWait: true
+  values:
+    controller:
+      replicas: 1
+---
+# Each PVC gets its own subdirectory, named after namespace and PVC so it is
+# recognisable on the Proxmox side. Retain + onDelete: retain keep the data
+# when a PVC is deleted, as longhorn-media does.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: nfs-bulk
+provisioner: nfs.csi.k8s.io
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+allowVolumeExpansion: true
+parameters:
+  server: 10.10.0.2
+  share: /srv/k8s-bulk
+  subDir: ${pvc.metadata.namespace}-${pvc.metadata.name}
+  onDelete: retain
+  # New subdirectories are root:root 0755 and NFS ignores fsGroup, so a
+  # non-root pod (the media stack runs as 1000) could not write without this.
+  mountPermissions: "0777"
+mountOptions:
+  - nfsvers=4.2
+  - hard
+  - noatime

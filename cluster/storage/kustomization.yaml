@@ -5,12 +5,13 @@ resources:
   - longhorn-ingress.yaml
   - longhorn-storageclass-single.yaml
   - longhorn-media-storageclass.yaml
+  - csi-driver-nfs.yaml
   # These consume longhorn.io and monitoring.coreos.com CRDs. Enabled because
   # the cluster is past bootstrap and both HelmReleases have installed theirs.
   - longhorn-recurring-jobs.yaml
   - longhorn-prometheus-rules.yaml
   - node-amd-w-minipc.yaml
-  - node-intel-w-acemagic.yaml
+  - node-intel-w-laptopvm.yaml
   # Still absent from the cluster since the 2026-08 rebuild. Re-enable when the
   # hardware rejoins, after confirming the disk paths still match.
   # - node-intel-c-firewall.yaml

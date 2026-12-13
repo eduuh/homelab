@@ -172,6 +172,10 @@ views:
       vertical: false
       name: Data today
     - type: tile
+      entity: sensor.home_network_data_used_this_month
+      vertical: false
+      name: Data this month
+    - type: tile
       entity: sensor.home_network_dns_block_rate
       vertical: false
       name: Ads blocked
@@ -183,8 +187,6 @@ views:
       entities:
       - type: section
         label: Schedules
-      - entity: automation.load_deep_freezer_overnight_off
-        name: Freezer off 03:00–07:00
       - entity: automation.load_dispenser_overnight_off
         name: Dispenser off 22:00–09:00
       - entity: automation.load_tv_and_home_system_overnight_off
