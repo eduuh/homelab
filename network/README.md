@@ -379,10 +379,20 @@ NVMe 1TB (Samsung 990 PRO, serial S7LANS0YB14594Z)
        /srv/shared   <- NTFS (ntfs3), label shared, fstab nofail
 ```
 
-An SMB share for the household, `smb://10.10.0.2/shared`, one login
+An SMB share for the household, `smb://files.eduuh.com/shared` (= `10.10.0.2`), one login
 (`family`; password in 1Password vault `Shared`, item "SMB share - firewall
 (shared)"). Samba answers only 10.10.0.0/24 and 10.20.0.0/24. NTFS so the disk
-still reads in Windows if pulled out. Not backed up.
+still reads in Windows if pulled out. Not backed up. Anonymous share listing is
+off (`restrict anonymous = 2`).
+
+`files.eduuh.com` is defined twice, on purpose. On both Pi-holes,
+`address=/files.eduuh.com/10.10.0.2` in `misc.dnsmasq_lines` beats the
+`*.eduuh.com` -> ingress wildcard (SMB cannot go through the ingress). In public
+Cloudflare DNS it is a DNS-only A record to the same private IP, so a device on
+Tailscale resolves it with whatever resolver it has and reaches it over the
+`10.10.0.0/24` subnet route OPNsense advertises. Tailscale traffic is SNATed to
+`10.10.0.1`, which Samba's `hosts allow` covers. Off LAN and off Tailscale the
+name resolves but nothing answers.
 
 ### NFS exports
 
