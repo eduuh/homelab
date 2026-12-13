@@ -40,7 +40,7 @@ talosctl dashboard -n 10.10.0.200 -e 10.10.0.200
 
 ## Accessing the Cluster (kubectl)
 
-To interact with the cluster using `kubectl`, you have two options:
+To interact with the cluster using `kubectl`, load the kubeconfig first:
 
 ### Load it into this shell
 
