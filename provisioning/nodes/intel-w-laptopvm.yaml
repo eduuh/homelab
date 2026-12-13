@@ -16,8 +16,8 @@ machine:
     disk: /dev/vda
   network:
     hostname: intel-w-laptopvm
-    # Static, below the OFFICE DHCP pool (.100-.200), so no Kea reservation is
-    # needed. The MAC is fixed by laptop-vm.sh.
+    # Static, below the OFFICE DHCP pool (.100-.200), and also reserved in Kea
+    # (OFFICE subnet) for the MAC that laptop-vm.sh fixes.
     #
     # The merge APPENDS to worker.yaml's list, which holds the control plane's
     # static 10.10.0.200 on enp1s0 - and virtio's NIC here is also enp1s0.

@@ -283,12 +283,12 @@ post](https://eduuh.com/blog/homelab-hardware) no longer exists:
 | Machine | Was | Now |
 |---|---|---|
 | Glovary (`intel-c-firewall`) | Firewall + control plane | **Alive** — Proxmox bare metal, OPNsense as a VM |
-| AMD mini PC (`amd-w-minipc`) | Primary worker | Rebuilt as a **desktop**, out of the lab |
-| ACEMAGIC (`intel-w-acemagic`) | Storage worker | **Dead**, revival to be attempted |
+| AMD mini PC (`amd-w-minipc`) | Primary worker | **Control plane** at `10.10.0.200` |
+| ACEMAGIC (`intel-w-acemagic`) | Storage worker | **Retired** — died 2026-12-02, removed from the cluster 2026-12-12 |
 | Dell laptop (i7 8th gen) | Planned addition | Still available, unassigned |
 
-Kubernetes is **out of scope**. Talos, Flux, Longhorn and the in-cluster app
-stack are not being rebuilt.
+The cluster itself is covered in [cluster-overview.md](cluster-overview.md);
+this plan covers the network around it.
 
 DNS mostly survives this. Pi-hole runs on a **Raspberry Pi**, not in the
 cluster, so the resolver chain established in `4db656a3` keeps working:
@@ -1747,11 +1747,10 @@ Ordered by how much they block the work.
       IoT isolation covers wired devices only — and most IoT is WiFi
 - [ ] Whether to route any segment through a commercial VPN (never OFFICE)
 - [ ] Where the Dell laptop lands — it has no assigned role in this plan
-- [ ] Whether the ACEMAGIC is recoverable, and what it becomes if so
 - [ ] Management access — confirm only HOME should reach the OPNsense and
       Proxmox GUIs
 
 ## Deliberately out of scope
 
-Kubernetes, Talos, Flux, Longhorn, and the in-cluster application stack. The
-existing manifests in `cluster/` are left untouched but are not being deployed.
+Kubernetes, Talos, Flux, Longhorn, and the in-cluster application stack: see
+[cluster-overview.md](cluster-overview.md).

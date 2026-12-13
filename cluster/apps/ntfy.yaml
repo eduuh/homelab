@@ -3,8 +3,8 @@
 #
 # The point of this in a homelab is that n8n, cron jobs, Alertmanager and shell
 # scripts can all reach a phone with one curl, without going through a third
-# party. Alertmanager already talks to Discord; ntfy is for the things that
-# should reach a person rather than a channel.
+# party. Alertmanager already routes to Home Assistant and Telegram (via n8n);
+# ntfy is for everything else that should reach a person.
 #
 # REACHABILITY: a phone only receives notifications if it can reach
 # ntfy.eduuh.com. On the LAN that is true. Outside the house it is not - this
