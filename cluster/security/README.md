@@ -38,12 +38,9 @@ declarative only today: nothing is actually blocked.
 
 ### 3. Prometheus Rules
 
-- `prometheus-rules-security.yaml` (`security-alerts`): `PodSecurityViolation`,
-  plus Trivy and Falco rules.
+- `prometheus-rules-security.yaml` (`security-alerts`): `PodSecurityViolation`.
 - `prometheus-rules-network.yaml` (`network-alerts`): ingress-nginx request rate,
-  5xx rate and certificate expiry, plus Cilium and Hubble rules.
-
-Trivy, Falco, Cilium and Hubble are not deployed, so their rules never fire.
+  5xx rate and certificate expiry.
 
 ### 4. Pod Disruption Budgets
 
