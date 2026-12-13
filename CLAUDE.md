@@ -41,9 +41,9 @@ This is a GitOps-managed Kubernetes home lab running on Talos Linux. Infrastruct
 
 `source scripts/homelab-env.sh` exports `SOPS_AGE_KEY_FILE`, `KUBECONFIG` and
 `TALOSCONFIG`, decrypted into `$XDG_RUNTIME_DIR/homelab` (tmpfs, gone on reboot).
-It reads the age key from 1Password once per boot with the read-only service
-account token in the login keyring (`secret-tool lookup service op-agent`), so it never prompts and agents
-can run it unattended. Never write the key or a decrypted config elsewhere.
+It reads the age key from 1Password once per boot with `opa` (dotfiles: the
+machine's read-only agent service account), so it never prompts and agents can
+run it unattended. A new machine gets that token from dotfiles' `gh-ssh-eduuh`. Never write the key or a decrypted config elsewhere.
 
 ```bash
 source scripts/homelab-env.sh
