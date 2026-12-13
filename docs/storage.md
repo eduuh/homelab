@@ -2,16 +2,29 @@
 
 ## Overview
 
-This cluster uses Longhorn for distributed block storage with automated backup to NFS servers.
+This cluster uses Longhorn for replicated block storage, with nightly backups
+to NFS on the Proxmox host, plus an NFS-backed `nfs-bulk` class for large data.
 
 ## Storage Architecture
 
 ### Nodes & Disks
 
-| Node | Role | Primary Disk | Extra Disk | Purpose |
-|------|------|--------------|------------|---------|
-| intel-c-firewall | control-plane | ~100GB NVMe | 1TB NVMe `/var/mnt/backup` | NFS backup server (primary) |
-| amd-w-minipc | worker | ~1TB NVMe | - | Primary Longhorn storage |
+| Node | Role | IP | Longhorn disk | Reserved |
+|------|------|----|---------------|----------|
+| amd-w-minipc | control-plane (schedulable) | 10.10.0.200 | `/var/lib/longhorn`, ~1TB NVMe | 100 GiB |
+| intel-w-laptopvm | worker (libvirt VM, OFFICE segment) | 10.20.0.50 | `/var/lib/longhorn` | 30 GiB |
+
+Per-node disk config: `cluster/storage/node-<name>.yaml`.
+
+### Settings
+
+| Setting | Value |
+|---------|-------|
+| `default-replica-count` | 2 |
+| `replica-soft-anti-affinity` | false (replicas must land on separate nodes, so 2 is the maximum) |
+| `node-down-pod-deletion-policy` | `delete-both-statefulset-and-deployment-pod` |
+| `storage-over-provisioning-percentage` | 100 |
+| `storage-minimal-available-percentage` | 15 |
 
 ### Disk Tags
 
@@ -19,15 +32,21 @@ Use these tags in StorageClasses or volume selectors:
 
 | Tag | Disks | Use Case |
 |-----|-------|----------|
-| `nvme` | System NVMe on both workers | Fast storage |
+| `nvme` | `/var/lib/longhorn` on both nodes | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 
 ## Storage Classes
 
-| StorageClass | Replicas | Use Case |
-|--------------|----------|----------|
-| `longhorn` | 2 | Default - critical data (databases, configs) |
-| `longhorn-single` | 1 | Non-critical data (media, downloads, caches) |
+| StorageClass | Provisioner | Replicas | Reclaim | Use Case |
+|--------------|-------------|----------|---------|----------|
+| `longhorn` (default) | Longhorn | 2 | Delete | Critical data (databases, configs) |
+| `longhorn-single` | Longhorn | 1 | Delete | Non-critical, re-downloadable data (caches, downloads) |
+| `longhorn-media` | Longhorn | 1 (best-effort locality) | Retain | The media library |
+| `longhorn-static` | Longhorn | - | Delete | Created by Longhorn for pre-provisioned volumes |
+| `nfs-bulk` | `nfs.csi.k8s.io` | - (NFS) | Retain | Bulk data on `10.10.0.2:/srv/k8s-bulk`, one subdirectory per PVC |
+
+`longhorn` is defined by the Helm values in `longhorn.yaml`; `nfs-bulk` and the
+NFS CSI driver are in `csi-driver-nfs.yaml`.
 
 ### Changing Replica Count on Existing Volumes
 
@@ -75,39 +94,20 @@ kubectl get pvc -n media -o jsonpath='{range .items[*]}{.spec.volumeName}{"\n"}{
 
 | Job | Schedule | Retention | Description |
 |-----|----------|-----------|-------------|
-| `daily-backup` | 2 AM daily | 7 | Full backup to NFS |
-| `weekly-backup` | 3 AM Sunday | 4 | Weekly full backup |
+| `daily-backup` | 2 AM daily | 7 | Backup to NFS |
+| `weekly-backup` | 4 AM Sunday | 4 | Weekly backup |
 | `frequent-snapshot` | Every 6 hours | 8 | Local snapshots |
 
-### Enabling Backups on Volumes
+All three jobs are in the `default` group, so every volume gets them
+(`recurring-job-group.longhorn.io/default=enabled`) unless it is moved to
+another group. The media library volume is in `no-backup`.
 
-Apply labels to volumes to enable recurring jobs:
-
-```bash
-# Enable daily backups on a volume
-kubectl label volumes.longhorn.io <volume-name> -n longhorn-system \
-  recurring-job.longhorn.io/source=enabled \
-  recurring-job-group.longhorn.io/daily-backup=enabled
-
-# Enable both daily and weekly backups
-kubectl label volumes.longhorn.io <volume-name> -n longhorn-system \
-  recurring-job.longhorn.io/source=enabled \
-  recurring-job-group.longhorn.io/daily-backup=enabled \
-  recurring-job-group.longhorn.io/weekly-backup=enabled
-
-# Enable snapshots
-kubectl label volumes.longhorn.io <volume-name> -n longhorn-system \
-  recurring-job.longhorn.io/source=enabled \
-  recurring-job-group.longhorn.io/frequent-snapshot=enabled
-```
-
-### Bulk Apply to All Volumes
+### Opting a Volume Out of Backups
 
 ```bash
-# Apply daily backup to all volumes
-kubectl label volumes.longhorn.io -n longhorn-system --all \
-  recurring-job.longhorn.io/source=enabled \
-  recurring-job-group.longhorn.io/daily-backup=enabled
+kubectl label volumes.longhorn.io <volume-name> -n longhorn-system \
+  recurring-job-group.longhorn.io/default- \
+  recurring-job-group.longhorn.io/no-backup=enabled
 ```
 
 ## Restore Procedures
@@ -192,23 +192,21 @@ kubectl get nodes.longhorn.io -n longhorn-system -o yaml
 # Via Longhorn UI: Node tab shows disk usage per node
 ```
 
-### NFS Server Health
+### Backup Target Health
 
 ```bash
-# Check NFS pods
-kubectl get pods -n backup
-
-# Check NFS services
-kubectl get svc -n backup
+# AVAILABLE should be true and LASTSYNCEDAT recent
+kubectl get backuptargets.longhorn.io -n longhorn-system
 ```
 
 ## Troubleshooting
 
 ### Backup Failed
 
-1. Check NFS server is running:
+1. Check the backup target is available (the NFS server is the Proxmox host,
+   `10.10.0.2`, outside the cluster):
    ```bash
-   kubectl get pods -n backup -l app=nfs-server
+   kubectl get backuptargets.longhorn.io -n longhorn-system
    ```
 
 2. Verify backup target connectivity:
@@ -233,6 +231,7 @@ kubectl get svc -n backup
 |------|-------------|
 | `cluster/storage/longhorn.yaml` | Longhorn Helm release & settings |
 | `cluster/storage/longhorn-storageclass-single.yaml` | Single-replica StorageClass for non-critical data |
-| `cluster/storage/longhorn-backup.yaml` | Primary NFS server (control plane) |
+| `cluster/storage/longhorn-media-storageclass.yaml` | `longhorn-media` StorageClass |
+| `cluster/storage/csi-driver-nfs.yaml` | NFS CSI driver and the `nfs-bulk` StorageClass |
 | `cluster/storage/longhorn-recurring-jobs.yaml` | Recurring backup/snapshot jobs |
 | `cluster/storage/node-*.yaml` | Per-node disk configuration |

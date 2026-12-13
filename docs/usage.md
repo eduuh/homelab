@@ -31,10 +31,11 @@ The cluster hosts several applications accessible via Ingress. Ensure your DNS i
 
 ## Talos Dashboard
 
-Start by accessing the Talos dashboard (using process substitution to decrypt the config on the fly):
+Start by accessing the Talos dashboard (`scripts/homelab-env.sh` decrypts the talosconfig and sets `TALOSCONFIG`):
 
 ```bash
-talosctl dashboard -n 10.0.0.201 -e 10.0.0.201 --talosconfig <(sops -d ./cluster/talosconfig)
+source scripts/homelab-env.sh
+talosctl dashboard -n 10.10.0.200 -e 10.10.0.200
 ```
 
 ## Accessing the Cluster (kubectl)
