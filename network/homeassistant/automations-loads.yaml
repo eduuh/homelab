@@ -1,6 +1,6 @@
 # Scheduled load management for the metered sockets.
 #
-#   dispenser               off 22:00 - 09:00   standby draw only
+#   dispenser               off 00:00 - 09:00   standby draw only
 #   TV                      off 23:00 - 09:00   at the socket, kills standby too
 #   living room home system off 02:00 - 09:00
 #
@@ -25,11 +25,11 @@
 
 alias: Load — dispenser overnight off
 id: load_dispenser_schedule
-description: Off 22:00-09:00. Nobody uses it while asleep.
+description: Off 00:00-09:00. Nobody uses it while asleep.
 mode: single
 triggers:
   - trigger: time
-    at: "22:00:00"
+    at: "00:00:00"
     id: "off"
   - trigger: time
     at: "09:00:00"
@@ -171,13 +171,14 @@ actions:
     entity_id: input_number.load_shed_stage
     below: 1
 
+  # No `before`: "after 09:00 before 00:00" wraps midnight and is always true.
+  # On its own, `after: 09:00` holds until midnight.
   - if:
       - condition: state
         entity_id: switch.dispenser
         state: "off"
       - condition: time
         after: "09:00:00"
-        before: "22:00:00"
     then:
       - action: switch.turn_on
         target: { entity_id: switch.dispenser }
