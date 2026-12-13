@@ -15,6 +15,16 @@ spec:
       labels:
         app: opnsense-exporter
     spec:
+      # intel-w-laptopvm is on OFFICE, which may not reach the firewall itself.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values:
+                      - intel-w-laptopvm
       containers:
         - name: opnsense-exporter
           # Pinned. `:latest` gave no way to tell which build was running,
