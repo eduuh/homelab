@@ -58,14 +58,28 @@ for f in $(grep -rl '^kind: Secret' cluster/ --include='*.yaml'); do
 done
 ```
 
-## Recovery copies in the vault
+## Vaults
 
-| Item | What |
+| Vault | Holds | Read by |
+|---|---|---|
+| `homelab` | pod secrets only, `<namespace>.<name>` | Connect (the cluster) |
+| `homelab-ops` | admin keys (`sops-age-key`, `talos.*`, `connect.homelab-k8s`, device SSH keys) and every app/device admin login no pod reads | you, and the per-machine `agent-<host>` service account (read-only) |
+
+Admin keys stay out of `homelab`: anything in it can be pulled into any namespace
+through the `onepassword` ClusterSecretStore, and the age key decrypts everything.
+
+Locally, `source scripts/homelab-env.sh` reads `op://homelab-ops/sops-age-key/private-key`
+once per boot into `$XDG_RUNTIME_DIR/homelab` (tmpfs) with the `agent-<host>`
+service-account token from the login keyring (`secret-tool lookup service
+op-agent`; `opa` from dotfiles wraps it), so it never prompts. Revoke the token in
+1Password if the machine is lost.
+
+| Item (`homelab-ops`) | What |
 |---|---|
 | `sops-age-key` | the age key (`private-key` field) - reads every SOPS file above |
 | `connect.homelab-k8s` | Connect credentials JSON + ESO token |
 | `talos.*` | `controlplane.yaml`, `worker.yaml`, `talosconfig`, `kubeconfig` (documents) |
-| `flux-system.flux-system` | Flux's Git deploy key |
-| `forge.forge-secret` | backup only - `forge` is applied by hand, outside this repo |
+| `* SSH (homelab)` | device root keys (OPNsense, Proxmox, MikroTik, Solar Pi); loaded into a tmpfs ssh-agent by `homelab-env.sh` |
 
+`forge.forge-secret` stays in `homelab` - `forge` is applied by hand, outside this repo.
 The `talos.*` documents are copies; `provisioning/` stays the source.

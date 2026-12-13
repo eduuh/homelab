@@ -34,6 +34,12 @@ trap 'rm -rf "$PLAIN"' EXIT
 # shellcheck source=/dev/null
 source "$NET_DIR/hosts.env"
 
+# Unattended runs sign with the device keys loaded by homelab-env.sh (service
+# account, no prompt); without it the 1Password agent signs, prompting.
+# shellcheck source=../scripts/homelab-env.sh
+source "$REPO_ROOT/scripts/homelab-env.sh" 2>/dev/null || true
+[[ -n "${HOMELAB_SSH_AUTH_SOCK:-}" ]] && export SSH_AUTH_SOCK="$HOMELAB_SSH_AUTH_SOCK"
+
 # macOS clients can hit a spurious "no route to host" from ssh(1) while the
 # host is plainly reachable; routing the connection through nc(1) sidesteps it
 # and is harmless everywhere else.
@@ -47,7 +53,7 @@ SSH_OPTS=(
 
 [[ "$(uname)" == Darwin ]] && SSH_OPTS+=(-o "ProxyCommand=nc %h %p")
 
-# Keys are PUBLIC halves (network/keys/); the 1Password agent signs. IdentitiesOnly
+# Keys are PUBLIC halves (network/keys/); the agent above signs. IdentitiesOnly
 # stops ssh offering every agent key in turn and hitting the server's auth limit.
 OPN_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$OPN_KEY")
 PVE_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$PVE_KEY")
