@@ -1,7 +1,7 @@
 # Scheduled load management for the metered sockets.
 #
 #   dispenser               off 22:00 - 09:00   standby draw only
-#   TV                      off 02:00 - 09:00   at the socket, kills standby too
+#   TV                      off 23:00 - 09:00   at the socket, kills standby too
 #   living room home system off 02:00 - 09:00
 #
 # Everything here runs off the solar/inverter, so each hour off is battery that
@@ -52,10 +52,14 @@ actions:
 alias: Load — TV and home system overnight off
 id: load_tv_home_schedule
 description: >-
-  Both off 02:00-09:00. Switched at the socket, so standby consumption goes too.
-  09:00 is an assumption — move it if you want them live earlier.
+  TV off 23:00-09:00, home system off 02:00-09:00. Switched at the socket, so
+  standby consumption goes too. 09:00 is an assumption — move it if you want
+  them live earlier.
 mode: single
 triggers:
+  - trigger: time
+    at: "23:00:00"
+    id: "tv_off"
   - trigger: time
     at: "02:00:00"
     id: "off"
@@ -65,13 +69,14 @@ triggers:
 conditions: []
 actions:
   - choose:
+      - conditions: [{ condition: trigger, id: "tv_off" }]
+        sequence:
+          - action: switch.turn_off
+            target: { entity_id: switch.tv }
       - conditions: [{ condition: trigger, id: "off" }]
         sequence:
           - action: switch.turn_off
-            target:
-              entity_id:
-                - switch.tv
-                - switch.living_room_home_system
+            target: { entity_id: switch.living_room_home_system }
       - conditions: [{ condition: trigger, id: "on" }]
         sequence:
           - action: switch.turn_on
@@ -180,10 +185,15 @@ actions:
   - if:
       - condition: time
         after: "09:00:00"
+        before: "23:00:00"
+    then:
+      - action: switch.turn_on
+        target: { entity_id: switch.tv }
+
+  - if:
+      - condition: time
+        after: "09:00:00"
         before: "02:00:00"
     then:
       - action: switch.turn_on
-        target:
-          entity_id:
-            - switch.tv
-            - switch.living_room_home_system
+        target: { entity_id: switch.living_room_home_system }
