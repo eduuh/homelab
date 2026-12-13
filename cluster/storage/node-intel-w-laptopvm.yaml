@@ -14,9 +14,9 @@ spec:
       diskType: filesystem
       evictionRequested: false
       path: /var/lib/longhorn
-      # 40 GiB (~10%). Longhorn's default-disk reserve is 30%, which leaves
-      # less than the 307 GiB the 2-replica volumes are provisioned at.
-      storageReserved: 42949672960
+      # 30 GiB (~7.5%), down from 40 to fit immich-library at 150Gi. Longhorn's
+      # default 30% reserve leaves too little for the 2-replica volumes.
+      storageReserved: 32212254720
       tags:
         - nvme
         - fast
