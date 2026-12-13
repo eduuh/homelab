@@ -4,21 +4,22 @@
 # disk. Only the age key comes from 1Password, once per boot; kubeconfig and
 # talosconfig are decrypted from provisioning/ with it.
 #
-# With a service-account token in ~/.config/bn/op-homelab-token (read-only on
-# the homelab-ops vault) `op` never asks for approval, so agents can run this
-# unattended. Without it, `op` falls back to the desktop app and prompts once.
+# With the homelab-agent service-account token (read-only on the homelab-ops
+# vault) in the login keyring, `op` never asks for approval, so agents can run
+# this unattended. Without it, `op` falls back to the desktop app and prompts once.
 
 _hl_repo="$(git -C "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")" rev-parse --show-toplevel)"
 _hl_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/homelab"
-_hl_token="${HOME}/.config/bn/op-homelab-token"
 _hl_key_ref="${HOMELAB_AGE_KEY_REF:-op://homelab-ops/sops-age-key/private-key}"
 
 _hl_load() {
   (umask 077 && mkdir -p "$_hl_dir") || return 1
 
   if [ ! -s "$_hl_dir/age.key" ]; then
-    if [ -r "$_hl_token" ]; then
-      OP_SERVICE_ACCOUNT_TOKEN="$(cat "$_hl_token")" op read "$_hl_key_ref" >"$_hl_dir/age.key.tmp"
+    local token
+    token="$(secret-tool lookup service op-homelab-agent 2>/dev/null)"
+    if [ -n "$token" ]; then
+      OP_SERVICE_ACCOUNT_TOKEN="$token" op read "$_hl_key_ref" >"$_hl_dir/age.key.tmp"
     else
       op read "$_hl_key_ref" >"$_hl_dir/age.key.tmp"
     fi || { rm -f "$_hl_dir/age.key.tmp"; echo "homelab-env: could not read $_hl_key_ref" >&2; return 1; }

@@ -69,8 +69,9 @@ Admin keys stay out of `homelab`: anything in it can be pulled into any namespac
 through the `onepassword` ClusterSecretStore, and the age key decrypts everything.
 
 Locally, `source scripts/homelab-env.sh` reads `op://homelab-ops/sops-age-key/private-key`
-once per boot into `$XDG_RUNTIME_DIR/homelab` (tmpfs) with the service-account token
-in `~/.config/bn/op-homelab-token`, so it never prompts. Revoke the token in
+once per boot into `$XDG_RUNTIME_DIR/homelab` (tmpfs) with the `homelab-agent`
+service-account token from the login keyring (`secret-tool lookup service
+op-homelab-agent`), so it never prompts. Revoke the token in
 1Password if the machine is lost.
 
 | Item (`homelab-ops`) | What |
