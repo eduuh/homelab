@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create the intel-w-laptopvm Talos worker on the Omarchy laptop (Arch).
+# Create the intel-w-laptopvm Talos worker on the Omarchy desktop (Arch).
 # Idempotent; run as root: sudo ./provisioning/laptop-vm.sh
 # Then apply provisioning/nodes/intel-w-laptopvm.yaml as that file describes.
 set -euo pipefail
@@ -11,7 +11,7 @@ NAME=intel-w-laptopvm
 # losing amd-w-minipc (and KubeCPU/MemoryOvercommit stay quiet).
 VCPUS=8
 MEM_MIB=16384
-TALOS=v1.13.9
+TALOS=v1.14.8
 SCHEMATIC=53513e54bb39202f35694412577a6bc53d484744d35a126e5d42ef34785c0d83
 ISO=/var/lib/libvirt/images/talos-$TALOS-$SCHEMATIC.iso
 
@@ -29,8 +29,8 @@ net.bridge.bridge-nf-call-arptables = 0
 EOF
 sysctl --system >/dev/null
 
-# Move the laptop's wired link onto br0 so the VM sits on the OFFICE segment.
-# br0 clones eno1's MAC, so Kea hands the laptop the same address as before.
+# Move the desktop's wired link onto br0 so the VM sits on the OFFICE segment.
+# br0 clones eno1's MAC, so Kea hands the desktop the same address as before.
 if ! nmcli -t -f NAME con show | grep -qx br0; then
   nic_mac=$(cat /sys/class/net/$NIC/address)
   nmcli con add type bridge ifname br0 con-name br0 \

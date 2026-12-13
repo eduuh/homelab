@@ -42,6 +42,17 @@ spec:
         enabled: true
         labels:
           release: kube-prometheus-stack
+    # The controller's DNS-01 self-check queries 10.10.0.1:53 (below). OFFICE
+    # may not reach the firewall, so on intel-w-laptopvm every renewal hangs.
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: NotIn
+                  values:
+                    - intel-w-laptopvm
     webhook:
       timeoutSeconds: 4
     extraArgs:
