@@ -1,0 +1,7 @@
+# Accepted historical findings. Each line is a gitleaks fingerprint.
+#
+# dd5ffed (2025-12-11) committed the old cluster's secretboxEncryptionSecret in
+# plaintext, before .sops.yaml listed that field. That cluster was rebuilt in
+# cb54b0d (2026-08-22) with a new key; on 2026-12-13 the repo and the running
+# node were both checked to use a different key. The leaked one protects nothing.
+dd5ffed16235fd6b123fc4e85a03bf90a38a1efe:provisioning/controlplane.yaml:generic-api-key:376

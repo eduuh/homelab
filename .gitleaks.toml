@@ -1,0 +1,14 @@
+# gitleaks config: the default rules, plus the false positives this repo produces.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Talos documentation examples"
+# `talosctl gen config` writes commented-out examples into every machine config
+# ("Decryption secret example (do not use in production!)"). They are the same
+# public strings in every Talos install; real values are SOPS-encrypted.
+regexTarget = "secret"
+regexes = [
+  '''^z01mye6j16bspJYtTB/5SFX8j7Ph4JXxM2Xuu4vsBPM=$''',
+  '''^LS0tIEVYQU1QTEUg[A-Za-z0-9+/=]*$''',  # base64 "--- EXAMPLE ..."
+]
