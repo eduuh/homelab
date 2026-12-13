@@ -39,22 +39,23 @@ This is a GitOps-managed Kubernetes home lab running on Talos Linux. Infrastruct
 
 ## Essential Commands
 
-Cluster credentials live in 1Password (vault `homelab`, items prefixed `talos.`).
-Stream them straight into the tools so nothing lands on disk:
+`source scripts/homelab-env.sh` exports `SOPS_AGE_KEY_FILE`, `KUBECONFIG` and
+`TALOSCONFIG`, decrypted into `$XDG_RUNTIME_DIR/homelab` (tmpfs, gone on reboot).
+It reads the age key from 1Password once per boot with the read-only service
+account token in `~/.config/bn/op-homelab-token`, so it never prompts and agents
+can run it unattended. Never write the key or a decrypted config elsewhere.
 
 ```bash
-talosctl --talosconfig <(op document get talos.talosconfig --vault homelab) -e 10.10.0.200 -n 10.10.0.200 health
-kubectl --kubeconfig <(op document get talos.kubeconfig --vault homelab) get nodes
+source scripts/homelab-env.sh
+talosctl -e 10.10.0.200 -n 10.10.0.200 health
+kubectl get nodes
 ```
 
-`flux ... --with-source` reads the kubeconfig twice and fails with `<(...)`; trigger
-a sync with `kubectl annotate --overwrite gitrepository/flux-system -n flux-system
-reconcile.fluxcd.io/requestedAt=$(date +%s)` instead. Flux pulls this public repo
-over HTTPS with no deploy key.
+Flux pulls this public repo over HTTPS with no deploy key.
 
 ```bash
-# Load kubeconfig (REQUIRED before kubectl/flux commands)
-source ./export-kubeconfig.sh
+# Load kubeconfig, talosconfig, age key (REQUIRED before kubectl/flux/talosctl/sops)
+source scripts/homelab-env.sh
 
 # Check cluster status
 kubectl get nodes
@@ -86,7 +87,7 @@ sops -d <file>
 sops -d --input-type binary --output-type binary network/secrets/opnsense-config.xml
 
 # Talos dashboard
-talosctl dashboard -n 10.10.0.200 -e 10.10.0.200 --talosconfig <(sops -d provisioning/talosconfig)
+talosctl dashboard -n 10.10.0.200 -e 10.10.0.200
 
 # Apply Talos config to node
 talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/worker.yaml) --config-patch @provisioning/nodes/<node>.yaml
@@ -158,12 +159,8 @@ Configured in `.sops.yaml`:
 - kubeconfig/talosconfig: encrypts entire file
 - Kubernetes Secrets in `cluster/`: encrypts `data` and `stringData` fields (now only the two Connect bootstrap Secrets in `cluster/external-secrets/`)
 
-One-time setup (pulls age key from 1Password and stores locally):
-```bash
-./setup-sops-key.sh
-```
-
-This writes the key to `~/.config/sops/age/keys.txt`, which sops checks automatically.
+`source scripts/homelab-env.sh` sets `SOPS_AGE_KEY_FILE`, so `sops` works with
+no further setup.
 
 ## Network Layout
 

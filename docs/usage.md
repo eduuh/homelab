@@ -18,7 +18,7 @@ Ensure your SOPS key is available. The helper script will attempt to load it fro
 If you need to load it manually:
 
 ```bash
-export SOPS_AGE_KEY=$(op read "op://homelab/sops-age-key/private-key")
+source scripts/homelab-env.sh
 ```
 
 ## Accessing Applications

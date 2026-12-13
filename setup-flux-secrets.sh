@@ -6,32 +6,9 @@ if ! command -v sops &> /dev/null; then
     exit 1
 fi
 
-# Unset SOPS_AGE_KEY_FILE if the file doesn't exist to avoid sops errors
-if [ -n "$SOPS_AGE_KEY_FILE" ] && [ ! -f "$SOPS_AGE_KEY_FILE" ]; then
-    unset SOPS_AGE_KEY_FILE
-fi
-
-# Try to get key from 1Password if not set
-if [ -z "$SOPS_AGE_KEY" ] && [ -z "$SOPS_AGE_KEY_FILE" ]; then
-    if command -v op &> /dev/null; then
-        echo "Attempting to retrieve key from 1Password..."
-        export SOPS_AGE_KEY=$(op read "op://homelab/sops-age-key/private-key")
-    fi
-fi
-
-# Check if SOPS keys are available
-if [ -z "$SOPS_AGE_KEY" ] && [ -z "$SOPS_AGE_KEY_FILE" ]; then
-    echo "Error: SOPS_AGE_KEY or SOPS_AGE_KEY_FILE is not set."
-    echo "Please set up your keys first (see docs/security.md)."
-    exit 1
-fi
-
-# Determine the key content
-if [ -n "$SOPS_AGE_KEY" ]; then
-    KEY_CONTENT="$SOPS_AGE_KEY"
-else
-    KEY_CONTENT=$(cat "$SOPS_AGE_KEY_FILE")
-fi
+# shellcheck source=scripts/homelab-env.sh
+source "$(dirname "$0")/scripts/homelab-env.sh" || exit 1
+KEY_CONTENT=$(cat "$SOPS_AGE_KEY_FILE")
 
 echo "Creating sops-age secret in flux-system namespace..."
 

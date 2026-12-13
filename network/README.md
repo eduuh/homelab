@@ -58,7 +58,7 @@ Encryption needs only the public recipient, so backups run on any machine.
 Decryption needs the age private key:
 
 ```bash
-export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+source scripts/homelab-env.sh
 sops --decrypt --input-type binary --output-type binary \
   network/secrets/opnsense-config.xml > /tmp/config.xml
 ```
@@ -183,7 +183,7 @@ vault = "homelab"
 | `MikroTik Router` | older login, kept for the RB2011 |
 | `OPNsense SSH (homelab)` | SSH key for `root@10.10.0.1` - public half is `network/keys/opnsense.pub` |
 | `Proxmox SSH (homelab)` | SSH key for `root@10.10.0.2` - public half is `network/keys/proxmox.pub` |
-| `sops-age-key` | the SOPS age key the repo encrypts to (`age1sv5n…`), pulled by `./setup-sops-key.sh` and `./setup-flux-secrets.sh` |
+| `sops-age-key` | the SOPS age key the repo encrypts to (`age1sv5n…`), read by `scripts/homelab-env.sh` from vault `homelab-ops` |
 | `sops-age-key-old` | an **older, different** age key (`age123qz…`) - it does not decrypt this repo |
 | `OPNsense Router API` | OPNsense API credentials |
 
