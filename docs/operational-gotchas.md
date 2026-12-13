@@ -123,6 +123,16 @@ An `http:` block in `configuration.yaml` is **ignored** on these versions
 passed `ha core check`, HA restarted, and it still logged `not set-up for
 reverse proxies` until the UI setting was saved.
 
+**Saving is not enough: confirm it.** HA writes the new setting to `pending`
+in `.storage/http`, runs it as a trial on the next start, and reverts to
+`stable` five minutes later unless the change is confirmed in the UI. The
+2026-12-01 save was never confirmed, so it sat as `"error": "not_promoted"` and
+`hass.eduuh.com` kept returning 400 until 2026-12-13. Fixed then by stopping
+core (`ha core stop`) and writing the setting into `stable` with
+`"pending": null` - the shape a confirmed promotion leaves. Do not delete the
+`pending` key: HA's `http` component then fails to load (`KeyError: 'pending'`)
+and the whole UI is down.
+
 On older versions, edit `configuration.yaml` on VM 102 (File Editor or Terminal
 add-on, or the Proxmox console; HA OS has **no SSH** on 22 or 22222 unless the
 add-on is installed), then restart Home Assistant:
