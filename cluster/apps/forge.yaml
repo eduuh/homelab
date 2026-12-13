@@ -156,6 +156,9 @@ spec:
             # The OAuth server behind /mcp (the Claude connector). Unset, it
             # answers every authorize request with server_error.
             - { name: Mcp__OAuth__Issuer, value: "https://forge-api.eduuh.com" }
+            # Where the Google leg of MCP sign-in returns to. Unset, it falls back to
+            # appsettings' http://localhost:5050 and every sign-in dead-ends there.
+            - { name: Auth__McpRedirects__forge, value: "https://forge-api.eduuh.com/oauth/authorize/continue" }
             - name: Mcp__OAuth__ClientId
               valueFrom:
                 secretKeyRef:
