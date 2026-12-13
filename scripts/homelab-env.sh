@@ -5,8 +5,8 @@
 # disk. Only the age key comes from 1Password, once per boot; kubeconfig and
 # talosconfig are decrypted from provisioning/ with it.
 #
-# With the homelab-agent service-account token (read-only on the homelab-ops
-# vault) in the login keyring, `op` never asks for approval, so agents can run
+# With the agent-<host> service-account token (read-only on homelab-ops,
+# agent-dev, dev) in the login keyring, `op` never asks for approval, so agents run
 # this unattended. Without it, `op` falls back to the desktop app and prompts once,
 # and the device keys stay with the 1Password SSH agent (which prompts per use).
 
