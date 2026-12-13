@@ -1,0 +1,25 @@
+# Longhorn node for intel-w-laptopvm, the libvirt VM on the Omarchy laptop
+# (400 GB qcow2). Disk key matches what Longhorn registered on first join.
+---
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: intel-w-laptopvm
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    default-disk-fd0600000000:
+      allowScheduling: true
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/lib/longhorn
+      # 40 GiB (~10%). Longhorn's default-disk reserve is 30%, which leaves
+      # less than the 307 GiB the 2-replica volumes are provisioned at.
+      storageReserved: 42949672960
+      tags:
+        - nvme
+        - fast
+  evictionRequested: false
+  name: intel-w-laptopvm
+  tags: []
