@@ -81,3 +81,11 @@ is sensitive more or less throughout.
 
 Never commit `keys.txt`. It is in `.gitignore`, and it is the one file that
 makes all of the above readable.
+
+## Docs
+
+<!-- workspan:blog:start -->
+- [Homelab Hardware](https://eduuh.com/blog/homelab-hardware) — The three mini PCs I bought for a Kubernetes homelab, what they cost, and what is left of them now.
+- [Longhorn: distributed storage for my homelab](https://eduuh.com/blog/longhorn-distributed-storage) — How I use Longhorn for distributed block storage across my Kubernetes homelab. Replication, disk tags, GitOps management, and what happens when a node disappears for nine days.
+- [My Home Lab](https://eduuh.com/blog/my-home-lab) — A tour of my Kubernetes homelab on Talos Linux with GitOps and full observability.
+<!-- workspan:blog:end -->
