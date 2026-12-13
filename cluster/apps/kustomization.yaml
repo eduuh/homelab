@@ -5,6 +5,7 @@ resources:
   - excalidraw.yaml
   - firewall.yaml
   - glance.yaml
+  - blog.yaml
   - external-hosts.yaml
   - forge-secret.yaml
   - forge.yaml

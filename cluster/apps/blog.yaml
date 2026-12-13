@@ -1,0 +1,113 @@
+# The blog's test environment: a static build of eduuh/wira360 (main by
+# default) served at blog.eduuh.com before it ships to eduuh.com on Cloudflare
+# Pages. Same shape as forge-web in forge.yaml.
+#
+# New image: run "Publish Blog Image" in eduuh/wira360, then pin the
+# sha-<short>@sha256 it prints below.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: blog
+  labels:
+    name: blog
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# The package inherits wira360's private visibility. The Forge pull token
+# reads every package of that owner, so the blog reuses its 1Password item.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: blog-registry-secret
+  namespace: blog
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: blog-registry-secret
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: >-
+          {"auths":{"ghcr.io":{"username":"eduuh","password":"{{ .token }}","auth":"{{ printf "eduuh:%s" .token | b64enc }}"}}}
+  data:
+    - secretKey: token
+      remoteRef:
+        key: forge.forge-registry-secret
+        property: token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blog-web
+  namespace: blog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blog-web
+  template:
+    metadata:
+      labels:
+        app: blog-web
+    spec:
+      imagePullSecrets:
+        - name: blog-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/blog-web:sha-e2aab09@sha256:da94360f613e28519baa0682633b046cf9955b18a5e62a0fb8b07c3ad4d132f6
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blog-web
+  namespace: blog
+spec:
+  selector:
+    app: blog-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: blog-web
+  namespace: blog
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [blog.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: blog.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: blog-web
+                port: { name: http }
