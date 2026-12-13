@@ -101,9 +101,6 @@ talosctl apply-config -n 10.0.0.201 \
 talosctl apply-config -n 10.0.0.200 \
   --file <(sops -d provisioning/worker.yaml) \
   --config-patch @provisioning/nodes/amd-w-minipc.yaml
-talosctl apply-config -n 10.0.0.202 \
-  --file <(sops -d provisioning/worker.yaml) \
-  --config-patch @provisioning/nodes/intel-w-acemagic.yaml
 ```
 
 **Verify:**
