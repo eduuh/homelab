@@ -170,8 +170,9 @@ Two gotchas worth knowing before adding another one:
   **Trust the node IPs, not the pod CIDR.** Flannel runs with `--ip-masq`, so pod
   egress to a LAN address is SNAT'd to the node it runs on. Measured by connecting
   from each controller pod to a listener: pod `10.244.0.108` arrives as
-  `10.10.0.200`, pod `10.244.1.243` arrives as `10.10.0.201`. ingress-nginx is a
-  DaemonSet, so either node can be the source and **both** IPs must be trusted:
+  `10.10.0.200`, pod `10.244.1.243` arrived as `10.10.0.201` (`intel-w-acemagic`,
+  removed 2026-12-12). ingress-nginx is a DaemonSet, so every LAN node IP must be
+  trusted:
 
   ```yaml
   http:
