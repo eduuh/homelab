@@ -56,6 +56,12 @@ spec:
       enabled: false
     kubeProxy:
       enabled: false
+    # Same reasoning: these ask whether the cluster survives losing its largest
+    # node. With two nodes it never can, so both fire permanently.
+    defaultRules:
+      disabled:
+        KubeCPUOvercommit: true
+        KubeMemoryOvercommit: true
     grafana:
       enabled: true
       # Its PVC is ReadWriteOnce and the chart defaults to RollingUpdate, so
