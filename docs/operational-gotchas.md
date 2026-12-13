@@ -93,12 +93,16 @@ Measured by connecting from each controller pod to a listener:
 | Controller pod | Node | Source IP the device sees |
 | -------------- | ---- | ------------------------- |
 | `10.244.0.108` | `amd-w-minipc` | `10.10.0.200` |
-| `10.244.1.243` | `intel-w-acemagic` | `10.10.0.201` |
+| `10.244.1.243` | `intel-w-acemagic` (removed 2026-12-12) | `10.10.0.201` |
+| - | `intel-w-laptopvm` (OFFICE) | `10.10.0.1`, the OFFICE NAT (not measured) |
 
 ingress-nginx is a **DaemonSet**, so either node can originate the request.
 Trusting only one produces the worst kind of bug: it works, then fails on
-refresh, depending on which node took the connection. Trust both, and add a
-third if the cluster grows.
+refresh, depending on which node took the connection. Trust every LAN node.
+`intel-w-laptopvm` is the exception: its traffic leaves through the OFFICE NAT
+as `10.10.0.1`, which must never be trusted. External clients never reach its
+controller (the Service is `externalTrafficPolicy: Local` and MetalLB excludes
+the node), so only in-cluster clients could hit this.
 
 ### Home Assistant is the case that bites
 
@@ -112,8 +116,8 @@ returns **400**, while `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Real-IP` and 
 rewritten `Host` all return 200.
 
 Setup on HA 2026.8 and later: **Settings → System → Network → Reverse proxy**.
-Turn on *Trust X-Forwarded-For*, add `10.10.0.200/32` and `10.10.0.201/32` as
-trusted proxies, then *Save and restart*. HA stores this in `.storage/http`.
+Turn on *Trust X-Forwarded-For*, add `10.10.0.200/32` as a
+trusted proxy, then *Save and restart*. HA stores this in `.storage/http`.
 An `http:` block in `configuration.yaml` is **ignored** on these versions
 (`.storage/http` has `yaml_migration_done: true`): on 2026-12-01 the block below
 passed `ha core check`, HA restarted, and it still logged `not set-up for
@@ -128,7 +132,6 @@ http:
   use_x_forwarded_for: true
   trusted_proxies:
     - 10.10.0.200   # amd-w-minipc
-    - 10.10.0.201   # intel-w-acemagic
 ```
 
 Verified against Home Assistant 2026.9.0 in a throwaway container, testing each

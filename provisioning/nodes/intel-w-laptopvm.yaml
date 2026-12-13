@@ -1,0 +1,49 @@
+# Config patch for the worker VM on the Omarchy laptop. Apply ON TOP of
+# worker.yaml. Not optional: worker.yaml is the control plane's network config
+# verbatim (hostname amd-w-minipc, static 10.10.0.200 on enp1s0), so applying it
+# unpatched duplicates the control plane's address.
+#
+#   talosctl apply-config --insecure --nodes <dhcp-ip> \
+#     --file <(sops -d provisioning/worker.yaml) \
+#     --config-patch @provisioning/nodes/intel-w-laptopvm.yaml
+#
+# The VM is created by provisioning/laptop-vm.sh. The laptop sits on the
+# OFFICE segment, not the LAN, so this is the only node on 10.20.0.0/24.
+machine:
+  # Image Factory schematic: qemu-guest-agent, iscsi-tools, util-linux-tools.
+  install:
+    image: factory.talos.dev/installer/53513e54bb39202f35694412577a6bc53d484744d35a126e5d42ef34785c0d83:v1.13.9
+    disk: /dev/vda
+  network:
+    hostname: intel-w-laptopvm
+    # Static, below the OFFICE DHCP pool (.100-.200), so no Kea reservation is
+    # needed. The MAC is fixed by laptop-vm.sh.
+    #
+    # The merge APPENDS to worker.yaml's list, which holds the control plane's
+    # static 10.10.0.200 on enp1s0 - and virtio's NIC here is also enp1s0.
+    # Delete that entry or this VM claims the control plane's address.
+    interfaces:
+      - interface: enp1s0
+        $patch: delete
+      - deviceSelector:
+          hardwareAddr: "52:54:00:10:20:50"
+        dhcp: false
+        addresses:
+          - 10.20.0.50/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 10.20.0.1
+  nodeLabels:
+    # MetalLB L2 announces from one speaker; one on the OFFICE subnet would
+    # answer ARP for 10.10.0.5x where no LAN client can hear it.
+    node.kubernetes.io/exclude-from-external-load-balancers: ""
+  time:
+    disabled: false
+    servers:
+      - time.cloudflare.com
+---
+# worker.yaml also carries HostnameConfig (auto: stable), which Talos rejects
+# alongside a static hostname. Drop it.
+apiVersion: v1alpha1
+kind: HostnameConfig
+$patch: delete
