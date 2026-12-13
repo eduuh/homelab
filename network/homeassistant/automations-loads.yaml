@@ -14,7 +14,8 @@
 # useful in the log. That is exactly how the first version of this file failed.
 #
 # The deep freezer is never switched off by anything: no schedule, no load
-# shedding. The reconciler below turns it back on whenever it finds it off.
+# shedding. "Deep freezer always on" below switches it back on the moment it
+# reports off, and the reconciler re-checks every 15 minutes as a backstop.
 #
 # The last automation is the important one. A schedule that switches something
 # off and on again has a silent failure mode: if Home Assistant is restarting
@@ -78,6 +79,49 @@ actions:
               entity_id:
                 - switch.tv
                 - switch.living_room_home_system
+
+---
+alias: Load — deep freezer always on
+id: load_deep_freezer_always_on
+description: >-
+  Switches the freezer socket back on the moment it reports off, and pins the
+  plug's power-on state to "on" so it also comes back on by itself after a
+  power cut, even while Home Assistant cannot reach it.
+mode: queued
+triggers:
+  - trigger: state
+    entity_id:
+      - switch.deep_freezer
+      - select.deep_freezer_initial_state
+    to: ~
+  - trigger: homeassistant
+    event: start
+actions:
+  - if:
+      - condition: state
+        entity_id: switch.deep_freezer
+        state: "off"
+    then:
+      - action: switch.turn_on
+        target: { entity_id: switch.deep_freezer }
+      - action: script.power_notify
+        data:
+          severity: warning
+          tag: freezer_always_on
+          title: Freezer was off
+          message: >-
+            The deep freezer socket reported off. It must always be on; it has
+            been turned back on.
+  - if:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: select.deep_freezer_initial_state
+            state: ["on", "unavailable", "unknown"]
+    then:
+      - action: select.select_option
+        target: { entity_id: select.deep_freezer_initial_state }
+        data: { option: "on" }
 
 ---
 alias: Load — reconcile scheduled loads
