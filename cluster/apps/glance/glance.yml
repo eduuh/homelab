@@ -80,17 +80,40 @@ pages:
           # DNS and TLS, so a red light here means the app is down rather
           # than the path to it.
           - type: monitor
-            title: Applications
+            title: My applications
             cache: 1m
             sites:
-              - title: Blog (test)
-                url: https://blog.eduuh.com
-                check-url: http://blog-web.blog.svc.cluster.local:80
-                icon: mdi:post-outline
               - title: Forge
                 url: https://forge.eduuh.com
                 check-url: http://forge-web.forge.svc.cluster.local:80
                 icon: mdi:clipboard-check-outline
+              - title: Forge API
+                url: https://forge-api.eduuh.com/api/health
+                check-url: http://forge-api.forge.svc.cluster.local:80/api/health
+                # Needs sign-in, so a healthy API answers 401.
+                alt-status-codes: [401]
+                icon: mdi:api
+              - title: Sokoni
+                url: https://sokoni.eduuh.com
+                check-url: http://sokoni-web.forge.svc.cluster.local:80
+                icon: mdi:storefront-outline
+              - title: Admin
+                url: https://admin.eduuh.com
+                check-url: http://admin-web.forge.svc.cluster.local:80
+                icon: mdi:shield-account-outline
+              - title: Typing
+                url: https://typing.eduuh.com
+                check-url: http://typing-web.forge.svc.cluster.local:80
+                icon: mdi:keyboard-outline
+              - title: Blog (test)
+                url: https://blog.eduuh.com
+                check-url: http://blog-web.blog.svc.cluster.local:80
+                icon: mdi:post-outline
+
+          - type: monitor
+            title: Open-source
+            cache: 1m
+            sites:
               - title: Immich
                 url: https://images.eduuh.com
                 check-url: http://immich-immich-server.immich.svc.cluster.local:2283
