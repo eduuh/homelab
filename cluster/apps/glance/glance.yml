@@ -83,6 +83,10 @@ pages:
             title: Applications
             cache: 1m
             sites:
+              - title: Forge
+                url: https://forge.eduuh.com
+                check-url: http://forge-web.forge.svc.cluster.local:80
+                icon: mdi:clipboard-check-outline
               - title: Immich
                 url: https://images.eduuh.com
                 check-url: http://immich-immich-server.immich.svc.cluster.local:2283
