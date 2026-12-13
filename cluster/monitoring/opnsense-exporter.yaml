@@ -15,11 +15,6 @@ spec:
       labels:
         app: opnsense-exporter
     spec:
-      # intel-w-laptopvm is on the OFFICE segment, which cannot reach the
-      # firewall: scheduled there, every API call to 10.10.0.1 times out and
-      # the pod crashloops.
-      nodeSelector:
-        kubernetes.io/hostname: amd-w-minipc
       containers:
         - name: opnsense-exporter
           # Pinned. `:latest` gave no way to tell which build was running,

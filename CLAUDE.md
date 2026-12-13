@@ -164,7 +164,7 @@ no further setup.
 
 ## Network Layout
 
-- LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` and the LAN reach each other; OFFICE cannot reach IOT or the firewall)
+- LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` and the LAN reach each other; OFFICE cannot reach IOT or the firewall, except the worker `10.20.0.50`, which may reach `10.10.0.1` on 443 and 53 for in-cluster callers: opnsense-exporter, ingress, Glance, cert-manager DNS-01)
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
 - Worker: `10.20.0.50` (`intel-w-laptopvm`, since 2026-12-12) - a libvirt VM on the
   Omarchy desktop, bridged (`br0`) onto the OFFICE segment, so OPNsense NATs its
