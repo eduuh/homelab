@@ -149,6 +149,17 @@ spec:
         library:
           existingClaim: immich-library
     server:
+      # Syncthing writes the laptop's screenshots into <library>/screenshots.
+      # Immich refuses external-library paths under /data, so the same folder
+      # is mounted again outside it for the "Screenshots" external library.
+      persistence:
+        screenshots:
+          enabled: true
+          existingClaim: immich-library
+          globalMounts:
+            - path: /mnt/screenshots
+              subPath: screenshots
+              readOnly: true
       ingress:
         main:
           enabled: true
