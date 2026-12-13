@@ -1,0 +1,27 @@
+name: Secret scan
+
+# This repo is public: a secret that reaches a pushed commit is leaked, even if a
+# later commit removes it. The pre-commit hook (network/hooks/pre-commit) stops it
+# locally; this is the backstop for commits made without the hook.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
