@@ -362,8 +362,10 @@ The NVMe names do not match the table above on every boot; go by mountpoint.
 From a laptop, mount it over sshfs as `edd` (uid 1000, the same uid the apps
 write as; the `Proxmox SSH (homelab)` key is in edd's `authorized_keys`):
 `sshfs edd@10.10.0.2:/srv/k8s-bulk ~/mnt/k8s-bulk -o reconnect`. NFS from the
-office does not work: OPNsense NATs office-to-LAN traffic, so Proxmox sees
-every office device as `10.10.0.1` and a per-host export never matches.
+office does not work from a machine that reaches the LAN over Tailscale:
+OPNsense's Tailscale subnet router SNATs it, so Proxmox sees `10.10.0.1` and a
+per-host export never matches. Plain OFFICE traffic is routed, not NATed - the
+worker VM arrives as `10.20.0.50`.
 
 ## macOS note
 

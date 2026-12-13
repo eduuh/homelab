@@ -179,6 +179,7 @@ Two gotchas worth knowing before adding another one:
     use_x_forwarded_for: true
     trusted_proxies:
       - 10.10.0.200   # amd-w-minipc
+      - 10.20.0.50    # intel-w-laptopvm
   ```
 
   Add a new node's IP here if the cluster grows, or the app starts 400ing only for

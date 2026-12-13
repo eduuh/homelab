@@ -147,9 +147,10 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
    DNS needs no change; the `*.eduuh.com` wildcard already points at the ingress.
 
    If the proxied app filters on client IP, trust the **node** IPs
-   (`10.10.0.200`) - Flannel's `--ip-masq` SNATs pod traffic, so the pod CIDR
-   never reaches the device. `intel-w-laptopvm` is behind the OFFICE NAT and
-   would arrive as `10.10.0.1`; never trust that, it is every office device. This is what makes Home Assistant return `400`.
+   (`10.10.0.200`, `10.20.0.50`) - Flannel's `--ip-masq` SNATs pod traffic, so
+   the pod CIDR never reaches the device. Never trust `10.10.0.1`: that is what
+   any client routed over Tailscale arrives as. This is what makes Home
+   Assistant return `400`.
    See `docs/operational-gotchas.md`, "Proxied apps see the NODE IP".
 
 ## SOPS Encryption
@@ -167,8 +168,8 @@ no further setup.
 - LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` and the LAN reach each other; OFFICE cannot reach IOT or the firewall, except the worker `10.20.0.50`, which may reach `10.10.0.1` on 443 and 53 for in-cluster callers: opnsense-exporter, ingress, Glance, cert-manager DNS-01)
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
 - Worker: `10.20.0.50` (`intel-w-laptopvm`, since 2026-12-12) - a libvirt VM on the
-  Omarchy desktop, bridged (`br0`) onto the OFFICE segment, so OPNsense NATs its
-  traffic to the LAN as `10.10.0.1`. Labelled out of MetalLB. Built by
+  Omarchy desktop, bridged (`br0`) onto the OFFICE segment. Routed, not NATed:
+  LAN hosts see it as `10.20.0.50` (measured 2026-12-13). Labelled out of MetalLB. Built by
   `provisioning/laptop-vm.sh`; patch `provisioning/nodes/intel-w-laptopvm.yaml`.
   Static in Talos, and Kea-reserved on the OFFICE subnet for MAC
   `52:54:00:10:20:50` (set in `laptop-vm.sh`) so nothing else is handed `.50`

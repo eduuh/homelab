@@ -287,6 +287,7 @@ spec:
 #     use_x_forwarded_for: true
 #     trusted_proxies:
 #       - 10.10.0.200   # amd-w-minipc
+#       - 10.20.0.50    # intel-w-laptopvm
 #
 # Timeouts are raised because the HA frontend holds an open WebSocket.
 apiVersion: v1
