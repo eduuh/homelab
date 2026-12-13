@@ -230,7 +230,7 @@ pages:
                 check-url: http://10.10.0.52
                 icon: di:home-assistant
               - title: Solar Assistant
-                url: http://10.10.0.105
+                url: https://solar.eduuh.com
                 check-url: http://10.10.0.105
                 icon: mdi:solar-power
               - title: Proxmox
