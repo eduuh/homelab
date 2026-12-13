@@ -83,6 +83,10 @@ pages:
             title: Applications
             cache: 1m
             sites:
+              - title: Blog (test)
+                url: https://blog.eduuh.com
+                check-url: http://blog-web.blog.svc.cluster.local:80
+                icon: mdi:post-outline
               - title: Forge
                 url: https://forge.eduuh.com
                 check-url: http://forge-web.forge.svc.cluster.local:80
