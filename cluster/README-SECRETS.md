@@ -63,7 +63,7 @@ done
 | Vault | Holds | Read by |
 |---|---|---|
 | `homelab` | pod secrets only, `<namespace>.<name>` | Connect (the cluster) |
-| `homelab-ops` | admin keys: `sops-age-key`, `talos.*`, `connect.homelab-k8s` | you, and the `homelab-agent` service account (read-only) |
+| `homelab-ops` | admin keys: `sops-age-key`, `talos.*`, `connect.homelab-k8s`, device SSH keys | you, and the `homelab-agent` service account (read-only) |
 
 Admin keys stay out of `homelab`: anything in it can be pulled into any namespace
 through the `onepassword` ClusterSecretStore, and the age key decrypts everything.
@@ -79,6 +79,7 @@ op-homelab-agent`), so it never prompts. Revoke the token in
 | `sops-age-key` | the age key (`private-key` field) - reads every SOPS file above |
 | `connect.homelab-k8s` | Connect credentials JSON + ESO token |
 | `talos.*` | `controlplane.yaml`, `worker.yaml`, `talosconfig`, `kubeconfig` (documents) |
+| `* SSH (homelab)` | device root keys (OPNsense, Proxmox, MikroTik, Solar Pi); loaded into a tmpfs ssh-agent by `homelab-env.sh` |
 
 `forge.forge-secret` stays in `homelab` - `forge` is applied by hand, outside this repo.
 The `talos.*` documents are copies; `provisioning/` stays the source.
