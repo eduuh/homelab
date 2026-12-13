@@ -2,8 +2,8 @@
 # default) served at blog.eduuh.com before it ships to eduuh.com on Cloudflare
 # Pages. Same shape as forge-web in forge.yaml.
 #
-# New image: run "Publish Blog Image" in eduuh/wira360, then pin the
-# sha-<short>@sha256 it prints below.
+# Publish Blog Image in eduuh/wira360 pins each new sha-<short>@sha256 below on
+# every blog push to main (deploy key HOMELAB_DEPLOY_KEY); Flux rolls it out.
 apiVersion: v1
 kind: Namespace
 metadata:
