@@ -1,29 +1,71 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":dependencyDashboard"],
+  "extends": ["config:recommended"],
+  "timezone": "Africa/Nairobi",
+  "prConcurrentLimit": 10,
   "flux": {
-    "fileMatch": ["cluster/.+\\.yaml$"]
+    "managerFilePatterns": ["/^cluster/.+\\.ya?ml$/"]
   },
   "kubernetes": {
-    "fileMatch": ["cluster/.+\\.yaml$"]
+    "managerFilePatterns": ["/^cluster/.+\\.ya?ml$/"]
   },
   "packageRules": [
     {
-      "matchUpdateTypes": ["patch"],
-      "matchPackagePatterns": ["cert-manager", "ingress-nginx"],
-      "automerge": true
+      "description": "App images: minor and patch go straight to main; Flux deploys within a minute.",
+      "matchManagers": ["kubernetes", "flux"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "automerge": true,
+      "automergeType": "branch",
+      "minimumReleaseAge": "2 days"
     },
     {
+      "description": "The *arr apps, qBittorrent and Jellyfin move together.",
+      "matchPackageNames": ["/sonarr/", "/radarr/", "/prowlarr/", "/jellyfin/", "/qbittorrent/"],
+      "groupName": "media-stack"
+    },
+    {
+      "description": "Majors always wait for review.",
       "matchUpdateTypes": ["major"],
-      "labels": ["major-update"],
       "automerge": false
     },
     {
-      "matchPackagePatterns": ["sonarr", "radarr", "prowlarr", "jellyfin", "qbittorrent"],
-      "groupName": "media-stack",
-      "schedule": ["before 6am on monday"]
+      "description": "Cluster infrastructure: a bad upgrade takes storage, networking or GitOps down with it. Always review.",
+      "matchPackageNames": [
+        "longhorn",
+        "metallb",
+        "cert-manager",
+        "ingress-nginx",
+        "external-secrets",
+        "connect",
+        "reflector",
+        "csi-driver-nfs",
+        "kube-prometheus-stack",
+        "ghcr.io/siderolabs/talosctl",
+        "registry.k8s.io/metrics-server/metrics-server",
+        "squat/generic-device-plugin"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Database majors need a dump and restore, never a tag bump.",
+      "matchPackageNames": ["postgres", "ghcr.io/immich-app/postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "linuxserver.io tags carry a -lsNNN build suffix.",
+      "matchPackageNames": ["lscr.io/linuxserver/prowlarr", "lscr.io/linuxserver/speedtest-tracker"],
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(\\.(?<build>\\d+))?-ls(?<revision>\\d+)$"
+    },
+    {
+      "description": "Own images are built and pinned by their own repos' CI.",
+      "matchPackageNames": ["ghcr.io/eduuh/**"],
+      "enabled": false
+    },
+    {
+      "description": "Flux upgrades go through flux bootstrap, not a manifest bump.",
+      "matchFileNames": ["cluster/flux-system/**"],
+      "enabled": false
     }
-  ],
-  "schedule": ["before 6am every weekday"],
-  "prConcurrentLimit": 5
+  ]
 }
