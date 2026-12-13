@@ -27,7 +27,7 @@ spec:
     spec:
       chart: longhorn
       # One minor per step: Longhorn refuses to skip a minor version.
-      version: "1.10.5"
+      version: "1.11.3"
       sourceRef:
         kind: HelmRepository
         name: longhorn
