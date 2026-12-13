@@ -164,7 +164,6 @@ spec:
             - { name: Cors__AllowedOrigins__3, value: "https://typing.eduuh.com" }
             - { name: ForwardedHeaders__KnownNetworks__0, value: "10.244.0.0/16" }
             - { name: ForwardedHeaders__KnownProxies__0, value: "10.10.0.200" }
-            - { name: ForwardedHeaders__KnownProxies__1, value: "10.10.0.201" }
             - { name: BlobStorage__LocalPath, value: /data/images }
             - { name: Mpesa__Environment, value: Sandbox }
             - { name: Mpesa__CallbackBaseUrl, value: "https://forge-api.eduuh.com" }
