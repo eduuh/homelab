@@ -7,6 +7,10 @@ set -euo pipefail
 NIC=eno1
 MAC=52:54:00:10:20:50
 NAME=intel-w-laptopvm
+# Big enough to hold every pod request on its own, so the cluster survives
+# losing amd-w-minipc (and KubeCPU/MemoryOvercommit stay quiet).
+VCPUS=8
+MEM_MIB=16384
 TALOS=v1.13.9
 SCHEMATIC=53513e54bb39202f35694412577a6bc53d484744d35a126e5d42ef34785c0d83
 ISO=/var/lib/libvirt/images/talos-$TALOS-$SCHEMATIC.iso
@@ -42,11 +46,17 @@ fi
 
 if ! virsh dominfo $NAME >/dev/null 2>&1; then
   virt-install --name $NAME --osinfo linux2024 \
-    --vcpus 4 --memory 8192 --cpu host-passthrough \
+    --vcpus $VCPUS --memory $MEM_MIB --cpu host-passthrough \
     --disk size=400,bus=virtio,format=qcow2 \
     --cdrom "$ISO" --boot hd,cdrom \
     --network bridge=br0,model=virtio,mac=$MAC \
     --channel unix,target.type=virtio,target.name=org.qemu.guest_agent.0 \
     --graphics none --noautoconsole --autostart
+else
+  # Resize an existing VM. --config only: it takes effect on the next cold boot.
+  virsh setvcpus $NAME $VCPUS --maximum --config
+  virsh setvcpus $NAME $VCPUS --config
+  virsh setmaxmem $NAME ${MEM_MIB}M --config
+  virsh setmem $NAME ${MEM_MIB}M --config
 fi
 virsh list --all
