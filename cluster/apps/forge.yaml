@@ -153,6 +153,19 @@ spec:
                   key: GOOGLE_CLIENT_SECRET
             - name: Google__RedirectUri
               value: https://forge-api.eduuh.com/api/auth/google/callback
+            # The OAuth server behind /mcp (the Claude connector). Unset, it
+            # answers every authorize request with server_error.
+            - { name: Mcp__OAuth__Issuer, value: "https://forge-api.eduuh.com" }
+            - name: Mcp__OAuth__ClientId
+              valueFrom:
+                secretKeyRef:
+                  name: forge-secret
+                  key: MCP_OAUTH_CLIENT_ID
+            - name: Mcp__OAuth__ClientSecret
+              valueFrom:
+                secretKeyRef:
+                  name: forge-secret
+                  key: MCP_OAUTH_CLIENT_SECRET
             - { name: Auth__AllowedApps__forge, value: "https://forge.eduuh.com" }
             - { name: Auth__AllowedApps__sokoni, value: "https://sokoni.eduuh.com" }
             - { name: Auth__AllowedApps__admin, value: "https://admin.eduuh.com" }
