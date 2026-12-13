@@ -158,46 +158,6 @@ pages:
                 check-url: http://sabnzbd.media.svc.cluster.local:8080
                 icon: di:sabnzbd
 
-          # Boxes outside the cluster. The tile links to the *.eduuh.com
-          # proxy (cluster/apps/external-hosts.yaml); the check goes straight
-          # to the device IP, so it tests the box rather than the proxy, and
-          # skips Home Assistant's 400 for unknown X-Forwarded-For.
-          # allow-insecure: Proxmox and OPNsense serve self-signed certs.
-          - type: monitor
-            title: Home network
-            cache: 1m
-            sites:
-              - title: Home Assistant
-                url: https://hass.eduuh.com
-                check-url: http://10.10.0.52
-                icon: di:home-assistant
-              - title: Solar Assistant
-                url: http://10.10.0.105
-                check-url: http://10.10.0.105
-                icon: mdi:solar-power
-              - title: Proxmox
-                url: https://proxmox.eduuh.com
-                check-url: https://10.10.0.2:8006
-                allow-insecure: true
-                icon: di:proxmox
-              - title: OPNsense
-                url: https://firewall.eduuh.com
-                check-url: https://10.10.0.1
-                allow-insecure: true
-                icon: di:opnsense
-              - title: MikroTik hEX
-                url: https://mikrotik.eduuh.com
-                check-url: http://10.10.0.100
-                icon: di:mikrotik
-              - title: Pi-hole 1
-                url: https://pihole.eduuh.com
-                check-url: http://10.10.0.105:8080/admin/
-                icon: di:pi-hole
-              - title: Pi-hole 2
-                url: https://pihole2.eduuh.com
-                check-url: http://10.10.0.106/admin/
-                icon: di:pi-hole
-
       - size: small
         widgets:
           # What this lab is running, and what upstream has shipped since.
@@ -247,3 +207,43 @@ pages:
                 url: https://speedtest.eduuh.com
                 check-url: http://speedtest-tracker.speedtest-tracker.svc.cluster.local:80
                 icon: di:speedtest-tracker.png
+
+          # Boxes outside the cluster. The tile links to the *.eduuh.com
+          # proxy (cluster/apps/external-hosts.yaml); the check goes straight
+          # to the device IP, so it tests the box rather than the proxy, and
+          # skips Home Assistant's 400 for unknown X-Forwarded-For.
+          # allow-insecure: Proxmox and OPNsense serve self-signed certs.
+          - type: monitor
+            title: Home network
+            cache: 1m
+            sites:
+              - title: Home Assistant
+                url: https://hass.eduuh.com
+                check-url: http://10.10.0.52
+                icon: di:home-assistant
+              - title: Solar Assistant
+                url: http://10.10.0.105
+                check-url: http://10.10.0.105
+                icon: mdi:solar-power
+              - title: Proxmox
+                url: https://proxmox.eduuh.com
+                check-url: https://10.10.0.2:8006
+                allow-insecure: true
+                icon: di:proxmox
+              - title: OPNsense
+                url: https://firewall.eduuh.com
+                check-url: https://10.10.0.1
+                allow-insecure: true
+                icon: di:opnsense
+              - title: MikroTik hEX
+                url: https://mikrotik.eduuh.com
+                check-url: http://10.10.0.100
+                icon: di:mikrotik
+              - title: Pi-hole 1
+                url: https://pihole.eduuh.com
+                check-url: http://10.10.0.105:8080/admin/
+                icon: di:pi-hole
+              - title: Pi-hole 2
+                url: https://pihole2.eduuh.com
+                check-url: http://10.10.0.106/admin/
+                icon: di:pi-hole
