@@ -40,25 +40,15 @@ talosctl dashboard -n 10.10.0.200 -e 10.10.0.200
 
 ## Accessing the Cluster (kubectl)
 
-To interact with the cluster using `kubectl`, you have two options:
+To interact with the cluster using `kubectl`, load the kubeconfig first:
 
-### Option 1: Temporary Session (Recommended)
+### Load it into this shell
 
 Source the helper script to decrypt the `kubeconfig` into a temporary file for your current shell session:
 
 ```bash
 source ./export-kubeconfig.sh
 ```
-
-### Option 2: Permanent Installation
-
-Install the decrypted kubeconfig to `~/.kube/config` for global access:
-
-```bash
-./setup-local-kubeconfig.sh
-```
-
-*Note: This will backup your existing config if one exists.*
 
 Then you can run kubectl commands:
 
