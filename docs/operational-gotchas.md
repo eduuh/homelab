@@ -165,3 +165,24 @@ address is wrong - and the message names the address you should have trusted.
 
 The same reasoning applies to anything else proxied that filters on client IP;
 Proxmox, both Pi-holes and the MikroTik do not, and need nothing.
+
+## After a power cut: wrong clock looks like "no internet"
+
+2026-12-14: Proxmox came back with its hardware clock reset to 2025-09-03, and
+the OPNsense VM inherits the host clock at start. The WAN was fine (it pinged
+`8.8.8.8`), but Unbound failed every DNSSEC check on the wrong date (`SERVFAIL`),
+Tailscale's TLS failed, and NTP could not repair it because the pool hostnames
+need DNS. Check `date -u` on Proxmox and OPNsense before blaming the ISP.
+
+Both now also sync from NTP servers by IP (Cloudflare `162.159.200.1`/`.123`,
+Google `216.239.35.0`/`.4`): Proxmox in `/etc/chrony/sources.d/by-ip.sources`,
+OPNsense under Services > Network Time > General. OPNsense's `ntpd -g` steps
+any offset once it reaches one of them. Replace the Proxmox board's CMOS
+battery to stop the reset. Manual fix if it recurs:
+`date -u -s @<epoch>; hwclock --systohc` on Proxmox, `date -u -f %s <epoch>` on
+OPNsense, then restart Unbound.
+
+`amd-w-minipc` also stayed off after that outage and had to be started by hand.
+Its MAC is `b0:41:6f:0f:31:ae`, so a magic packet to the LAN broadcast can
+start it if Wake-on-LAN is enabled in its BIOS. Its own clock came back right
+(Talos syncs `time.cloudflare.com`).

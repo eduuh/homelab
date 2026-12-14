@@ -52,6 +52,8 @@ SSH_OPTS=(
 )
 
 [[ "$(uname)" == Darwin ]] && SSH_OPTS+=(-o "ProxyCommand=nc %h %p")
+# An IdentityAgent in ~/.ssh/config (1Password) beats SSH_AUTH_SOCK, so name it.
+[[ -n "${HOMELAB_SSH_AUTH_SOCK:-}" ]] && SSH_OPTS+=(-o "IdentityAgent=$HOMELAB_SSH_AUTH_SOCK")
 
 # Keys are PUBLIC halves (network/keys/); the agent above signs. IdentitiesOnly
 # stops ssh offering every agent key in turn and hitting the server's auth limit.
