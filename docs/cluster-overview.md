@@ -15,7 +15,7 @@ A snapshot of the cluster as it runs (checked 2026-12-13).
 | Name               | Role              | IP Address   | CPU | Memory  | Longhorn disk (`/var/lib/longhorn`) | Where |
 |--------------------|-------------------|--------------|-----|---------|-------------------------------------|-------|
 | `amd-w-minipc`     | **Control Plane** (schedulable) | `10.10.0.200` | 16 | ~12.5 GiB | ~930 GiB | AMD mini PC, LAN |
-| `intel-w-laptopvm` | Worker            | `10.20.0.50` | 8   | ~15.6 GiB | ~400 GiB | libvirt VM on the Omarchy desktop, OFFICE segment |
+| `intel-w-laptopvm` | Worker            | `10.10.0.201` | 8   | ~15.6 GiB | ~400 GiB | libvirt VM on the Omarchy desktop, LAN |
 
 ## 📊 Resource Capacity
 

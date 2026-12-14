@@ -17,7 +17,7 @@ UPS + graceful shutdown prevents hard-kill corruption. This doc covers the
 remaining software resilience.
 
 The cluster is `amd-w-minipc` (control plane, `10.10.0.200`) and
-`intel-w-laptopvm` (worker, `10.20.0.50`, on the OFFICE segment). Status of
+`intel-w-laptopvm` (worker, `10.10.0.201`, on the LAN). Status of
 each workstream as of 2026-12-13:
 
 | Workstream | Status |
@@ -110,7 +110,7 @@ machine:
 talosctl apply-config -n 10.10.0.200 \
   --file <(sops -d provisioning/controlplane.yaml) \
   --config-patch @provisioning/nodes/amd-w-minipc.yaml
-talosctl apply-config -n 10.20.0.50 \
+talosctl apply-config -n 10.10.0.201 \
   --file <(sops -d provisioning/worker.yaml) \
   --config-patch @provisioning/nodes/intel-w-laptopvm.yaml
 ```
