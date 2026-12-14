@@ -19,9 +19,10 @@ MQTT_HOST="${MQTT_HOST:-10.10.0.105}"
 MQTT_USER="${MQTT_USER:-homeassistant}"
 MQTT_PASS_FILE="${MQTT_PASS_FILE:-/etc/power-guard.pass}"
 
-SOC_TRIGGER="${SOC_TRIGGER:-20}"      # percent — inverter's own cutoff is 15
+SOC_TRIGGER="${SOC_TRIGGER:-25}"      # percent — inverter's own cutoff is 15
 GRID_ABSENT_V="${GRID_ABSENT_V:-50}"  # volts below which utility counts as gone
 CONFIRMATIONS="${CONFIRMATIONS:-3}"   # consecutive minutes before acting
+WAKE_AFTER_S="${WAKE_AFTER_S:-1800}"  # RTC alarm: power back on this long after shutting down
 
 # This guard deliberately knows nothing about kilowatt-hours. It acts on state
 # of charge alone, so the battery's nameplate and depth-of-discharge — which do
@@ -29,8 +30,12 @@ CONFIRMATIONS="${CONFIRMATIONS:-3}"   # consecutive minutes before acting
 # network/homeassistant/templates.yaml and are not duplicated here.
 #
 # What IS shared is the meaning of the numbers: 15 is the inverter's own
-# shutdown threshold, and this fires at 20 to leave margin above it. If the
-# inverter's shutdown_battery_capacity is ever changed, revisit both.
+# shutdown threshold, and this fires at 25 to leave margin above it. It was 20
+# until the 2026-12-14 outage, when the host lost power with no CRITICAL logged:
+# the battery reached the cutoff before three consecutive polls at <=20%. 25
+# sits below Home Assistant's last shed stage (30%), because HA runs on this
+# host and must still be up to shed. If the inverter's
+# shutdown_battery_capacity is ever changed, revisit both.
 
 STATE=/var/lib/power-guard/consecutive
 LOG=/var/log/power-guard.log
@@ -170,7 +175,7 @@ log "CRITICAL: battery ${SOC}% on battery power — beginning graceful shutdown"
 publish "$(status_json shutting_down "$n")"
 
 if [ "$DRY_RUN" = 1 ]; then
-  log "DRY RUN — would stop 102, 101, 100 then power off the host"
+  log "DRY RUN — would stop 102, 101, 100, set an RTC wake in ${WAKE_AFTER_S}s, then power off the host"
   echo 0 > "$STATE"
   exit 0
 fi
@@ -198,6 +203,13 @@ stop_guest vm  102 "Home Assistant" 120
 stop_guest ct  101 "Pi-hole 2"       60
 stop_guest vm  100 "OPNsense"       120
 
+# A clean poweroff while the inverter still has charge leaves AC on, so the
+# BIOS "power on after AC loss" never fires and the host stays off after the
+# grid returns. The RTC alarm brings it back regardless. Woken still on a low
+# battery, this guard shuts it down again; woken on mains, it stays up.
+rtcwake -m no -s "$WAKE_AFTER_S" >/dev/null 2>&1 \
+  && log "RTC wake alarm set for ${WAKE_AFTER_S}s from now" \
+  || log "WARNING: could not set RTC wake alarm — host will need its power button"
 log "all guests down — powering off the host"
 sync
 systemctl poweroff
