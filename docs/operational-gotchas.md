@@ -181,3 +181,8 @@ any offset once it reaches one of them. Replace the Proxmox board's CMOS
 battery to stop the reset. Manual fix if it recurs:
 `date -u -s @<epoch>; hwclock --systohc` on Proxmox, `date -u -f %s <epoch>` on
 OPNsense, then restart Unbound.
+
+`amd-w-minipc` also stayed off after that outage and had to be started by hand.
+Its MAC is `b0:41:6f:0f:31:ae`, so a magic packet to the LAN broadcast can
+start it if Wake-on-LAN is enabled in its BIOS. Its own clock came back right
+(Talos syncs `time.cloudflare.com`).
