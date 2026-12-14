@@ -94,16 +94,16 @@ Measured by connecting from each controller pod to a listener:
 | -------------- | ---- | ------------------------- |
 | `10.244.0.108` | `amd-w-minipc` | `10.10.0.200` |
 | `10.244.1.243` | `intel-w-acemagic` (removed 2026-12-12) | `10.10.0.201` |
-| - | `intel-w-laptopvm` (OFFICE) | `10.20.0.50` - routed, no NAT (measured 2026-12-13) |
+| - | `intel-w-laptopvm` | `10.10.0.201` (on the LAN since 2026-12-14; was `10.20.0.50` on OFFICE) |
 
 ingress-nginx is a **DaemonSet**, so either node can originate the request.
 Trusting only one produces the worst kind of bug: it works, then fails on
 refresh, depending on which node took the connection. Trust every node:
-`10.10.0.200` and `10.20.0.50`. External clients only reach the controller on
+`10.10.0.200` and `10.10.0.201`. External clients only reach the controller on
 `amd-w-minipc` (the Service is `externalTrafficPolicy: Local` and MetalLB never
 announces from the VM), so a missing `.50` breaks in-cluster callers only.
 
-Never trust `10.10.0.1`. OFFICE traffic is routed, not NATed, but a client that
+Never trust `10.10.0.1`. A client that
 reaches the LAN over Tailscale (this desktop, for one: `10.10.0.0/24 dev
 tailscale0`) is SNATed by OPNsense's Tailscale subnet router and arrives as
 `10.10.0.1` - trusting it trusts every tailnet device.
@@ -120,7 +120,7 @@ returns **400**, while `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Real-IP` and 
 rewritten `Host` all return 200.
 
 Setup on HA 2026.8 and later: **Settings → System → Network → Reverse proxy**.
-Turn on *Trust X-Forwarded-For*, add `10.10.0.200/32` and `10.20.0.50/32` as
+Turn on *Trust X-Forwarded-For*, add `10.10.0.200/32` and `10.10.0.201/32` as
 trusted proxies, then *Save and restart*. HA stores this in `.storage/http`.
 An `http:` block in `configuration.yaml` is **ignored** on these versions
 (`.storage/http` has `yaml_migration_done: true`): on 2026-12-01 the block below
@@ -146,7 +146,7 @@ http:
   use_x_forwarded_for: true
   trusted_proxies:
     - 10.10.0.200   # amd-w-minipc
-    - 10.20.0.50    # intel-w-laptopvm
+    - 10.10.0.201   # intel-w-laptopvm
 ```
 
 Verified against Home Assistant 2026.9.0 in a throwaway container, testing each
@@ -165,3 +165,24 @@ address is wrong - and the message names the address you should have trusted.
 
 The same reasoning applies to anything else proxied that filters on client IP;
 Proxmox, both Pi-holes and the MikroTik do not, and need nothing.
+
+## After a power cut: wrong clock looks like "no internet"
+
+2026-12-14: Proxmox came back with its hardware clock reset to 2025-09-03, and
+the OPNsense VM inherits the host clock at start. The WAN was fine (it pinged
+`8.8.8.8`), but Unbound failed every DNSSEC check on the wrong date (`SERVFAIL`),
+Tailscale's TLS failed, and NTP could not repair it because the pool hostnames
+need DNS. Check `date -u` on Proxmox and OPNsense before blaming the ISP.
+
+Both now also sync from NTP servers by IP (Cloudflare `162.159.200.1`/`.123`,
+Google `216.239.35.0`/`.4`): Proxmox in `/etc/chrony/sources.d/by-ip.sources`,
+OPNsense under Services > Network Time > General. OPNsense's `ntpd -g` steps
+any offset once it reaches one of them. Replace the Proxmox board's CMOS
+battery to stop the reset. Manual fix if it recurs:
+`date -u -s @<epoch>; hwclock --systohc` on Proxmox, `date -u -f %s <epoch>` on
+OPNsense, then restart Unbound.
+
+`amd-w-minipc` also stayed off after that outage and had to be started by hand.
+Its MAC is `b0:41:6f:0f:31:ae`, so a magic packet to the LAN broadcast can
+start it if Wake-on-LAN is enabled in its BIOS. Its own clock came back right
+(Talos syncs `time.cloudflare.com`).

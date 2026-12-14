@@ -19,6 +19,16 @@
     },
   ],
 
+  // Tailscale Funnel: lets your own devices publish a service to the internet.
+  // station uses it for the Forge MCP endpoints claude.ai calls
+  // (cluster/apps/forge.yaml, forge-mcp-public).
+  "nodeAttrs": [
+    {
+      "target": ["autogroup:member"],
+      "attr": ["funnel"],
+    },
+  ],
+
   // SSH access rules. "accept", not "check": workspan's mesh runs ssh between your own machines
   // in the background (BatchMode), and a check's browser login hangs it.
   "ssh": [
