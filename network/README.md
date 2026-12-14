@@ -387,6 +387,14 @@ An SMB share for the household, `smb://files.eduuh.com/shared` (= `10.10.0.2`), 
 still reads in Windows if pulled out. Not backed up. Anonymous share listing is
 off (`restrict anonymous = 2`).
 
+A power cut leaves the volume dirty, and ntfs3 then refuses to mount it without
+`force` (`volume is dirty and "force" flag is not set!`). Because of `nofail`, the
+boot carries on without the share. `ntfsfix-shared.service` on Proxmox
+(`/etc/systemd/system/`, enabled as `WantedBy=srv-shared.mount`) runs
+`ntfsfix -d` on the partition before every mount to clear the flag. It is not a
+chkdsk. If files look damaged, run `chkdsk /f` on the disk in Windows. Added
+2026-12-14 after the outage that day.
+
 `files.eduuh.com` is defined twice, on purpose. On both Pi-holes,
 `address=/files.eduuh.com/10.10.0.2` in `misc.dnsmasq_lines` beats the
 `*.eduuh.com` -> ingress wildcard (SMB cannot go through the ingress). In public
