@@ -19,7 +19,7 @@ MQTT_HOST="${MQTT_HOST:-10.10.0.105}"
 MQTT_USER="${MQTT_USER:-homeassistant}"
 MQTT_PASS_FILE="${MQTT_PASS_FILE:-/etc/power-guard.pass}"
 
-SOC_TRIGGER="${SOC_TRIGGER:-25}"      # percent — inverter's own cutoff is 15
+SOC_TRIGGER="${SOC_TRIGGER:-20}"      # percent — inverter's own cutoff is 15
 GRID_ABSENT_V="${GRID_ABSENT_V:-50}"  # volts below which utility counts as gone
 CONFIRMATIONS="${CONFIRMATIONS:-3}"   # consecutive minutes before acting
 WAKE_AFTER_S="${WAKE_AFTER_S:-1800}"  # RTC alarm: power back on this long after shutting down
@@ -30,12 +30,10 @@ WAKE_AFTER_S="${WAKE_AFTER_S:-1800}"  # RTC alarm: power back on this long after
 # network/homeassistant/templates.yaml and are not duplicated here.
 #
 # What IS shared is the meaning of the numbers: 15 is the inverter's own
-# shutdown threshold, and this fires at 25 to leave margin above it. It was 20
-# until the 2026-12-14 outage, when the host lost power with no CRITICAL logged:
-# the battery reached the cutoff before three consecutive polls at <=20%. 25
-# sits below Home Assistant's last shed stage (30%), because HA runs on this
-# host and must still be up to shed. If the inverter's
-# shutdown_battery_capacity is ever changed, revisit both.
+# shutdown threshold, and this fires at 20 to leave margin above it. It only
+# ever fires with the grid absent: on mains it never shuts anything down,
+# however low the battery. If the inverter's shutdown_battery_capacity is ever
+# changed, revisit both.
 
 STATE=/var/lib/power-guard/consecutive
 LOG=/var/log/power-guard.log

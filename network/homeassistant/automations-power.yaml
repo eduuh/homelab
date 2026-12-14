@@ -127,9 +127,7 @@ triggers:
     id: t30
   - trigger: numeric_state
     entity_id: sensor.growatt_spf_spe_battery_state_of_charge
-    # 27, not 20: power-guard shuts this host (and HA with it) down at 25%,
-    # so an alert at 20% would never be sent. id stays t20 for the helpers.
-    below: 27
+    below: 20
     id: t20
 conditions:
   - condition: state
@@ -168,7 +166,7 @@ actions:
         {{ states('sensor.growatt_spf_spe_load_power') | round(0) }} W —
         roughly {{ states('sensor.battery_runtime_remaining') }} h to the 15% cutoff.
         {% if trigger.id == 't20' %}
-        The servers shut down at 25%, a few minutes from now, and Home Assistant goes with them.
+        The hypervisor shuts itself down at 20%; that is now.
         {% elif trigger.id == 't30' %}
         The TV will be switched off in 5 minutes unless you cancel.
         {% endif %}

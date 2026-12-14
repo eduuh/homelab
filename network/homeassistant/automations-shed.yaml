@@ -5,7 +5,7 @@
 #   30%   living room system
 #   deep freezer is never shed: it stays on until the inverter cuts out
 #   ------------------------------------------------------------------
-#   25%   power-guard shuts the servers down   (on Proxmox, not here)
+#   20%   power-guard shuts the servers down   (on Proxmox, not here)
 #   15%   the inverter cuts everything          (hard limit)
 #
 # Only ever runs while input_boolean.grid_outage is on. On mains, a deep cycle
