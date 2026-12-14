@@ -29,7 +29,7 @@ net.bridge.bridge-nf-call-arptables = 0
 EOF
 sysctl --system >/dev/null
 
-# Move the desktop's wired link onto br0 so the VM sits on the OFFICE segment.
+# Move the desktop's wired link onto br0 so the VM sits on the desktop's segment (the LAN).
 # br0 clones eno1's MAC, so Kea hands the desktop the same address as before.
 if ! nmcli -t -f NAME con show | grep -qx br0; then
   nic_mac=$(cat /sys/class/net/$NIC/address)
