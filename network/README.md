@@ -378,22 +378,21 @@ worker VM arrives as `10.20.0.50`.
 
 ```
 NVMe 1TB (Samsung 990 PRO, serial S7LANS0YB14594Z)
-       /srv/shared   <- NTFS (ntfs3), label shared, fstab nofail
+       /srv/shared   <- ext4, label shared, fstab nofail, owned family:family 2775
 ```
 
 An SMB share for the household, `smb://files.eduuh.com/shared` (= `10.10.0.2`), one login
 (`family`; password in 1Password vault `Shared`, item "SMB share - firewall
-(shared)"). Samba answers only 10.10.0.0/24 and 10.20.0.0/24. NTFS so the disk
-still reads in Windows if pulled out. Not backed up. Anonymous share listing is
+(shared)"). Samba answers only 10.10.0.0/24 and 10.20.0.0/24. Not backed up. Anonymous share listing is
 off (`restrict anonymous = 2`).
 
-A power cut leaves the volume dirty, and ntfs3 then refuses to mount it without
-`force` (`volume is dirty and "force" flag is not set!`). Because of `nofail`, the
-boot carries on without the share. `ntfsfix-shared.service` on Proxmox
-(`/etc/systemd/system/`, enabled as `WantedBy=srv-shared.mount`) runs
-`ntfsfix -d` on the partition before every mount to clear the flag. It is not a
-chkdsk. If files look damaged, run `chkdsk /f` on the disk in Windows. Added
-2026-12-14 after the outage that day.
+It was NTFS, so the disk would read in Windows if pulled out, until the
+2026-12-14 outage: the power cut left the volume dirty, ntfs3 refused to mount
+it, and `nofail` let the boot carry on without the share. Reformatted to ext4
+the same day, while it held nothing, so a power cut now ends in a journal replay
+and `fsck` at boot, as on the other disks. Samba's `force user = family`
+plus the directory's ownership stand in for the `uid=`/`gid=`/`umask=` mount
+options NTFS needed.
 
 `files.eduuh.com` is defined twice, on purpose. On both Pi-holes,
 `address=/files.eduuh.com/10.10.0.2` in `misc.dnsmasq_lines` beats the
