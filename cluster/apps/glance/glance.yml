@@ -159,6 +159,18 @@ pages:
                 url: https://memos.eduuh.com
                 check-url: http://memos.memos.svc.cluster.local:80
                 icon: di:memos
+              - title: Paperless
+                url: https://paperless.eduuh.com
+                check-url: http://paperless.paperless.svc.cluster.local:80/accounts/login/
+                icon: di:paperless-ngx
+              - title: Paperless-GPT
+                url: https://paperless-gpt.eduuh.com
+                check-url: http://paperless-gpt.paperless.svc.cluster.local:80
+                icon: mdi:robot-outline
+              - title: Karakeep
+                url: https://karakeep.eduuh.com
+                check-url: http://karakeep.karakeep.svc.cluster.local:80/api/health
+                icon: di:karakeep
               - title: n8n
                 url: https://n8n.eduuh.com
                 check-url: http://n8n.n8n.svc.cluster.local:80

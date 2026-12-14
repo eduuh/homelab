@@ -17,6 +17,10 @@ resources:
   - immich-secret.yaml
   - immich.yaml
   - memos.yaml
+  - paperless-secret.yaml
+  - paperless.yaml
+  - karakeep-secret.yaml
+  - karakeep.yaml
   - n8n.yaml
   - open-seo-secret.yaml
   - open-seo.yaml
