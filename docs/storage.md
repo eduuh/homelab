@@ -43,7 +43,7 @@ Use these tags in StorageClasses or volume selectors:
 | `longhorn-single` | Longhorn | 1 | Delete | Non-critical, re-downloadable data (caches, downloads) |
 | `longhorn-media` | Longhorn | 1 (best-effort locality) | Retain | The media library |
 | `longhorn-static` | Longhorn | - | Delete | Created by Longhorn for pre-provisioned volumes |
-| `nfs-bulk` | `nfs.csi.k8s.io` | - (NFS) | Retain | Bulk data on `10.10.0.2:/srv/k8s-bulk`, one subdirectory per PVC |
+| `nfs-bulk` | `nfs.csi.k8s.io` | - (NFS) | Retain | Bulk data on `10.10.0.202:/srv/k8s-bulk` (station's HDD), one subdirectory per PVC |
 
 `longhorn` is defined by the Helm values in `longhorn.yaml`; `nfs-bulk` and the
 NFS CSI driver are in `csi-driver-nfs.yaml`.
@@ -88,7 +88,7 @@ kubectl get pvc -n media -o jsonpath='{range .items[*]}{.spec.volumeName}{"\n"}{
 
 ### Backup Target
 
-`nfs://10.10.0.2:/srv/longhorn-backup` (NFS on the Proxmox host, outside the cluster).
+`nfs://10.10.0.202:/srv/longhorn-backup` (NFS on station's HDD, outside the cluster).
 
 ### Recurring Jobs
 

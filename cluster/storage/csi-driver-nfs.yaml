@@ -1,5 +1,11 @@
-# Bulk storage on the 2TB disk in the Proxmox host (10.10.0.2), exported over
-# NFS as /srv/k8s-bulk. Not Longhorn: Proxmox is not a cluster node.
+# Bulk storage on the 2TB disk in station (10.10.0.202, the desktop that hosts
+# intel-w-laptopvm), exported over NFS as /srv/k8s-bulk by
+# network/station-nfs.sh. Was in the Proxmox host until 2026-12-14.
+#
+# StorageClass parameters and a PV's server are immutable: moving the server
+# means deleting the SC and the media-bulk PVC/PV (Retain, onDelete: retain -
+# the data stays) so Flux recreates them. subDir is derived from the PVC, so
+# the new PV lands on the same directory.
 #
 # One unreplicated disk, so this is for re-downloadable or bulk data only.
 # Never put SQLite or databases here - SQLite over NFS corrupts. Longhorn
@@ -41,7 +47,7 @@ spec:
       replicas: 1
 ---
 # Each PVC gets its own subdirectory, named after namespace and PVC so it is
-# recognisable on the Proxmox side. Retain + onDelete: retain keep the data
+# recognisable on the disk. Retain + onDelete: retain keep the data
 # when a PVC is deleted, as longhorn-media does.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
@@ -52,7 +58,7 @@ reclaimPolicy: Retain
 volumeBindingMode: Immediate
 allowVolumeExpansion: true
 parameters:
-  server: 10.10.0.2
+  server: 10.10.0.202
   share: /srv/k8s-bulk
   subDir: ${pvc.metadata.namespace}-${pvc.metadata.name}
   onDelete: retain
