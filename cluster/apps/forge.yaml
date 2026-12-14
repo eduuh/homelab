@@ -159,7 +159,7 @@ spec:
             # Tailscale Funnel (forge-mcp-public below); the browser sign-in,
             # whose cookies are host-only, stays on the tailnet host, so only
             # tailnet devices can sign in.
-            - { name: Mcp__OAuth__Issuer, value: "https://station.pig-logarithm.ts.net" }
+            - { name: Mcp__OAuth__Issuer, value: "https://forge-mcp.pig-logarithm.ts.net" }
             - { name: Mcp__OAuth__AuthorizationEndpoint, value: "https://forge-api.eduuh.com/oauth/authorize" }
             # Where the Google leg of MCP sign-in returns to. Unset, it falls back to
             # appsettings' http://localhost:5050 and every sign-in dead-ends there.
@@ -312,7 +312,7 @@ spec:
                 name: forge-api
                 port: { name: http }
 ---
-# Tailscale Funnel on station publishes https://station.pig-logarithm.ts.net to
+# Tailscale Funnel (forge-mcp-funnel.yaml) publishes https://forge-mcp.pig-logarithm.ts.net to
 # the internet and proxies it here with that Host header. Only the calls
 # claude.ai's servers make are routed; every other path 404s at nginx.
 apiVersion: networking.k8s.io/v1
@@ -323,7 +323,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: station.pig-logarithm.ts.net
+    - host: forge-mcp.pig-logarithm.ts.net
       http:
         paths:
           - { path: /mcp, pathType: Exact, backend: { service: { name: forge-api, port: { name: http } } } }
