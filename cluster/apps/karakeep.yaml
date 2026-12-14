@@ -40,6 +40,19 @@ spec:
           value: http://karakeep-meilisearch:7700
         - name: BROWSER_WEB_URL
           value: http://karakeep-chrome:9222
+        # Sign-in goes through Authentik only (client registered by the
+        # karakeep blueprint in authentik.yaml); a first Authentik login
+        # creates the Karakeep account.
+        - name: DISABLE_PASSWORD_AUTH
+          value: "true"
+        - name: OAUTH_AUTO_REDIRECT
+          value: "true"
+        - name: OAUTH_PROVIDER_NAME
+          value: Authentik
+        - name: OAUTH_WELLKNOWN_URL
+          value: https://auth.eduuh.com/application/o/karakeep/.well-known/openid-configuration
+        - name: OAUTH_CLIENT_ID
+          value: karakeep
         envFrom:
         - secretRef:
             name: karakeep-secret

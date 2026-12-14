@@ -19,6 +19,8 @@ resources:
   - memos.yaml
   - paperless-secret.yaml
   - paperless.yaml
+  - authentik-secret.yaml
+  - authentik.yaml
   - karakeep-secret.yaml
   - karakeep.yaml
   - n8n.yaml
