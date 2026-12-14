@@ -352,7 +352,7 @@ correctly and failed anyway, and the only notification target is mail to root.
 
 ```
 sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
-       /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to 10.10.0.200 and 10.20.0.50
+       /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to 10.10.0.200 and 10.10.0.201
          longhorn-backup/  <- the backup store above (not an nfs-bulk PVC)
 ```
 
@@ -371,8 +371,7 @@ write as; the `Proxmox SSH (homelab)` key is in edd's `authorized_keys`):
 `sshfs edd@10.10.0.2:/srv/k8s-bulk ~/mnt/k8s-bulk -o reconnect`. NFS from the
 office does not work from a machine that reaches the LAN over Tailscale:
 OPNsense's Tailscale subnet router SNATs it, so Proxmox sees `10.10.0.1` and a
-per-host export never matches. Plain OFFICE traffic is routed, not NATed - the
-worker VM arrives as `10.20.0.50`.
+per-host export never matches.
 
 ### Shared disk
 
@@ -408,10 +407,12 @@ name resolves but nothing answers.
 Both exports live on the HDD, and `/srv/longhorn-backup` is a bind mount of a
 directory on it, so the two would share a filehandle: mountd logs
 `same filehandle ... using first` and a client asking for the backup share
-can be handed the bulk share's root. The backup export carries `fsid=101` to
-keep them apart, and `mountpoint=` so an unmounted disk exports nothing.
-The worker's NFS traffic arrives as `10.20.0.50` (no NAT), so it is exported
-to that address.
+can be handed the bulk share's root. Each export needs its own `fsid`
+(`101` backup, `102` bulk): with only one set, mountd still logged the
+collision on 2026-12-14 and resolved `k8s-bulk/<pvc>` inside the backup
+share, so every nfs-bulk mount failed with ENOENT. `mountpoint=` keeps an
+unmounted disk from exporting anything. Both are exported to the node IPs,
+`10.10.0.200` and `10.10.0.201`.
 
 ## macOS note
 
