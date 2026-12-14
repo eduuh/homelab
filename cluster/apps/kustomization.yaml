@@ -9,6 +9,7 @@ resources:
   - external-hosts.yaml
   - forge-secret.yaml
   - forge.yaml
+  - forge-mcp-funnel.yaml
   - wira360-web.yaml
   - it-tools.yaml
   - matrix-secret.yaml
