@@ -18,3 +18,25 @@ services:
     cap_add: [NET_RAW]
     mem_limit: 128m
     cpus: 0.5
+
+  # Backup way into the LAN: advertises 10.10.0.0/24 like OPNsense does, so the
+  # tailnet fails over to this Pi when the firewall (or Proxmox under it) is
+  # down. Runs tailscaled directly, not the image's containerboot, which gives
+  # an interactive login only 60s before restarting with a fresh node key.
+  # One-time login (settings persist in tailscale-state/):
+  #   sudo docker exec homelab-tailscale-1 tailscale up --hostname=solar-pi \
+  #     --advertise-routes=10.10.0.0/24 --accept-routes=false --accept-dns=false
+  # accept-routes=false keeps the Pi's own LAN traffic off the tailnet (that
+  # broke station's NFS on 2026-12-15); accept-dns=false keeps it on the
+  # firewall's resolver.
+  tailscale:
+    image: tailscale/tailscale:v1.106.6
+    network_mode: host
+    restart: unless-stopped
+    command: ["tailscaled", "--statedir=/var/lib/tailscale", "--tun=tailscale0"]
+    volumes:
+      - ./tailscale-state:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+    cap_add: [NET_ADMIN, NET_RAW]
+    mem_limit: 128m
+    cpus: 0.5
