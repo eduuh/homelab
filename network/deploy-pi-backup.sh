@@ -4,7 +4,8 @@
 # Assistant Pi (network/pi-backup.sh). Idempotent.
 #   - Proxmox: its own key in /etc/pi-backup, the Pi's pinned host key, the
 #     script at /usr/local/bin/pi-backup, cron at 05:45.
-#   - Pi: /opt/homelab/backups, and that key restricted to rrsync into it.
+#   - Pi: /opt/homelab/backups/{proxmox,longhorn}, one key per folder,
+#     write-only (rrsync -wo); the longhorn key also cannot delete (-no-del).
 
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +18,7 @@ pve() { ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "$@"; }
 pi()  { ssh "${SSH_OPTS[@]}" "$SOLARPI_USER@$SOLARPI_HOST" "$@"; }
 
 echo "==> Proxmox: key, pinned Pi host key, script, cron"
-pve 'install -d -m 700 /etc/pi-backup && { [ -s /etc/pi-backup/id_ed25519 ] || ssh-keygen -q -t ed25519 -N "" -C pi-backup@proxmox -f /etc/pi-backup/id_ed25519; }'
+pve 'install -d -m 700 /etc/pi-backup && for k in proxmox longhorn; do [ -s /etc/pi-backup/id_$k ] || ssh-keygen -q -t ed25519 -N "" -C pi-backup-$k@proxmox -f /etc/pi-backup/id_$k; done; rm -f /etc/pi-backup/id_ed25519 /etc/pi-backup/id_ed25519.pub'
 grep "^$SOLARPI_HOST " "$KH" | pve 'cat > /etc/pi-backup/known_hosts'
 pve 'cat > /usr/local/bin/pi-backup && chmod 755 /usr/local/bin/pi-backup' < "$REPO_ROOT/network/pi-backup.sh"
 pve "cat > /etc/cron.d/pi-backup" <<'CRON'
@@ -27,11 +28,13 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 45 5 * * * root /usr/local/bin/pi-backup >> /var/log/pi-backup.log 2>&1
 CRON
 
-echo "==> Pi: backups dir and restricted key"
-pub=$(pve 'cat /etc/pi-backup/id_ed25519.pub')
+echo "==> Pi: backups dirs and one write-only key per dir"
+pub_px=$(pve 'cat /etc/pi-backup/id_proxmox.pub'); pub_lh=$(pve 'cat /etc/pi-backup/id_longhorn.pub')
 pi "mkdir -p /opt/homelab/backups/proxmox /opt/homelab/backups/longhorn
-    line='command=\"/usr/bin/rrsync /opt/homelab/backups\",restrict $pub'
-    grep -qF '$(echo "$pub" | awk '{print $2}')' ~/.ssh/authorized_keys || echo \"\$line\" >> ~/.ssh/authorized_keys
-    grep -c pi-backup@proxmox ~/.ssh/authorized_keys | sed 's/^/  restricted keys: /'"
+    f=~/.ssh/authorized_keys; grep -v 'pi-backup.*@proxmox' \$f > \$f.new
+    echo 'command=\"/usr/bin/rrsync -wo /opt/homelab/backups/proxmox\",restrict $pub_px' >> \$f.new
+    echo 'command=\"/usr/bin/rrsync -wo -no-del /opt/homelab/backups/longhorn\",restrict $pub_lh' >> \$f.new
+    chmod 600 \$f.new && mv \$f.new \$f
+    grep -o 'rrsync [^\"]*' \$f | sed 's/^/  key: /'"
 
 echo "==> done. First copy: ssh root@$PVE_HOST /usr/local/bin/pi-backup"
