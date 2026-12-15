@@ -49,19 +49,6 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: qbittorrent-config
-  namespace: media
-spec:
-  storageClassName: longhorn
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 1Gi
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
   name: sonarr-config
   namespace: media
 spec:
@@ -123,236 +110,6 @@ spec:
   resources:
     requests:
       storage: 5Gi
----
-# qBittorrent - Torrent Client
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: qbittorrent
-  namespace: media
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app: qbittorrent
-  template:
-    metadata:
-      labels:
-        app: qbittorrent
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: amd-w-minipc
-      initContainers:
-        # Seeds qBittorrent.conf with a real WebUI credential. The previous
-        # version disabled auth entirely for 10.0.0.0/8 via AuthSubnetWhitelist,
-        # which left the WebUI open to anyone on the LAN. The password hash comes
-        # from the recyclarr-secrets Secret and is re-asserted on every start, so
-        # the credential stays the one git knows about.
-        - name: config-init
-          image: busybox:1.37
-          env:
-            - name: QBT_USER
-              valueFrom:
-                secretKeyRef:
-                  name: recyclarr-secrets
-                  key: QBITTORRENT_USER
-            - name: QBT_PBKDF2
-              valueFrom:
-                secretKeyRef:
-                  name: recyclarr-secrets
-                  key: QBITTORRENT_PASSWORD_PBKDF2
-          command:
-            - sh
-            - -c
-            - |
-              set -e
-              CONFIG_DIR="/config/qBittorrent"
-              CONFIG_FILE="${CONFIG_DIR}/qBittorrent.conf"
-              mkdir -p "${CONFIG_DIR}"
-              if [ ! -f "${CONFIG_FILE}" ]; then
-                echo "Creating initial qBittorrent config..."
-                cat > "${CONFIG_FILE}" << EOF
-              [AutoRun]
-              enabled=false
-
-              [BitTorrent]
-              Session\DefaultSavePath=/media/downloads
-              Session\TempPath=/media/downloads/incomplete
-              Session\TempPathEnabled=true
-
-              [Preferences]
-              General\Locale=en
-              WebUI\Address=*
-              WebUI\Port=8080
-              WebUI\LocalHostAuth=true
-              WebUI\AuthSubnetWhitelistEnabled=false
-              WebUI\CSRFProtection=true
-              WebUI\Username=${QBT_USER}
-              WebUI\Password_PBKDF2="${QBT_PBKDF2}"
-              Downloads\SavePath=/media/downloads
-              Downloads\TempPath=/media/downloads/incomplete
-              Downloads\TempPathEnabled=true
-              EOF
-                echo "Config created."
-              else
-                echo "Config exists - re-asserting auth settings..."
-                # Drop the old LAN auth bypass and any stale credential lines.
-                sed -i '/AuthSubnetWhitelist/d; /LocalHostAuth/d; /WebUI.Username=/d; /WebUI.Password_PBKDF2=/d; /WebUI.CSRFProtection=/d' "${CONFIG_FILE}"
-                grep -q '^\[Preferences\]' "${CONFIG_FILE}" || echo '[Preferences]' >> "${CONFIG_FILE}"
-                # awk, not sed: sed's `a` command strips the backslashes that
-                # qBittorrent's "WebUI\Key=value" syntax depends on.
-                awk -v u="${QBT_USER}" -v p="${QBT_PBKDF2}" '
-                  { print }
-                  /^\[Preferences\]$/ {
-                    print "WebUI\\LocalHostAuth=true"
-                    print "WebUI\\AuthSubnetWhitelistEnabled=false"
-                    # CSRF on: the ingress passes Host through unchanged, and
-                    # Sonarr/Radarr call the API without Origin/Referer.
-                    print "WebUI\\CSRFProtection=true"
-                    print "WebUI\\Username=" u
-                    print "WebUI\\Password_PBKDF2=\"" p "\""
-                  }' "${CONFIG_FILE}" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "${CONFIG_FILE}"
-              fi
-              chown -R 1000:1000 "${CONFIG_DIR}"
-              echo "Auth configured for user ${QBT_USER}."
-          volumeMounts:
-            - name: config
-              mountPath: /config
-        # All qBittorrent traffic leaves through Surfshark. gluetun's firewall
-        # drops everything else, so a dropped tunnel stops torrents instead of
-        # leaking the home IP. Native sidecar: qBittorrent waits for it.
-        - name: gluetun
-          image: qmcgaw/gluetun:v3.40.0
-          restartPolicy: Always
-          securityContext:
-            capabilities:
-              add: ["NET_ADMIN"]
-          env:
-            - name: VPN_SERVICE_PROVIDER
-              value: surfshark
-            - name: VPN_TYPE
-              value: wireguard
-            # Talos ships the WireGuard module, so no /dev/net/tun is needed.
-            - name: WIREGUARD_IMPLEMENTATION
-              value: kernelspace
-            - name: WIREGUARD_PRIVATE_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: qbittorrent-vpn
-                  key: WIREGUARD_PRIVATE_KEY
-            - name: WIREGUARD_ADDRESSES
-              value: "10.14.0.2/16"
-            - name: SERVER_COUNTRIES
-              value: "South Africa"
-            # WebUI reachable from the ingress and Sonarr/Radarr.
-            - name: FIREWALL_INPUT_PORTS
-              value: "8080"
-            # Pod, service and LAN ranges stay off the tunnel.
-            - name: FIREWALL_OUTBOUND_SUBNETS
-              value: "10.244.0.0/16,10.96.0.0/12,10.10.0.0/24"
-            - name: TZ
-              value: UTC
-          startupProbe:
-            exec:
-              command: ["/gluetun-entrypoint", "healthcheck"]
-            periodSeconds: 5
-            failureThreshold: 60
-          livenessProbe:
-            exec:
-              command: ["/gluetun-entrypoint", "healthcheck"]
-            periodSeconds: 60
-            failureThreshold: 5
-          resources:
-            requests:
-              cpu: 20m
-              memory: 64Mi
-            limits:
-              memory: 256Mi
-      # Resolve through gluetun (DNS over TLS inside the tunnel), so tracker
-      # lookups don't leak to the home resolver. qBittorrent needs no
-      # cluster DNS names.
-      dnsPolicy: None
-      dnsConfig:
-        nameservers: ["127.0.0.1"]
-      containers:
-        - name: qbittorrent
-          image: lscr.io/linuxserver/qbittorrent:5.2.3
-          imagePullPolicy: IfNotPresent
-          env:
-            - name: PUID
-              value: "1000"
-            - name: PGID
-              value: "1000"
-            - name: TZ
-              value: "UTC"
-            - name: WEBUI_PORT
-              value: "8080"
-          ports:
-            - name: webui
-              containerPort: 8080
-            - name: torrent-tcp
-              containerPort: 6881
-              protocol: TCP
-            - name: torrent-udp
-              containerPort: 6881
-              protocol: UDP
-          volumeMounts:
-            - name: config
-              mountPath: /config
-            - name: media
-              mountPath: /media
-          resources:
-            requests:
-              cpu: 100m
-              memory: 256Mi
-            limits:
-              memory: 1Gi
-      volumes:
-        - name: config
-          persistentVolumeClaim:
-            claimName: qbittorrent-config
-        - name: media
-          persistentVolumeClaim:
-            claimName: media-storage
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: qbittorrent
-  namespace: media
-spec:
-  selector:
-    app: qbittorrent
-  ports:
-    - name: webui
-      port: 8080
-      targetPort: webui
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: qbittorrent
-  namespace: media
-  annotations:
-spec:
-  ingressClassName: nginx
-  rules:
-    - host: qbittorrent.eduuh.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: qbittorrent
-                port:
-                  number: 8080
-  tls:
-    - secretName: eduuh-wildcard-tls
-      hosts:
-        - qbittorrent.eduuh.com
 ---
 # Sonarr - TV Show Management
 apiVersion: apps/v1
@@ -1267,10 +1024,6 @@ data:
     SONARR_URL="http://sonarr.media.svc.cluster.local:8989"
     RADARR_URL="http://radarr.media.svc.cluster.local:7878"
     PROWLARR_URL="http://prowlarr.media.svc.cluster.local:9696"
-    QBITTORRENT_URL="http://qbittorrent.media.svc.cluster.local:8080"
-    QBITTORRENT_HOST="qbittorrent.media.svc.cluster.local"
-    QBITTORRENT_PORT="8080"
-    # QBITTORRENT_USER / QBITTORRENT_PASSWORD arrive via envFrom recyclarr-secrets.
     # The WebUI now requires auth, so the download client must present them.
     SABNZBD_HOST="sabnzbd.media.svc.cluster.local"
     SABNZBD_PORT="8080"
@@ -1350,9 +1103,6 @@ data:
     echo "=== Media Stack Init ==="
 
     # Wait for all services to be ready
-    # The WebUI root answers 200 unauthenticated; /api/v2/* returns 403 now that
-    # auth is on, so probing the API here would never succeed.
-    wait_for_service "${QBITTORRENT_URL}/" "qBittorrent"
     # /ping is unauthenticated; /api/*/system/status returns 401 without an API
     # key, so probing it first burned the full 30-attempt budget (150s) per
     # service before falling back. Probe /ping first.
@@ -1363,54 +1113,8 @@ data:
     # --- Configure Sonarr ---
     echo "Configuring Sonarr..."
 
-    # qBittorrent. Create it if absent, otherwise PUT over the existing one:
-    # the credentials are defined here, so an existing client with stale (or
-    # empty) ones must be corrected rather than skipped.
-    QBT_BODY='{
-          "enable": true,
-          "protocol": "torrent",
-          "priority": 1,
-          "name": "qBittorrent",
-          "implementation": "QBittorrent",
-          "configContract": "QBittorrentSettings",
-          "fields": [
-            {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
-            {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
-            {"name": "useSsl", "value": false},
-            {"name": "username", "value": "'"${QBITTORRENT_USER}"'"},
-            {"name": "password", "value": "'"${QBITTORRENT_PASSWORD}"'"},
-            {"name": "tvCategory", "value": "tv"},
-            {"name": "tvImportedCategory", "value": ""},
-            {"name": "recentTvPriority", "value": 0},
-            {"name": "olderTvPriority", "value": 0},
-            {"name": "initialState", "value": 0},
-            {"name": "sequentialOrder", "value": false},
-            {"name": "firstAndLast", "value": false}
-          ],
-          "tags": []
-        }'
-    QBT_ID=$(dc_id "$(curl -s "${SONARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${SONARR_API_KEY}")" "qBittorrent")
-    if [ -z "${QBT_ID}" ]; then
-      echo "  Adding qBittorrent download client to Sonarr..."
-      RESULT=$(curl -s -X POST "${SONARR_URL}/api/v3/downloadclient" \
-        -H "X-Api-Key: ${SONARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d "${QBT_BODY}")
-    else
-      echo "  Updating qBittorrent in Sonarr (id ${QBT_ID})..."
-      RESULT=$(curl -s -X PUT "${SONARR_URL}/api/v3/downloadclient/${QBT_ID}" \
-        -H "X-Api-Key: ${SONARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d "$(echo "${QBT_BODY}" | sed 's/^{/{"id": '"${QBT_ID}"',/')")
-    fi
-    if echo "$RESULT" | grep -q '"id"'; then
-      echo "  qBittorrent configured in Sonarr"
-    else
-      echo "  WARNING: Failed to configure qBittorrent in Sonarr: $RESULT"
-    fi
-
-    # SABnzbd (Usenet). Added alongside qBittorrent so Sonarr can use either
-    # protocol; SABnzbd's api_key is pinned by its config-init container.
+    # SABnzbd (Usenet), the only download client since qBittorrent went on
+    # 2026-12-16. Its api_key is pinned by its config-init container.
     upsert "${SONARR_URL}/api/v3/downloadclient" "${SONARR_API_KEY}" "SABnzbd" '{
           "enable": true,
           "protocol": "usenet",
@@ -1446,54 +1150,8 @@ data:
     # --- Configure Radarr ---
     echo "Configuring Radarr..."
 
-    # qBittorrent. Create it if absent, otherwise PUT over the existing one:
-    # the credentials are defined here, so an existing client with stale (or
-    # empty) ones must be corrected rather than skipped.
-    QBT_BODY='{
-          "enable": true,
-          "protocol": "torrent",
-          "priority": 1,
-          "name": "qBittorrent",
-          "implementation": "QBittorrent",
-          "configContract": "QBittorrentSettings",
-          "fields": [
-            {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
-            {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
-            {"name": "useSsl", "value": false},
-            {"name": "username", "value": "'"${QBITTORRENT_USER}"'"},
-            {"name": "password", "value": "'"${QBITTORRENT_PASSWORD}"'"},
-            {"name": "movieCategory", "value": "movies"},
-            {"name": "movieImportedCategory", "value": ""},
-            {"name": "recentMoviePriority", "value": 0},
-            {"name": "olderMoviePriority", "value": 0},
-            {"name": "initialState", "value": 0},
-            {"name": "sequentialOrder", "value": false},
-            {"name": "firstAndLast", "value": false}
-          ],
-          "tags": []
-        }'
-    QBT_ID=$(dc_id "$(curl -s "${RADARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${RADARR_API_KEY}")" "qBittorrent")
-    if [ -z "${QBT_ID}" ]; then
-      echo "  Adding qBittorrent download client to Radarr..."
-      RESULT=$(curl -s -X POST "${RADARR_URL}/api/v3/downloadclient" \
-        -H "X-Api-Key: ${RADARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d "${QBT_BODY}")
-    else
-      echo "  Updating qBittorrent in Radarr (id ${QBT_ID})..."
-      RESULT=$(curl -s -X PUT "${RADARR_URL}/api/v3/downloadclient/${QBT_ID}" \
-        -H "X-Api-Key: ${RADARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d "$(echo "${QBT_BODY}" | sed 's/^{/{"id": '"${QBT_ID}"',/')")
-    fi
-    if echo "$RESULT" | grep -q '"id"'; then
-      echo "  qBittorrent configured in Radarr"
-    else
-      echo "  WARNING: Failed to configure qBittorrent in Radarr: $RESULT"
-    fi
-
-    # SABnzbd (Usenet). Added alongside qBittorrent so Radarr can use either
-    # protocol; SABnzbd's api_key is pinned by its config-init container.
+    # SABnzbd (Usenet), the only download client since qBittorrent went on
+    # 2026-12-16. Its api_key is pinned by its config-init container.
     upsert "${RADARR_URL}/api/v3/downloadclient" "${RADARR_API_KEY}" "SABnzbd" '{
           "enable": true,
           "protocol": "usenet",
@@ -1551,47 +1209,19 @@ data:
       else echo "  WARNING: SABnzbd server ${NM} failed: $(echo "$R" | cut -c1-160)"; fi
     done
 
-    # Prefer usenet: the default delay profile picks usenet releases first and
-    # only takes a torrent when usenet has nothing acceptable.
+    # Usenet only: SABnzbd is the sole download client, so the default delay
+    # profile must never pick a torrent release (it would have nowhere to go).
     for APP in "${SONARR_URL}|${SONARR_API_KEY}" "${RADARR_URL}|${RADARR_API_KEY}"; do
       U=${APP%%|*}; KEY=${APP#*|}
       DP=$(curl -s "$U/api/v3/delayprofile/1" -H "X-Api-Key: $KEY" \
-        | sed -E 's/"preferredProtocol": "[a-z]+"/"preferredProtocol": "usenet"/; s/"enableUsenet": false/"enableUsenet": true/; s/"enableTorrent": false/"enableTorrent": true/')
+        | sed -E 's/"preferredProtocol": "[a-z]+"/"preferredProtocol": "usenet"/; s/"enableUsenet": false/"enableUsenet": true/; s/"enableTorrent": true/"enableTorrent": false/')
       if curl -s -X PUT "$U/api/v3/delayprofile/1" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
           -d "$DP" | grep -q '"preferredProtocol": "usenet"'; then
-        echo "  Usenet preferred ($U)"
+        echo "  Usenet only ($U)"
       else
         echo "  WARNING: could not set preferred protocol ($U)"
       fi
     done
-
-    # --- qBittorrent categories (TRaSH) ---
-    # Each category saves to its own folder on the library volume, so imports
-    # are hardlinks; automatic torrent management keeps torrents in them.
-    echo "Configuring qBittorrent categories..."
-    QJ=/tmp/qbt.cookies
-    # qBittorrent 5 answers a good login with 204 and no body (4.x: 200 "Ok.").
-    QS=$(curl -s -o /dev/null -w '%{http_code}' -c "$QJ" \
-      --data-urlencode "username=${QBITTORRENT_USER}" \
-      --data-urlencode "password=${QBITTORRENT_PASSWORD}" \
-      "${QBITTORRENT_URL}/api/v2/auth/login" || true)
-    if [ "$QS" = "204" ] || { [ "$QS" = "200" ] && grep -q SID "$QJ"; }; then
-      for c in tv movies; do
-        curl -s -b "$QJ" -o /dev/null --data "category=$c&savePath=/media/downloads/$c" \
-          "${QBITTORRENT_URL}/api/v2/torrents/createCategory" || true
-        curl -s -b "$QJ" -o /dev/null --data "category=$c&savePath=/media/downloads/$c" \
-          "${QBITTORRENT_URL}/api/v2/torrents/editCategory" || true
-      done
-      # TRaSH: no UPnP (never let a pod open ports on the router), and refuse
-      # executables and shortcuts, which fake releases use to carry malware.
-      curl -s -b "$QJ" -o /dev/null --data-urlencode \
-        'json={"auto_tmm_enabled":true,"category_changed_tmm_enabled":true,"upnp":false,"excluded_file_names_enabled":true,"excluded_file_names":"*.exe\n*.bat\n*.cmd\n*.com\n*.scr\n*.lnk\n*.msi\n*.vbs\n*.js\n*.jar\n*.ps1\n*.apk\n*.zipx\n*.arj"}' \
-        "${QBITTORRENT_URL}/api/v2/app/setPreferences" || true
-      echo "  qBittorrent categories set"
-    else
-      echo "  WARNING: could not log in to qBittorrent to set categories"
-    fi
-    rm -f "$QJ"
 
     # --- Configure Prowlarr ---
     echo "Configuring Prowlarr..."
