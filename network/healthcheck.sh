@@ -41,26 +41,18 @@ check() { # check <label> <command...>  — passes on exit 0
 # ------------------------------------------------------------- reachability --
 sec "1. Reachability"
 for entry in "10.10.0.1:OPNsense" "10.10.0.2:Proxmox" "10.10.0.3:MikroTik" \
-             "10.10.0.105:Pi-hole 1" "10.10.0.106:Pi-hole 2"; do
+             "10.10.0.105:Solar Pi" "10.10.0.106:Pi-hole 2"; do
   check "${entry##*:} (${entry%%:*})" ping -c1 -W2 "${entry%%:*}"
 done
 check "internet (HTTPS egress)" curl -sf -o /dev/null --max-time 10 https://example.com
 
 # ---------------------------------------------------------------------- DNS --
 sec "2. DNS — resolution tested, not service status"
-for s in 10.10.0.1 10.10.0.105 10.10.0.106; do
+for s in 10.10.0.1 10.10.0.106; do
   check "resolver $s answers" dig +short +time=4 +tries=1 wikipedia.org "@$s"
 done
 [ -n "$(opn 'drill -Q wikipedia.org @10.30.0.1')" ] \
   && ok "resolver 10.30.0.1 answers (IOT)" || no "resolver 10.30.0.1 answers (IOT)"
-
-# Both Pi-holes must resolve independently — the whole point of the second one
-# is surviving the first one dying, and that is untested unless tested here.
-for s in 10.10.0.105 10.10.0.106; do
-  [ -n "$(dig +short +time=4 +tries=1 github.com "@$s" 2>/dev/null)" ] \
-    && ok "$s resolves independently (redundancy real)" \
-    || no "$s resolves independently (redundancy real)"
-done
 
 # --------------------------------------------------------------- DHCP (Kea) --
 sec "3. DHCP — the service that lies most"

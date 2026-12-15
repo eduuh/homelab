@@ -48,13 +48,13 @@ probe() { # probe <id> <detail-on-fail> <command...>
 }
 
 # -- reachability -------------------------------------------------------------
-for e in "10.10.0.1:opnsense" "10.10.0.100:mikrotik" "10.10.0.105:pihole1" "10.10.0.106:pihole2"; do
+for e in "10.10.0.1:opnsense" "10.10.0.100:mikrotik" "10.10.0.105:solarpi" "10.10.0.106:pihole2"; do
   probe "reach.${e##*:}" "${e%%:*} not responding" ping -c2 -W2 "${e%%:*}"
 done
 probe "reach.internet" "no HTTPS egress" curl -sf -o /dev/null --max-time 12 https://example.com
 
 # -- DNS: every resolver must actually answer, not merely be running ----------
-for s in 10.10.0.1 10.10.0.105 10.10.0.106; do
+for s in 10.10.0.1 10.10.0.106; do
   probe "dns.$s" "$s did not resolve" dig +short +time=4 +tries=1 wikipedia.org "@$s"
 done
 [ -n "$(opn 'drill -Q wikipedia.org @10.30.0.1')" ] \
@@ -76,7 +76,7 @@ done
 #
 # So: assert the ANSWER, not the reply.
 VIP=10.10.0.54
-for s in 10.10.0.105 10.10.0.106; do
+for s in 10.10.0.106; do
   bad=""
   for h in homepage.eduuh.com longhorn.eduuh.com images.eduuh.com; do
     a=$(dig +short +time=4 +tries=1 "$h" "@$s" 2>/dev/null | grep -E '^[0-9]+\.' | head -1)

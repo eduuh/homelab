@@ -4,11 +4,15 @@ Where each segment resolves, and why it is not the same answer everywhere.
 
 | Segment | Handed out by DHCP | Filtered |
 |---|---|---|
-| TRUSTED `10.10.0.0/24` | `10.10.0.105, 10.10.0.106` | yes |
+| TRUSTED `10.10.0.0/24` | `10.10.0.106` | yes |
 | OFFICE `10.20.0.0/24` | `10.10.0.106` | yes |
 | IOT `10.30.0.0/24` | `10.10.0.106` | yes |
 
-Two Pi-holes exist. Only TRUSTED gets both, and that is not a preference.
+One Pi-hole since 2026-12-16. The second, on the Solar Assistant Pi
+(`10.10.0.105`), was retired: no resolver could stand in for it without
+breaking split horizon (`*.eduuh.com`) or cert-manager's `_acme-challenge`
+lookups, and a resolver that answers differently is worse than none. The rest
+of this page is the history of running two.
 
 ## RESOLVED 23 Aug: `10.10.0.105` is a working secondary again
 

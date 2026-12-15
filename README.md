@@ -27,8 +27,8 @@ network, and a solar system that Home Assistant can see and act on.
 | Proxmox | `10.10.0.2` | hypervisor for the network VMs |
 | OPNsense | VM 100, `10.10.0.1` | routing, four segments, DHCP, DNS forwarding |
 | Home Assistant | VM 102, `10.10.0.52` | automations, dashboards, the house |
-| Pi-hole 1 | Raspberry Pi, `10.10.0.105` | DNS filtering; also runs Solar Assistant (Growatt inverter over USB, MQTT out) |
-| Pi-hole 2 | LXC 101, `10.10.0.106` | DNS filtering |
+| Solar Assistant | Raspberry Pi, `10.10.0.105` | Growatt inverter over USB, MQTT out |
+| Pi-hole | LXC 101, `10.10.0.106` | DNS filtering, the only resolver handed out |
 | MikroTik hEX | `10.10.0.100` | LAN/IoT switching, VLAN 30 |
 
 Every app is served as `*.eduuh.com` through the cluster's ingress, including
