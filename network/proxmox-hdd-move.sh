@@ -13,12 +13,14 @@ release)
   ssh "$PVE" bash -s <<'EOF'
 set -euo pipefail
 pvesm set pve-dump-alt --disable 1 2>/dev/null || true
+pvesh set /cluster/backup/441fd6a6-b4f0-4bcf-803e-e0b2ae744fe6 --enabled 0
 sed -i '\#^/srv/\(longhorn-backup\|k8s-bulk\) #d' /etc/exports
 exportfs -ra
 sed -i '\#[[:space:]]/srv/\(longhorn-backup\|k8s-bulk\)[[:space:]]#d' /etc/fstab
 systemctl daemon-reload
-umount /srv/longhorn-backup 2>/dev/null || true
-umount /srv/k8s-bulk 2>/dev/null || true
+# Lazy: if the disk is already gone the mounts are dead and a plain umount hangs.
+umount -l /srv/longhorn-backup 2>/dev/null || true
+umount -l /srv/k8s-bulk 2>/dev/null || true
 rmdir /srv/longhorn-backup /srv/k8s-bulk 2>/dev/null || true
 cat /etc/exports; grep srv /etc/fstab; lsblk -o NAME,SIZE,MODEL,MOUNTPOINTS
 EOF
@@ -33,6 +35,7 @@ pvesm status --storage pve-dump-alt >/dev/null 2>&1 ||
   pvesm add nfs pve-dump-alt --server "$STATION" --export /srv/longhorn-backup \
     --content backup --content-dirs backup=pve-dump/dump \
     --options vers=4.2 --prune-backups keep-last=2
+pvesh set /cluster/backup/441fd6a6-b4f0-4bcf-803e-e0b2ae744fe6 --enabled 1
 pvesm status --storage pve-dump-alt
 pvesm list pve-dump-alt
 EOF
