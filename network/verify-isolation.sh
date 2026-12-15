@@ -32,13 +32,14 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$REPO_ROOT/network/hosts.env"
 
 SSH_OPTS=(
-  -o "ProxyCommand=nc %h %p"
   -o BatchMode=yes
   -o StrictHostKeyChecking=no
   -o UserKnownHostsFile=/dev/null
   -o LogLevel=ERROR
   -o ConnectTimeout=8
 )
+# nc proxy is a macOS workaround (as in backup.sh); Linux hosts may not have nc.
+[[ "$(uname)" == Darwin ]] && SSH_OPTS+=(-o "ProxyCommand=nc %h %p")
 
 SEGMENT="${1:-iot}"
 case "$SEGMENT" in
@@ -110,20 +111,20 @@ echo
 echo "-- the segment must reach nothing else --"
 want "ping TRUSTED gw 10.10.0.1"  blocked ping -c2 -W2 10.10.0.1
 want "ping Proxmox 10.10.0.2"     blocked ping -c2 -W2 10.10.0.2
-want "ping MikroTik 10.10.0.3"    blocked ping -c2 -W2 10.10.0.3
+want "ping hEX 10.10.0.100"       blocked ping -c2 -W2 10.10.0.100
 want "ping Solar Pi 10.10.0.105"  blocked ping -c2 -W2 10.10.0.105
 want "ping Pi-hole 2 10.10.0.106" blocked ping -c2 -W2 10.10.0.106
 want "ping ISP rtr 192.168.100.1" blocked ping -c2 -W2 192.168.100.1
 want "Proxmox GUI 10.10.0.2:8006" blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.2/8006'
-want "MikroTik SSH 10.10.0.3:22"  blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.3/22'
-want "MikroTik winbox :8291"      blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.3/8291'
+want "hEX SSH 10.10.0.100:22"     blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.100/22'
+want "hEX winbox :8291"           blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.100/8291'
 want "OPNsense GUI $GW:443"       blocked timeout 4 bash -c "echo > /dev/tcp/$GW/443"
 want "OPNsense SSH $GW:22"        blocked timeout 4 bash -c "echo > /dev/tcp/$GW/22"
 want "OPNsense GUI 10.10.0.1:443" blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.1/443'
 
 echo
-echo "-- DNS may only come from the gateway --"
-want "DNS to Pi-hole 10.10.0.106" blocked dig +short +time=2 +tries=1 example.com @10.10.0.106
+echo "-- DNS only from the Pi-hole DHCP hands out (10.10.0.106) --"
+want "DNS to Pi-hole 10.10.0.106" ok      dig +short +time=2 +tries=1 example.com @10.10.0.106
 want "DNS to public 8.8.8.8"      blocked dig +short +time=2 +tries=1 example.com @8.8.8.8
 want "DNS to public 1.1.1.1"      blocked dig +short +time=2 +tries=1 example.com @1.1.1.1
 want "DoH Cloudflare 1.1.1.1:443" blocked timeout 5 bash -c 'echo > /dev/tcp/1.1.1.1/443'
@@ -141,32 +142,35 @@ total_fails=$((total_fails + $?))
 echo
 echo "== layer 2 — MikroTik port policy =="
 
-if [[ -z "${MTK_HOST:-}" ]] || ! nc -z -w 3 "$MTK_HOST" 22 >/dev/null 2>&1; then
+if [[ -z "${HEX_HOST:-}" ]] || ! timeout 3 bash -c "echo > /dev/tcp/$HEX_HOST/22" 2>/dev/null; then
   echo "  MikroTik unreachable — layer 2 NOT verified"
   total_fails=$((total_fails + 1))
 else
   mtk() {
-    ssh -i "${MTK_KEY/#\~/$HOME}" -o "ProxyCommand=nc %h %p" -o BatchMode=yes \
+    ssh -i "$(case "$HEX_KEY" in /*|~*) echo "${HEX_KEY/#\~/$HOME}";; *) echo "$REPO_ROOT/$HEX_KEY";; esac)" -o BatchMode=yes \
       -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
       -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa \
-      -o ConnectTimeout=10 "$MTK_USER@$MTK_HOST" "$1" < /dev/null
+      -o ConnectTimeout=10 "$HEX_USER@$HEX_HOST" "$1" < /dev/null
   }
 
+  # hEX RB750Gr3 (replaced the RB2011 2026-12): bridge bridgeLocal, no wireless.
+  # ether1/ether3 carry VLAN 30 tagged up to Proxmox/the AP; ether2 is plain LAN;
+  # ether4/ether5 are IoT access ports. Same policy nethealth's switch.* checks hold.
   ports=$(mtk ':foreach p in=[/interface bridge port find] do={:put ([/interface bridge port get $p interface] . " " . [/interface bridge port get $p pvid] . " " . [:tostr [/interface bridge port get $p horizon]] . " " . [:tostr [/interface bridge port get $p ingress-filtering]] . " " . [:tostr [/interface bridge port get $p frame-types]])}' | tr -d '\r')
-
-  filtering=$(mtk ':put [/interface bridge get [find name=bridge1] vlan-filtering]' | tr -d '\r')
-  fwd=$(mtk ':put [/interface wireless get wlan1 default-forwarding]' | tr -d '\r')
+  filtering=$(mtk ':put [/interface bridge get [find name=bridgeLocal] vlan-filtering]' | tr -d '\r')
+  tagged=$(mtk ':put [/interface bridge vlan get [find vlan-ids=30] tagged]' | tr -d '\r\n ' | tr ';' ',')
   # every interface that exists, so a port added later cannot go unnoticed
-  all_ifaces=$(mtk ':foreach i in=[/interface find where type="ether" || type="wlan"] do={:put [/interface get $i name]}' | tr -d '\r' | sort)
+  all_ifaces=$(mtk ':foreach i in=[/interface find where type="ether"] do={:put [/interface get $i name]}' | tr -d '\r' | sort)
   bridged=$(echo "$ports" | awk '{print $1}' | sort)
 
   chk() { # chk <label> <condition-result 0/1>
-    if [ "$2" -eq 0 ]; then printf '  %-40s ✓\n' "$1"
-    else printf '  %-40s ✗\n' "$1"; total_fails=$((total_fails+1)); fi
+    if [ "$2" -eq 0 ]; then printf '  %-44s ✓\n' "$1"
+    else printf '  %-44s ✗\n' "$1"; total_fails=$((total_fails+1)); fi
   }
 
-  [ "$filtering" = "true" ]; chk "bridge vlan-filtering enabled" $?
-  [ "$fwd" = "false" ];     chk "wlan1 client isolation (default-forwarding)" $?
+  [ "$filtering" = "true" ]; chk "bridgeLocal vlan-filtering enabled" $?
+  case ",$tagged," in *,ether1,*) [ 0 = 0 ];; *) [ 0 = 1 ];; esac; chk "VLAN 30 tagged on uplink ether1" $?
+  case ",$tagged," in *,ether3,*) [ 0 = 0 ];; *) [ 0 = 1 ];; esac; chk "VLAN 30 tagged on uplink ether3" $?
 
   missing=$(comm -23 <(echo "$all_ifaces") <(echo "$bridged"))
   [ -z "$missing" ]; chk "every interface is a bridge port" $?
@@ -174,17 +178,19 @@ else
 
   while read -r name pvid horizon ingress frames; do
     [ -z "$name" ] && continue
-    if [ "$name" = "ether5" ]; then
-      # the uplink: untagged VLAN 10 for management, tagged VLAN 30 for IoT
-      [ "$pvid" = "10" ] && [ "$ingress" = "true" ]
-      chk "trunk $name pvid=10 ingress-filtering" $?
-    else
-      # every other port is an IoT access port: isolated from its peers, and
-      # forbidden from asserting a VLAN tag of its own
-      [ "$pvid" = "30" ] && [ "$horizon" = "1" ] && [ "$ingress" = "true" ] \
-        && [ "$frames" = "admit-only-untagged-and-priority-tagged" ]
-      chk "access $name pvid=30 horizon ingress frames" $?
-    fi
+    case "$name" in
+      ether1|ether2|ether3)
+        [ "$pvid" = "1" ] && [ "$ingress" = "true" ]
+        chk "LAN $name pvid=1 ingress-filtering" $? ;;
+      ether4|ether5)
+        # IoT access: no VLAN tag of its own, and (horizon) no talking to the
+        # other IoT port's device at layer 2, where the firewall never sees it
+        [ "$pvid" = "30" ] && [ "$ingress" = "true" ] && [ "$frames" = "admit-only-untagged-and-priority-tagged" ]
+        chk "IoT $name pvid=30, untagged frames only" $?
+        [ "$horizon" = "1" ]
+        chk "IoT $name peer isolation (horizon=1)" $? ;;
+      *) chk "unexpected bridge port $name" 1 ;;
+    esac
   done <<< "$ports"
 fi
 

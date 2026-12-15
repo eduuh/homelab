@@ -165,20 +165,26 @@ vf=$(mtk ':put [/interface bridge get [find name=bridgeLocal] vlan-filtering]' |
 [ "$vf" = "true" ] && add switch.vlan_filtering ok "" \
   || add switch.vlan_filtering fail "vlan-filtering is ${vf:-unknown}"
 
-# -- stale config: every address referenced must answer -----------------------
+# -- stale config: every address referenced must still be in use ------------
 # The failure mode of this network. A reservation for a retired subnet once made
 # Kea refuse its whole config while looking healthy.
 # Pool boundaries are ranges, not hosts; read them from Kea itself rather than
 # hardcoding them (the LAN pool ends at .199 and the list here once said .200).
+# Judged from the firewall, not by pinging from here: Proxmox may not reach IOT
+# (by design) and many IoT devices ignore ping, so every 10.30 address used to
+# read "dead". Alive = in the firewall's ARP table now, or holding a Kea lease
+# that has not expired more than 7 days ago.
 pools=" $(opn "grep -E '\"pool\"' /usr/local/etc/kea/kea-dhcp4.conf | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'" | tr '\n' ' ') "
+alive=" $(opn 'arp -an | grep -oE "\([0-9.]+\)" | tr -d "()"; t=$(( $(date +%s) - 604800 )); cat /var/db/kea/kea-leases4.csv* 2>/dev/null | awk -F, -v t=$t "\$5 > t {print \$1}"' | sort -u | tr '\n' ' ') "
 stale=0
 for ip in $(opn "grep -oE '(10|172|192)\.[0-9]+\.[0-9]+\.[0-9]+' /usr/local/etc/kea/kea-dhcp4.conf | sort -u"); do
   case "$ip" in *.0|*.255) continue ;; esac
   case "$pools" in *" $ip "*) continue ;; esac
-  ping -c1 -W2 "$ip" >/dev/null 2>&1 || { stale=$((stale+1)); staleips="${staleips:-} $ip"; }
+  case "$alive" in *" $ip "*) continue ;; esac
+  stale=$((stale+1)); staleips="${staleips:-} $ip"
 done
 [ "$stale" -eq 0 ] && add config.no_stale_refs ok "" \
-  || add config.no_stale_refs fail "dead addresses in Kea config:${staleips:-}"
+  || add config.no_stale_refs fail "Kea references addresses unused for 7 days:${staleips:-}"
 
 # -- capacity -----------------------------------------------------------------
 freemb=$(opn "sysctl -n hw.pagesize vm.stats.vm.v_free_count | tr '\n' ' ' | awk '{printf \"%d\", (\$1*\$2)/1048576}'")
@@ -199,6 +205,15 @@ fresh=$(timeout 120 find "$BACKUPSTORE" -name 'backup_*.cfg' -mmin -1560 2>/dev/
 newest=$(timeout 120 find "$BACKUPSTORE" -name 'backup_*.cfg' -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -1)
 [ "$fresh" -gt 0 ] && add backup.longhorn_fresh ok "$fresh backups in 26h" \
   || add backup.longhorn_fresh fail "no Longhorn backup in 26h (newest: ${newest:-none})"
+# Third copy on the Solar Pi (pi-backup, 05:45): the Longhorn store otherwise
+# lives only on station's HDD.
+if pi_last=$(cat /var/lib/pi-backup/last-success 2>/dev/null); then
+  pi_age=$(( ($(date +%s) - pi_last) / 3600 ))
+  [ "$pi_age" -lt 26 ] && add backup.pi_copy ok "${pi_age}h ago" \
+    || add backup.pi_copy fail "no backup copy to the Solar Pi in ${pi_age}h (see /var/log/pi-backup.log)"
+else
+  add backup.pi_copy fail "no backup copy to the Solar Pi yet (see /var/log/pi-backup.log)"
+fi
 
 # -- emit ---------------------------------------------------------------------
 fails=$(printf '%s\n' "${results[@]}" | grep -c '"status":"fail"')
