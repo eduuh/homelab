@@ -22,7 +22,7 @@ shown up in a diff. That is what this directory is for.
 
 `plain/` is sealed too because the repo is public: on their own the views hold
 no passwords, but together they are a complete map of the network - firewall
-rules, every device's MAC and reservation, the VPN layout. `git diff` still
+rules, every device's MAC and reservation. `git diff` still
 shows them as text once `./network/install-hooks.sh` has registered the `sops`
 diff driver and the age key is on the machine. Without the key the diff is
 ciphertext, the same as `secrets/`.
@@ -552,7 +552,7 @@ twelve small files.
 ### Two views, different questions
 
 ```
-./network/usage.sh            # right now: totals since boot, per-segment, who is tunnelled
+./network/usage.sh            # right now: totals since boot, per-segment
 ./network/usage.sh history    # plus OPNsense's own daily RRD archive
 ./network/netreport.sh        # day-by-day history that survives reboots
 ```
@@ -571,8 +571,7 @@ history survives restarts. Use the first for "what is happening", the second for
 ./network/netreport.sh 2026-07   # any past month
 ```
 
-It reports download, upload, total, and how much went **through the VPN
-tunnel** — so you can see what the tunnelled devices are actually costing.
+It reports download, upload and total.
 
 ### Why deltas rather than raw totals
 

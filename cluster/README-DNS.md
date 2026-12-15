@@ -84,12 +84,6 @@ for roughly half of clients.
 | Syncthing (LB) | `10.10.0.56` | discovery/relay ports need a dedicated LB IP |
 | MetalLB pool | `10.10.0.53-10.10.0.60` | sits below the DHCP pool (`.100`-`.199`) |
 
-Do **not** assign cluster addresses in `10.10.0.208-10.10.0.223`. That is the
-`vpn_clients` range on OPNsense: traffic from it is force-routed through the
-Surfshark tunnel and hard-blocked by a kill-switch rule when the tunnel is
-down. A node or service there would fail intermittently in a way that looks
-like a cluster fault.
-
 ## Certificates
 
 One wildcard certificate covers everything:
