@@ -12,9 +12,9 @@ network, and a solar system that Home Assistant can see and act on.
                        │
                 OPNsense (Proxmox VM 100)  10.10.0.1
                        │
-    ┌──────────────┬───┴──────────┬──────────────┐
- TRUSTED         IOT            OFFICE          VPN
- 10.10.0.0/24    10.30.0.0/24   10.20.0.0/24    WireGuard slice
+    ┌──────────────┬───┴──────────┐
+ TRUSTED         IOT            OFFICE
+ 10.10.0.0/24    10.30.0.0/24   10.20.0.0/24
     │
     ├── Kubernetes: amd-w-minipc 10.10.0.200 + worker intel-w-laptopvm 10.10.0.201
     └── Proxmox 10.10.0.2: OPNsense, Pi-hole, Home Assistant

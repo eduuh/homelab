@@ -181,6 +181,4 @@ no further setup.
   copy over NFS (`network/station-nfs.sh`). Moved from Proxmox 2026-12-14
 - DNS: Pi-hole on `10.10.0.105` / `10.10.0.106`, outside the cluster
 - DHCP pool: `10.10.0.100-10.10.0.199` - static assignments live above `.200`
-- **Never** use `10.10.0.208-10.10.0.223`: OPNsense force-routes that range
-  through the Surfshark VPN with a kill-switch that blocks it when the tunnel drops
 - Domain: `*.eduuh.com` (wildcard DNS -> ingress; not internet-facing)

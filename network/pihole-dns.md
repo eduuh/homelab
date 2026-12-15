@@ -66,9 +66,7 @@ IOT    (opt1)   pass tcp/udp -> 10.10.0.106 :53      <- one host only
 ```
 
 Each sits immediately **before** that interface's `block DNS to any` and
-`block to 10.0.0.0/8`. Position is the whole mechanism. On IOT they also sit
-before the `route-to wg0` rule, so tunnelled devices resolve locally instead of
-sending DNS down Surfshark.
+`block to 10.0.0.0/8`. Position is the whole mechanism.
 
 ## Verified from real clients, not from the firewall
 

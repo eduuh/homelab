@@ -114,7 +114,6 @@ fi
 leak=$(opn 'timeout 12 tcpdump -i igc0 -nn -c 200 "port 53" 2>/dev/null | wc -l')
 [ "${leak:-0}" -eq 0 ] && ok "zero cleartext DNS packets on WAN" \
   || no "$leak cleartext DNS packets seen on WAN"
-note "TLS SNI leaks for hosts OUTSIDE 10.10.0.208/28 — inside the tunnel it does not. Move a device into that range to hide it."
 
 # ------------------------------------------------------------- stale config --
 sec "6. Stale config — every address in config must actually answer"

@@ -125,8 +125,7 @@ talosctl -n 10.10.0.200 service timed status
 
 Proposed, not built: a pull-through cache on Proxmox so Talos nodes can pull
 images without WAN. `<zot-ip>` below is unassigned: pick a static LAN address
-outside the DHCP pool (`.100-.199`), the MetalLB pool (`.53-.60`) and the
-VPN-routed `.208-.223`, and allow the OFFICE worker to reach it on 5000.
+outside the DHCP pool (`.100-.199`) and the MetalLB pool (`.53-.60`), and allow the OFFICE worker to reach it on 5000.
 
 ### 3a. Provision Zot on Proxmox
 
