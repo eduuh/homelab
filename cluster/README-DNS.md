@@ -62,8 +62,10 @@ Apply it over the v6 API (no drop-in file, no UI):
 # .105 (Solar Assistant appliance, Pi-hole API on :8080) needs its admin
 # password; edit /etc/pihole/pihole.toml over SSH and `systemctl restart
 # pihole-FTL`, or authenticate to the API first.
-# .106 (Proxmox LXC 101) currently has NO admin password, so its API is open:
-curl -X PATCH http://10.10.0.106/api/config \
+# .106 (Proxmox LXC 101) has an admin password too (API answers 401 without
+# it): authenticate first, then send the session id.
+sid=$(curl -s -X POST http://10.10.0.106/api/auth -d '{"password":"<admin password>"}' | jq -r .session.sid)
+curl -X PATCH http://10.10.0.106/api/config -H "X-FTL-SID: $sid" \
   -H 'Content-Type: application/json' \
   -d '{"config":{"misc":{"dnsmasq_lines":["address=/eduuh.com/10.10.0.54","address=/eduuh.com/::"]}}}'
 ```
@@ -73,9 +75,6 @@ Read it back with `curl -s http://<pihole>/api/config/misc`. FTL rewrites
 DHCP hands out `.105` and `.106`, so fixing only one leaves resolution working
 for roughly half of clients.
 
-> Security note: `.106` answering its admin API with no password means anyone
-> on the LAN can repoint its DNS. Set one with `pihole setpassword` (via the
-> Proxmox console for container 101) when convenient.
 
 ## Fixed addresses
 
