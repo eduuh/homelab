@@ -1,0 +1,22 @@
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: intel-w-homenode
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    # Match the existing /var/lib/longhorn disk from spec.disks after join.
+    # A second key for the same filesystem blocks Flux reconciliation.
+    replace-after-join:
+      allowScheduling: true
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/lib/longhorn
+      storageReserved: 32212254720  # 30 GiB of the 160 GiB VM disk
+      tags:
+        - nvme
+        - fast
+  evictionRequested: false
+  name: intel-w-homenode
+  tags: []

@@ -1,16 +1,41 @@
 #!/usr/bin/env bash
-# Create the intel-w-laptopvm Talos worker on the Omarchy desktop (Arch).
+# Create the local Talos worker on station or homenode (Arch).
 # Idempotent; run as root: sudo ./provisioning/laptop-vm.sh
-# Then apply provisioning/nodes/intel-w-laptopvm.yaml as that file describes.
+# Then apply the matching provisioning/nodes/<VM name>.yaml patch.
 set -euo pipefail
 
-NIC=eno1
-MAC=52:54:00:10:20:50
-NAME=intel-w-laptopvm
-# Big enough to hold every pod request on its own, so the cluster survives
-# losing amd-w-minipc (and KubeCPU/MemoryOvercommit stay quiet).
-VCPUS=8
-MEM_MIB=16384
+case "$(hostname -s)" in
+  station)
+    NIC=eno1
+    MAC=52:54:00:10:20:50
+    NAME=intel-w-laptopvm
+    VCPUS=8
+    MEM_MIB=16384
+    DISK_GIB=400
+    ;;
+  homenode)
+    NIC=enp0s31f6
+    MAC=52:54:00:10:20:51
+    NAME=intel-w-homenode
+    VCPUS=4
+    MEM_MIB=12288
+    DISK_GIB=160
+    # Wi-Fi is .202. Check the wired reservation before moving it to br0.
+    wired=$NIC
+    if [ -d /sys/class/net/br0 ]; then
+      wired=br0
+    fi
+    if [ "$(cat /sys/class/net/$NIC/carrier)" != 1 ] ||
+       ! ip -4 -o addr show dev "$wired" | grep -q ' inet 10\.10\.0\.203/24 '; then
+      echo "Expected a wired link on $NIC with 10.10.0.203/24 on $wired" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Run on station or homenode" >&2
+    exit 1
+    ;;
+esac
 TALOS=v1.14.8
 SCHEMATIC=53513e54bb39202f35694412577a6bc53d484744d35a126e5d42ef34785c0d83
 ISO=/var/lib/libvirt/images/talos-$TALOS-$SCHEMATIC.iso
@@ -29,8 +54,7 @@ net.bridge.bridge-nf-call-arptables = 0
 EOF
 sysctl --system >/dev/null
 
-# Move the desktop's wired link onto br0 so the VM sits on the desktop's segment (the LAN).
-# br0 clones eno1's MAC, so Kea hands the desktop the same address as before.
+# Keep the host's wired Kea reservation when moving the link to br0.
 if ! nmcli -t -f NAME con show | grep -qx br0; then
   nic_mac=$(cat /sys/class/net/$NIC/address)
   nmcli con add type bridge ifname br0 con-name br0 \
@@ -47,7 +71,7 @@ fi
 if ! virsh dominfo $NAME >/dev/null 2>&1; then
   virt-install --name $NAME --osinfo linux2024 \
     --vcpus $VCPUS --memory $MEM_MIB --cpu host-passthrough \
-    --disk size=400,bus=virtio,format=qcow2 \
+    --disk size=$DISK_GIB,bus=virtio,format=qcow2 \
     --cdrom "$ISO" --boot hd,cdrom \
     --network bridge=br0,model=virtio,mac=$MAC \
     --channel unix,target.type=virtio,target.name=org.qemu.guest_agent.0 \

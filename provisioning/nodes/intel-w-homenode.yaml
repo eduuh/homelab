@@ -1,0 +1,34 @@
+# Reserve 10.10.0.205 in Kea for the VM MAC below before running laptop-vm.sh.
+# Verify /dev/vda with talosctl get disks --insecure --nodes <dhcp-ip> first.
+# Never apply worker.yaml alone: it contains the control plane's address.
+#
+#   talosctl apply-config --insecure --nodes <dhcp-ip> \
+#     --file <(sops -d provisioning/worker.yaml) \
+#     --config-patch @provisioning/nodes/intel-w-homenode.yaml
+machine:
+  install:
+    image: factory.talos.dev/installer/53513e54bb39202f35694412577a6bc53d484744d35a126e5d42ef34785c0d83:v1.14.8
+    disk: /dev/vda
+  network:
+    hostname: intel-w-homenode
+    interfaces:
+      - interface: enp1s0
+        $patch: delete
+      - deviceSelector:
+          hardwareAddr: "52:54:00:10:20:51"
+        dhcp: false
+        addresses:
+          - 10.10.0.205/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 10.10.0.1
+  nodeLabels:
+    node.kubernetes.io/exclude-from-external-load-balancers: ""
+  time:
+    disabled: false
+    servers:
+      - time.cloudflare.com
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+$patch: delete
