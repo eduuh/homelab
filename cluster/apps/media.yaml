@@ -36,7 +36,7 @@ metadata:
   name: media-bulk
   namespace: media
 spec:
-  # Archive tier: the 2TB HDD on the Proxmox host over NFS
+  # Archive tier: the 2TB HDD on station over NFS
   # (cluster/storage/csi-driver-nfs.yaml), mounted at /archive. Watched media
   # moves here from media-storage nightly - see media-archiver.yaml.
   storageClassName: nfs-bulk

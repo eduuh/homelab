@@ -238,9 +238,11 @@ diskpct=$(df --output=pcent / | tail -1 | tr -dc '0-9')
 # Checked from Proxmox, not from the cluster, on purpose: the cluster sat dead for
 # 80 days (2026-09-10 to 2026-11-30) and its own alerting died with it. The
 # daily-backup job runs at 02:00 UTC; anything older than 26h means it stopped.
-BACKUPSTORE=/srv/longhorn-backup/backupstore
-fresh=$(find "$BACKUPSTORE" -name 'backup_*.cfg' -mmin -1560 2>/dev/null | wc -l)
-newest=$(find "$BACKUPSTORE" -name 'backup_*.cfg' -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -1)
+# The store is on station's HDD; Proxmox mounts it as storage pve-dump-alt.
+# A hard NFS mount hangs while station is off, hence the timeouts.
+BACKUPSTORE=/mnt/pve/pve-dump-alt/backupstore
+fresh=$(timeout 120 find "$BACKUPSTORE" -name 'backup_*.cfg' -mmin -1560 2>/dev/null | wc -l)
+newest=$(timeout 120 find "$BACKUPSTORE" -name 'backup_*.cfg' -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -1)
 [ "$fresh" -gt 0 ] && add backup.longhorn_fresh ok "$fresh backups in 26h" \
   || add backup.longhorn_fresh fail "no Longhorn backup in 26h (newest: ${newest:-none})"
 

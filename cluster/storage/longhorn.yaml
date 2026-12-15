@@ -69,10 +69,11 @@ spec:
       # the backups with it - and whose Deployment sat at replicas: 0, so it had
       # never served anything. backupTarget reported available=False.
       #
-      # 10.10.0.2 is the Proxmox host: a separate physical machine, on a 916 GB
-      # ext4 volume of its own (the second NVMe, previously an abandoned Proxmox
-      # install). Exported over NFS to the two node addresses only.
-      backupTarget: "nfs://10.10.0.2:/srv/longhorn-backup"
+      # 10.10.0.204 is station, on the 2TB HDD (moved from the Proxmox host on
+      # 2026-12-14). Exported over NFS to the two node addresses only. Station
+      # also hosts intel-w-laptopvm, so losing station takes one replica and
+      # the backups; amd-w-minipc still holds the other replica.
+      backupTarget: "nfs://10.10.0.204:/srv/longhorn-backup"
     longhornManager:
       tolerations:
       - key: "node-role.kubernetes.io/control-plane"
