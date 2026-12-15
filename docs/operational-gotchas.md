@@ -65,9 +65,8 @@ is fine; this only bites an empty cluster.
   Its web UI (Solar Assistant) is on `:80`; the Pi-hole API is on **`:8080`**.
   SSH user is `solar-assistant` (sudo-capable).
 - **`10.10.0.106`** is Proxmox LXC 101, reachable via the Proxmox console at
-  `https://10.10.0.2:8006`. Its Pi-hole admin API currently has **no password
-  set** - anyone on the LAN can reconfigure its DNS. Set one with
-  `pihole setpassword` when convenient.
+  `https://10.10.0.2:8006`. Its Pi-hole admin API is password-protected
+  (reset with `pihole setpassword` inside the container).
 
 ## Cloudflare is split-horizon - do not grey-cloud blindly
 
