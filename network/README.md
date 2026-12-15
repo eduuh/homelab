@@ -316,7 +316,7 @@ NVMe     1TB   pve-root (/) + pve-data thinpool: every VM disk
                  /var/lib/vz/dump        <- vzdump 03:00, keep-last=2
 NVMe     1TB   /srv/shared - family SMB share, see "Shared disk" below
 
-station (10.10.0.202)
+station (10.10.0.204)
 sda      2TB   /srv/k8s-bulk/longhorn-backup, bind-mounted at /srv/longhorn-backup
                  backupstore/            <- Longhorn, NFS-exported to the nodes
                  pve-dump/dump/          <- vzdump 04:30, keep-last=2
@@ -369,7 +369,7 @@ station: sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
 
 Set up on station by `station-nfs.sh` (fstab, exports, ufw 2049 from the
 nodes and Proxmox); `proxmox-hdd-move.sh` is the Proxmox half of the move.
-Station has a Kea reservation at `10.10.0.202` because every client names
+Station has a Kea reservation at `10.10.0.204` because every client names
 it by IP.
 
 Added to Proxmox 2026-12-12, wiped from an old TrueNAS ZFS pool (`hddstorage`). The

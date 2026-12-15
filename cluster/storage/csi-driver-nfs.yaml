@@ -1,4 +1,4 @@
-# Bulk storage on the 2TB disk in station (10.10.0.202, the desktop that hosts
+# Bulk storage on the 2TB disk in station (10.10.0.204, the desktop that hosts
 # intel-w-laptopvm), exported over NFS as /srv/k8s-bulk by
 # network/station-nfs.sh. Was in the Proxmox host until 2026-12-14.
 #
@@ -58,7 +58,7 @@ reclaimPolicy: Retain
 volumeBindingMode: Immediate
 allowVolumeExpansion: true
 parameters:
-  server: 10.10.0.202
+  server: 10.10.0.204
   share: /srv/k8s-bulk
   subDir: ${pvc.metadata.namespace}-${pvc.metadata.name}
   onDelete: retain

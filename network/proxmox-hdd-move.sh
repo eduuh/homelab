@@ -6,7 +6,7 @@
 set -euo pipefail
 
 PVE=root@10.10.0.2
-STATION=10.10.0.202
+STATION=10.10.0.204
 
 case "${1:-}" in
 release)
