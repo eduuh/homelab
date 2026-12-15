@@ -12,7 +12,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/hosts.env"
 
-SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+# Host keys pinned in network/keys/known_hosts: this script carries the ntfy
+# topic from Proxmox to the Pi, so a key mismatch aborts before it is sent.
+KH="$REPO_ROOT/network/keys/known_hosts"
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$KH"
           -o LogLevel=ERROR -o ConnectTimeout=8)
 pi() { ssh "${SSH_OPTS[@]}" "$SOLARPI_USER@$SOLARPI_HOST" "$@"; }
 
