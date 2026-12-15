@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - longhorn.yaml
   - longhorn-ingress.yaml
+  - longhorn-basic-auth-secret.yaml
   - longhorn-storageclass-single.yaml
   - longhorn-media-storageclass.yaml
   - csi-driver-nfs.yaml

@@ -112,6 +112,9 @@ spec:
         ingressClassName: nginx
         annotations:
           nginx.ingress.kubernetes.io/ssl-redirect: "true"
+          nginx.ingress.kubernetes.io/auth-type: basic
+          nginx.ingress.kubernetes.io/auth-secret: ingress-basic-auth
+          nginx.ingress.kubernetes.io/auth-realm: homelab
         hosts:
           - prometheus.eduuh.com
         tls:
@@ -126,6 +129,9 @@ spec:
         ingressClassName: nginx
         annotations:
           nginx.ingress.kubernetes.io/ssl-redirect: "true"
+          nginx.ingress.kubernetes.io/auth-type: basic
+          nginx.ingress.kubernetes.io/auth-secret: ingress-basic-auth
+          nginx.ingress.kubernetes.io/auth-realm: homelab
         hosts:
           - alertmanager.eduuh.com
         tls:
