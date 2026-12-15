@@ -217,10 +217,6 @@ pages:
                 url: https://prowlarr.eduuh.com
                 check-url: http://prowlarr.media.svc.cluster.local:9696
                 icon: di:prowlarr
-              - title: qBittorrent
-                url: https://qbittorrent.eduuh.com
-                check-url: http://qbittorrent.media.svc.cluster.local:8080
-                icon: di:qbittorrent
               - title: SABnzbd
                 url: https://sabnzbd.eduuh.com
                 check-url: http://sabnzbd.media.svc.cluster.local:8080

@@ -30,7 +30,6 @@ resources:
   - media-secret.yaml
   - usenet-provider-secret.yaml
   - sabnzbd-login-secret.yaml
-  - qbittorrent-vpn-secret.yaml
   - syncthing.yaml
 
 # Glance's config as a hashed ConfigMap. The hash suffix changes whenever the
