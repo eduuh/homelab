@@ -1,0 +1,108 @@
+# Watchdog that runs outside both Proxmox and the cluster, so it can still
+# alert when either dies (nethealth lives on Proxmox, Alertmanager in the
+# cluster). UI: http://10.10.0.105:8090. Alerts: the same ntfy.sh topic as
+# nethealth, read from gatus.env (never committed).
+web:
+  port: 8090
+
+storage:
+  type: sqlite
+  path: /data/gatus.db
+
+alerting:
+  ntfy:
+    url: https://ntfy.sh
+    topic: "${NTFY_TOPIC}"
+    priority: 4
+    default-alert:
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true
+
+endpoints:
+  # -- edge -----------------------------------------------------------------
+  - name: firewall
+    group: edge
+    url: "icmp://10.10.0.1"
+    interval: 60s
+    conditions: ["[CONNECTED] == true"]
+    alerts: [{ type: ntfy }]
+  - name: internet
+    group: edge
+    url: "https://example.com"
+    interval: 60s
+    conditions: ["[STATUS] == 200"]
+    alerts: [{ type: ntfy }]
+  - name: dns (pihole)
+    group: edge
+    url: "10.10.0.106"
+    interval: 60s
+    dns: { query-name: "github.com", query-type: "A" }
+    conditions: ["[DNS_RCODE] == NOERROR"]
+    alerts: [{ type: ntfy }]
+  - name: dns split horizon
+    group: edge
+    url: "10.10.0.106"
+    interval: 5m
+    dns: { query-name: "glance.eduuh.com", query-type: "A" }
+    conditions: ["[BODY] == 10.10.0.54"]
+    alerts: [{ type: ntfy }]
+
+  # -- proxmox and its guests ----------------------------------------------
+  - name: proxmox
+    group: proxmox
+    url: "https://10.10.0.2:8006"
+    interval: 60s
+    client: { insecure: true }
+    conditions: ["[STATUS] == 200"]
+    alerts: [{ type: ntfy }]
+  - name: home assistant
+    group: proxmox
+    url: "http://10.10.0.52"
+    interval: 60s
+    conditions: ["[STATUS] == 200"]
+    alerts: [{ type: ntfy }]
+
+  # -- cluster --------------------------------------------------------------
+  - name: amd-w-minipc
+    group: cluster
+    url: "icmp://10.10.0.200"
+    interval: 60s
+    conditions: ["[CONNECTED] == true"]
+    alerts: [{ type: ntfy }]
+  - name: intel-w-laptopvm
+    group: cluster
+    url: "icmp://10.10.0.201"
+    interval: 60s
+    conditions: ["[CONNECTED] == true"]
+    alerts: [{ type: ntfy }]
+  - name: kubernetes api
+    group: cluster
+    url: "tcp://10.10.0.200:6443"
+    interval: 60s
+    conditions: ["[CONNECTED] == true"]
+    alerts: [{ type: ntfy }]
+  # The Pi resolves through the firewall, which answers eduuh.com publicly, so
+  # hit the ingress VIP directly with the Host header.
+  - name: ingress (glance)
+    group: cluster
+    url: "https://10.10.0.54"
+    interval: 60s
+    headers: { Host: glance.eduuh.com }
+    client: { insecure: true }
+    conditions: ["[STATUS] == 200"]
+    alerts: [{ type: ntfy }]
+
+  # -- other boxes ----------------------------------------------------------
+  - name: station
+    group: other
+    url: "icmp://10.10.0.204"
+    interval: 60s
+    conditions: ["[CONNECTED] == true"]
+    alerts: [{ type: ntfy }]
+  - name: mikrotik
+    group: other
+    url: "icmp://10.10.0.100"
+    interval: 60s
+    conditions: ["[CONNECTED] == true"]
+    alerts: [{ type: ntfy }]
