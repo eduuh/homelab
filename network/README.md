@@ -478,6 +478,12 @@ lives in `/etc/nethealth/ntfy-topic` (mode 600) and in the 1Password item
 | `deploy-nethealth.sh` | ships it there and installs the cron entry. Idempotent |
 | `ssh root@10.10.0.2 /usr/local/bin/nethealth` | run it now (pushes if anything fails) |
 
+nethealth runs once a day and lives on Proxmox, so it cannot see Proxmox die.
+A second watchdog, Gatus on the Solar Assistant Pi (`network/pi/`, deployed by
+`deploy-pi.sh`, UI `http://10.10.0.105:8090`), checks the firewall, Proxmox,
+DNS, the cluster and station every minute and pushes to the same ntfy topic.
+nethealth in turn checks that Gatus is alive (`watchdog.gatus`).
+
 Results live on Proxmox in `/var/log/nethealth/`, not in this repo - daily
 machine output would bury real config diffs in noise. Proxmox keeps 90 days.
 

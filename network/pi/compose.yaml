@@ -1,0 +1,20 @@
+# Containers on the Solar Assistant Pi (10.10.0.105), deployed by
+# network/deploy-pi.sh into /opt/homelab. Host networking only: dockerd runs
+# with iptables off (daemon.json), so it never rewrites the Pi's firewall and
+# cannot disturb Solar Assistant's hotspot or Bluetooth networking. Every
+# service is capped so Solar Assistant always has the Pi first.
+# Ports Solar Assistant already holds: 22 53 80 1883 3000 8080 8086 8088 8899.
+services:
+  gatus:
+    image: twinproduction/gatus:v5.38.0
+    network_mode: host
+    restart: unless-stopped
+    env_file: gatus.env
+    environment:
+      GATUS_CONFIG_PATH: /config/config.yaml
+    volumes:
+      - ./gatus.yaml:/config/config.yaml:ro
+      - ./gatus-data:/data
+    cap_add: [NET_RAW]
+    mem_limit: 128m
+    cpus: 0.5
