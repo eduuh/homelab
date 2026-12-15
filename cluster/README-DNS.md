@@ -48,6 +48,8 @@ address=/eduuh.com/10.10.0.54    # A  -> the ingress
 address=/eduuh.com/::            # AAAA sink
 address=/files.eduuh.com/10.10.0.2  # SMB share on Proxmox, not via ingress (see network/README.md)
 address=/files.eduuh.com/::
+address=/homelab.eduuh.com/10.10.0.202  # homenode laptop, SSH; same pattern as files
+address=/homelab.eduuh.com/::
 ```
 
 The first answers A records for the apex and every subdomain. The second is not
