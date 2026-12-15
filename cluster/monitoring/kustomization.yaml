@@ -4,6 +4,7 @@ resources:
   - metrics-server.yaml
   - kube-prometheus-stack.yaml
   - grafana-secret.yaml
+  - ingress-basic-auth-secret.yaml
   - speedtest-tracker-secret.yaml
   - opnsense-exporter.yaml
   - opnsense-exporter-secret.yaml
