@@ -28,13 +28,20 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 45 5 * * * root /usr/local/bin/pi-backup >> /var/log/pi-backup.log 2>&1
 CRON
 
-echo "==> Pi: backups dirs and one write-only key per dir"
+echo "==> Pi: wrapper, snapshots, backups dirs, one write-only key per dir"
+# Keys come from Proxmox: accept only the exact expected shape, so a tampered
+# .pub cannot smuggle options or commands into the Pi's authorized_keys.
+key_ok() { [[ "$1" =~ ^ssh-ed25519\ [A-Za-z0-9+/]+=*\ pi-backup-(proxmox|longhorn)@proxmox$ ]]; }
 pub_px=$(pve 'cat /etc/pi-backup/id_proxmox.pub'); pub_lh=$(pve 'cat /etc/pi-backup/id_longhorn.pub')
-pi "mkdir -p /opt/homelab/backups/proxmox /opt/homelab/backups/longhorn
-    f=~/.ssh/authorized_keys; grep -v 'pi-backup.*@proxmox' \$f > \$f.new
-    echo 'command=\"/usr/bin/rrsync -wo /opt/homelab/backups/proxmox\",restrict $pub_px' >> \$f.new
-    echo 'command=\"/usr/bin/rrsync -wo -no-del /opt/homelab/backups/longhorn\",restrict $pub_lh' >> \$f.new
-    chmod 600 \$f.new && mv \$f.new \$f
-    grep -o 'rrsync [^\"]*' \$f | sed 's/^/  key: /'"
+key_ok "$pub_px" && key_ok "$pub_lh" || { echo "unexpected public key format from Proxmox - aborting" >&2; exit 1; }
+pi 'sudo install -m 755 /dev/stdin /usr/local/bin/rrsync-append-only' < "$REPO_ROOT/network/pi/rrsync-append-only"
+pi 'sudo install -m 755 /dev/stdin /usr/local/bin/backup-snapshots' < "$REPO_ROOT/network/pi/backup-snapshots"
+printf '%s\n' '# Hard-link snapshots of the Longhorn backup copy (network/pi/backup-snapshots)' \
+  '30 6 * * * root /usr/local/bin/backup-snapshots' | pi 'sudo install -m 644 /dev/stdin /etc/cron.d/homelab-backup-snapshots'
+{ printf 'command="/usr/bin/rrsync -wo /opt/homelab/backups/proxmox",restrict %s\n' "$pub_px"
+  printf 'command="/usr/local/bin/rrsync-append-only",restrict %s\n' "$pub_lh"
+} | pi 'set -e; mkdir -p /opt/homelab/backups/proxmox /opt/homelab/backups/longhorn
+  f=~/.ssh/authorized_keys; { grep -v "pi-backup.*@proxmox" "$f"; cat; } > "$f.new"
+  chmod 600 "$f.new"; mv "$f.new" "$f"; grep -o "command=\"[^\"]*\"" "$f" | sed "s/^/  key: /"'
 
 echo "==> done. First copy: ssh root@$PVE_HOST /usr/local/bin/pi-backup"

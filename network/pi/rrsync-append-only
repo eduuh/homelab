@@ -1,0 +1,10 @@
+#!/bin/sh
+# Forced command for the Longhorn backup key (network/deploy-pi-backup.sh).
+# rrsync -wo -no-del stops reads and deletes, but rsync's --inplace/--append
+# would still rewrite a file inside its existing inode - which is shared with
+# every hard-link snapshot of the copy. Refuse those, so each write is a new
+# file and the snapshots in /opt/homelab/backup-snapshots keep their contents.
+case " $SSH_ORIGINAL_COMMAND " in
+  *" --inplace"*|*" --append"*) echo "rrsync-append-only: --inplace/--append refused" >&2; exit 1 ;;
+esac
+exec /usr/bin/rrsync -wo -no-del /opt/homelab/backups/longhorn

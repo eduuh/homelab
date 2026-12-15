@@ -1,0 +1,12 @@
+#!/bin/sh
+# Daily hard-link snapshot of the Longhorn backup copy, taken by the Pi itself
+# into a root-only folder the pushing key cannot reach. Unchanged files are
+# shared between snapshots, so seven days cost little more than one.
+set -eu
+src=/opt/homelab/backups/longhorn
+dst=/opt/homelab/backup-snapshots
+keep=7
+install -d -m 700 "$dst"
+today="$dst/longhorn-$(date +%F)"
+[ -d "$today" ] || cp -al "$src" "$today"
+ls -1d "$dst"/longhorn-* | sort | head -n -"$keep" | xargs -r rm -rf
