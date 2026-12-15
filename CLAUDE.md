@@ -179,6 +179,7 @@ no further setup.
 - Station (the Omarchy desktop): `10.10.0.204`, Kea-reserved. Its 2TB HDD
   serves `nfs-bulk`, the Longhorn backup target and Proxmox's second vzdump
   copy over NFS (`network/station-nfs.sh`). Moved from Proxmox 2026-12-14
-- DNS: Pi-hole on `10.10.0.105` / `10.10.0.106`, outside the cluster
+- DNS: one Pi-hole, `10.10.0.106` (Proxmox LXC 101), outside the cluster. The Pi
+  at `10.10.0.105` stopped serving DNS on 2026-12-16 and runs Solar Assistant only
 - DHCP pool: `10.10.0.100-10.10.0.199` - static assignments live above `.200`
 - Domain: `*.eduuh.com` (wildcard DNS -> ingress; not internet-facing)

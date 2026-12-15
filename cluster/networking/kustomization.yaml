@@ -2,7 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   # CNI is Talos's default Flannel (kube-system/kube-flannel), not managed here.
-  # DNS: *.eduuh.com is a wildcard record on the Pi-holes (10.10.0.105/.106)
+  # DNS: *.eduuh.com is a wildcard record on the Pi-hole (10.10.0.106)
   # pointing at the pinned ingress-nginx address 10.10.0.54. There is no
   # in-cluster DNS stack: no external-dns, no etcd, no CoreDNS LoadBalancer.
   #

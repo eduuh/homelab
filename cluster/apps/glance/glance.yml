@@ -307,10 +307,6 @@ pages:
                 url: https://mikrotik.eduuh.com
                 check-url: http://10.10.0.100
                 icon: di:mikrotik
-              - title: Pi-hole 1
-                url: https://pihole.eduuh.com
-                check-url: http://10.10.0.105:8080/admin/
-                icon: di:pi-hole
               - title: Pi-hole 2
                 url: https://pihole2.eduuh.com
                 check-url: http://10.10.0.106/admin/

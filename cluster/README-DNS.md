@@ -9,8 +9,8 @@
 LAN client
     │
     ▼
-Pi-hole  10.10.0.105 (Raspberry Pi)  /  10.10.0.106 (Proxmox LXC 101)
-    │        handed out by Kea DHCP on the LAN subnet
+Pi-hole  10.10.0.106 (Proxmox LXC 101) - the only resolver
+    │        handed out by Kea DHCP on every subnet
     │
     ├── *.eduuh.com ──► 10.10.0.54 ──► ingress-nginx ──► app
     │
@@ -188,7 +188,7 @@ Pi-hole 2 and Home Assistant.
 
 ```bash
 # Should return 10.10.0.54
-dig @10.10.0.105 anything.eduuh.com +short
+dig @10.10.0.106 anything.eduuh.com +short
 
 # Certificate should be the wildcard, not a per-host cert
 echo | openssl s_client -connect 10.10.0.54:443 -servername memos.eduuh.com 2>/dev/null \
