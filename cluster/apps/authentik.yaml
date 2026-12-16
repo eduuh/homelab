@@ -282,8 +282,15 @@ spec:
       template:
         spec:
           restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile: {type: RuntimeDefault}
           containers:
             - name: discover
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
               # Keep in step with the HelmRelease chart's appVersion.
               image: ghcr.io/goauthentik/server:2026.11.0
               args:

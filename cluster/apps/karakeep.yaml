@@ -40,12 +40,15 @@ spec:
           value: http://karakeep-meilisearch:7700
         - name: BROWSER_WEB_URL
           value: http://karakeep-chrome:9222
-        # Sign-in goes through Authentik only (client registered by the
-        # karakeep blueprint in authentik.yaml); a first Authentik login
-        # creates the Karakeep account.
+        # Sign in with Authentik (client registered by the karakeep blueprint
+        # in authentik.yaml). The admin also has a password login for when
+        # Authentik is down (1Password karakeep.karakeep-secret, fallback-*),
+        # so no auto-redirect. Sign-ups are closed: the account exists.
         - name: DISABLE_PASSWORD_AUTH
-          value: "true"
+          value: "false"
         - name: OAUTH_AUTO_REDIRECT
+          value: "false"
+        - name: DISABLE_SIGNUPS
           value: "true"
         - name: OAUTH_PROVIDER_NAME
           value: Authentik
