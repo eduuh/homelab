@@ -106,3 +106,106 @@ endpoints:
     interval: 60s
     conditions: ["[CONNECTED] == true"]
     alerts: [{ type: ntfy }]
+
+  # -- apps --------------------------------------------------------------------
+  # The services people actually use, through the ingress like a browser would.
+  # Any answer below 500 passes: most of these answer a login redirect or 401.
+  # Redirects are not followed: an absolute one (radarr) would resolve through
+  # the firewall's public answer and land on Cloudflare (522).
+  # Added after the 2026-12-16 outage, when Immich stayed down unnoticed.
+  - name: immich
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: images.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: syncthing
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: sync.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: jellyfin
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: jellyfin.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: sonarr
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: sonarr.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: radarr
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: radarr.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: sabnzbd
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: sabnzbd.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: forge
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: forge.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: n8n
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: n8n.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: ntfy
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: ntfy.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: memos
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: memos.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: matrix
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: matrix.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
+  - name: grafana
+    group: apps
+    url: "https://10.10.0.54"
+    interval: 2m
+    headers: { Host: grafana.eduuh.com }
+    client: { insecure: true, ignore-redirect: true }
+    conditions: ["[STATUS] < 500"]
+    alerts: [{ type: ntfy }]
