@@ -35,7 +35,7 @@ blocked. Fix is to point the check at the LAN Pi-holes, which are reachable and
 forward TXT upstream (`cluster/cert-manager/cert-manager.yaml`):
 
 ```
---dns01-recursive-nameservers=10.10.0.105:53,10.10.0.106:53
+--dns01-recursive-nameservers=10.10.0.1:53   # not the Pi-hole: see cert-manager.yaml
 ```
 
 ## Pi-hole v6 here ignores /etc/dnsmasq.d/
@@ -61,13 +61,12 @@ is fine; this only bites an empty cluster.
 
 ## Access notes
 
-- **`10.10.0.105`** is a Solar Assistant appliance that also runs Pi-hole.
-  Its web UI (Solar Assistant) is on `:80`; the Pi-hole API is on **`:8080`**.
+- **`10.10.0.105`** is a Solar Assistant appliance. Its web UI is on `:80`. It
+  ran a Pi-hole on `:8080` until 2026-12-16; that is switched off now.
   SSH user is `solar-assistant` (sudo-capable).
 - **`10.10.0.106`** is Proxmox LXC 101, reachable via the Proxmox console at
-  `https://10.10.0.2:8006`. Its Pi-hole admin API currently has **no password
-  set** - anyone on the LAN can reconfigure its DNS. Set one with
-  `pihole setpassword` when convenient.
+  `https://10.10.0.2:8006`. Its Pi-hole admin API is password-protected
+  (reset with `pihole setpassword` inside the container).
 
 ## Cloudflare is split-horizon - do not grey-cloud blindly
 

@@ -22,7 +22,7 @@ shown up in a diff. That is what this directory is for.
 
 `plain/` is sealed too because the repo is public: on their own the views hold
 no passwords, but together they are a complete map of the network - firewall
-rules, every device's MAC and reservation, the VPN layout. `git diff` still
+rules, every device's MAC and reservation. `git diff` still
 shows them as text once `./network/install-hooks.sh` has registered the `sops`
 diff driver and the age key is on the machine. Without the key the diff is
 ciphertext, the same as `secrets/`.
@@ -300,10 +300,10 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
   re-creating guests from `plain/proxmox.txt` by hand rather than restoring a
   config the way OPNsense and MikroTik can be restored.
 - **The guest backups survive a disk, not the house.** Two vzdump jobs now run
-  nightly to two different physical disks — 03:00 to `local` on the system NVMe,
-  04:30 to `pve-dump-alt` on the 2TB HDD — so losing either disk still leaves a full copy of
-  OPNsense, Pi-hole 2 and Home Assistant. Both copies are still in the same box,
-  so fire, theft or a board failure takes both. There is no off-site copy.
+  nightly to two different machines — 03:00 to `local` on the Proxmox system NVMe,
+  04:30 to `pve-dump-alt`, NFS on station's 2TB HDD — so losing either disk or
+  the Proxmox board still leaves a full copy of OPNsense, Pi-hole 2 and Home
+  Assistant. Both are in the same house; there is no off-site copy.
 - **Home Assistant has no sealed state.** No database, no `secrets.yaml`, no
   add-on state — `plain/homeassistant.txt` records the shape only. HA's own
   nightly backup is still the only thing that can actually restore it.
@@ -311,18 +311,29 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
 ### Second backup disk
 
 ```
+Proxmox
 NVMe     1TB   pve-root (/) + pve-data thinpool: every VM disk
                  /var/lib/vz/dump        <- vzdump 03:00, keep-last=2
+NVMe     1TB   /srv/shared - family SMB share, see "Shared disk" below
+
+station (10.10.0.204)
 sda      2TB   /srv/k8s-bulk/longhorn-backup, bind-mounted at /srv/longhorn-backup
                  backupstore/            <- Longhorn, NFS-exported to the nodes
                  pve-dump/dump/          <- vzdump 04:30, keep-last=2
-NVMe     1TB   /srv/shared - family SMB share, see "Shared disk" below
 ```
 
-Moved from the second NVMe to the HDD on 2026-12-13 to free that NVMe. The
-fstab bind line carries `x-systemd.requires-mounts-for=/srv/k8s-bulk`, and the
-source directory only exists on the HDD, so with the disk missing the bind
-fails and `is_mountpoint` below still keeps the storage offline.
+Moved from the second NVMe to the HDD on 2026-12-13 to free that NVMe, and
+the HDD from Proxmox to station on 2026-12-14. Proxmox mounts the whole
+`/srv/longhorn-backup` export as NFS storage `pve-dump-alt`
+(`/mnt/pve/pve-dump-alt`) with `content-dirs backup=pve-dump/dump`, so the
+dumps keep their old path and nethealth reads `backupstore/` through the same
+mount. On station the fstab bind line carries
+`x-systemd.requires-mounts-for=/srv/k8s-bulk` and every export
+`mountpoint=`, so with the disk missing nothing is exported and an NFS
+storage is offline rather than writing into an empty directory.
+
+The rest of this section describes the dir storage this used to be, on
+Proxmox's own disk; it still applies if the dumps ever move back.
 
 Before this, every VM disk *and* every backup of those VMs sat on nvme0n1. One
 NVMe failure would have taken OPNsense, Pi-hole 2 and Home Assistant along with
@@ -351,12 +362,17 @@ correctly and failed anyway, and the only notification target is mail to root.
 ### Cluster bulk disk
 
 ```
-sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
+station: sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
        /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to 10.10.0.200 and 10.10.0.201
          longhorn-backup/  <- the backup store above (not an nfs-bulk PVC)
 ```
 
-Added 2026-12-12, wiped from an old TrueNAS ZFS pool (`hddstorage`). The
+Set up on station by `station-nfs.sh` (fstab, exports, ufw 2049 from the
+nodes and Proxmox); `proxmox-hdd-move.sh` is the Proxmox half of the move.
+Station has a Kea reservation at `10.10.0.204` because every client names
+it by IP.
+
+Added to Proxmox 2026-12-12, wiped from an old TrueNAS ZFS pool (`hddstorage`). The
 cluster's `nfs-bulk` StorageClass (`cluster/storage/csi-driver-nfs.yaml`)
 makes one subdirectory per PVC here. Unreplicated and not backed up: bulk,
 re-downloadable data only.
@@ -366,12 +382,10 @@ each export carries `mountpoint=/srv/k8s-bulk`, so an unmounted disk is not
 exported and nothing writes into the empty directory on the root filesystem.
 The NVMe names do not match the table above on every boot; go by mountpoint.
 
-From a laptop, mount it over sshfs as `edd` (uid 1000, the same uid the apps
-write as; the `Proxmox SSH (homelab)` key is in edd's `authorized_keys`):
-`sshfs edd@10.10.0.2:/srv/k8s-bulk ~/mnt/k8s-bulk -o reconnect`. NFS from the
-office does not work from a machine that reaches the LAN over Tailscale:
-OPNsense's Tailscale subnet router SNATs it, so Proxmox sees `10.10.0.1` and a
-per-host export never matches.
+On station the files are local at `/srv/k8s-bulk`. From elsewhere, use sshfs
+(station's ssh listens on Tailscale only). NFS does not work from a machine
+that reaches the LAN over Tailscale: OPNsense's subnet router SNATs it to
+`10.10.0.1`, and a per-host export never matches.
 
 ### Shared disk
 
@@ -404,11 +418,11 @@ name resolves but nothing answers.
 
 `homelab.eduuh.com` -> `10.10.0.202` follows the same pattern for the `homenode`
 laptop (SSH, not HTTP, so it cannot go through the ingress). Kea reserves `.202` for
-its Wi-Fi MAC and `.203` for its wired NIC.
+its Wi-Fi MAC; its wired NIC has no reservation.
 
 ### NFS exports
 
-Both exports live on the HDD, and `/srv/longhorn-backup` is a bind mount of a
+Both exports live on the HDD in station, and `/srv/longhorn-backup` is a bind mount of a
 directory on it, so the two would share a filehandle: mountd logs
 `same filehandle ... using first` and a client asking for the backup share
 can be handed the bulk share's root. Each export needs its own `fsid`
@@ -416,7 +430,8 @@ can be handed the bulk share's root. Each export needs its own `fsid`
 collision on 2026-12-14 and resolved `k8s-bulk/<pvc>` inside the backup
 share, so every nfs-bulk mount failed with ENOENT. `mountpoint=` keeps an
 unmounted disk from exporting anything. Both are exported to the node IPs,
-`10.10.0.200` and `10.10.0.201`.
+`10.10.0.200` and `10.10.0.201`; `/srv/longhorn-backup` also to Proxmox,
+`10.10.0.2`, for the second vzdump copy.
 
 ## macOS note
 
@@ -437,7 +452,7 @@ The network checks itself every morning without being asked.
 Proxmox 10.10.0.2   07:00 cron  →  /usr/local/bin/nethealth
   always on                          writes /var/log/nethealth/YYYY-MM-DD.json
                                      ssh → OPNsense, ssh → MikroTik
-                                     checks the Longhorn backupstore (/srv/longhorn-backup)
+                                     checks the Longhorn backupstore (NFS from station)
         │  any failure
         ▼
 ntfy.sh/<topic>  →  push to the ntfy app on the phone
@@ -466,6 +481,19 @@ lives in `/etc/nethealth/ntfy-topic` (mode 600) and in the 1Password item
 | `nethealth-daily.sh` | the check. Runs on Proxmox, emits JSON, pushes failures to ntfy |
 | `deploy-nethealth.sh` | ships it there and installs the cron entry. Idempotent |
 | `ssh root@10.10.0.2 /usr/local/bin/nethealth` | run it now (pushes if anything fails) |
+
+nethealth runs once a day and lives on Proxmox, so it cannot see Proxmox die.
+A second watchdog, Gatus on the Solar Assistant Pi (`network/pi/`, deployed by
+`deploy-pi.sh`, UI `http://10.10.0.105:8090`), checks the firewall, Proxmox,
+DNS, the cluster and station every minute and pushes to the same ntfy topic.
+nethealth in turn checks that Gatus is alive (`watchdog.gatus`).
+
+`network/health-report.sh` reads the firewall, Proxmox and the Pi with the
+`homelab-health` key (`~/.ssh/homelab-health`, deliberately not in 1Password),
+so status is readable when 1Password is locked. That key can run only
+`network/health/homelab-health` (forced command, `restrict`, LAN/tailnet
+only): no shell, no other commands, no forwarding. `deploy-health-key.sh`
+installs it.
 
 Results live on Proxmox in `/var/log/nethealth/`, not in this repo - daily
 machine output would bury real config diffs in noise. Proxmox keeps 90 days.
@@ -541,7 +569,7 @@ twelve small files.
 ### Two views, different questions
 
 ```
-./network/usage.sh            # right now: totals since boot, per-segment, who is tunnelled
+./network/usage.sh            # right now: totals since boot, per-segment
 ./network/usage.sh history    # plus OPNsense's own daily RRD archive
 ./network/netreport.sh        # day-by-day history that survives reboots
 ```
@@ -560,8 +588,7 @@ history survives restarts. Use the first for "what is happening", the second for
 ./network/netreport.sh 2026-07   # any past month
 ```
 
-It reports download, upload, total, and how much went **through the VPN
-tunnel** — so you can see what the tunnelled devices are actually costing.
+It reports download, upload and total.
 
 ### Why deltas rather than raw totals
 

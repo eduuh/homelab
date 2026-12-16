@@ -16,8 +16,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/hosts.env"
 
-SSH_OPTS=(-o "ProxyCommand=nc %h %p" -o BatchMode=yes -o StrictHostKeyChecking=no
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no
           -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10)
+# nc proxy is a macOS workaround (as in backup.sh); Linux hosts may not have nc.
+[[ "$(uname)" == Darwin ]] && SSH_OPTS+=(-o "ProxyCommand=nc %h %p")
 
 WANT_HISTORY="${1:-}"
 
@@ -46,10 +48,6 @@ netstat -ib -I igc0 | awk -v h="$HRS" -v gb="$GB" 'NR==2{
   printf "    pace   %8.2f GB/day  ->  %.0f GB per 30 days\n", t/h*24, t/h*24*30
 }'
 
-netstat -ib -I wg0 2>/dev/null | awk -v gb="$GB" 'NR==2{
-  printf "\n    of which through the VPN tunnel: %.2f GB\n", ($8+$11)/gb
-}'
-
 printf '\n  \033[1mWhere it went\033[0m  last 24h, per segment\n\n'
 seg_total() {
   rrdtool fetch "/var/db/rrd/$1-traffic.rrd" AVERAGE -r 3600 -s -24h 2>/dev/null \
@@ -57,19 +55,6 @@ seg_total() {
 }
 printf '    %-14s %8s GB   %s\n' "TRUSTED"    "$(seg_total lan)"  "laptops, phones, Proxmox, Pi-holes"
 printf '    %-14s %8s GB   %s\n' "IOT"        "$(seg_total opt1)" "isolated devices"
-printf '    %-14s %8s GB   %s\n' "VPN tunnel" "$(seg_total opt2)" "hosts in 10.10.0.208/28"
-
-# Who is actually on the tunnel right now, so the VPN number has a name on it.
-# Cross-checked against ARP: pf keeps states for addresses long after a device
-# has moved off them, and listing those makes it look like three hosts are
-# tunnelled when only one is.
-for h in $(pfctl -ss 2>/dev/null | grep '10.14.0.2' | grep -oE '\(10\.10\.0\.[0-9]+' | tr -d '(' | sort -u); do
-  if arp -an | grep -q "($h)"; then
-    name=$(grep -h ",$h," /dev/null 2>/dev/null; awk -F, -v ip="$h" '$1==ip{print $9}' /var/db/kea/kea-leases4.csv 2>/dev/null | tail -1)
-    live="${live:-} $h${name:+ ($name)}"
-  fi
-done
-[ -n "${live:-}" ] && printf '\n    currently tunnelled:%s\n' "$live"
 
 if [ "$1" = "history" ]; then
   printf '\n  \033[1mDaily archive\033[0m  from OPNsense RRD\n\n'

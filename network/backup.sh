@@ -20,6 +20,8 @@
 # See README.md for the one-time key setup.
 
 set -euo pipefail
+# sha256sum on Linux; shasum on macOS (on Arch it hides in core_perl, off PATH).
+sha256() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NET_DIR="$REPO_ROOT/network"
@@ -59,7 +61,6 @@ SSH_OPTS=(
 # stops ssh offering every agent key in turn and hitting the server's auth limit.
 OPN_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$OPN_KEY")
 PVE_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$PVE_KEY")
-PI1_SSH=("${SSH_OPTS[@]}" -o IdentitiesOnly=yes -i "$REPO_ROOT/$PIHOLE1_KEY")
 
 mkdir -p "$VIEWS" "$SECRETS"
 
@@ -114,8 +115,8 @@ seal() {
     return 1
   fi
 
-  new=$(shasum -a 256 < "$tmp" | awk '{print $1}')
-  policy=$(shasum -a 256 < "$REPO_ROOT/.sops.yaml" | awk '{print $1}' | cut -c1-12)
+  new=$(sha256 < "$tmp" | awk '{print $1}')
+  policy=$(sha256 < "$REPO_ROOT/.sops.yaml" | awk '{print $1}' | cut -c1-12)
   # `|| true` is load-bearing: this runs under `set -euo pipefail` and on a first
   # run the ledger does not exist, so awk would exit non-zero and kill the backup.
   old=$(awk -v n="$name" '$3 == n {print $1 ":" $2}' "$sums" 2>/dev/null || true)
@@ -489,15 +490,6 @@ esac
 '
 
   {
-    echo "### Pi-hole 1 — $PIHOLE1_HOST"
-    if reachable "$PIHOLE1_HOST"; then
-      ssh "${PI1_SSH[@]}" "$PIHOLE1_USER@$PIHOLE1_HOST" "$probe" \
-        2>/dev/null || echo "  (ssh key not authorised for $PIHOLE1_USER@$PIHOLE1_HOST)"
-    else
-      echo "  (offline)"
-    fi
-
-    echo
     echo "### Pi-hole 2 — Proxmox CT $PIHOLE2_CTID"
     if reachable "$PVE_HOST"; then
       ssh "${PVE_SSH[@]}" "$PVE_USER@$PVE_HOST" \
@@ -509,7 +501,7 @@ esac
 
     echo
     echo "### resolver liveness (each must answer, or DHCP is handing out a dead DNS)"
-    for ip in "$PIHOLE1_HOST" 10.10.0.106; do
+    for ip in 10.10.0.106; do
       printf '  %-14s ' "$ip"
       dig +short +time=3 +tries=1 example.com "@$ip" 2>/dev/null | paste -sd' ' - \
         | grep -q . && echo "OK" || echo "NO ANSWER"
@@ -520,10 +512,6 @@ esac
   # Seal the full pihole.toml from each reachable Pi-hole. This is the file that
   # holds the wildcard/split-horizon dnsmasq_lines and the API password hash -
   # none of it is in GitOps, so it is the part a rebuild would actually lose.
-  if reachable "$PIHOLE1_HOST"; then
-    ssh "${PI1_SSH[@]}" "$PIHOLE1_USER@$PIHOLE1_HOST" 'cat /etc/pihole/pihole.toml' 2>/dev/null \
-      | seal pihole-1.toml || warn "could not seal pihole-1.toml"
-  fi
   if reachable "$PVE_HOST"; then
     ssh "${PVE_SSH[@]}" "$PVE_USER@$PVE_HOST" \
       "pct exec $PIHOLE2_CTID -- cat /etc/pihole/pihole.toml" 2>/dev/null \

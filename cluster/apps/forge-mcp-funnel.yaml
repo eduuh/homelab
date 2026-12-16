@@ -1,8 +1,10 @@
 # Tailscale Funnel for the Forge MCP endpoints, run in the cluster so the
 # claude.ai connector does not depend on a workstation. The pod joins the
 # tailnet as forge-mcp (tag:k8s), publishes https://forge-mcp.pig-logarithm.ts.net
-# and hands every request to ingress-nginx with that Host, where the
-# forge-mcp-public Ingress (forge.yaml) routes only the MCP paths.
+# and proxies only the MCP paths straight to the forge-api Service; anything
+# else 404s at the pod. serve strips the handler's path before proxying, so
+# each target repeats it. Never point it at ingress-nginx: serve keeps the
+# client's Host header, so the internet could pick any *.eduuh.com ingress.
 # Its auth key is item forge.tailscale-authkey (field TS_AUTHKEY) in 1Password;
 # after the first login the node identity lives in forge-mcp-tailscale-state.
 apiVersion: external-secrets.io/v1
@@ -73,7 +75,11 @@ data:
       "Web": {
         "${TS_CERT_DOMAIN}:443": {
           "Handlers": {
-            "/": { "Proxy": "http://ingress-nginx-ingress-nginx-controller.ingress-nginx.svc.cluster.local:80" }
+            "/mcp": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/mcp" },
+            "/.well-known/oauth-protected-resource": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/.well-known/oauth-protected-resource" },
+            "/.well-known/oauth-authorization-server": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/.well-known/oauth-authorization-server" },
+            "/oauth/token": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/oauth/token" },
+            "/oauth/revoke": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/oauth/revoke" }
           }
         }
       },

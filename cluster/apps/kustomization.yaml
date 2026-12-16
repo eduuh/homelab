@@ -1,6 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - authentik.yaml
+  - authentik-dashboards.yaml
   - drawio.yaml
   - excalidraw.yaml
   - firewall.yaml
@@ -18,6 +20,8 @@ resources:
   - immich.yaml
   - memos.yaml
   - n8n.yaml
+  - netalertx-secret.yaml
+  - netalertx.yaml
   - open-seo-secret.yaml
   - open-seo.yaml
   - ntfy-secret.yaml
@@ -30,8 +34,18 @@ resources:
   - media-secret.yaml
   - usenet-provider-secret.yaml
   - sabnzbd-login-secret.yaml
-  - qbittorrent-vpn-secret.yaml
   - syncthing.yaml
+
+# The plain-manifest workloads of the essential apps; their HelmReleases set it
+# with a postRenderer. See cluster/scheduling/priority-class.yaml.
+patches:
+  - target:
+      kind: (Deployment|StatefulSet)
+      namespace: (authentik|glance|ntfy|immich|media)
+    patch: |
+      - op: add
+        path: /spec/template/spec/priorityClassName
+        value: homelab-essential
 
 # Glance's config as a hashed ConfigMap. The hash suffix changes whenever the
 # file changes, which changes the Deployment's pod template, so editing

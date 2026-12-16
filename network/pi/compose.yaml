@@ -1,0 +1,44 @@
+# Containers on the Solar Assistant Pi (10.10.0.105), deployed by
+# network/deploy-pi.sh into /opt/homelab. Host networking only: dockerd runs
+# with iptables off (daemon.json), so it never rewrites the Pi's firewall and
+# cannot disturb Solar Assistant's hotspot or Bluetooth networking. Every
+# service is capped so Solar Assistant always has the Pi first.
+# Ports Solar Assistant already holds: 22 53 80 1883 3000 8080 8086 8088 8899.
+services:
+  gatus:
+    image: twinproduction/gatus:v5.38.0
+    network_mode: host
+    restart: unless-stopped
+    env_file: gatus.env
+    environment:
+      GATUS_CONFIG_PATH: /config/config.yaml
+    volumes:
+      # A single-file bind mount pins the file's inode: deploy-pi.sh replaces the
+      # file, so it restarts gatus to pick the new one up.
+      - ./gatus.yaml:/config/config.yaml:ro
+      - ./gatus-data:/data
+    cap_add: [NET_RAW]
+    mem_limit: 128m
+    cpus: 0.5
+
+  # Backup way into the LAN: advertises 10.10.0.0/24 like OPNsense does, so the
+  # tailnet fails over to this Pi when the firewall (or Proxmox under it) is
+  # down. Runs tailscaled directly, not the image's containerboot, which gives
+  # an interactive login only 60s before restarting with a fresh node key.
+  # One-time login (settings persist in tailscale-state/):
+  #   sudo docker exec homelab-tailscale-1 tailscale up --hostname=solar-pi \
+  #     --advertise-routes=10.10.0.0/24 --accept-routes=false --accept-dns=false
+  # accept-routes=false keeps the Pi's own LAN traffic off the tailnet (that
+  # broke station's NFS on 2026-12-15); accept-dns=false keeps it on the
+  # firewall's resolver.
+  tailscale:
+    image: tailscale/tailscale:v1.106.6
+    network_mode: host
+    restart: unless-stopped
+    command: ["tailscaled", "--statedir=/var/lib/tailscale", "--tun=tailscale0"]
+    volumes:
+      - ./tailscale-state:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+    cap_add: [NET_ADMIN, NET_RAW]
+    mem_limit: 128m
+    cpus: 0.5

@@ -48,13 +48,16 @@ probe() { # probe <id> <detail-on-fail> <command...>
 }
 
 # -- reachability -------------------------------------------------------------
-for e in "10.10.0.1:opnsense" "10.10.0.100:mikrotik" "10.10.0.105:pihole1" "10.10.0.106:pihole2"; do
+for e in "10.10.0.1:opnsense" "10.10.0.100:mikrotik" "10.10.0.105:solarpi" "10.10.0.106:pihole2"; do
   probe "reach.${e##*:}" "${e%%:*} not responding" ping -c2 -W2 "${e%%:*}"
 done
 probe "reach.internet" "no HTTPS egress" curl -sf -o /dev/null --max-time 12 https://example.com
+# The Pi's Gatus watches Proxmox; this watches Gatus, so neither can die quietly.
+probe "watchdog.gatus" "Gatus on the Solar Pi is not answering (network/deploy-pi.sh)" \
+  curl -sf -o /dev/null --max-time 8 http://10.10.0.105:8090/health
 
 # -- DNS: every resolver must actually answer, not merely be running ----------
-for s in 10.10.0.1 10.10.0.105 10.10.0.106; do
+for s in 10.10.0.1 10.10.0.106; do
   probe "dns.$s" "$s did not resolve" dig +short +time=4 +tries=1 wikipedia.org "@$s"
 done
 [ -n "$(opn 'drill -Q wikipedia.org @10.30.0.1')" ] \
@@ -76,7 +79,7 @@ done
 #
 # So: assert the ANSWER, not the reply.
 VIP=10.10.0.54
-for s in 10.10.0.105 10.10.0.106; do
+for s in 10.10.0.106; do
   bad=""
   for h in homepage.eduuh.com longhorn.eduuh.com images.eduuh.com; do
     a=$(dig +short +time=4 +tries=1 "$h" "@$s" 2>/dev/null | grep -E '^[0-9]+\.' | head -1)
@@ -111,55 +114,6 @@ leaked=$(opn 'timeout 12 tcpdump -i igc0 -nn -c 50 "port 53" 2>/dev/null | grep 
   || add privacy.dns_cleartext fail "$leaked cleartext DNS packets on WAN"
 opn 'grep -q forward-tls-upstream /var/unbound/etc/dot.conf' \
   && add privacy.dot ok "" || add privacy.dot fail "DoT not configured"
-
-# -- VPN tunnel ----------------------------------------------------------------
-# The kill switch blocks the vpn_clients range when this gateway is down, so a
-# dead tunnel means those hosts have no internet at all. Worth knowing before
-# someone reports "the TV is broken".
-gw=$(opn "configctl interface gateways status" | grep -o '\"name\":\"SURFSHARK_GW\"[^}]*' | grep -o '\"status_translated\":\"[A-Za-z]*\"' | cut -d'"' -f4)
-[ "$gw" = "Online" ] && add vpn.tunnel ok "SURFSHARK_GW online" \
-  || add vpn.tunnel fail "Surfshark tunnel is ${gw:-unknown} — vpn_clients have no internet (kill switch)"
-hs=$(opn '/usr/bin/wg show wg0 latest-handshakes' | awk '{print $2}')
-now=$(date +%s)
-if [ -n "$hs" ] && [ "$hs" -gt 0 ] && [ $((now - hs)) -lt 300 ]; then
-  add vpn.handshake ok "$((now - hs))s ago"
-else
-  add vpn.handshake fail "no WireGuard handshake in the last 5 minutes"
-fi
-
-# -- VPN clients: is anything in the range, and is it really tunnelled? -------
-# A host can sit in vpn_clients and still leave via the ISP — that is exactly
-# what happened when the gateway monitor was broken: the alias looked right, the
-# TV looked configured, and every packet went out the ISP. So check the actual
-# NAT source of live states, not the config.
-members=$(opn "pfctl -t vpn_clients -T show" | tr -d ' \r' | grep -c . )
-tun_states=$(opn "pfctl -ss" | grep -c '10\.14\.0\.2')
-# Only count hosts that are CURRENTLY live in ARP. States linger for addresses
-# nobody uses any more — a device that moved leaves dozens behind — and counting
-# those reported "50 leaking" when the real answer was one straggler.
-live_vpn=$(opn "arp -an | grep vtnet0" | grep -oE '10\.10\.0\.(2(0[89]|1[0-9]|2[0-3]))' | sort -u)
-isp_leak=0
-for h in $live_vpn; do
-  n=$(opn "pfctl -ss | grep '($h'" | grep -c '192.168.100.21')
-  isp_leak=$((isp_leak + n))
-done
-if [ "${members:-0}" -eq 0 ]; then
-  add vpn.clients ok "no hosts in the tunnel range"
-elif [ "${tun_states:-0}" -gt 0 ]; then
-  add vpn.clients ok "$tun_states states via the tunnel"
-else
-  add vpn.clients fail "hosts are in vpn_clients but NOTHING is using the tunnel — check SURFSHARK_GW"
-fi
-# A couple of stragglers is normal (long-lived TCP that pf will not tear down);
-# a large number means policy routing is not taking effect.
-[ "${isp_leak:-0}" -lt 5 ] && add vpn.no_leak ok "${isp_leak:-0} straggler state(s) on the ISP path" \
-  || add vpn.no_leak fail "$isp_leak VPN-range states are leaving via the ISP, not the tunnel"
-
-# The monitor target needs its own route or dpinger measures the wrong path and
-# reports a healthy tunnel as Offline — which silently disables policy routing.
-opn "netstat -rn -f inet | grep -q '^1\.1\.1\.1'" \
-  && add vpn.monitor_route ok "" \
-  || add vpn.monitor_route fail "no host route for the gateway monitor — SURFSHARK_GW will read Offline"
 
 # -- Home Assistant ------------------------------------------------------------
 # On port 80, not 8123 — :8123 redirects there, so probing 8123 for a 200 reads
@@ -201,7 +155,7 @@ while read -r pname ppvid pingf; do
   fi
 done <<< "$ports"
 # RouterOS prints lists semicolon-separated: "ether1;ether3".
-tagged=$(mtk ':put [/interface bridge vlan get [find vlan-ids=30] tagged]' | tr -d '\r\n ' | tr ';' ',')
+tagged=$(mtk ':put [/interface bridge vlan get [find vlan-ids=30 and !dynamic] tagged]' | tr -d '\r\n ' | tr ';' ',')
 case ",$tagged," in *,ether1,*) ;; *) drifted="$drifted ether1-not-tagged-vlan30";; esac
 case ",$tagged," in *,ether3,*) ;; *) drifted="$drifted ether3-not-tagged-vlan30";; esac
 if [ -z "$ports" ]; then add switch.port_policy fail "no response from the hEX"
@@ -211,20 +165,26 @@ vf=$(mtk ':put [/interface bridge get [find name=bridgeLocal] vlan-filtering]' |
 [ "$vf" = "true" ] && add switch.vlan_filtering ok "" \
   || add switch.vlan_filtering fail "vlan-filtering is ${vf:-unknown}"
 
-# -- stale config: every address referenced must answer -----------------------
+# -- stale config: every address referenced must still be in use ------------
 # The failure mode of this network. A reservation for a retired subnet once made
 # Kea refuse its whole config while looking healthy.
 # Pool boundaries are ranges, not hosts; read them from Kea itself rather than
 # hardcoding them (the LAN pool ends at .199 and the list here once said .200).
+# Judged from the firewall, not by pinging from here: Proxmox may not reach IOT
+# (by design) and many IoT devices ignore ping, so every 10.30 address used to
+# read "dead". Alive = in the firewall's ARP table now, or holding a Kea lease
+# that has not expired more than 7 days ago.
 pools=" $(opn "grep -E '\"pool\"' /usr/local/etc/kea/kea-dhcp4.conf | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'" | tr '\n' ' ') "
+alive=" $(opn 'arp -an | grep -oE "\([0-9.]+\)" | tr -d "()"; t=$(( $(date +%s) - 604800 )); cat /var/db/kea/kea-leases4.csv* 2>/dev/null | awk -F, -v t=$t "\$5 > t {print \$1}"' | sort -u | tr '\n' ' ') "
 stale=0
 for ip in $(opn "grep -oE '(10|172|192)\.[0-9]+\.[0-9]+\.[0-9]+' /usr/local/etc/kea/kea-dhcp4.conf | sort -u"); do
   case "$ip" in *.0|*.255) continue ;; esac
   case "$pools" in *" $ip "*) continue ;; esac
-  ping -c1 -W2 "$ip" >/dev/null 2>&1 || { stale=$((stale+1)); staleips="${staleips:-} $ip"; }
+  case "$alive" in *" $ip "*) continue ;; esac
+  stale=$((stale+1)); staleips="${staleips:-} $ip"
 done
 [ "$stale" -eq 0 ] && add config.no_stale_refs ok "" \
-  || add config.no_stale_refs fail "dead addresses in Kea config:${staleips:-}"
+  || add config.no_stale_refs fail "Kea references addresses unused for 7 days:${staleips:-}"
 
 # -- capacity -----------------------------------------------------------------
 freemb=$(opn "sysctl -n hw.pagesize vm.stats.vm.v_free_count | tr '\n' ' ' | awk '{printf \"%d\", (\$1*\$2)/1048576}'")
@@ -238,9 +198,11 @@ diskpct=$(df --output=pcent / | tail -1 | tr -dc '0-9')
 # Checked from Proxmox, not from the cluster, on purpose: the cluster sat dead for
 # 80 days (2026-09-10 to 2026-11-30) and its own alerting died with it. The
 # daily-backup job runs at 02:00 UTC; anything older than 26h means it stopped.
-BACKUPSTORE=/srv/longhorn-backup/backupstore
-fresh=$(find "$BACKUPSTORE" -name 'backup_*.cfg' -mmin -1560 2>/dev/null | wc -l)
-newest=$(find "$BACKUPSTORE" -name 'backup_*.cfg' -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -1)
+# The store is on station's HDD; Proxmox mounts it as storage pve-dump-alt.
+# A hard NFS mount hangs while station is off, hence the timeouts.
+BACKUPSTORE=/mnt/pve/pve-dump-alt/backupstore
+fresh=$(timeout 120 find "$BACKUPSTORE" -name 'backup_*.cfg' -mmin -1560 2>/dev/null | wc -l)
+newest=$(timeout 120 find "$BACKUPSTORE" -name 'backup_*.cfg' -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -1)
 [ "$fresh" -gt 0 ] && add backup.longhorn_fresh ok "$fresh backups in 26h" \
   || add backup.longhorn_fresh fail "no Longhorn backup in 26h (newest: ${newest:-none})"
 
