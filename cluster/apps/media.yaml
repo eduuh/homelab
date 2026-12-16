@@ -1515,6 +1515,12 @@ data:
       --data-urlencode 'languages-profiles=[{"profileId":1,"name":"English","cutoff":null,"items":[{"id":1,"language":"en","audio_exclude":"False","audio_only_include":"False","hi":"False","forced":"False"}],"mustContain":[],"mustNotContain":[],"originalFormat":null}]')
     if [ "$CODE" = "204" ]; then
       echo "  Bazarr English profile set"
+      # A sync that ran before profile 1 existed failed to insert anything
+      # (foreign key), so sync again now that it does.
+      for T in update_series update_movies; do
+        curl -s -o /dev/null -X POST "${BAZARR_URL}/api/system/tasks" \
+          -H "X-API-KEY: ${BAZARR_API_KEY}" --data-urlencode "taskid=$T"
+      done
     else
       echo "  WARNING: Bazarr settings returned HTTP $CODE"
     fi
