@@ -30,14 +30,17 @@ spec:
         app: netalertx
     spec:
       hostNetwork: true
+      # Lets the set-password init container (UID 20211) write a fresh volume.
+      securityContext:
+        fsGroup: 20211
       dnsPolicy: ClusterFirstWithHostNet
       nodeSelector:
         kubernetes.io/hostname: amd-w-minipc
       # Host networking exposes 20211 on the LAN past Authentik, so the app's own
       # login must stay on. The web UI reads it from app.conf only
       # (APP_CONF_OVERRIDE never reaches that file), so write it there each start.
-      # On an empty volume app.conf appears on first start; the login applies
-      # from the next restart.
+      # An empty volume is seeded with the image's default app.conf first, and
+      # the pod does not start unless the login is in place.
       initContainers:
       - name: set-password
         image: ghcr.io/netalertx/netalertx:26.11.1
@@ -45,10 +48,13 @@ spec:
         - sh
         - -c
         - |
+          set -e
           f=/data/config/app.conf
-          [ -f "$f" ] || exit 0
+          [ -n "$SETPWD_PASSWORD_SHA256" ]
+          [ -f "$f" ] || { mkdir -p /data/config; cat /app/back/app.conf > "$f"; }
           sed -i '/^SETPWD_enable_password=/d;/^SETPWD_password=/d' "$f"
           printf "SETPWD_enable_password=True\nSETPWD_password='%s'\n" "$SETPWD_PASSWORD_SHA256" >> "$f"
+          grep -q '^SETPWD_enable_password=True' "$f"
         env:
         - name: SETPWD_PASSWORD_SHA256
           valueFrom:
