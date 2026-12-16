@@ -233,6 +233,10 @@ pages:
                 url: https://radarr.eduuh.com
                 check-url: http://radarr.media.svc.cluster.local:7878
                 icon: di:radarr
+              - title: Bazarr
+                url: https://bazarr.eduuh.com
+                check-url: http://bazarr.media.svc.cluster.local:6767/api/system/ping
+                icon: di:bazarr
               - title: Prowlarr
                 url: https://prowlarr.eduuh.com
                 check-url: http://prowlarr.media.svc.cluster.local:9696
