@@ -80,10 +80,11 @@ spec:
         - containerPort: 20211
           name: http
         # The entrypoint starts as root to chown /data and /tmp, then drops to
-        # UID 20211. NET_ADMIN/NET_RAW are for arp-scan.
+        # UID 20211. NET_ADMIN/NET_RAW are for arp-scan. No
+        # allowPrivilegeEscalation: false - arp-scan, nmap and nbtscan get raw
+        # sockets from file capabilities, which no_new_privs would void.
         securityContext:
           readOnlyRootFilesystem: true
-          allowPrivilegeEscalation: false
           capabilities:
             drop: [ALL]
             add: [NET_ADMIN, NET_RAW, NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
