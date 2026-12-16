@@ -29,6 +29,9 @@ spec:
       labels:
         app: paperless
     spec:
+      # The Service is named paperless, so service links would inject
+      # PAPERLESS_PORT=tcp://..., which Paperless reads as its own port.
+      enableServiceLinks: false
       containers:
       - name: paperless
         image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0
