@@ -155,7 +155,7 @@ while read -r pname ppvid pingf; do
   fi
 done <<< "$ports"
 # RouterOS prints lists semicolon-separated: "ether1;ether3".
-tagged=$(mtk ':put [/interface bridge vlan get [find vlan-ids=30] tagged]' | tr -d '\r\n ' | tr ';' ',')
+tagged=$(mtk ':put [/interface bridge vlan get [find vlan-ids=30 and !dynamic] tagged]' | tr -d '\r\n ' | tr ';' ',')
 case ",$tagged," in *,ether1,*) ;; *) drifted="$drifted ether1-not-tagged-vlan30";; esac
 case ",$tagged," in *,ether3,*) ;; *) drifted="$drifted ether3-not-tagged-vlan30";; esac
 if [ -z "$ports" ]; then add switch.port_policy fail "no response from the hEX"
