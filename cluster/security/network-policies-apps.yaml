@@ -85,3 +85,24 @@ spec:
         - podSelector: {}
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}
+---
+# Sonarr runs with AuthenticationMethod=External (media.yaml), so its own
+# login is off. Only pods labelled sonarr-client (Bazarr, Prowlarr, Recyclarr,
+# media-init, the archiver) may call it; label any new client the same way.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sonarr
+  namespace: media
+spec:
+  podSelector:
+    matchLabels:
+      app: sonarr
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {sonarr-client: "true"}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+          podSelector: {matchLabels: {app.kubernetes.io/component: controller}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}
+          podSelector: {matchLabels: {app: glance}}
