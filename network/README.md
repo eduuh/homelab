@@ -552,7 +552,7 @@ The approved list and the house-specific config (`/etc/netguard/known`,
 Proxmox   */15 * * * *   netstats sample   ← reads counters, costs nothing
           05 7,19 * * *  netstats speed    ← active test, costs ~15MB
 
-Laptop    ./network/netreport.sh [today|month|speed|YYYY-MM]
+Laptop    ./network/netreport.sh [cycle|today|month|speed|YYYY-MM]
 ```
 
 **Two modes because they have very different costs.** Reading interface
@@ -582,7 +582,8 @@ history survives restarts. Use the first for "what is happening", the second for
 ### Reading it
 
 ```
-./network/netreport.sh           # this month, by day, with a bar chart
+./network/netreport.sh           # current 30-day billing cycle, by day
+./network/netreport.sh month     # this calendar month, by day, with a bar chart
 ./network/netreport.sh today     # today, by hour
 ./network/netreport.sh speed     # speed-test history + min/avg/max
 ./network/netreport.sh 2026-07   # any past month
