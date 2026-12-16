@@ -57,8 +57,6 @@ gw_field() { echo "$GW" | awk -v n="$1" -v f="$2" '$1==n {print $f}'; }
 
 WAN_MS=$(gw_field WAN_DHCP 2      | awk '{printf "%.1f", $1/1000}')
 WAN_LOSS=$(gw_field WAN_DHCP 4)
-VPN_MS=$(gw_field SURFSHARK_GW 2  | awk '{printf "%.1f", $1/1000}')
-VPN_LOSS=$(gw_field SURFSHARK_GW 4)
 
 # Pi-hole v6 answered /api/stats/summary without auth until a web password was
 # set on 2026-11-30. After that it returned 401, the parser below turned the
@@ -131,8 +129,6 @@ read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print
   }
   ann wan_latency   "WAN latency"      wan_ms      ms     mdi:speedometer duration wan_ms
   ann wan_loss      "WAN loss"         wan_loss    "%"    mdi:close-network ""     wan_loss
-  ann vpn_latency   "VPN latency"      vpn_ms      ms     mdi:vpn          duration vpn_ms
-  ann vpn_loss      "VPN loss"         vpn_loss    "%"    mdi:vpn          ""       vpn_loss
   ann dns_queries   "DNS queries"      dns_total   ""     mdi:dns            ""     dns_total
   ann dns_blocked   "DNS blocked"      dns_blocked ""     mdi:shield-check   ""     dns_total
   ann dns_pct       "DNS block rate"   dns_pct     "%"    mdi:shield-percent ""     dns_total
@@ -146,9 +142,12 @@ read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print
   # reads a measurement failure as an internet outage.
   pub 'homeassistant/binary_sensor/home_network/wan_up/config' \
 "{\"name\":\"WAN up\",\"unique_id\":\"home_network_wan_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.wan_up else 'OFF' }}\",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.wan_up is not none else 'offline' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
-  pub 'homeassistant/binary_sensor/home_network/vpn_up/config' \
-"{\"name\":\"VPN up\",\"unique_id\":\"home_network_vpn_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.vpn_up else 'OFF' }}\",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.vpn_up is not none else 'offline' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
-  if [ "$ANNOUNCE" = 1 ] && [ "$DRY" != 1 ]; then echo "announced 13 entities"; fi
+  # Surfshark was removed from OPNsense on 2026-12-15; an empty retained
+  # config deletes its three entities from Home Assistant.
+  for e in sensor/home_network/vpn_latency sensor/home_network/vpn_loss binary_sensor/home_network/vpn_up; do
+    pub "homeassistant/$e/config" ""
+  done
+  if [ "$ANNOUNCE" = 1 ] && [ "$DRY" != 1 ]; then echo "announced 10 entities"; fi
 }
 
 # ----------------------------------------------------------------- publish --
@@ -172,8 +171,7 @@ up_from_loss() {
   if [ "${1%.*}" -lt 100 ] 2>/dev/null; then echo true; else echo false; fi
 }
 
-pub homelab/network/state "$(printf '{"wan_ms":%s,"wan_loss":%s,"wan_up":%s,"vpn_ms":%s,"vpn_loss":%s,"vpn_up":%s,"dns_total":%s,"dns_blocked":%s,"dns_pct":%s,"gb_today":%s,"gb_month":%s,"down_mbps":%s,"up_mbps":%s}' \
+pub homelab/network/state "$(printf '{"wan_ms":%s,"wan_loss":%s,"wan_up":%s,"dns_total":%s,"dns_blocked":%s,"dns_pct":%s,"gb_today":%s,"gb_month":%s,"down_mbps":%s,"up_mbps":%s}' \
   "${WAN_MS:-null}"   "${WAN_LOSS:-null}" "$(up_from_loss "${WAN_LOSS:-}")" \
-  "${VPN_MS:-null}"   "${VPN_LOSS:-null}" "$(up_from_loss "${VPN_LOSS:-}")" \
   "${PH_TOTAL:-null}" "${PH_BLOCKED:-null}" "${PH_PCT:-null}" \
   "${TODAY_GB:-0}" "${MONTH_GB:-0}" "${SPD_DOWN:-0}"   "${SPD_UP:-0}")"

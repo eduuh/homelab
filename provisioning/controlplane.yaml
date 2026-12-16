@@ -86,7 +86,6 @@ machine:
                   gateway: 10.10.0.1
               dhcp: false
         nameservers:
-            - 10.10.0.105
             - 10.10.0.106
     # Used to provide instructions for installations.
     install:
@@ -398,6 +397,6 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
     encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken|secretboxEncryptionSecret|aescbcEncryptionSecret)$
-    lastmodified: "2026-12-13T19:33:58Z"
-    mac: ENC[AES256_GCM,data:vgzqiRu/TZGKp4d3dFrNCajiuCnQpqsDsYXFhBAYiK91jR8q6T3uBWBJ8Y1nF5T+e8zdiSh3Mwv7+B6wjANqi43b1sgId1a+KGvonZ3t3aZx37diHp2GCMUShYtJp8MJkjVkl5yXrqimRUUup/0jnbVCFMToNcXSO7yoPjzIo88=,iv:BsTgnXegRYFwf0R7blwbyf6tG3ZEQF6beEFRpY68JJ8=,tag:krrj1TNRCEY4Dgb6mCdlvA==,type:str]
+    lastmodified: "2026-12-15T21:20:42Z"
+    mac: ENC[AES256_GCM,data:UGHYch0A2l8Lz54YIH4dhBPjXCvhshHs4G0hyvAyVJR8JFW5jOpUjl3vuMnuIXwbB2nLxIujVyRkAHJrHAZam0Z+W+oNdLml5lIzebMQkc53Pm/di2TkedHPRVy14vl/z+zi4jvBzVe9jrj7audOdkfZ+F06Vdp84Yg+XmB1ApY=,iv:aHETRxn2IoYbwnesNlOcGFiet5jFgJezyTDhenz2//g=,tag:X6ulYefSopUgTzoXbzhofw==,type:str]
     version: 3.13.3

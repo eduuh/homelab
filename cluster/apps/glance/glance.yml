@@ -171,14 +171,14 @@ pages:
                 url: https://karakeep.eduuh.com
                 check-url: http://karakeep.karakeep.svc.cluster.local:80/api/health
                 icon: di:karakeep
-              - title: Authentik
-                url: https://auth.eduuh.com
-                check-url: http://authentik-server.authentik.svc.cluster.local:80/-/health/live/
-                icon: di:authentik
               - title: n8n
                 url: https://n8n.eduuh.com
                 check-url: http://n8n.n8n.svc.cluster.local:80
                 icon: di:n8n
+              - title: NetAlertX
+                url: https://netalertx.eduuh.com
+                check-url: http://netalertx.netalertx.svc.cluster.local:80
+                icon: di:netalertx
               - title: OpenSEO
                 url: https://seo.eduuh.com
                 check-url: http://open-seo.open-seo.svc.cluster.local:80/api/health
@@ -233,10 +233,6 @@ pages:
                 url: https://prowlarr.eduuh.com
                 check-url: http://prowlarr.media.svc.cluster.local:9696
                 icon: di:prowlarr
-              - title: qBittorrent
-                url: https://qbittorrent.eduuh.com
-                check-url: http://qbittorrent.media.svc.cluster.local:8080
-                icon: di:qbittorrent
               - title: SABnzbd
                 url: https://sabnzbd.eduuh.com
                 check-url: http://sabnzbd.media.svc.cluster.local:8080
@@ -271,6 +267,10 @@ pages:
             title: Platform
             cache: 1m
             sites:
+              - title: Authentik
+                url: https://auth.eduuh.com
+                check-url: http://authentik-server.authentik.svc.cluster.local/-/health/ready/
+                icon: di:authentik
               - title: Grafana
                 url: https://grafana.eduuh.com
                 check-url: http://monitoring-kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80
@@ -323,10 +323,6 @@ pages:
                 url: https://mikrotik.eduuh.com
                 check-url: http://10.10.0.100
                 icon: di:mikrotik
-              - title: Pi-hole 1
-                url: https://pihole.eduuh.com
-                check-url: http://10.10.0.105:8080/admin/
-                icon: di:pi-hole
               - title: Pi-hole 2
                 url: https://pihole2.eduuh.com
                 check-url: http://10.10.0.106/admin/

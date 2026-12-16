@@ -11,126 +11,23 @@ spec:
     requests:
       storage: 1Gi
 ---
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: syncthing
-  namespace: immich
-  labels:
-    app: syncthing
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: syncthing
-  strategy:
-    type: Recreate
-  template:
-    metadata:
-      labels:
-        app: syncthing
-    spec:
-      affinity:
-        podAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector:
-                matchLabels:
-                  app.kubernetes.io/instance: immich-immich
-                  app.kubernetes.io/name: server
-              topologyKey: kubernetes.io/hostname
-      securityContext:
-        fsGroup: 1000
-      initContainers:
-        - name: fix-permissions
-          image: busybox:1.37
-          command: ["sh", "-c", "chown -R 1000:1000 /var/syncthing/config /data/immich"]
-          volumeMounts:
-            - name: config
-              mountPath: /var/syncthing/config
-            - name: immich-library
-              mountPath: /data/immich
-          securityContext:
-            runAsUser: 0
-      containers:
-        - name: syncthing
-          image: syncthing/syncthing:1.29
-          imagePullPolicy: IfNotPresent
-          securityContext:
-            runAsUser: 1000
-            runAsGroup: 1000
-          ports:
-            - name: web-ui
-              containerPort: 8384
-              protocol: TCP
-            - name: sync
-              containerPort: 22000
-              protocol: TCP
-            - name: sync-udp
-              containerPort: 22000
-              protocol: UDP
-            - name: discovery
-              containerPort: 21027
-              protocol: UDP
-          env:
-            - name: PUID
-              value: "1000"
-            - name: PGID
-              value: "1000"
-          volumeMounts:
-            - name: config
-              mountPath: /var/syncthing/config
-            - name: immich-library
-              mountPath: /data/immich
-          resources:
-            requests:
-              cpu: 100m
-              memory: 128Mi
-            limits:
-              memory: 512Mi
-          # Guard the on-disk migration an upgrade runs at first boot. Without this,
-          # livenessProbe starts counting immediately and kills the container mid-
-          # migration; liveness only begins once startup has succeeded once.
-          startupProbe:
-            httpGet:
-              path: /rest/noauth/health
-              port: 8384
-            periodSeconds: 10
-            failureThreshold: 60
-          livenessProbe:
-            httpGet:
-              path: /rest/noauth/health
-              port: 8384
-            initialDelaySeconds: 30
-            periodSeconds: 10
-          readinessProbe:
-            httpGet:
-              path: /rest/noauth/health
-              port: 8384
-            initialDelaySeconds: 10
-            periodSeconds: 5
-      volumes:
-        - name: config
-          persistentVolumeClaim:
-            claimName: syncthing-config
-        - name: immich-library
-          persistentVolumeClaim:
-            claimName: immich-library
----
 apiVersion: v1
 kind: Service
 metadata:
   name: syncthing
   namespace: immich
 spec:
+  # Syncthing is a sidecar in the Immich server pod (cluster/apps/immich.yaml).
   selector:
-    app: syncthing
+    app.kubernetes.io/instance: immich-immich
+    app.kubernetes.io/name: server
   ports:
     - name: web-ui
       port: 8384
-      targetPort: web-ui
+      targetPort: 8384
     - name: sync
       port: 22000
-      targetPort: sync
+      targetPort: 22000
 ---
 apiVersion: v1
 kind: Service
@@ -141,20 +38,22 @@ metadata:
     metallb.universe.tf/loadBalancerIPs: "10.10.0.56"
 spec:
   type: LoadBalancer
+  # Syncthing is a sidecar in the Immich server pod (cluster/apps/immich.yaml).
   selector:
-    app: syncthing
+    app.kubernetes.io/instance: immich-immich
+    app.kubernetes.io/name: server
   ports:
     - name: sync-tcp
       port: 22000
-      targetPort: sync
+      targetPort: 22000
       protocol: TCP
     - name: sync-udp
       port: 22000
-      targetPort: sync-udp
+      targetPort: 22000
       protocol: UDP
     - name: discovery
       port: 21027
-      targetPort: discovery
+      targetPort: 21027
       protocol: UDP
 ---
 apiVersion: networking.k8s.io/v1

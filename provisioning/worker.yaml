@@ -86,7 +86,6 @@ machine:
                   gateway: 10.10.0.1
               dhcp: false
         nameservers:
-            - 10.10.0.105
             - 10.10.0.106
     # Used to provide instructions for installations.
     install:
@@ -415,8 +414,8 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
     encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken|secretboxEncryptionSecret|aescbcEncryptionSecret)$
-    lastmodified: "2026-12-13T19:34:01Z"
-    mac: ENC[AES256_GCM,data:0wpgyZ0FWQ36cjxG4I0IE/caCtb1GeUPsQddFj2c/fT4jDdlRxln5ld9RbQG+/xSLAys4NlSG9DjBIYYnuPlxseDrLZDds3v+wa/2suvr7eThI55uOp6Ya7sGZdY5Bn0uZDA4OazYMeLAu6S7U2uk92Gv3vS6Z6pHripvU4J0ec=,iv:j/t9wR9hFEehCuylSkooryYCPpZqZEkfVbSvmVK+N/c=,tag:IQfbjNvR1pUKvNAIpSGG1A==,type:str]
+    lastmodified: "2026-12-15T21:20:43Z"
+    mac: ENC[AES256_GCM,data:LYYy5cyXFhMFvDkVtkqfEsMbrXik1bVhTUxIZzvPPfdNRUXCCm+nzJRX7E96EZxmJ5qBBjnq43EIX1Xs3Ree3/5x0SUAt3MLDj3Zjp+CJ/Cal6/2i5SKkpGBcsr934LvetqyCbKh7iKPVKHsY4tf4irEMAJJYxEiNEHqYJft0nQ=,iv:cRn71QkBloZxz6bZ4zKt6Sh+Nc2YRUl0kfEh9V5kFYo=,tag:C2oRkStQM01PZ5yzAcvvNA==,type:str]
     version: 3.13.3
 ---
 apiVersion: v1alpha1
@@ -438,6 +437,6 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1sv5n5vnfpgl5w4w80a548cjsfx8l5s8fa752h8t56g5czldy6a2s4ht9s6
     encrypted_regex: ^(token|ca|crt|key|id|secret|password|bootstrapToken|secretboxEncryptionSecret|aescbcEncryptionSecret)$
-    lastmodified: "2026-12-13T19:34:01Z"
-    mac: ENC[AES256_GCM,data:0wpgyZ0FWQ36cjxG4I0IE/caCtb1GeUPsQddFj2c/fT4jDdlRxln5ld9RbQG+/xSLAys4NlSG9DjBIYYnuPlxseDrLZDds3v+wa/2suvr7eThI55uOp6Ya7sGZdY5Bn0uZDA4OazYMeLAu6S7U2uk92Gv3vS6Z6pHripvU4J0ec=,iv:j/t9wR9hFEehCuylSkooryYCPpZqZEkfVbSvmVK+N/c=,tag:IQfbjNvR1pUKvNAIpSGG1A==,type:str]
+    lastmodified: "2026-12-15T21:20:43Z"
+    mac: ENC[AES256_GCM,data:LYYy5cyXFhMFvDkVtkqfEsMbrXik1bVhTUxIZzvPPfdNRUXCCm+nzJRX7E96EZxmJ5qBBjnq43EIX1Xs3Ree3/5x0SUAt3MLDj3Zjp+CJ/Cal6/2i5SKkpGBcsr934LvetqyCbKh7iKPVKHsY4tf4irEMAJJYxEiNEHqYJft0nQ=,iv:cRn71QkBloZxz6bZ4zKt6Sh+Nc2YRUl0kfEh9V5kFYo=,tag:C2oRkStQM01PZ5yzAcvvNA==,type:str]
     version: 3.13.3

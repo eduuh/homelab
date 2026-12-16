@@ -9,8 +9,8 @@
 LAN client
     │
     ▼
-Pi-hole  10.10.0.105 (Raspberry Pi)  /  10.10.0.106 (Proxmox LXC 101)
-    │        handed out by Kea DHCP on the LAN subnet
+Pi-hole  10.10.0.106 (Proxmox LXC 101) - the only resolver
+    │        handed out by Kea DHCP on every subnet
     │
     ├── *.eduuh.com ──► 10.10.0.54 ──► ingress-nginx ──► app
     │
@@ -62,8 +62,10 @@ Apply it over the v6 API (no drop-in file, no UI):
 # .105 (Solar Assistant appliance, Pi-hole API on :8080) needs its admin
 # password; edit /etc/pihole/pihole.toml over SSH and `systemctl restart
 # pihole-FTL`, or authenticate to the API first.
-# .106 (Proxmox LXC 101) currently has NO admin password, so its API is open:
-curl -X PATCH http://10.10.0.106/api/config \
+# .106 (Proxmox LXC 101) has an admin password too (API answers 401 without
+# it): authenticate first, then send the session id.
+sid=$(curl -s -X POST http://10.10.0.106/api/auth -d '{"password":"<admin password>"}' | jq -r .session.sid)
+curl -X PATCH http://10.10.0.106/api/config -H "X-FTL-SID: $sid" \
   -H 'Content-Type: application/json' \
   -d '{"config":{"misc":{"dnsmasq_lines":["address=/eduuh.com/10.10.0.54","address=/eduuh.com/::"]}}}'
 ```
@@ -73,9 +75,6 @@ Read it back with `curl -s http://<pihole>/api/config/misc`. FTL rewrites
 DHCP hands out `.105` and `.106`, so fixing only one leaves resolution working
 for roughly half of clients.
 
-> Security note: `.106` answering its admin API with no password means anyone
-> on the LAN can repoint its DNS. Set one with `pihole setpassword` (via the
-> Proxmox console for container 101) when convenient.
 
 ## Fixed addresses
 
@@ -84,12 +83,6 @@ for roughly half of clients.
 | ingress-nginx | `10.10.0.54` | pinned via `loadBalancerIP`; the wildcard points here |
 | Syncthing (LB) | `10.10.0.56` | discovery/relay ports need a dedicated LB IP |
 | MetalLB pool | `10.10.0.53-10.10.0.60` | sits below the DHCP pool (`.100`-`.199`) |
-
-Do **not** assign cluster addresses in `10.10.0.208-10.10.0.223`. That is the
-`vpn_clients` range on OPNsense: traffic from it is force-routed through the
-Surfshark tunnel and hard-blocked by a kill-switch rule when the tunnel is
-down. A node or service there would fail intermittently in a way that looks
-like a cluster fault.
 
 ## Certificates
 
@@ -195,7 +188,7 @@ Pi-hole 2 and Home Assistant.
 
 ```bash
 # Should return 10.10.0.54
-dig @10.10.0.105 anything.eduuh.com +short
+dig @10.10.0.106 anything.eduuh.com +short
 
 # Certificate should be the wildcard, not a per-host cert
 echo | openssl s_client -connect 10.10.0.54:443 -servername memos.eduuh.com 2>/dev/null \

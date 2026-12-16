@@ -78,6 +78,11 @@ conditions:
   - condition: state
     entity_id: sensor.grid_status
     state: present
+  # `present` only means above 50 V. A brownout at 100 V is "present", and
+  # handing the house to it is what `inverter_avoid_sagging_grid` exists to stop.
+  - condition: numeric_state
+    entity_id: sensor.growatt_spf_spe_grid_voltage
+    above: 210
   - condition: not
     conditions:
       - condition: state
@@ -182,7 +187,8 @@ conditions:
       {% set grid = states('sensor.grid_status') %}
       {{ mode not in ['unknown','unavailable']
          and mode != 'Solar/Battery/Utility'
-         and (grid == 'absent' or load < 400) }}
+         and (grid == 'absent' or load < 400
+              or states('sensor.growatt_spf_spe_grid_voltage') | float(0) < 200) }}
 actions:
   - variables:
       want: "Solar/Battery/Utility"
@@ -209,3 +215,54 @@ actions:
             {{ states('select.growatt_spf_spe_output_source_priority') }}.
             It accepts a write, reports success and discards it — that is
             exactly how Solar/Utility/Battery behaves on this firmware.
+
+---
+# Keep the house off a sagging grid.
+#
+# The inverter flags AC input under-voltage but still treats the input as
+# usable down to the bottom of its range, so a brownout is "grid" to it. On
+# 2026-12-14 mains sat at 185-200 V all morning and around 100 V at 13:00.
+#
+# SBU is the escape: solar and battery carry the load and mains is only the
+# last resort. Charger source is `Solar only`, so mains does not charge the
+# bank either. What SBU cannot stop is the inverter's own fallback at
+# `to_grid_battery_capacity` (20%) - below that it takes mains whatever the
+# voltage, which beats the servers going down.
+alias: Inverter — avoid a sagging grid
+id: inverter_avoid_sagging_grid
+description: >-
+  Mains present but under 200 V for a minute: put the inverter on
+  Solar/Battery/Utility so the load is not carried by a brownout.
+mode: single
+triggers:
+  # Healthy evenings dip to ~206 V for seconds; a minute below 200 is a sag.
+  - trigger: numeric_state
+    entity_id: sensor.growatt_spf_spe_grid_voltage
+    below: 200
+    above: 50
+    for:
+      minutes: 1
+actions:
+  - variables:
+      was: "{{ states('select.growatt_spf_spe_output_source_priority') }}"
+  - if:
+      - condition: template
+        value_template: "{{ was != 'Solar/Battery/Utility' }}"
+    then:
+      - action: select.select_option
+        target: { entity_id: select.growatt_spf_spe_output_source_priority }
+        data: { option: Solar/Battery/Utility }
+      - delay: { seconds: 30 }
+  - action: script.power_notify
+    data:
+      severity: warning
+      tag: grid_undervoltage
+      title: Grid under-voltage
+      message: >-
+        Mains at {{ states('sensor.growatt_spf_spe_grid_voltage') | round(0) }} V.
+        {% if was != 'Solar/Battery/Utility' %}Switched from {{ was }};
+        inverter now reports
+        {{ states('select.growatt_spf_spe_output_source_priority') }}.
+        {% else %}Already on Solar/Battery/Utility.{% endif %}
+        Battery {{ states('sensor.growatt_spf_spe_battery_state_of_charge') }}%,
+        grid power {{ states('sensor.growatt_spf_spe_grid_power') | round(0) }} W.
