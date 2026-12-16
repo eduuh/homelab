@@ -26,6 +26,7 @@ resources:
   - n8n.yaml
   - netalertx-secret.yaml
   - netalertx.yaml
+  - network-view.yaml
   - open-seo-secret.yaml
   - open-seo.yaml
   - ntfy-secret.yaml
@@ -59,3 +60,12 @@ configMapGenerator:
     namespace: glance
     files:
       - glance/glance.yml
+  - name: network-view-web
+    namespace: netalertx
+    files:
+      - network-view/index.html
+      - network-view/topology.json
+  - name: network-view-nginx
+    namespace: netalertx
+    files:
+      - network-view/default.conf.template

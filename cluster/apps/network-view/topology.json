@@ -1,0 +1,14 @@
+{
+  "gateway": { "ip": "10.10.0.1", "name": "OPNsense", "kind": "gateway", "role": "Gateway · firewall" },
+  "defaultParent": "10.10.0.100",
+  "nodes": [
+    { "ip": "10.10.0.100", "name": "MikroTik", "kind": "switch", "parent": "10.10.0.1", "role": "Core switch" },
+    { "ip": "10.10.0.2", "name": "Proxmox", "kind": "server", "parent": "10.10.0.100", "role": "Hypervisor" },
+    { "ip": "10.10.0.200", "name": "amd-w-minipc", "kind": "server", "parent": "10.10.0.100", "role": "Kubernetes control plane", "k8s": "amd-w-minipc" },
+    { "ip": "10.10.0.204", "name": "station", "kind": "desktop", "parent": "10.10.0.100", "role": "Omarchy desktop · NFS" },
+    { "ip": "10.10.0.201", "name": "intel-w-laptopvm", "kind": "vm", "parent": "10.10.0.204", "role": "Kubernetes worker", "k8s": "intel-w-laptopvm" },
+    { "ip": "10.10.0.52", "name": "Home Assistant", "kind": "vm", "parent": "10.10.0.2", "role": "Home automation" },
+    { "ip": "10.10.0.106", "name": "Pi-hole", "kind": "vm", "parent": "10.10.0.2", "role": "DNS" },
+    { "ip": "10.10.0.105", "name": "Solar Assistant", "kind": "iot", "parent": "10.10.0.100", "role": "Raspberry Pi" }
+  ]
+}

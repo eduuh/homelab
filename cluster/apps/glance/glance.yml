@@ -179,6 +179,10 @@ pages:
                 url: https://netalertx.eduuh.com
                 check-url: http://netalertx.netalertx.svc.cluster.local:80
                 icon: di:netalertx
+              - title: Network
+                url: https://network.eduuh.com
+                check-url: http://network-view.netalertx.svc.cluster.local:80/healthz
+                icon: mdi:lan
               - title: OpenSEO
                 url: https://seo.eduuh.com
                 check-url: http://open-seo.open-seo.svc.cluster.local:80/api/health
