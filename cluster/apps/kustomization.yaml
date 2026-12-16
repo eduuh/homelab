@@ -20,6 +20,8 @@ resources:
   - immich.yaml
   - memos.yaml
   - n8n.yaml
+  - netalertx-secret.yaml
+  - netalertx.yaml
   - open-seo-secret.yaml
   - open-seo.yaml
   - ntfy-secret.yaml
