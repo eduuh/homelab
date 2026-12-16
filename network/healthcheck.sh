@@ -19,13 +19,15 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/hosts.env"
 
-SSH_OPTS=(-o "ProxyCommand=nc %h %p" -o BatchMode=yes -o StrictHostKeyChecking=no
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no
           -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8)
+# nc proxy is a macOS workaround (as in backup.sh); Linux hosts may not have nc.
+[[ "$(uname)" == Darwin ]] && SSH_OPTS+=(-o "ProxyCommand=nc %h %p")
 
 opn() { ssh "${SSH_OPTS[@]}" "$OPN_USER@$OPN_HOST" "$1" < /dev/null 2>/dev/null; }
 pve() { ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "$1" < /dev/null 2>/dev/null; }
-mtk() { ssh -i "${MTK_KEY/#\~/$HOME}" "${SSH_OPTS[@]}" -o HostKeyAlgorithms=+ssh-rsa \
-          -o PubkeyAcceptedKeyTypes=+ssh-rsa "$MTK_USER@$MTK_HOST" "$1" < /dev/null 2>/dev/null; }
+mtk() { ssh -i "$(case "$HEX_KEY" in /*|~*) echo "${HEX_KEY/#\~/$HOME}";; *) echo "$REPO_ROOT/$HEX_KEY";; esac)" "${SSH_OPTS[@]}" -o HostKeyAlgorithms=+ssh-rsa \
+          -o PubkeyAcceptedKeyTypes=+ssh-rsa "$HEX_USER@$HEX_HOST" "$1" < /dev/null 2>/dev/null; }
 
 pass=0; fail=0; warn=0
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$1"; pass=$((pass+1)); }
@@ -40,7 +42,7 @@ check() { # check <label> <command...>  — passes on exit 0
 
 # ------------------------------------------------------------- reachability --
 sec "1. Reachability"
-for entry in "10.10.0.1:OPNsense" "10.10.0.2:Proxmox" "10.10.0.3:MikroTik" \
+for entry in "10.10.0.1:OPNsense" "10.10.0.2:Proxmox" "10.10.0.100:MikroTik hEX" \
              "10.10.0.105:Solar Pi" "10.10.0.106:Pi-hole 2"; do
   check "${entry##*:} (${entry%%:*})" ping -c1 -W2 "${entry%%:*}"
 done
@@ -48,8 +50,9 @@ check "internet (HTTPS egress)" curl -sf -o /dev/null --max-time 10 https://exam
 
 # ---------------------------------------------------------------------- DNS --
 sec "2. DNS — resolution tested, not service status"
+# Resolved from the firewall (drill), so the check needs no dig on this machine.
 for s in 10.10.0.1 10.10.0.106; do
-  check "resolver $s answers" dig +short +time=4 +tries=1 wikipedia.org "@$s"
+  [ -n "$(opn "drill -Q wikipedia.org @$s")" ] && ok "resolver $s answers" || no "resolver $s answers"
 done
 [ -n "$(opn 'drill -Q wikipedia.org @10.30.0.1')" ] \
   && ok "resolver 10.30.0.1 answers (IOT)" || no "resolver 10.30.0.1 answers (IOT)"
@@ -63,8 +66,8 @@ kea_proc=$(opn 'ps ax | grep -c "[k]ea-dhcp4"')
 # Process alive proves nothing — Kea has run happily while refusing its config.
 # A real lease is taken in section 8; this only catches an outright crash.
 subnets=$(opn "grep -c '\"subnet\"' /usr/local/etc/kea/kea-dhcp4.conf")
-[ "${subnets:-0}" -eq 2 ] && ok "Kea loaded 2 subnets (TRUSTED + IOT)" \
-  || no "Kea loaded $subnets subnets, expected 2"
+[ "${subnets:-0}" -eq 3 ] && ok "Kea loaded 3 subnets (TRUSTED + IOT + OFFICE)" \
+  || no "Kea loaded $subnets subnets, expected 3"
 # Look for the *failure*, not the success. DHCP4_CONFIG_COMPLETE is logged once
 # at startup, and Kea's log rotates daily — so a "no recent CONFIG_COMPLETE"
 # check cries wolf every morning on a perfectly healthy server. The failure mode
@@ -92,7 +95,9 @@ for svc in 443 53; do
 done
 gui=$(opn "sockstat -4 -l | grep lighttpd | grep -c '10.10.0.1:'")
 [ "${gui:-0}" -ge 1 ] && ok "web GUI bound to LAN only" || no "web GUI binding"
-mtk_svc=$(mtk '/ip service print' | grep -cE '(ssh|winbox|www) +[0-9]+ +10\.10\.0\.0/24')
+# RouterOS 7 hides the address column in `print`; read the field itself.
+mtk_svc=$(mtk ':foreach s in=[/ip service find where !dynamic and !disabled] do={:put ([/ip service get $s name] . " " . [:tostr [/ip service get $s address]])}' \
+  | tr -d '\r' | grep -cE '^(ssh|winbox|www) .*10\.10\.0\.0/24')
 [ "${mtk_svc:-0}" -ge 3 ] && ok "MikroTik services restricted to TRUSTED" \
   || no "MikroTik services not restricted ($mtk_svc/3)"
 

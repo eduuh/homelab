@@ -484,6 +484,14 @@ A second watchdog, Gatus on the Solar Assistant Pi (`network/pi/`, deployed by
 DNS, the cluster and station every minute and pushes to the same ntfy topic.
 nethealth in turn checks that Gatus is alive (`watchdog.gatus`).
 
+The Pi also holds a third copy of the backups. `pi-backup.sh` runs on Proxmox
+at 05:45 (`deploy-pi-backup.sh` installs it) and pushes the Proxmox guest dumps
+(mirrored, keep-last-2) and the Longhorn backupstore (added to, never deleted
+from - an emptied source must not empty the copy) to `/opt/homelab/backups` on
+the Pi. Its key can only `rsync` into that folder (`rrsync`). It refuses to run
+if station's store is unmounted or empty, or the total passes 150 GB; failures
+push to ntfy, and nethealth's `backup.pi_copy` fails after 26h without a copy.
+
 Results live on Proxmox in `/var/log/nethealth/`, not in this repo - daily
 machine output would bury real config diffs in noise. Proxmox keeps 90 days.
 
