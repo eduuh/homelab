@@ -11,11 +11,23 @@
 
   // ACL rules
   "acls": [
-    // Allow all users to access all devices
+    // Your own devices reach everything, the LAN subnet route included.
+    // Tagged devices are not members, so they reach nothing: forge-mcp
+    // (tag:k8s) is published to the internet by Funnel and must have no path
+    // into 10.10.0.0/24. Its proxy target is a cluster Service on the pod
+    // network, and Funnel's inbound traffic needs no ACL.
     {
       "action": "accept",
-      "src": ["*"],
+      "src": ["autogroup:member"],
       "dst": ["*:*"],
+    },
+  ],
+
+  // Run by the gitops action on every PR; a failing test blocks the apply.
+  "tests": [
+    {
+      "src": "tag:k8s",
+      "deny": ["10.10.0.1:443", "10.10.0.2:8006", "10.10.0.200:50000", "10.10.0.54:443"],
     },
   ],
 
