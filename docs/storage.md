@@ -203,8 +203,8 @@ kubectl get backuptargets.longhorn.io -n longhorn-system
 
 ### Backup Failed
 
-1. Check the backup target is available (the NFS server is the Proxmox host,
-   `10.10.0.2`, outside the cluster):
+1. Check the backup target is available (the NFS server is station,
+   `10.10.0.204`, outside the cluster):
    ```bash
    kubectl get backuptargets.longhorn.io -n longhorn-system
    ```
