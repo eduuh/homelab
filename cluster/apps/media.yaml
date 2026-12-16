@@ -159,6 +159,14 @@ spec:
               else
                 echo "API key already correct"
               fi
+              # Authentik guards the UI at the ingress; External stops Sonarr
+              # asking for a second login. Only settable in config.xml.
+              if ! grep -q "<AuthenticationMethod>External</AuthenticationMethod>" "$CFG"; then
+                sed -i -e "/<AuthenticationMethod>/d" \
+                  -e "s#</Config>#  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>#" "$CFG"
+                chown 1000:1000 "$CFG"
+                echo "set AuthenticationMethod=External"
+              fi
           volumeMounts:
             - name: config
               mountPath: /config
@@ -255,7 +263,12 @@ kind: Ingress
 metadata:
   name: sonarr
   namespace: media
+  # Authentik guards the UI (provider in authentik-dashboards.yaml).
   annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: media/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
 spec:
   ingressClassName: nginx
   rules:
@@ -273,6 +286,42 @@ spec:
     - secretName: eduuh-wildcard-tls
       hosts:
         - sonarr.eduuh.com
+---
+# /api and /feed stay outside Authentik: they need Sonarr's API key, and
+# phone apps and calendar feeds cannot do an Authentik login.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sonarr-api
+  namespace: media
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: sonarr.eduuh.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: &sonarr
+              service:
+                name: sonarr
+                port:
+                  number: 8989
+          - path: /feed
+            pathType: Prefix
+            backend: *sonarr
+  tls:
+    - secretName: eduuh-wildcard-tls
+      hosts:
+        - sonarr.eduuh.com
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: media
+data:
+  X-Forwarded-Host: "$host"
 ---
 # Radarr - Movie Management
 apiVersion: apps/v1
