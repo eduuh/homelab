@@ -9,6 +9,14 @@ metadata:
     pod-security.kubernetes.io/audit: baseline
     pod-security.kubernetes.io/warn: baseline
 ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: monitoring
+data:
+  X-Forwarded-Host: "$host"
+---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
@@ -110,11 +118,12 @@ spec:
       ingress:
         enabled: true
         ingressClassName: nginx
-        annotations:
+        annotations: &dashboardAuth
           nginx.ingress.kubernetes.io/ssl-redirect: "true"
-          nginx.ingress.kubernetes.io/auth-type: basic
-          nginx.ingress.kubernetes.io/auth-secret: ingress-basic-auth
-          nginx.ingress.kubernetes.io/auth-realm: homelab
+          nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+          nginx.ingress.kubernetes.io/auth-proxy-set-headers: monitoring/authentik-headers
+          nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+          nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
         hosts:
           - prometheus.eduuh.com
         tls:
@@ -127,11 +136,7 @@ spec:
       ingress:
         enabled: true
         ingressClassName: nginx
-        annotations:
-          nginx.ingress.kubernetes.io/ssl-redirect: "true"
-          nginx.ingress.kubernetes.io/auth-type: basic
-          nginx.ingress.kubernetes.io/auth-secret: ingress-basic-auth
-          nginx.ingress.kubernetes.io/auth-realm: homelab
+        annotations: *dashboardAuth
         hosts:
           - alertmanager.eduuh.com
         tls:
