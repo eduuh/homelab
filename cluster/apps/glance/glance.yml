@@ -163,6 +163,10 @@ pages:
                 url: https://n8n.eduuh.com
                 check-url: http://n8n.n8n.svc.cluster.local:80
                 icon: di:n8n
+              - title: NetAlertX
+                url: https://netalertx.eduuh.com
+                check-url: http://netalertx.netalertx.svc.cluster.local:80
+                icon: di:netalertx
               - title: OpenSEO
                 url: https://seo.eduuh.com
                 check-url: http://open-seo.open-seo.svc.cluster.local:80/api/health

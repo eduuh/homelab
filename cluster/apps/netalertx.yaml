@@ -1,0 +1,148 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: netalertx
+  labels:
+    name: netalertx
+    pod-security.kubernetes.io/enforce: privileged
+---
+# NetAlertX: LAN device inventory, presence alerts and network tree.
+# arp-scan needs layer 2 on the LAN, so the pod uses the host network of
+# amd-w-minipc (enp1s0, 10.10.0.200). Pod networking would only see 10.244.x.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: netalertx
+  namespace: netalertx
+  labels:
+    app: netalertx
+spec:
+  replicas: 1
+  # RWO volume and fixed host ports: the old pod must go before the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: netalertx
+  template:
+    metadata:
+      labels:
+        app: netalertx
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/hostname: amd-w-minipc
+      containers:
+      - name: netalertx
+        image: ghcr.io/netalertx/netalertx:26.11.1
+        env:
+        - name: LISTEN_ADDR
+          value: "0.0.0.0"
+        - name: PORT
+          value: "20211"
+        - name: TZ
+          value: "Africa/Nairobi"
+        - name: APP_CONF_OVERRIDE
+          value: '{"SCAN_SUBNETS":"[''10.10.0.0/24 --interface=enp1s0'']","TIMEZONE":"Africa/Nairobi"}'
+        ports:
+        - containerPort: 20211
+          name: http
+        # The entrypoint starts as root to chown /data and /tmp, then drops to
+        # UID 20211. NET_ADMIN/NET_RAW are for arp-scan.
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+            add: [NET_ADMIN, NET_RAW, NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
+        startupProbe:
+          tcpSocket:
+            port: 20211
+          periodSeconds: 10
+          failureThreshold: 30
+        livenessProbe:
+          tcpSocket:
+            port: 20211
+          periodSeconds: 30
+          failureThreshold: 3
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 1Gi
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: netalertx-data
+      - name: tmp
+        emptyDir:
+          medium: Memory
+          sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: netalertx-data
+  namespace: netalertx
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: netalertx
+  namespace: netalertx
+spec:
+  ports:
+    - port: 80
+      targetPort: 20211
+  selector:
+    app: netalertx
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: netalertx
+data:
+  X-Forwarded-Host: "$host"
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: netalertx
+  namespace: netalertx
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: netalertx/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - netalertx.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+    - host: netalertx.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: netalertx
+                port:
+                  number: 80
