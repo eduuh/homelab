@@ -112,6 +112,9 @@ spec:
       ttlSecondsAfterFinished: 86400
       backoffLimit: 1
       template:
+        metadata:
+          labels:
+            sonarr-client: "true"
         spec:
           restartPolicy: Never
           securityContext:

@@ -504,6 +504,7 @@ spec:
     metadata:
       labels:
         app: prowlarr
+        sonarr-client: "true"
     spec:
       nodeSelector:
         kubernetes.io/hostname: amd-w-minipc
@@ -774,6 +775,7 @@ spec:
     metadata:
       labels:
         app: bazarr
+        sonarr-client: "true"
     spec:
       nodeSelector:
         kubernetes.io/hostname: amd-w-minipc
@@ -1213,6 +1215,9 @@ spec:
       # clears itself, a persistent one is re-raised by the next run.
       ttlSecondsAfterFinished: 86400
       template:
+        metadata:
+          labels:
+            sonarr-client: "true"
         spec:
           restartPolicy: OnFailure
           containers:
@@ -1540,6 +1545,9 @@ metadata:
 spec:
   ttlSecondsAfterFinished: 300
   template:
+    metadata:
+      labels:
+        sonarr-client: "true"
     spec:
       restartPolicy: OnFailure
       containers:
