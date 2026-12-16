@@ -416,6 +416,10 @@ Tailscale resolves it with whatever resolver it has and reaches it over the
 `10.10.0.1`, which Samba's `hosts allow` covers. Off LAN and off Tailscale the
 name resolves but nothing answers.
 
+`homelab.eduuh.com` -> `10.10.0.202` follows the same pattern for the `homenode`
+laptop (SSH, not HTTP, so it cannot go through the ingress). Kea reserves `.202` for
+its Wi-Fi MAC; its wired NIC has no reservation.
+
 ### NFS exports
 
 Both exports live on the HDD in station, and `/srv/longhorn-backup` is a bind mount of a
