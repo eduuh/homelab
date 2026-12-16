@@ -1421,6 +1421,15 @@ data:
     tune_mm "${SONARR_URL}" "${SONARR_API_KEY}"
     tune_mm "${RADARR_URL}" "${RADARR_API_KEY}"
 
+    # qBittorrent is gone from the cluster; its leftover client entry fails
+    # every health check, so drop it from both apps.
+    for APP in "${SONARR_URL}|${SONARR_API_KEY}" "${RADARR_URL}|${RADARR_API_KEY}"; do
+      U=${APP%%|*}; KEY=${APP#*|}
+      ID=$(dc_id "$(curl -s "$U/api/v3/downloadclient" -H "X-Api-Key: $KEY")" "qBittorrent")
+      [ -z "$ID" ] || { curl -s -X DELETE "$U/api/v3/downloadclient/$ID" -H "X-Api-Key: $KEY" \
+        && echo "  Removed qBittorrent ($U)"; }
+    done
+
     # --- Usenet servers in SABnzbd ---
     # USENET1_*, USENET2_*, ... from the usenet-provider secret, in priority
     # order (0 = primary; higher numbers only fill missing pieces).
