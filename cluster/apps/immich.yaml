@@ -92,6 +92,16 @@ spec:
     createNamespace: false
   upgrade:
     crds: CreateReplace
+  # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: (Deployment|StatefulSet|DaemonSet)
+            patch: |
+              - op: add
+                path: /spec/template/spec/priorityClassName
+                value: homelab-essential
   values:
     controllers:
       main:
@@ -101,18 +111,8 @@ spec:
           main:
             image:
               tag: v2.4.1
-            # Right-sized from measurement. This container idles near 1.2Gi and
-            # peaked at 1477Mi over 24h, against a 1 full-core CPU request while
-            # actually using 4m. The 4Gi limit is deliberately kept: it OOMKilled
-            # 21 times during the initial library import, and that headroom is
-            # what a future bulk import needs. The last OOM was 2d17h ago, so the
-            # limit is not the current problem - the request was.
-            resources:
-              requests:
-                cpu: 200m
-                memory: 1536Mi
-              limits:
-                memory: 4Gi
+            # Resources are set per component under server: and
+            # machine-learning: - values here override theirs in this chart.
             env:
               HOST: "0.0.0.0"
               DB_HOSTNAME: immich-postgres
@@ -149,6 +149,78 @@ spec:
         library:
           existingClaim: immich-library
     server:
+      # Syncthing runs as a sidecar of the server, not as its own Deployment:
+      # both need immich-library, a ReadWriteOnce volume, so they must share a
+      # node. As two pods a required podAffinity could not guarantee it - after
+      # the 2026-12-16 outage Syncthing was placed next to the *stale* server pod,
+      # the new server landed on the other node and waited on the volume forever.
+      # One pod makes that impossible. No readiness probe on the sidecar, so a
+      # Syncthing problem never takes the Immich web UI out of its Service.
+      controllers:
+        main:
+          initContainers:
+            syncthing-permissions:
+              image:
+                repository: busybox
+                tag: "1.37"
+              # The library is at /data in every container of this pod (the chart
+              # mounts it globally). As its own pod Syncthing saw it at /data/immich,
+              # so repoint its folders - idempotent - and chown only what it writes.
+              command:
+                - sh
+                - -c
+                - >-
+                  sed -i 's#path="/data/immich/#path="/data/#g' /var/syncthing/config/config.xml 2>/dev/null;
+                  mkdir -p /data/screenshots &&
+                  chown -R 1000:1000 /var/syncthing/config /data/screenshots
+              securityContext:
+                runAsUser: 0
+          containers:
+            main:
+              # Peaked at 773Mi over 7 days (2026-12-16), using ~5m CPU. The
+              # 4Gi limit is deliberately kept: it OOMKilled 21 times during the
+              # initial library import, and a future bulk import needs that
+              # headroom. The request is what counts against amd-w-minipc.
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+                limits:
+                  memory: 4Gi
+            syncthing:
+              image:
+                repository: syncthing/syncthing
+                tag: "1.29"
+                pullPolicy: IfNotPresent
+              securityContext:
+                runAsUser: 1000
+                runAsGroup: 1000
+              env:
+                PUID: "1000"
+                PGID: "1000"
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              probes:
+                # Guards the on-disk migration an upgrade runs at first boot.
+                startup:
+                  enabled: true
+                  custom: true
+                  spec:
+                    httpGet: {path: /rest/noauth/health, port: 8384}
+                    periodSeconds: 10
+                    failureThreshold: 60
+                liveness:
+                  enabled: true
+                  custom: true
+                  spec:
+                    httpGet: {path: /rest/noauth/health, port: 8384}
+                    periodSeconds: 10
+                readiness:
+                  enabled: false
       # Syncthing writes the laptop's screenshots into <library>/screenshots.
       # Immich refuses external-library paths under /data, so the same folder
       # is mounted again outside it for the "Screenshots" external library.
@@ -160,6 +232,14 @@ spec:
             - path: /mnt/screenshots
               subPath: screenshots
               readOnly: true
+        syncthing-config:
+          existingClaim: syncthing-config
+          advancedMounts:
+            main:
+              syncthing:
+                - path: /var/syncthing/config
+              syncthing-permissions:
+                - path: /var/syncthing/config
       ingress:
         main:
           enabled: true
@@ -182,3 +262,17 @@ spec:
             - secretName: eduuh-wildcard-tls
               hosts:
                 - images.eduuh.com
+    machine-learning:
+      controllers:
+        main:
+          containers:
+            main:
+              # Peaked at 1279Mi over 7 days (2026-12-16) with a model loaded;
+              # it unloads to ~240Mi when idle, so 1Gi plus the 4Gi limit covers
+              # it. Machine learning is what an import hits hardest.
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 1Gi
+                limits:
+                  memory: 4Gi

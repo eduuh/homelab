@@ -1,0 +1,132 @@
+# Tailscale Funnel for the Forge MCP endpoints, run in the cluster so the
+# claude.ai connector does not depend on a workstation. The pod joins the
+# tailnet as forge-mcp (tag:k8s), publishes https://forge-mcp.pig-logarithm.ts.net
+# and proxies only the MCP paths straight to the forge-api Service; anything
+# else 404s at the pod. serve strips the handler's path before proxying, so
+# each target repeats it. Never point it at ingress-nginx: serve keeps the
+# client's Host header, so the internet could pick any *.eduuh.com ingress.
+# Its auth key is item forge.tailscale-authkey (field TS_AUTHKEY) in 1Password;
+# after the first login the node identity lives in forge-mcp-tailscale-state.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forge-mcp-tailscale
+  namespace: forge
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: forge-mcp-tailscale
+  data:
+    - secretKey: TS_AUTHKEY
+      remoteRef:
+        key: forge.tailscale-authkey
+        property: TS_AUTHKEY
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: forge-mcp-tailscale
+  namespace: forge
+---
+# containerboot keeps the node's state in a Secret it creates and updates.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: forge-mcp-tailscale
+  namespace: forge
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [forge-mcp-tailscale-state]
+    verbs: [get, update, patch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch, get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: forge-mcp-tailscale
+  namespace: forge
+subjects:
+  - kind: ServiceAccount
+    name: forge-mcp-tailscale
+    namespace: forge
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: forge-mcp-tailscale
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forge-mcp-tailscale-serve
+  namespace: forge
+data:
+  serve.json: |
+    {
+      "TCP": { "443": { "HTTPS": true } },
+      "Web": {
+        "${TS_CERT_DOMAIN}:443": {
+          "Handlers": {
+            "/mcp": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/mcp" },
+            "/.well-known/oauth-protected-resource": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/.well-known/oauth-protected-resource" },
+            "/.well-known/oauth-authorization-server": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/.well-known/oauth-authorization-server" },
+            "/oauth/token": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/oauth/token" },
+            "/oauth/revoke": { "Proxy": "http://forge-api.forge.svc.cluster.local:80/oauth/revoke" }
+          }
+        }
+      },
+      "AllowFunnel": { "${TS_CERT_DOMAIN}:443": true }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forge-mcp-tailscale
+  namespace: forge
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: forge-mcp-tailscale }
+  template:
+    metadata:
+      labels: { app: forge-mcp-tailscale }
+    spec:
+      serviceAccountName: forge-mcp-tailscale
+      containers:
+        - name: tailscale
+          image: ghcr.io/tailscale/tailscale:v1.80.3
+          env:
+            - { name: TS_HOSTNAME, value: forge-mcp }
+            - { name: TS_USERSPACE, value: "true" }
+            - { name: TS_KUBE_SECRET, value: forge-mcp-tailscale-state }
+            - { name: TS_SERVE_CONFIG, value: /config/serve.json }
+            - { name: TS_EXTRA_ARGS, value: "--advertise-tags=tag:k8s" }
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: forge-mcp-tailscale
+                  key: TS_AUTHKEY
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_UID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: serve, mountPath: /config, readOnly: true }
+      volumes:
+        - name: serve
+          configMap: { name: forge-mcp-tailscale-serve }

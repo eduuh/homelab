@@ -7,9 +7,10 @@ set -euo pipefail
 NIC=eno1
 MAC=52:54:00:10:20:50
 NAME=intel-w-laptopvm
-# Big enough to hold every pod request on its own, so the cluster survives
-# losing amd-w-minipc (and KubeCPU/MemoryOvercommit stay quiet).
-VCPUS=8
+# CPU: enough to hold every pod's CPU request on its own, so the cluster
+# survives losing amd-w-minipc and KubeCPUOvercommit stays quiet (8.2 cores
+# requested on 2026-12-16). Station has 12 threads; 10 leaves it two.
+VCPUS=10
 MEM_MIB=16384
 TALOS=v1.14.8
 SCHEMATIC=53513e54bb39202f35694412577a6bc53d484744d35a126e5d42ef34785c0d83

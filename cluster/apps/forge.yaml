@@ -156,10 +156,10 @@ spec:
             # The OAuth server behind /mcp (the Claude connector). Unset, it
             # answers every authorize request with server_error.
             # claude.ai's servers reach discovery, token and /mcp through
-            # Tailscale Funnel (forge-mcp-public below); the browser sign-in,
+            # Tailscale Funnel (forge-mcp-funnel.yaml); the browser sign-in,
             # whose cookies are host-only, stays on the tailnet host, so only
             # tailnet devices can sign in.
-            - { name: Mcp__OAuth__Issuer, value: "https://station.pig-logarithm.ts.net" }
+            - { name: Mcp__OAuth__Issuer, value: "https://forge-mcp.pig-logarithm.ts.net" }
             - { name: Mcp__OAuth__AuthorizationEndpoint, value: "https://forge-api.eduuh.com/oauth/authorize" }
             # Where the Google leg of MCP sign-in returns to. Unset, it falls back to
             # appsettings' http://localhost:5050 and every sign-in dead-ends there.
@@ -311,26 +311,6 @@ spec:
               service:
                 name: forge-api
                 port: { name: http }
----
-# Tailscale Funnel on station publishes https://station.pig-logarithm.ts.net to
-# the internet and proxies it here with that Host header. Only the calls
-# claude.ai's servers make are routed; every other path 404s at nginx.
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: forge-mcp-public
-  namespace: forge
-spec:
-  ingressClassName: nginx
-  rules:
-    - host: station.pig-logarithm.ts.net
-      http:
-        paths:
-          - { path: /mcp, pathType: Exact, backend: { service: { name: forge-api, port: { name: http } } } }
-          - { path: /.well-known/oauth-protected-resource, pathType: Prefix, backend: { service: { name: forge-api, port: { name: http } } } }
-          - { path: /.well-known/oauth-authorization-server, pathType: Prefix, backend: { service: { name: forge-api, port: { name: http } } } }
-          - { path: /oauth/token, pathType: Exact, backend: { service: { name: forge-api, port: { name: http } } } }
-          - { path: /oauth/revoke, pathType: Exact, backend: { service: { name: forge-api, port: { name: http } } } }
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress

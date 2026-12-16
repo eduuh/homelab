@@ -7,8 +7,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/hosts.env"
 
-SSH_OPTS=(-o "ProxyCommand=nc %h %p" -o BatchMode=yes -o StrictHostKeyChecking=no
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no
           -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8)
+# nc proxy is a macOS workaround (as in backup.sh); Linux hosts may not have nc.
+[[ "$(uname)" == Darwin ]] && SSH_OPTS+=(-o "ProxyCommand=nc %h %p")
 
 echo "==> shipping netstats to $PVE_HOST"
 ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" 'cat > /usr/local/bin/netstats && chmod +x /usr/local/bin/netstats' \

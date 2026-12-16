@@ -167,8 +167,8 @@ no further setup.
 
 - LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` and the LAN reach each other; OFFICE cannot reach IOT or the firewall)
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
-- Worker: `10.10.0.201` (`intel-w-laptopvm`) - a libvirt VM on the Omarchy
-  desktop, bridged (`br0`) onto the LAN. Moved off OFFICE (`10.20.0.50`) on
+- Worker: `10.10.0.201` (`intel-w-laptopvm`) - a libvirt VM on station (the Omarchy
+  desktop), bridged (`br0`) onto the LAN. Moved off OFFICE (`10.20.0.50`) on
   2026-12-14 when OFFICE lost link after a power cut. Labelled out of MetalLB.
   Built by `provisioning/laptop-vm.sh`; patch `provisioning/nodes/intel-w-laptopvm.yaml`.
   Static in Talos, and Kea-reserved on the LAN subnet for MAC
@@ -176,8 +176,10 @@ no further setup.
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
-- DNS: Pi-hole on `10.10.0.105` / `10.10.0.106`, outside the cluster
+- Station (the Omarchy desktop): `10.10.0.204`, Kea-reserved. Its 2TB HDD
+  serves `nfs-bulk`, the Longhorn backup target and Proxmox's second vzdump
+  copy over NFS (`network/station-nfs.sh`). Moved from Proxmox 2026-12-14
+- DNS: one Pi-hole, `10.10.0.106` (Proxmox LXC 101), outside the cluster. The Pi
+  at `10.10.0.105` stopped serving DNS on 2026-12-16 and runs Solar Assistant only
 - DHCP pool: `10.10.0.100-10.10.0.199` - static assignments live above `.200`
-- **Never** use `10.10.0.208-10.10.0.223`: OPNsense force-routes that range
-  through the Surfshark VPN with a kill-switch that blocks it when the tunnel drops
 - Domain: `*.eduuh.com` (wildcard DNS -> ingress; not internet-facing)

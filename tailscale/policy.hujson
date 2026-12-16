@@ -20,11 +20,11 @@
   ],
 
   // Tailscale Funnel: lets your own devices publish a service to the internet.
-  // station uses it for the Forge MCP endpoints claude.ai calls
+  // The forge-mcp pod (tag:k8s) uses it for the Forge MCP endpoints claude.ai calls
   // (cluster/apps/forge.yaml, forge-mcp-public).
   "nodeAttrs": [
     {
-      "target": ["autogroup:member"],
+      "target": ["autogroup:member", "tag:k8s"],
       "attr": ["funnel"],
     },
   ],

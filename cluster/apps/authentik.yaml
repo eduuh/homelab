@@ -1,0 +1,151 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: authentik
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: authentik-config
+  namespace: authentik
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: authentik-config
+    template:
+      engineVersion: v2
+      data:
+        AUTHENTIK_SECRET_KEY: "{{ .secretKey }}"
+        AUTHENTIK_POSTGRESQL__HOST: authentik-postgres
+        AUTHENTIK_POSTGRESQL__NAME: authentik
+        AUTHENTIK_POSTGRESQL__USER: authentik
+        AUTHENTIK_POSTGRESQL__PASSWORD: "{{ .postgresPassword }}"
+        AUTHENTIK_BOOTSTRAP_PASSWORD_HASH: "{{ .bootstrapHash }}"
+  data:
+    - secretKey: secretKey
+      remoteRef: {key: authentik.authentik-config, property: secret-key}
+    - secretKey: postgresPassword
+      remoteRef: {key: authentik.authentik-config, property: postgres-password}
+    - secretKey: bootstrapHash
+      remoteRef: {key: authentik.authentik-config, property: bootstrap-hash}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-postgres
+  namespace: authentik
+spec:
+  selector:
+    app: authentik-postgres
+  ports:
+    - {name: postgres, port: 5432}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: authentik-postgres
+  namespace: authentik
+spec:
+  serviceName: authentik-postgres
+  selector:
+    matchLabels:
+      app: authentik-postgres
+  template:
+    metadata:
+      labels:
+        app: authentik-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          env:
+            - {name: POSTGRES_USER, value: authentik}
+            - {name: POSTGRES_DB, value: authentik}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-config
+                  key: AUTHENTIK_POSTGRESQL__PASSWORD
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, authentik, -d, authentik]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: authentik
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://charts.goauthentik.io
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authentik
+  namespace: flux-system
+spec:
+  releaseName: authentik
+  targetNamespace: authentik
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: authentik
+      version: "2026.11.0"
+      sourceRef:
+        kind: HelmRepository
+        name: authentik
+  # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: (Deployment|StatefulSet|DaemonSet)
+            patch: |
+              - op: add
+                path: /spec/template/spec/priorityClassName
+                value: homelab-essential
+  values:
+    authentik:
+      existingSecret:
+        secretName: authentik-config
+    global:
+      env:
+        - name: AUTHENTIK_WEB__BASE_URL
+          value: https://auth.eduuh.com
+    serviceAccount:
+      create: false
+    blueprints:
+      configMaps: [dashboard-sso]
+    server:
+      resources:
+        requests: {cpu: 200m, memory: 512Mi}
+      ingress:
+        enabled: true
+        ingressClassName: nginx
+        hosts: [auth.eduuh.com]
+        tls:
+          - hosts: [auth.eduuh.com]
+            secretName: eduuh-wildcard-tls
+    worker:
+      resources:
+        requests: {cpu: 100m, memory: 512Mi}
