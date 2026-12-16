@@ -114,6 +114,16 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: authentik
+  # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: (Deployment|StatefulSet|DaemonSet)
+            patch: |
+              - op: add
+                path: /spec/template/spec/priorityClassName
+                value: homelab-essential
   values:
     authentik:
       existingSecret:

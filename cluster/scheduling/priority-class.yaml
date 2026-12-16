@@ -1,0 +1,19 @@
+# What keeps running when intel-w-laptopvm is down. amd-w-minipc cannot hold
+# every pod on its own (12Gi allocatable against ~14Gi in use, 2026-12-16), so
+# when the worker dies its evicted pods pre-empt everything without this class:
+# the small tools, forge, n8n, matrix and memos go Pending until the worker is
+# back, and reschedule on their own when it returns.
+#
+# Carried by the cluster infra that is not already system-/longhorn-critical
+# (ingress, MetalLB, cert-manager, External Secrets, reflector) and by the core
+# (authentik, ntfy, glance, monitoring), immich and media apps. Infra and apps
+# share one value so neither can pre-empt the other. Pre-emption counts only
+# requests, so these pods need honest ones; EssentialAppsDontFitOnMinipc in
+# monitoring/cluster-alerts.yaml says when they stop fitting.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: homelab-essential
+value: 100000
+globalDefault: false
+description: Kept running on amd-w-minipc alone when the worker node is down.
