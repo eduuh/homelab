@@ -9,10 +9,6 @@ set -euo pipefail
 UUID=23f4370c-ee1b-4642-aae5-0ba94e0cb4e5
 NODES=(10.10.0.200 10.10.0.201)
 PVE=10.10.0.2
-# The Solar Pi pulls its own backup snapshots from here (network/pi/backup-pull):
-# read-only, so nothing on the Pi can change station's copy. no_root_squash
-# because backupstore/ is root-only; harmless on a read-only export.
-SOLARPI=10.10.0.105
 
 pacman -S --needed --noconfirm nfs-utils
 mkdir -p /srv/k8s-bulk /srv/longhorn-backup
@@ -31,7 +27,6 @@ opts="rw,sync,no_subtree_check,no_root_squash"
   for n in "${NODES[@]}" "$PVE"; do
     echo "/srv/longhorn-backup $n($opts,fsid=101,mountpoint=/srv/longhorn-backup)"
   done
-  echo "/srv/longhorn-backup $SOLARPI(ro,sync,no_subtree_check,no_root_squash,fsid=101,mountpoint=/srv/longhorn-backup)"
   for n in "${NODES[@]}"; do
     echo "/srv/k8s-bulk $n($opts,fsid=102,mountpoint=/srv/k8s-bulk)"
   done
@@ -40,7 +35,7 @@ opts="rw,sync,no_subtree_check,no_root_squash"
 systemctl enable --now nfsv4-server
 exportfs -ra
 
-for ip in "${NODES[@]}" "$PVE" "$SOLARPI"; do
+for ip in "${NODES[@]}" "$PVE"; do
   ufw allow from "$ip" to any port 2049 proto tcp comment nfs
 done
 

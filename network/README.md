@@ -491,15 +491,6 @@ so status is readable when 1Password is locked. That key can run only
 only): no shell, no other commands, no forwarding. `deploy-health-key.sh`
 installs it.
 
-The Pi also holds a third copy of the backups, which it pulls itself:
-`network/pi/backup-pull` runs as root at 05:45 (`deploy-pi-backups.sh`
-installs it). It snapshots station's Longhorn backupstore over a read-only NFS
-export into `/opt/homelab/backup-snapshots` (keep 7, each hard-linked to the
-previous, so one full copy plus daily changes) and mirrors Proxmox's guest
-dumps through a key Proxmox allows only `rrsync -ro`. Nothing elsewhere can
-write to the Pi's copy. Each run reports to Gatus (`backups/pi-snapshots`),
-which alerts on a failure or when no run reports for 26h.
-
 Results live on Proxmox in `/var/log/nethealth/`, not in this repo - daily
 machine output would bury real config diffs in noise. Proxmox keeps 90 days.
 
