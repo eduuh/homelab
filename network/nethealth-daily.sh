@@ -205,15 +205,6 @@ fresh=$(timeout 120 find "$BACKUPSTORE" -name 'backup_*.cfg' -mmin -1560 2>/dev/
 newest=$(timeout 120 find "$BACKUPSTORE" -name 'backup_*.cfg' -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -1)
 [ "$fresh" -gt 0 ] && add backup.longhorn_fresh ok "$fresh backups in 26h" \
   || add backup.longhorn_fresh fail "no Longhorn backup in 26h (newest: ${newest:-none})"
-# Third copy on the Solar Pi (pi-backup, 05:45): the Longhorn store otherwise
-# lives only on station's HDD.
-if pi_last=$(cat /var/lib/pi-backup/last-success 2>/dev/null); then
-  pi_age=$(( ($(date +%s) - pi_last) / 3600 ))
-  [ "$pi_age" -lt 26 ] && add backup.pi_copy ok "${pi_age}h ago" \
-    || add backup.pi_copy fail "no backup copy to the Solar Pi in ${pi_age}h (see /var/log/pi-backup.log)"
-else
-  add backup.pi_copy fail "no backup copy to the Solar Pi yet (see /var/log/pi-backup.log)"
-fi
 
 # -- emit ---------------------------------------------------------------------
 fails=$(printf '%s\n' "${results[@]}" | grep -c '"status":"fail"')

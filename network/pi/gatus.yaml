@@ -209,3 +209,13 @@ endpoints:
     client: { insecure: true, ignore-redirect: true }
     conditions: ["[STATUS] < 500"]
     alerts: [{ type: ntfy }]
+
+# Reported to, not polled: network/pi/backup-pull posts each run's result
+# (token in gatus.env). Alerts on a failed run, or when no run reports for 26h.
+external-endpoints:
+  - name: pi-snapshots
+    group: backups
+    token: "${BACKUP_HEARTBEAT_TOKEN}"
+    heartbeat:
+      interval: 26h
+    alerts: [{ type: ntfy }]
