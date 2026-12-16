@@ -158,7 +158,7 @@ else
   # ether4/ether5 are IoT access ports. Same policy nethealth's switch.* checks hold.
   ports=$(mtk ':foreach p in=[/interface bridge port find] do={:put ([/interface bridge port get $p interface] . " " . [/interface bridge port get $p pvid] . " " . [:tostr [/interface bridge port get $p horizon]] . " " . [:tostr [/interface bridge port get $p ingress-filtering]] . " " . [:tostr [/interface bridge port get $p frame-types]])}' | tr -d '\r')
   filtering=$(mtk ':put [/interface bridge get [find name=bridgeLocal] vlan-filtering]' | tr -d '\r')
-  tagged=$(mtk ':put [/interface bridge vlan get [find vlan-ids=30] tagged]' | tr -d '\r\n ' | tr ';' ',')
+  tagged=$(mtk ':put [/interface bridge vlan get [find vlan-ids=30 and !dynamic] tagged]' | tr -d '\r\n ' | tr ';' ',')
   # every interface that exists, so a port added later cannot go unnoticed
   all_ifaces=$(mtk ':foreach i in=[/interface find where type="ether"] do={:put [/interface get $i name]}' | tr -d '\r' | sort)
   bridged=$(echo "$ports" | awk '{print $1}' | sort)
