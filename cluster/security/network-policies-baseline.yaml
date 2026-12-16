@@ -10,7 +10,8 @@ spec:
   policyTypes:
     - Ingress
 ---
-# Allow DNS queries from all pods to CoreDNS
+# DNS from anywhere: hostNetwork clients (csi-nfs) arrive from node
+# addresses, which a namespaceSelector does not match. Prometheus scrapes 9153.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -23,13 +24,18 @@ spec:
   policyTypes:
     - Ingress
   ingress:
-    - from:
-        - namespaceSelector: {}
-      ports:
+    - ports:
         - protocol: UDP
           port: 53
         - protocol: TCP
           port: 53
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9153
 ---
 # Allow ingress-nginx to reach all services
 apiVersion: networking.k8s.io/v1
