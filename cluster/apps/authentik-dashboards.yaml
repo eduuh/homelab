@@ -41,6 +41,14 @@ data:
           external_host: https://netalertx.eduuh.com
           authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_providers_proxy.proxyprovider
+        id: network
+        identifiers: {name: Network}
+        attrs:
+          mode: forward_single
+          external_host: https://network.eduuh.com
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
       - model: authentik_core.application
         id: longhorn-app
         identifiers: {slug: longhorn}
@@ -57,6 +65,14 @@ data:
         id: netalertx-app
         identifiers: {slug: netalertx}
         attrs: {name: NetAlertX, provider: !KeyOf netalertx}
+      - model: authentik_core.application
+        id: network-app
+        identifiers: {slug: network}
+        attrs: {name: Network, provider: !KeyOf network}
+      - model: authentik_policies.policybinding
+        identifiers: {target: !KeyOf network-app, order: 0}
+        attrs:
+          user: !Find [authentik_core.user, [username, akadmin]]
       - model: authentik_policies.policybinding
         identifiers: {target: !KeyOf netalertx-app, order: 0}
         attrs:
@@ -78,7 +94,7 @@ data:
         attrs:
           name: authentik Embedded Outpost
           type: proxy
-          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx]
+          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network]
           config:
             authentik_host: https://auth.eduuh.com
 ---
@@ -91,7 +107,7 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com]
+    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com]
       secretName: eduuh-wildcard-tls
   rules:
     - host: longhorn.eduuh.com
@@ -108,4 +124,6 @@ spec:
     - host: alertmanager.eduuh.com
       http: *outpost
     - host: netalertx.eduuh.com
+      http: *outpost
+    - host: network.eduuh.com
       http: *outpost

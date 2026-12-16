@@ -51,9 +51,10 @@ spec:
           set -e
           f=/data/config/app.conf
           [ -n "$SETPWD_PASSWORD_SHA256" ]
+          [ -n "$API_TOKEN" ]
           [ -f "$f" ] || { mkdir -p /data/config; cat /app/back/app.conf > "$f"; }
-          sed -i '/^SETPWD_enable_password=/d;/^SETPWD_password=/d' "$f"
-          printf "SETPWD_enable_password=True\nSETPWD_password='%s'\n" "$SETPWD_PASSWORD_SHA256" >> "$f"
+          sed -i '/^SETPWD_enable_password=/d;/^SETPWD_password=/d;/^API_TOKEN=/d' "$f"
+          printf "SETPWD_enable_password=True\nSETPWD_password='%s'\nAPI_TOKEN='%s'\n" "$SETPWD_PASSWORD_SHA256" "$API_TOKEN" >> "$f"
           grep -q '^SETPWD_enable_password=True' "$f"
         env:
         - name: SETPWD_PASSWORD_SHA256
@@ -61,6 +62,12 @@ spec:
             secretKeyRef:
               name: netalertx-secret
               key: SETPWD_PASSWORD_SHA256
+        # Shared with network-view, which reads the device list over the REST API.
+        - name: API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: netalertx-api
+              key: API_TOKEN
         securityContext:
           runAsUser: 20211
           runAsGroup: 20211
@@ -144,8 +151,12 @@ metadata:
   namespace: netalertx
 spec:
   ports:
-    - port: 80
+    - name: http
+      port: 80
       targetPort: 20211
+    - name: api
+      port: 20212
+      targetPort: 20212
   selector:
     app: netalertx
 ---
