@@ -20,6 +20,8 @@
 # See README.md for the one-time key setup.
 
 set -euo pipefail
+# sha256sum on Linux; shasum on macOS (on Arch it hides in core_perl, off PATH).
+sha256() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NET_DIR="$REPO_ROOT/network"
@@ -113,8 +115,8 @@ seal() {
     return 1
   fi
 
-  new=$(shasum -a 256 < "$tmp" | awk '{print $1}')
-  policy=$(shasum -a 256 < "$REPO_ROOT/.sops.yaml" | awk '{print $1}' | cut -c1-12)
+  new=$(sha256 < "$tmp" | awk '{print $1}')
+  policy=$(sha256 < "$REPO_ROOT/.sops.yaml" | awk '{print $1}' | cut -c1-12)
   # `|| true` is load-bearing: this runs under `set -euo pipefail` and on a first
   # run the ledger does not exist, so awk would exit non-zero and kill the backup.
   old=$(awk -v n="$name" '$3 == n {print $1 ":" $2}' "$sums" 2>/dev/null || true)

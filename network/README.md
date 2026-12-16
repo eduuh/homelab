@@ -484,14 +484,12 @@ A second watchdog, Gatus on the Solar Assistant Pi (`network/pi/`, deployed by
 DNS, the cluster and station every minute and pushes to the same ntfy topic.
 nethealth in turn checks that Gatus is alive (`watchdog.gatus`).
 
-The Pi also holds a third copy of the backups, which it pulls itself:
-`network/pi/backup-pull` runs as root at 05:45 (`deploy-pi-backups.sh`
-installs it). It snapshots station's Longhorn backupstore over a read-only NFS
-export into `/opt/homelab/backup-snapshots` (keep 7, each hard-linked to the
-previous, so one full copy plus daily changes) and mirrors Proxmox's guest
-dumps through a key Proxmox allows only `rrsync -ro`. Nothing elsewhere can
-write to the Pi's copy. Each run reports to Gatus (`backups/pi-snapshots`),
-which alerts on a failure or when no run reports for 26h.
+`network/health-report.sh` reads the firewall, Proxmox and the Pi with the
+`homelab-health` key (`~/.ssh/homelab-health`, deliberately not in 1Password),
+so status is readable when 1Password is locked. That key can run only
+`network/health/homelab-health` (forced command, `restrict`, LAN/tailnet
+only): no shell, no other commands, no forwarding. `deploy-health-key.sh`
+installs it.
 
 Results live on Proxmox in `/var/log/nethealth/`, not in this repo - daily
 machine output would bury real config diffs in noise. Proxmox keeps 90 days.

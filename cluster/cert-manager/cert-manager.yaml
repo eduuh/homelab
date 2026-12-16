@@ -28,6 +28,16 @@ spec:
     crds: Create
   upgrade:
     crds: CreateReplace
+  # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: (Deployment|StatefulSet|DaemonSet)
+            patch: |
+              - op: add
+                path: /spec/template/spec/priorityClassName
+                value: homelab-essential
   values:
     # Was `installCRDs: true`, which 1.15 deprecated in favour of these two.
     # It still resolves to exactly this pair, but the chart values schema is

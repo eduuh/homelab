@@ -47,6 +47,16 @@ spec:
     crds: CreateReplace
   upgrade:
     crds: CreateReplace
+  # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: (Deployment|StatefulSet|DaemonSet)
+            patch: |
+              - op: add
+                path: /spec/template/spec/priorityClassName
+                value: homelab-essential
   values:
     # Talos binds kube-scheduler, kube-controller-manager and kube-proxy to
     # 127.0.0.1, so Prometheus cannot reach them from a pod. The chart enables
@@ -64,6 +74,15 @@ spec:
       enabled: false
     kubeProxy:
       enabled: false
+    # KubeMemoryOvercommit asks whether every pod fits if the biggest node
+    # dies. Here it never can: amd-w-minipc alone is smaller than the cluster's
+    # memory requests, and that is by design - homelab-essential decides what
+    # survives (cluster/scheduling/priority-class.yaml). The question that can
+    # still fail is whether the essential pods fit, and
+    # EssentialAppsDontFitOnMinipc in cluster-alerts.yaml asks exactly that.
+    defaultRules:
+      disabled:
+        KubeMemoryOvercommit: true
     grafana:
       enabled: true
       # Its PVC is ReadWriteOnce and the chart defaults to RollingUpdate, so
@@ -72,6 +91,12 @@ spec:
       # That is exactly how the 80.x -> 88.x upgrade stalled.
       deploymentStrategy:
         type: Recreate
+      # Measured 764Mi at peak (2026-12-16); without a request it is invisible
+      # to the scheduler when it has to pre-empt for room on one node.
+      resources:
+        requests:
+          cpu: 50m
+          memory: 512Mi
       admin:
         existingSecret: grafana-admin-secret
         userKey: admin-user
@@ -101,6 +126,13 @@ spec:
 
     prometheus:
       prometheusSpec:
+        # The operator renders this pod, so the postRenderer never sees it.
+        priorityClassName: homelab-essential
+        # 1.66Gi peak over 7 days (2026-12-16). It had no request at all.
+        resources:
+          requests:
+            cpu: 100m
+            memory: 1536Mi
         retention: 30d
         retentionSize: 45GB
         storageSpec:
@@ -144,6 +176,7 @@ spec:
             hosts:
               - alertmanager.eduuh.com
       alertmanagerSpec:
+        priorityClassName: homelab-essential
         # Use external secret for Alertmanager config (warnings → Home Assistant;
         # critical → Telegram via n8n + Home Assistant; Watchdog → n8n heartbeat)
         useExistingSecret: true
