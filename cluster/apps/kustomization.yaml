@@ -35,6 +35,7 @@ resources:
   - postgres.yaml
   - media.yaml
   - media-archiver.yaml
+  - job-scout.yaml
   - gpu-device-plugin.yaml
   - media-secret.yaml
   - usenet-provider-secret.yaml
