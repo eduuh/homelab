@@ -41,9 +41,9 @@ printf '%s,command="sudo -n /usr/local/bin/homelab-health",restrict %s\n' "$FROM
 
 echo "==> OPNsense (root's keys live in its config; OPNsense rewrites authorized_keys from it)"
 ssh "${SSH_OPTS[@]}" root@10.10.0.1 'cat > /usr/local/bin/homelab-health && chmod 755 /usr/local/bin/homelab-health' < "$SCRIPT"
-ssh "${SSH_OPTS[@]}" root@10.10.0.1 'cat > /tmp/opnsense-add-key.php' < "$REPO_ROOT/network/health/opnsense-add-key.php"
+ssh "${SSH_OPTS[@]}" root@10.10.0.1 'cat > /root/opnsense-add-key.php' < "$REPO_ROOT/network/health/opnsense-add-key.php"
 printf '%s,command="/usr/local/bin/homelab-health",restrict %s\n' "$FROM" "$pub" \
-  | ssh "${SSH_OPTS[@]}" root@10.10.0.1 'php /tmp/opnsense-add-key.php; rm -f /tmp/opnsense-add-key.php'
+  | ssh "${SSH_OPTS[@]}" root@10.10.0.1 'php /root/opnsense-add-key.php; rm -f /root/opnsense-add-key.php'
 # Re-apply root's keys from a fresh process, so it reads the saved config.
 ssh "${SSH_OPTS[@]}" root@10.10.0.1 "php -r 'require_once \"config.inc\"; require_once \"auth.inc\"; foreach (config_read_array(\"system\", \"user\") as \$u) if (\$u[\"name\"] === \"root\") local_user_set(\$u);'"
 ssh "${SSH_OPTS[@]}" root@10.10.0.1 "grep -c 'homelab-health' /root/.ssh/authorized_keys | sed 's/^/  in authorized_keys: /'; grep -c '^[^#]' /root/.ssh/authorized_keys | sed 's/^/  root keys total: /'"
