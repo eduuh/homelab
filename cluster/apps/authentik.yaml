@@ -89,6 +89,8 @@ data:
           authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           client_type: confidential
+          # Authentik 2026.11 defaults grant_types to []: every login fails.
+          grant_types: [authorization_code, refresh_token]
           client_id: karakeep
           client_secret: !Env KARAKEEP_CLIENT_SECRET
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
@@ -119,6 +121,8 @@ data:
           authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           client_type: confidential
+          # Authentik 2026.11 defaults grant_types to []: every login fails.
+          grant_types: [authorization_code, refresh_token]
           client_id: paperless
           client_secret: !Env PAPERLESS_CLIENT_SECRET
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
@@ -255,3 +259,39 @@ spec:
     worker:
       resources:
         requests: {cpu: 100m, memory: 512Mi}
+---
+# Authentik re-scans mounted blueprints only hourly, and its file watcher
+# misses ConfigMap updates (kubelet swaps a ..data symlink). Discovery
+# re-applies only files whose hash changed, so running it often is cheap and
+# heals edits, rollout races and failed applies within five minutes.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: blueprint-discovery
+  namespace: authentik
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 240
+      ttlSecondsAfterFinished: 600
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: discover
+              # Keep in step with the HelmRelease chart's appVersion.
+              image: ghcr.io/goauthentik/server:2026.11.0
+              args:
+                - shell
+                - -c
+                - from authentik.blueprints.v1.tasks import blueprints_discovery; blueprints_discovery.send()
+              envFrom:
+                - secretRef: {name: authentik-config}
+              resources:
+                requests: {cpu: 50m, memory: 256Mi}
+                limits: {memory: 768Mi}
