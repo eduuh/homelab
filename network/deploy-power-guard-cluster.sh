@@ -44,7 +44,7 @@ tmp=$(mktemp -d -p "${XDG_RUNTIME_DIR:-/dev/shm}"); trap 'rm -rf "$tmp"' EXIT
 talosctl -e "$CP" -n "$CP" config new "$tmp/op" --roles os:operator --crt-ttl 87600h >/dev/null
 talosctl --talosconfig "$tmp/op" config endpoint "$CP" "$WORKER"
 talosctl --talosconfig "$tmp/op" config node "$CP"
-roles=$(talosctl --talosconfig "$tmp/op" config info 2>/dev/null | awk -F': *' '/^Roles/{print $2}')
+roles=$(talosctl --talosconfig "$tmp/op" config info 2>/dev/null | sed -n 's/^Roles: *//p')
 [ "$roles" = "os:operator" ] || { echo "generated credential has roles '$roles', expected os:operator - not installing" >&2; exit 1; }
 echo "  roles: $roles"
 pve 'install -d -m 700 /etc/power-guard && umask 077 && cat > /etc/power-guard/talosconfig' < "$tmp/op"
