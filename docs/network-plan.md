@@ -19,7 +19,7 @@ Verified working 2026-08-13:
 | Component | Address | State |
 |---|---|---|
 | Proxmox host `firewall` | `10.10.0.2` on `vmbr0` | behind the firewall; `192.168.100.20` retired |
-| OPNsense VM 100 `fw-saf` | — | 2.5GB, WAN via PCI passthrough + LAN via bridge |
+| OPNsense VM 100 `fw-saf` | — | 2.5GB intended (configured `3072` as of 2026-12-16), WAN via PCI passthrough + LAN via bridge |
 | WAN — `igc0` = `nic1` | DHCP from ISP router (`192.168.100.21`) | 2.5GbE, PCI passthrough |
 | LAN — `vtnet0` on `vmbr0`/`nic2` | `10.10.0.1/24` | TRUSTED segment |
 | IOT — `vlan01`, tag **30**, parent `vtnet0` | `10.30.0.1/24` | untrusted segment, isolated |
@@ -340,7 +340,7 @@ reachable from the Nest subnet but not authoritative for it.
 
 | Device | Ports | Speed | Role in this plan |
 |---|---|---|---|
-| Glovary (N100, 8GB, 128GB NVMe) | 4x Intel i226-V | 2.5GbE | Proxmox host; OPNsense VM does all routing + firewall |
+| Glovary (N150, 8GB DDR5, 1TB NVMe) | 4x Intel i226-V | 2.5GbE | Proxmox host; OPNsense VM does all routing + firewall |
 | MikroTik RB750Gr3 hEX | 5x | 1GbE | **VLAN switch** — trunk + 4 access ports |
 | Unmanaged switch | 5x | 2.5GbE | TRUSTED fan-out, below MikroTik `ether3` |
 | 8-port gigabit switch | 8x | 1GbE | *To buy* — OFFICE fan-out, below `ether2` |
@@ -1367,10 +1367,39 @@ With 16GB the budget stops being interesting:
 | OPNsense VM (comfortable Suricata headroom) | 8 GB |
 | Spare for additional VMs / LXCs | ~6 GB |
 
-**Before ordering, check whether the slot is DDR4 or DDR5 SODIMM** — N100 mini
-PCs ship as both and they are not interchangeable. Note also that Intel specs
-the N100 at a **16GB maximum**; 32GB sticks are out of spec and may not train
-reliably, so 16GB is the target.
+**Checked 2026-12-16 (`dmidecode`): one DDR5 SO-DIMM slot**, holding a single
+8GB Samsung `M425R1GB4PB0-CWM` (5600 rated, runs at 4800 MT/s). The CPU is an
+**N150**, not an N100. The firmware reports a 32GB maximum; Intel specs 16GB.
+An upgrade replaces the stick; buy one DDR5 SO-DIMM, 4800 MT/s or faster.
+
+### As measured, 2026-12-16
+
+The host is one standalone Proxmox node (no corosync). Neither VM balloons,
+so each pins its full allocation:
+
+| Consumer | RAM |
+|---|---|
+| OPNsense VM 100 | 3 GB (`memory: 3072`; the intended 2.5GB has drifted) |
+| Home Assistant VM 102 | 2 GB |
+| Pi-hole LXC 101 | 512 MB cap, ~25 MB used |
+| Proxmox daemons + kernel | ~0.9 GB |
+| **Available** | **~1.5 GB of 7.5 GB**, ~0.5 GB in swap |
+
+### Planned: a control-plane VM, after the RAM upgrade
+
+`intel-c-firewall` can come back as a Talos control plane once the box has
+16GB or more. It needs 2–3 GB and 2 cores, which 8GB cannot give without
+starving OPNsense. Two rules:
+
+- **Three etcd members, not two.** Two members need both up, so adding only
+  the firewall makes the API less available than today's single member. Go to
+  minipc + firewall + laptopvm together.
+- **No workloads.** Give the node a `NoSchedule` taint in
+  `provisioning/nodes/intel-c-firewall.yaml` (the cluster allows scheduling on
+  control planes for `amd-w-minipc`). For it to hold Longhorn replicas, set
+  Longhorn's taint toleration and point `cluster/storage/node-intel-c-firewall.yaml`
+  at a real disk; its `/var/mnt/backup` path and 100GB reservation date from
+  the old backup role.
 
 ### Optional: move Pi-hole into an LXC
 
@@ -1431,7 +1460,7 @@ Recommended starting configuration:
 - **Disable hardware offloading** (CRC, TSO, LRO) under Interfaces → Settings.
   IPS mode requires it, and leaving it on causes traffic corruption that looks
   like random application failures.
-- **Watch the disk.** The Glovary has a 128GB NVMe and Suricata is verbose.
+- **Watch the disk.** The Glovary's root is 96GB (on a 1TB NVMe) and Suricata is verbose.
   Configure log rotation up front, or alerts will fill the disk and take the
   firewall down — a self-inflicted outage that is genuinely annoying to
   diagnose.
