@@ -47,7 +47,7 @@ REMOTE
 
 echo "==> shipping network/pi/ to /opt/homelab"
 pi 'sudo mkdir -p /opt/homelab/gatus-data /opt/homelab/tailscale-state && sudo chown "$(id -u):$(id -g)" /opt/homelab'
-tar -C "$REPO_ROOT/network/pi" --exclude=gatus.env --exclude=gatus-data --exclude=tailscale-state --exclude=backup-pull -cf - . \
+tar -C "$REPO_ROOT/network/pi" --exclude=gatus.env --exclude=gatus-data --exclude=tailscale-state -cf - . \
   | pi 'tar -C /opt/homelab -xf -'
 
 # The ntfy topic is the only secret. Copy it from nethealth's file on Proxmox,
