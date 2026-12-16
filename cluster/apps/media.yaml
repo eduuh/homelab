@@ -1542,6 +1542,10 @@ metadata:
   annotations:
     # Change this value to force job recreation
     media-init/version: "12"
+    # A Job's pod template is immutable: without this, editing it while a run
+    # exists fails Flux's dry-run and blocks every later apply. Flux recreates
+    # the Job instead; the script is idempotent.
+    kustomize.toolkit.fluxcd.io/force: enabled
 spec:
   ttlSecondsAfterFinished: 300
   template:
