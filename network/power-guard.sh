@@ -23,6 +23,12 @@ SOC_TRIGGER="${SOC_TRIGGER:-20}"      # percent — inverter's own cutoff is 15
 GRID_ABSENT_V="${GRID_ABSENT_V:-50}"  # volts below which utility counts as gone
 CONFIRMATIONS="${CONFIRMATIONS:-3}"   # consecutive minutes before acting
 WAKE_AFTER_S="${WAKE_AFTER_S:-1800}"  # RTC alarm: power back on this long after shutting down
+# Kubernetes nodes, shut down first so Longhorn detaches cleanly (both dying at
+# once left every volume faulted on 2026-12-16). Worker before control plane.
+# The talosconfig is an os:operator credential (deploy-power-guard-cluster.sh):
+# it can shut nodes down but not change them.
+TALOSCONFIG_FILE="${TALOSCONFIG_FILE:-/etc/power-guard/talosconfig}"
+CLUSTER_NODES="${CLUSTER_NODES:-10.10.0.201 10.10.0.200}"
 
 # This guard deliberately knows nothing about kilowatt-hours. It acts on state
 # of charge alone, so the battery's nameplate and depth-of-discharge — which do
@@ -173,7 +179,16 @@ log "CRITICAL: battery ${SOC}% on battery power — beginning graceful shutdown"
 publish "$(status_json shutting_down "$n")"
 
 if [ "$DRY_RUN" = 1 ]; then
-  log "DRY RUN — would stop 102, 101, 100, set an RTC wake in ${WAKE_AFTER_S}s, then power off the host"
+  # Prove the cluster path would work: a read-only call with the same credential.
+  for ip in $CLUSTER_NODES; do
+    if command -v talosctl >/dev/null && [ -s "$TALOSCONFIG_FILE" ] \
+       && timeout 20 talosctl --talosconfig "$TALOSCONFIG_FILE" -e "$ip" -n "$ip" version >/dev/null 2>&1; then
+      log "DRY RUN — cluster node $ip reachable with the operator credential"
+    else
+      log "DRY RUN — WARNING: cannot reach cluster node $ip with $TALOSCONFIG_FILE"
+    fi
+  done
+  log "DRY RUN — would shut down cluster nodes ${CLUSTER_NODES} (worker first), stop 102, 101, 100, set an RTC wake in ${WAKE_AFTER_S}s, then power off the host"
   echo 0 > "$STATE"
   exit 0
 fi
@@ -197,6 +212,33 @@ stop_guest() {
   [ "$kind" = vm ] && qm stop "$id" >/dev/null 2>&1 || pct stop "$id" >/dev/null 2>&1
 }
 
+# Cluster nodes first: they hold Longhorn's replicas, and a clean Talos shutdown
+# cordons, drains and detaches volumes instead of leaving them faulted.
+# NOTE: a cleanly shut-down bare-metal node stays OFF when power returns unless
+# its BIOS says "power on after AC loss: always on" - set that on amd-w-minipc.
+# The worker is a VM on station and comes back with station (autostart).
+stop_cluster() {
+  if ! command -v talosctl >/dev/null || [ ! -s "$TALOSCONFIG_FILE" ]; then
+    log "  WARNING: no talosctl or $TALOSCONFIG_FILE — cluster nodes will lose power uncleanly"
+    return
+  fi
+  local ip
+  for ip in $CLUSTER_NODES; do
+    if ! ping -c1 -W2 "$ip" >/dev/null 2>&1; then log "  cluster node $ip already down"; continue; fi
+    log "  shutting down cluster node $ip (cordon, drain, power off)"
+    timeout 60 talosctl --talosconfig "$TALOSCONFIG_FILE" -e "$ip" -n "$ip" shutdown --wait=false >/dev/null 2>&1 \
+      || log "  WARNING: talosctl shutdown $ip failed"
+    local down=0
+    for _ in $(seq 1 240); do
+      ping -c1 -W1 "$ip" >/dev/null 2>&1 || { down=1; break; }
+      sleep 1
+    done
+    [ "$down" = 1 ] && log "  cluster node $ip is down" \
+      || log "  WARNING: cluster node $ip still answering after 240s — carrying on"
+  done
+}
+
+stop_cluster
 stop_guest vm  102 "Home Assistant" 120
 stop_guest ct  101 "Pi-hole 2"       60
 stop_guest vm  100 "OPNsense"       120
