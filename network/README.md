@@ -484,6 +484,13 @@ A second watchdog, Gatus on the Solar Assistant Pi (`network/pi/`, deployed by
 DNS, the cluster and station every minute and pushes to the same ntfy topic.
 nethealth in turn checks that Gatus is alive (`watchdog.gatus`).
 
+`network/health-report.sh` reads the firewall, Proxmox and the Pi with the
+`homelab-health` key (`~/.ssh/homelab-health`, deliberately not in 1Password),
+so status is readable when 1Password is locked. That key can run only
+`network/health/homelab-health` (forced command, `restrict`, LAN/tailnet
+only): no shell, no other commands, no forwarding. `deploy-health-key.sh`
+installs it.
+
 The Pi also holds a third copy of the backups, which it pulls itself:
 `network/pi/backup-pull` runs as root at 05:45 (`deploy-pi-backups.sh`
 installs it). It snapshots station's Longhorn backupstore over a read-only NFS
