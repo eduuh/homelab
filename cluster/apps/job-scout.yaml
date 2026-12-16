@@ -206,8 +206,10 @@ spec:
               persistentVolumeClaim:
                 claimName: job-scout-data
 ---
-# An ntfy token allowed to write topic `jobs` (the n8n user's token works: it
-# can write every topic). Copy it from ntfy.ntfy-secret's NTFY_AUTH_TOKENS:
+# A token for its own ntfy user, write-only to topic `jobs`. In 1Password item
+# ntfy.ntfy-secret add: NTFY_AUTH_USERS `job-scout:<bcrypt>:user`,
+# NTFY_AUTH_ACCESS `job-scout:jobs:wo`, NTFY_AUTH_TOKENS `job-scout:<tk_...>`;
+# then store the same token here:
 #   op item create --vault homelab --category login --title jobs.job-scout NTFY_TOKEN=<tk_...>
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
