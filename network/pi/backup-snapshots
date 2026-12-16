@@ -1,12 +1,30 @@
 #!/bin/sh
-# Daily hard-link snapshot of the Longhorn backup copy, taken by the Pi itself
-# into a root-only folder the pushing key cannot reach. Unchanged files are
-# shared between snapshots, so seven days cost little more than one.
+# Daily snapshot of the Longhorn backup copy, taken by the Pi itself into a
+# root-only folder the pushing key cannot reach (network/deploy-pi-backup.sh).
+#
+# Snapshots share no inodes with the pushed copy: each is a root-owned rsync
+# copy, hard-linked only to the previous *snapshot* (--link-dest). Whatever the
+# push key later writes into backups/longhorn - in place or not - cannot change
+# a snapshot. The first snapshot is a full copy; later ones cost only what
+# changed. rrsync-append-only is defence in depth on top, not what this relies on.
 set -eu
 src=/opt/homelab/backups/longhorn
 dst=/opt/homelab/backup-snapshots
 keep=7
 install -d -m 700 "$dst"
-today="$dst/longhorn-$(date +%F)"
-[ -d "$today" ] || cp -al "$src" "$today"
+new="$dst/longhorn-$(date +%F)"
+[ -d "$new" ] && exit 0
+
+# Never fill the disk Solar Assistant runs on: need the source's size, plus 10%.
+need=$(du -sk "$src" | awk '{print int($1 * 1.1)}')
+free=$(df -k --output=avail "$dst" | tail -1)
+prev=$(ls -1d "$dst"/longhorn-* 2>/dev/null | sort | tail -1 || true)
+if [ -z "$prev" ] && [ "$free" -lt "$need" ]; then
+  logger -t backup-snapshots "skipped: ${free}K free, first snapshot needs ${need}K"; exit 1
+fi
+
+rm -rf "$new.tmp"
+rsync -a --delete --chown=root:root --chmod=go-w ${prev:+--link-dest="$prev"} "$src/" "$new.tmp/"
+mv "$new.tmp" "$new"
 ls -1d "$dst"/longhorn-* | sort | head -n -"$keep" | xargs -r rm -rf
+logger -t backup-snapshots "took $new"
