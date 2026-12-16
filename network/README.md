@@ -185,6 +185,7 @@ vault = "homelab-ops"
 | `MikroTik hEX (10.10.0.100)` | the hEX `admin` password (WebFig / Winbox only - SSH is key-only, `password-authentication=no`) |
 | `OPNsense SSH (homelab)` | SSH key for `root@10.10.0.1` - public half is `network/keys/opnsense.pub` |
 | `Proxmox SSH (homelab)` | SSH key for `root@10.10.0.2` - public half is `network/keys/proxmox.pub` |
+| `Proxmox (10.10.0.2)` | `root` password - Proxmox web UI login (`proxmox.eduuh.com`, realm Linux PAM) |
 | `sops-age-key` | the SOPS age key the repo encrypts to (`age1sv5n…`), read by `scripts/homelab-env.sh` |
 | `OPNsense Router API` | OPNsense API credentials |
 | `Pi-hole 2 (10.10.0.106)` | Pi-hole 2 web `admin` password (`pihole2.eduuh.com`) |
