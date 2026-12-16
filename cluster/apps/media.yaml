@@ -172,13 +172,15 @@ spec:
               else
                 echo "API key already correct"
               fi
-              # Sonarr keeps its own login behind Authentik. Never External:
-              # Flannel enforces no NetworkPolicy, so any pod reaching the
-              # Service would read the API key from /initialize.json.
-              if grep -q "<AuthenticationMethod>External</AuthenticationMethod>" "$CFG"; then
-                sed -i "s#<AuthenticationMethod>External</AuthenticationMethod>#<AuthenticationMethod>Basic</AuthenticationMethod>#" "$CFG"
+              # Authentik guards the UI at the ingress; External stops Sonarr
+              # asking for a second login. Safe only while the sonarr
+              # NetworkPolicy (cluster/security/network-policies-apps.yaml)
+              # keeps other pods from reading the API key via /initialize.json.
+              if ! grep -q "<AuthenticationMethod>External</AuthenticationMethod>" "$CFG"; then
+                sed -i -e "/<AuthenticationMethod>/d" \
+                  -e "s#</Config>#  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>#" "$CFG"
                 chown 1000:1000 "$CFG"
-                echo "reset AuthenticationMethod to Basic"
+                echo "set AuthenticationMethod=External"
               fi
           volumeMounts:
             - name: config
