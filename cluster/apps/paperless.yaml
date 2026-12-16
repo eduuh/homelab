@@ -49,9 +49,20 @@ spec:
           value: Africa/Nairobi
         - name: PAPERLESS_OCR_LANGUAGE
           value: eng
+        # "Sign in with Authentik" (client in authentik.yaml). No sign-up via
+        # SSO: link the existing account once from Profile -> Connect.
+        - name: PAPERLESS_APPS
+          value: allauth.socialaccount.providers.openid_connect
+        - name: PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS
+          value: "false"
         envFrom:
         - secretRef:
             name: paperless-secret
+        # PAPERLESS_SOCIALACCOUNT_PROVIDERS; optional so a missing 1Password
+        # field only removes the SSO button.
+        - secretRef:
+            name: paperless-oidc
+            optional: true
         ports:
         - containerPort: 8000
           name: http
@@ -273,10 +284,13 @@ kind: Ingress
 metadata:
   name: paperless-gpt
   namespace: paperless
+  # paperless-gpt has no login of its own and can rewrite every document, so
+  # Authentik guards it (provider in authentik-dashboards.yaml).
   annotations:
-    nginx.ingress.kubernetes.io/auth-type: basic
-    nginx.ingress.kubernetes.io/auth-secret: paperless-gpt-basic-auth
-    nginx.ingress.kubernetes.io/auth-realm: paperless-gpt
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: paperless/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
 spec:
   ingressClassName: nginx
   tls:
@@ -294,3 +308,11 @@ spec:
                 name: paperless-gpt
                 port:
                   number: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: paperless
+data:
+  X-Forwarded-Host: "$host"
