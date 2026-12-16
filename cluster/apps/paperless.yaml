@@ -38,6 +38,9 @@ spec:
         env:
         - name: PAPERLESS_URL
           value: https://paperless.eduuh.com
+        # Paperless-GPT and Glance call the Service name; the probe sends localhost.
+        - name: PAPERLESS_ALLOWED_HOSTS
+          value: paperless.eduuh.com,paperless.paperless.svc.cluster.local,localhost
         - name: PAPERLESS_REDIS
           value: redis://localhost:6379
         - name: PAPERLESS_DBENGINE
@@ -67,6 +70,9 @@ spec:
           httpGet:
             path: /accounts/login/
             port: 8000
+            httpHeaders:
+            - name: Host
+              value: localhost
           periodSeconds: 10
         volumeMounts:
         - name: data
