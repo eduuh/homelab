@@ -182,13 +182,12 @@ vault = "homelab-ops"
 | 1Password item (vault `homelab-ops`) | What it is |
 |---|---|
 | `MikroTik Router SSH (homelab)` | SSH key for `admin` on the hEX - public half is `network/keys/mikrotik-hex.pub` |
-| `MikroTik hEX (homelab)` | the hEX `admin` password (WebFig / Winbox only - SSH is key-only, `password-authentication=no`) |
-| `MikroTik Router` | older login, kept for the RB2011 |
+| `MikroTik hEX (10.10.0.100)` | the hEX `admin` password (WebFig / Winbox only - SSH is key-only, `password-authentication=no`) |
 | `OPNsense SSH (homelab)` | SSH key for `root@10.10.0.1` - public half is `network/keys/opnsense.pub` |
 | `Proxmox SSH (homelab)` | SSH key for `root@10.10.0.2` - public half is `network/keys/proxmox.pub` |
 | `sops-age-key` | the SOPS age key the repo encrypts to (`age1sv5n…`), read by `scripts/homelab-env.sh` |
-| `sops-age-key-old` | an **older, different** age key (`age123qz…`) - it does not decrypt this repo |
 | `OPNsense Router API` | OPNsense API credentials |
+| `Pi-hole 2 (10.10.0.106)` | Pi-hole 2 web `admin` password (`pihole2.eduuh.com`) |
 
 ```bash
 ssh -o IdentitiesOnly=yes -i network/keys/opnsense.pub root@10.10.0.1
