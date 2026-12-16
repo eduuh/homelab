@@ -59,5 +59,5 @@ if ! pi 'test -s /opt/homelab/gatus.env'; then
 fi
 
 echo "==> starting containers"
-pi 'cd /opt/homelab && sudo docker compose pull -q && sudo docker compose up -d --remove-orphans && sudo docker compose ps --format "table {{.Name}}\t{{.Status}}"'
+pi 'cd /opt/homelab && sudo docker compose pull -q && sudo docker compose up -d --remove-orphans && sudo docker compose restart gatus >/dev/null && sudo docker compose ps --format "table {{.Name}}\t{{.Status}}"'
 echo "==> done. Watchdog UI: http://$SOLARPI_HOST:8090"

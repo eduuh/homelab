@@ -13,6 +13,8 @@ services:
     environment:
       GATUS_CONFIG_PATH: /config/config.yaml
     volumes:
+      # A single-file bind mount pins the file's inode: deploy-pi.sh replaces the
+      # file, so it restarts gatus to pick the new one up.
       - ./gatus.yaml:/config/config.yaml:ro
       - ./gatus-data:/data
     cap_add: [NET_RAW]
