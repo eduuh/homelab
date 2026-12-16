@@ -52,6 +52,6 @@ All under `*.eduuh.com` through Ingress-Nginx.
 | ---- | ----- |
 | Apps | `glance`, `images` (Immich), `sync` (Syncthing), `draw` (Excalidraw), `diagrams` (draw.io), `tools` (IT Tools), `memos`, `n8n`, `ntfy`, `matrix` + `element`, `blog`, `seo` (Open SEO), `speedtest` |
 | Forge | `forge`, `forge-api`, `sokoni`, `admin`, `typing` |
-| Media | `jellyfin`, `sonarr`, `radarr`, `prowlarr`, `sabnzbd`, `qbittorrent` |
+| Media | `jellyfin`, `sonarr`, `radarr`, `prowlarr`, `sabnzbd` |
 | Monitoring | `grafana`, `prometheus`, `alertmanager` |
 | Infrastructure | `longhorn`; proxies to devices outside the cluster: `firewall`, `proxmox`, `mikrotik`, `pihole`, `pihole2`, `hass`, `solar` |
