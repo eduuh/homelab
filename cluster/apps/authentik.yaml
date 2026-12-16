@@ -118,6 +118,10 @@ spec:
     authentik:
       existingSecret:
         secretName: authentik-config
+    global:
+      env:
+        - name: AUTHENTIK_WEB__BASE_URL
+          value: https://auth.eduuh.com
     serviceAccount:
       create: false
     blueprints:
