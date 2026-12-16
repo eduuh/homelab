@@ -29,10 +29,14 @@
 #     it, so the profile is left pointing at something that no longer exists
 #     and the user lands on a fallback with no error shown anywhere.
 #
-# Three views:
+# Four views:
 #   Home          battery, the six switched sockets, presence, guard and
 #                 network tiles, and the automations list
 #   Power detail  energy distribution, history graphs, live draw
+#   Internet      usage per day and per 30-day billing cycle, latency, loss,
+#                 speed tests, DNS. Fed by net-mqtt.sh; the daily bars are the
+#                 per-day "change" of total_increasing sensors, so they only
+#                 exist from the day those sensors gained a state_class.
 #   All devices   the auto-generated original-states layout — what Overview
 #                 used to show, kept reachable
 #
@@ -160,10 +164,6 @@ views:
       vertical: false
       name: Internet
     - type: tile
-      entity: binary_sensor.home_network_vpn_up
-      vertical: false
-      name: VPN tunnel
-    - type: tile
       entity: sensor.home_network_wan_latency
       vertical: false
       name: Latency
@@ -172,9 +172,9 @@ views:
       vertical: false
       name: Data today
     - type: tile
-      entity: sensor.home_network_data_used_this_month
+      entity: sensor.home_network_data_used_this_cycle
       vertical: false
-      name: Data this month
+      name: Data this cycle
     - type: tile
       entity: sensor.home_network_dns_block_rate
       vertical: false
@@ -258,6 +258,121 @@ views:
       - sensor.living_room_home_system_power
       - sensor.water_pump_power
       - sensor.washing_machine_power
+- title: Internet
+  path: internet
+  type: sections
+  max_columns: 3
+  icon: mdi:web
+  sections:
+  - type: grid
+    title: Link
+    cards:
+    - type: tile
+      entity: binary_sensor.home_network_wan_up
+      name: Internet
+    - type: tile
+      entity: sensor.home_network_wan_latency
+      name: Latency
+    - type: tile
+      entity: sensor.home_network_wan_loss
+      name: Packet loss
+    - type: tile
+      entity: sensor.home_network_last_speed_down
+      name: Speed down
+    - type: tile
+      entity: sensor.home_network_last_speed_up
+      name: Speed up
+    - type: markdown
+      content: >-
+        Speed is a 10 MB test at 07:05 and 19:05. A low figure taken while the
+        line is busy shows the line was full, not that it is slow.
+  - type: grid
+    title: Billing cycle
+    cards:
+    - type: tile
+      entity: sensor.home_network_data_used_this_cycle
+      name: Used this cycle
+    - type: tile
+      entity: sensor.home_network_projected_cycle_total
+      name: At this pace
+    - type: tile
+      entity: sensor.home_network_days_left_in_cycle
+      name: Days left
+    - type: tile
+      entity: sensor.home_network_data_used_today
+      name: Today
+    - type: tile
+      entity: sensor.home_network_downloaded_today
+      name: Down today
+    - type: tile
+      entity: sensor.home_network_uploaded_today
+      name: Up today
+  - type: grid
+    title: DNS
+    cards:
+    - type: tile
+      entity: sensor.home_network_dns_queries
+      name: Queries
+    - type: tile
+      entity: sensor.home_network_dns_blocked
+      name: Blocked
+    - type: tile
+      entity: sensor.home_network_dns_block_rate
+      name: Block rate
+  - type: grid
+    title: Usage per day
+    column_span: 3
+    cards:
+    - type: statistics-graph
+      chart_type: bar
+      period: day
+      days_to_show: 30
+      stat_types:
+      - change
+      entities:
+      - entity: sensor.home_network_downloaded_today
+        name: Down
+      - entity: sensor.home_network_uploaded_today
+        name: Up
+      grid_options:
+        columns: full
+  - type: grid
+    title: Latency and loss
+    column_span: 2
+    cards:
+    - type: statistics-graph
+      chart_type: line
+      period: hour
+      days_to_show: 7
+      stat_types:
+      - mean
+      - max
+      entities:
+      - entity: sensor.home_network_wan_latency
+        name: Latency
+      grid_options:
+        columns: full
+    - type: history-graph
+      hours_to_show: 48
+      entities:
+      - entity: sensor.home_network_wan_loss
+        name: Loss
+      - entity: binary_sensor.home_network_wan_up
+        name: Internet
+      grid_options:
+        columns: full
+  - type: grid
+    title: Speed tests
+    cards:
+    - type: history-graph
+      hours_to_show: 168
+      entities:
+      - entity: sensor.home_network_last_speed_down
+        name: Down
+      - entity: sensor.home_network_last_speed_up
+        name: Up
+      grid_options:
+        columns: full
 - title: All devices
   path: all
   icon: mdi:format-list-bulleted
