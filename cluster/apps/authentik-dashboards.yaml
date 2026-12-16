@@ -65,6 +65,14 @@ data:
           external_host: https://sonarr.eduuh.com
           authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_providers_proxy.proxyprovider
+        id: bazarr
+        identifiers: {name: Bazarr}
+        attrs:
+          mode: forward_single
+          external_host: https://bazarr.eduuh.com
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
       - model: authentik_core.application
         id: longhorn-app
         identifiers: {slug: longhorn}
@@ -89,6 +97,14 @@ data:
         id: paperless-gpt-app
         identifiers: {slug: paperless-gpt}
         attrs: {name: Paperless-GPT, provider: !KeyOf paperless-gpt}
+      - model: authentik_core.application
+        id: bazarr-app
+        identifiers: {slug: bazarr}
+        attrs: {name: Bazarr, provider: !KeyOf bazarr}
+      - model: authentik_policies.policybinding
+        identifiers: {target: !KeyOf bazarr-app, order: 0}
+        attrs:
+          user: !Find [authentik_core.user, [username, akadmin]]
       - model: authentik_policies.policybinding
         identifiers: {target: !KeyOf paperless-gpt-app, order: 0}
         attrs:
@@ -126,7 +142,7 @@ data:
         attrs:
           name: authentik Embedded Outpost
           type: proxy
-          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr]
+          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr, !KeyOf bazarr]
           config:
             authentik_host: https://auth.eduuh.com
 ---
@@ -139,7 +155,7 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com]
+    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com, bazarr.eduuh.com]
       secretName: eduuh-wildcard-tls
   rules:
     - host: longhorn.eduuh.com
@@ -162,4 +178,6 @@ spec:
     - host: paperless-gpt.eduuh.com
       http: *outpost
     - host: sonarr.eduuh.com
+      http: *outpost
+    - host: bazarr.eduuh.com
       http: *outpost

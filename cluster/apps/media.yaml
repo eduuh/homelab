@@ -111,6 +111,19 @@ spec:
     requests:
       storage: 5Gi
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bazarr-config
+  namespace: media
+spec:
+  storageClassName: longhorn
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
 # Sonarr - TV Show Management
 apiVersion: apps/v1
 kind: Deployment
@@ -739,6 +752,170 @@ spec:
       hosts:
         - jellyfin.eduuh.com
 ---
+# Bazarr - English subtitles for everything Sonarr and Radarr manage. It saves
+# .srt files next to the video, where Jellyfin picks them up (Jellyfin itself
+# mounts the media read-only). The English language profile is set by
+# media-init; the connections are pinned below.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bazarr
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bazarr
+  template:
+    metadata:
+      labels:
+        app: bazarr
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: amd-w-minipc
+      initContainers:
+        # Pin the Sonarr/Radarr connections, the default English profile for
+        # new series and movies, and Bazarr's own API key. Every other setting
+        # stays as the UI left it.
+        - name: config-init
+          image: mikefarah/yq:4.55.1
+          securityContext:
+            runAsUser: 0
+          envFrom:
+            - secretRef:
+                name: recyclarr-secrets
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              CFG=/config/config/config.yaml
+              mkdir -p /config/config
+              [ -s "$CFG" ] || echo '{}' > "$CFG"
+              # Derived from the Sonarr key so media-init can compute the same
+              # value without a separate secret.
+              export BAZARR_API_KEY=$(printf 'bazarr:%s' "$SONARR_API_KEY" | sha256sum | cut -c1-32)
+              yq -i '
+                .auth.apikey = strenv(BAZARR_API_KEY) |
+                .general.use_sonarr = true |
+                .general.use_radarr = true |
+                .sonarr.ip = "sonarr.media.svc.cluster.local" |
+                .sonarr.port = 8989 |
+                .sonarr.apikey = strenv(SONARR_API_KEY) |
+                .radarr.ip = "radarr.media.svc.cluster.local" |
+                .radarr.port = 7878 |
+                .radarr.apikey = strenv(RADARR_API_KEY) |
+                .general.serie_default_enabled = true |
+                .general.serie_default_profile = 1 |
+                .general.movie_default_enabled = true |
+                .general.movie_default_profile = 1 |
+                .general.enabled_providers = ((.general.enabled_providers // []) + ["subvault", "yifysubtitles"] | unique)
+              ' "$CFG"
+              chown -R 1000:1000 /config
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      containers:
+        - name: bazarr
+          image: lscr.io/linuxserver/bazarr:1.6.3
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "UTC"
+          ports:
+            - name: web
+              containerPort: 6767
+          # Same paths as Sonarr and Radarr, so no path mappings are needed.
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /media
+            - name: archive
+              mountPath: /archive
+          startupProbe:
+            httpGet:
+              path: /api/system/ping
+              port: web
+            periodSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /api/system/ping
+              port: web
+            periodSeconds: 20
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /api/system/ping
+              port: web
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: bazarr-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-storage
+        - name: archive
+          persistentVolumeClaim:
+            claimName: media-bulk
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bazarr
+  namespace: media
+spec:
+  selector:
+    app: bazarr
+  ports:
+    - name: web
+      port: 6767
+      targetPort: web
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bazarr
+  namespace: media
+  # Bazarr runs without a login of its own, so Authentik guards it (provider
+  # in authentik-dashboards.yaml). media-init talks to the Service directly.
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: media/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: bazarr.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bazarr
+                port:
+                  number: 6767
+  tls:
+    - secretName: eduuh-wildcard-tls
+      hosts:
+        - bazarr.eduuh.com
+---
 # SABnzbd - Usenet Download Client
 apiVersion: apps/v1
 kind: Deployment
@@ -1324,6 +1501,30 @@ data:
           "tags": []
         }'
 
+    # --- Configure Bazarr ---
+    # English is the only language, and profile 1 "English" is the default
+    # Bazarr's config-init assigns to new series and movies. Posting the
+    # profile list replaces it, so this is safe to repeat.
+    echo "Configuring Bazarr..."
+    BAZARR_URL="http://bazarr.media.svc.cluster.local:6767"
+    BAZARR_API_KEY=$(printf 'bazarr:%s' "$SONARR_API_KEY" | sha256sum | cut -c1-32)
+    wait_for_service "${BAZARR_URL}/api/system/ping" "Bazarr"
+    CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BAZARR_URL}/api/system/settings" \
+      -H "X-API-KEY: ${BAZARR_API_KEY}" \
+      --data-urlencode "languages-enabled=en" \
+      --data-urlencode 'languages-profiles=[{"profileId":1,"name":"English","cutoff":null,"items":[{"id":1,"language":"en","audio_exclude":"False","audio_only_include":"False","hi":"False","forced":"False"}],"mustContain":[],"mustNotContain":[],"originalFormat":null}]')
+    if [ "$CODE" = "204" ]; then
+      echo "  Bazarr English profile set"
+      # A sync that ran before profile 1 existed failed to insert anything
+      # (foreign key), so sync again now that it does.
+      for T in update_series update_movies; do
+        curl -s -o /dev/null -X POST "${BAZARR_URL}/api/system/tasks" \
+          -H "X-API-KEY: ${BAZARR_API_KEY}" --data-urlencode "taskid=$T"
+      done
+    else
+      echo "  WARNING: Bazarr settings returned HTTP $CODE"
+    fi
+
     echo "=== Media Stack Init Complete ==="
 ---
 apiVersion: batch/v1
@@ -1333,7 +1534,7 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "11"
+    media-init/version: "12"
 spec:
   ttlSecondsAfterFinished: 300
   template:
