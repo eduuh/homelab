@@ -95,8 +95,9 @@ for svc in 443 53; do
 done
 gui=$(opn "sockstat -4 -l | grep lighttpd | grep -c '10.10.0.1:'")
 [ "${gui:-0}" -ge 1 ] && ok "web GUI bound to LAN only" || no "web GUI binding"
-# RouterOS 7 hides the address column in `print`; read the field itself.
-mtk_svc=$(mtk ':foreach s in=[/ip service find where !dynamic and !disabled] do={:put ([/ip service get $s name] . " " . [:tostr [/ip service get $s address]])}' \
+# RouterOS 7 hides the column in `print`, and 7.2x renamed `address` to
+# `available-from` (setting `address` still works; reading it returns empty).
+mtk_svc=$(mtk ':foreach s in=[/ip service find where !dynamic and !disabled] do={:put ([/ip service get $s name] . " " . [:tostr [/ip service get $s available-from]])}' \
   | tr -d '\r' | grep -cE '^(ssh|winbox|www) .*10\.10\.0\.0/24')
 [ "${mtk_svc:-0}" -ge 3 ] && ok "MikroTik services restricted to TRUSTED" \
   || no "MikroTik services not restricted ($mtk_svc/3)"
