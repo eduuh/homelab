@@ -33,6 +33,37 @@ spec:
       dnsPolicy: ClusterFirstWithHostNet
       nodeSelector:
         kubernetes.io/hostname: amd-w-minipc
+      # Host networking exposes 20211 on the LAN past Authentik, so the app's own
+      # login must stay on. The web UI reads it from app.conf only
+      # (APP_CONF_OVERRIDE never reaches that file), so write it there each start.
+      # On an empty volume app.conf appears on first start; the login applies
+      # from the next restart.
+      initContainers:
+      - name: set-password
+        image: ghcr.io/netalertx/netalertx:26.11.1
+        command:
+        - sh
+        - -c
+        - |
+          f=/data/config/app.conf
+          [ -f "$f" ] || exit 0
+          sed -i '/^SETPWD_enable_password=/d;/^SETPWD_password=/d' "$f"
+          printf "SETPWD_enable_password=True\nSETPWD_password='%s'\n" "$SETPWD_PASSWORD_SHA256" >> "$f"
+        env:
+        - name: SETPWD_PASSWORD_SHA256
+          valueFrom:
+            secretKeyRef:
+              name: netalertx-secret
+              key: SETPWD_PASSWORD_SHA256
+        securityContext:
+          runAsUser: 20211
+          runAsGroup: 20211
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: data
+          mountPath: /data
       containers:
       - name: netalertx
         image: ghcr.io/netalertx/netalertx:26.11.1
