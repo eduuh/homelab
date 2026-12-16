@@ -26,8 +26,6 @@ spec:
         AUTHENTIK_POSTGRESQL__USER: authentik
         AUTHENTIK_POSTGRESQL__PASSWORD: "{{ .postgresPassword }}"
         AUTHENTIK_BOOTSTRAP_PASSWORD_HASH: "{{ .bootstrapHash }}"
-        # Read by the karakeep blueprint (!Env); karakeep-secret reads the same field.
-        KARAKEEP_CLIENT_SECRET: "{{ .karakeepClientSecret }}"
   data:
     - secretKey: secretKey
       remoteRef: {key: authentik.authentik-config, property: secret-key}
@@ -35,7 +33,24 @@ spec:
       remoteRef: {key: authentik.authentik-config, property: postgres-password}
     - secretKey: bootstrapHash
       remoteRef: {key: authentik.authentik-config, property: bootstrap-hash}
-    - secretKey: karakeepClientSecret
+---
+# Kept out of authentik-config so a missing field only breaks Karakeep's SSO,
+# not Authentik itself. Loaded with optional: true; read by the karakeep
+# blueprint (!Env). karakeep-secret reads the same field.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: karakeep-oidc
+  namespace: authentik
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: karakeep-oidc
+  data:
+    - secretKey: KARAKEEP_CLIENT_SECRET
       remoteRef: {key: authentik.authentik-config, property: karakeep-client-secret}
 ---
 apiVersion: v1
@@ -173,6 +188,8 @@ spec:
       env:
         - name: AUTHENTIK_WEB__BASE_URL
           value: https://auth.eduuh.com
+      envFrom:
+        - secretRef: {name: karakeep-oidc, optional: true}
     serviceAccount:
       create: false
     blueprints:

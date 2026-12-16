@@ -48,11 +48,12 @@
 alias: Inverter — grid carries heavy loads
 id: inverter_grid_assist_high_load
 description: >-
-  Above 1.3 kW, hand the load to the grid so the battery is spared. Only while
+  Above 900 W, hand the load to the grid so the battery is spared. Only while
   mains is present, and only after the load has been sustained.
 mode: single
 triggers:
-  # THREE minutes, and the number is measured, not guessed.
+  # ONE minute, chosen on 2026-12-14 to hand loads such as the microwave to the
+  # grid sooner. It was three minutes, for the reason below, which still applies.
   #
   # Something in this house duty-cycles: about 90 seconds at ~1250 W, then about
   # 80 seconds at ~250 W, over and over. A thermostat somewhere. With a
@@ -65,13 +66,14 @@ triggers:
   # was the wrong thing to trigger on, and a dwell longer than the burst is the
   # cheapest way to say "sustained" without adding a smoothing integration.
   #
-  # The threshold is now 1300 W, just above that ~1250 W burst, so the dwell
-  # is a second line of defence rather than the only one.
+  # The threshold is now 900 W, below that ~1250 W burst, and the one-minute
+  # dwell is shorter than it, so the burst switches to grid on every cycle.
+  # If that flapping matters more than a fast hand-off, go back to 3 minutes.
   - trigger: numeric_state
     entity_id: sensor.growatt_spf_spe_load_power
-    above: 1300
+    above: 900
     for:
-      minutes: 3
+      minutes: 1
 conditions:
   # Pointless without mains: nothing for the utility slot to draw from, and the
   # inverter falls back to battery anyway. This only avoids a futile write.
@@ -116,7 +118,7 @@ actions:
 alias: Inverter — back to battery when the house is quiet
 id: inverter_back_to_battery
 description: >-
-  Below 600 W, return to Solar/Battery/Utility. The gap between 600 and 1300 is
+  Below 600 W, return to Solar/Battery/Utility. The gap between 600 and 900 is
   deliberate: restoring at the same number it switches at would leave the
   inverter flipping around a single threshold.
 mode: single
@@ -177,7 +179,7 @@ conditions:
   # house that averaged 780 W.
   #
   # Engaging is now the sole job of `inverter_grid_assist_high_load`, which has a
-  # three-minute dwell and can tell a burst from a sustained load. This one is a
+  # one-minute dwell (see there for why that no longer filters the burst). This one is a
   # safety net for the opposite failure: a mode that got stuck on, which is what
   # `numeric_state` being crossing-triggered leaves behind.
   - condition: template

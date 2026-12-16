@@ -6,7 +6,7 @@
 # pool for a 200Gi volume. One replica halves that.
 #
 # dataLocality: best-effort keeps the replica on the same node as the workload,
-# so Jellyfin reads and qBittorrent writes stay on local NVMe instead of
+# so Jellyfin reads and SABnzbd writes stay on local NVMe instead of
 # crossing the network. The media pods are pinned to amd-w-minipc, so in
 # practice the replica settles there too.
 #

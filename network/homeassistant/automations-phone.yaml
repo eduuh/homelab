@@ -168,7 +168,12 @@ actions:
             before: "02:00:00"
         sequence:
           - action: switch.turn_on
-            target:
-              entity_id:
-                - switch.tv
-                - switch.living_room_home_system
+            target: { entity_id: switch.living_room_home_system }
+          # The TV's window ends at 23:00, the home system's at 02:00.
+          - if:
+              - condition: time
+                after: "09:00:00"
+                before: "23:00:00"
+            then:
+              - action: switch.turn_on
+                target: { entity_id: switch.tv }

@@ -571,8 +571,7 @@ non-admin `tv` user. A narrower option, not built: allow IoT -> the ingress
 Everything else on TRUSTED goes straight out. Adding an address to the alias
 turns the tunnel on for that host and nothing else changes.
 
-qBittorrent does not use this range: pods leave through the node IP, so it
-has its own Surfshark tunnel in a gluetun sidecar (see `cluster/apps/media.yaml`).
+Cluster pods do not use this range: they leave through the node IP.
 
 That is not because the design failed — it is because the tunnel costs too much
 here to run by default:
