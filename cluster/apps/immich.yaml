@@ -92,6 +92,16 @@ spec:
     createNamespace: false
   upgrade:
     crds: CreateReplace
+  # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: (Deployment|StatefulSet|DaemonSet)
+            patch: |
+              - op: add
+                path: /spec/template/spec/priorityClassName
+                value: homelab-essential
   values:
     controllers:
       main:

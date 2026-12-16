@@ -34,6 +34,17 @@ resources:
   - sabnzbd-login-secret.yaml
   - syncthing.yaml
 
+# The plain-manifest workloads of the essential apps; their HelmReleases set it
+# with a postRenderer. See cluster/scheduling/priority-class.yaml.
+patches:
+  - target:
+      kind: (Deployment|StatefulSet)
+      namespace: (authentik|glance|ntfy|immich|media)
+    patch: |
+      - op: add
+        path: /spec/template/spec/priorityClassName
+        value: homelab-essential
+
 # Glance's config as a hashed ConfigMap. The hash suffix changes whenever the
 # file changes, which changes the Deployment's pod template, so editing
 # cluster/apps/glance/glance.yml rolls the glance pod automatically.
