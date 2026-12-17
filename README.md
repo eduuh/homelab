@@ -54,7 +54,7 @@ reach nothing else.
 | `network/` | the devices outside the cluster: backup snapshots, collectors, guards and their deploy scripts |
 | `network/homeassistant/` | automations, templates, scripts, dashboard — the versioned copy of what is on the appliance |
 | `network/plain/`, `network/secrets/` | device config snapshots, SOPS-encrypted (`git diff` decrypts `plain/`) |
-| `tailscale/`, `tailscale-acl.hujson` | tailnet ACLs |
+| `tailscale/policy.hujson` | tailnet ACLs, applied by `.github/workflows/tailscale.yml` on merge |
 | `docs/` | design and operations notes, indexed in `docs/README.md` |
 | `setup-*.sh`, `export-kubeconfig.sh` | bootstrap and access scripts |
 
