@@ -1556,7 +1556,6 @@ metadata:
     # the Job instead; the script is idempotent.
     kustomize.toolkit.fluxcd.io/force: enabled
 spec:
-  ttlSecondsAfterFinished: 300
   template:
     metadata:
       labels:
