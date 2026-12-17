@@ -42,12 +42,14 @@ spec:
         ports:
         - containerPort: 8080
           name: http
-        # First start installs the WhisperX Python env, which takes minutes.
+        # The first start installs several GB of Python envs (WhisperX,
+        # PyAnnote, NeMo) before it listens; a kill mid-install restarts that
+        # step, so allow 2h. Later starts reuse the volume and are quick.
         startupProbe:
           tcpSocket:
             port: 8080
           periodSeconds: 10
-          failureThreshold: 90
+          failureThreshold: 720
         livenessProbe:
           tcpSocket:
             port: 8080
