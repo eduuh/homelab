@@ -171,6 +171,32 @@ spec:
                 port:
                   number: 80
 ---
+# Media must bypass Authentik: Postiz fetches its own /uploads URLs to stream
+# files to YouTube and TikTok, and gets the login redirect otherwise. File
+# names are random; the UI stays guarded by the Ingress above.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: postiz-uploads
+  namespace: postiz
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - postiz.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+    - host: postiz.eduuh.com
+      http:
+        paths:
+          - path: /uploads/
+            pathType: Prefix
+            backend:
+              service:
+                name: postiz
+                port:
+                  number: 80
+---
 # Holds Postiz's database and, created by Temporal's auto-setup, the
 # temporal database (its temporal_visibility database goes unused).
 apiVersion: v1
