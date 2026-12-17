@@ -195,10 +195,6 @@ pages:
                 url: https://scriberr.eduuh.com
                 check-url: http://scriberr.scriberr.svc.cluster.local:80
                 icon: mdi:subtitles-outline
-              - title: Umami
-                url: https://umami.eduuh.com
-                check-url: http://umami.umami.svc.cluster.local:80/api/heartbeat
-                icon: di:umami
               - title: Element
                 url: https://element.eduuh.com
                 check-url: http://element.matrix.svc.cluster.local:80
