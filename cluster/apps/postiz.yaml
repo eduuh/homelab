@@ -1,7 +1,8 @@
 # Postiz: schedules posts to YouTube, LinkedIn, X, Bluesky, Mastodon, ...
 # Versions follow upstream's compose (github.com/gitroomhq/postiz-docker-compose),
-# except Temporal runs on the app's Postgres with SQL visibility instead of a
-# second Postgres plus Elasticsearch.
+# except Temporal keeps its tables in the app's Postgres instead of a second one.
+# Its visibility store must be Elasticsearch: Postiz registers more Text search
+# attributes than SQL visibility allows (3).
 #
 # eduuh.com is not internet-facing. OAuth callbacks still work (the browser
 # follows them), but platforms that fetch media by URL (Instagram, TikTok)
@@ -171,7 +172,7 @@ spec:
                   number: 80
 ---
 # Holds Postiz's database and, created by Temporal's auto-setup, the
-# temporal and temporal_visibility databases.
+# temporal database (its temporal_visibility database goes unused).
 apiVersion: v1
 kind: Service
 metadata:
@@ -317,7 +318,9 @@ spec:
             secretKeyRef:
               name: postiz-secret
               key: POSTGRES_PASSWORD
-        - {name: ENABLE_ES, value: "false"}
+        - {name: ENABLE_ES, value: "true"}
+        - {name: ES_SEEDS, value: postiz-elasticsearch}
+        - {name: ES_VERSION, value: v7}
         - {name: TEMPORAL_NAMESPACE, value: default}
         - {name: DYNAMIC_CONFIG_FILE_PATH, value: config/dynamicconfig/dynamicconfig.yaml}
         # Listen on the pod IP, not the container hostname's.
@@ -409,4 +412,86 @@ spec:
     - from:
         - podSelector: {matchLabels: {app: postiz}}
         # auto-setup's own CLI calls the frontend on the pod IP.
+        - podSelector: {matchLabels: {app: postiz-temporal}}
+---
+# Temporal's visibility store (workflow search), single node.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postiz-elasticsearch
+  namespace: postiz
+spec:
+  serviceName: postiz-elasticsearch
+  selector:
+    matchLabels:
+      app: postiz-elasticsearch
+  template:
+    metadata:
+      labels:
+        app: postiz-elasticsearch
+    spec:
+      enableServiceLinks: false
+      # The image runs as 1000:0, which fsGroup does not cover.
+      initContainers:
+        - name: chown-data
+          image: busybox:1.37
+          command: [chown, -R, "1000:0", /data]
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      containers:
+        - name: elasticsearch
+          image: elasticsearch:7.17.27
+          env:
+            - {name: discovery.type, value: single-node}
+            - {name: ES_JAVA_OPTS, value: -Xms256m -Xmx256m}
+            - {name: xpack.security.enabled, value: "false"}
+            - {name: cluster.routing.allocation.disk.threshold_enabled, value: "true"}
+            - {name: cluster.routing.allocation.disk.watermark.low, value: 512mb}
+            - {name: cluster.routing.allocation.disk.watermark.high, value: 256mb}
+            - {name: cluster.routing.allocation.disk.watermark.flood_stage, value: 128mb}
+          ports:
+            - containerPort: 9200
+          readinessProbe:
+            httpGet:
+              path: /_cluster/health?wait_for_status=yellow&timeout=5s
+              port: 9200
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /usr/share/elasticsearch/data}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postiz-elasticsearch
+  namespace: postiz
+spec:
+  selector:
+    app: postiz-elasticsearch
+  ports:
+    - port: 9200
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postiz-elasticsearch
+  namespace: postiz
+spec:
+  podSelector:
+    matchLabels:
+      app: postiz-elasticsearch
+  policyTypes: [Ingress]
+  ingress:
+    - from:
         - podSelector: {matchLabels: {app: postiz-temporal}}
