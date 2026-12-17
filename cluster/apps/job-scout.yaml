@@ -161,7 +161,7 @@ spec:
   jobTemplate:
     spec:
       ttlSecondsAfterFinished: 86400
-      backoffLimit: 1
+      backoffLimit: 4
       template:
         spec:
           restartPolicy: Never

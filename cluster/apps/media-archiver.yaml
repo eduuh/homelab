@@ -110,7 +110,7 @@ spec:
       # Same reasoning as recyclarr: a failed Job keeps KubeJobFailed firing
       # until deleted. Expire it after a day.
       ttlSecondsAfterFinished: 86400
-      backoffLimit: 1
+      backoffLimit: 4
       template:
         metadata:
           labels:
