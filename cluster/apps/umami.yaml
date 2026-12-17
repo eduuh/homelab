@@ -1,4 +1,5 @@
-# Umami: cookie-free web analytics. First login is admin / umami - change it.
+# Umami: cookie-free web analytics. Its first login is admin / umami: change it
+# straight away. Authentik guards the ingress meanwhile.
 # eduuh.com is LAN-only, so public visitors' browsers cannot reach the tracker
 # until /script.js and /api/send are published (e.g. a Tailscale Funnel).
 apiVersion: v1
@@ -88,6 +89,13 @@ kind: Ingress
 metadata:
   name: umami
   namespace: umami
+  # Authentik guards the UI, so its first-run admin signup or default login is
+  # never open on the LAN (provider in authentik-dashboards.yaml).
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: umami/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
 spec:
   ingressClassName: nginx
   tls:
@@ -160,3 +168,25 @@ spec:
         resources:
           requests:
             storage: 5Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: umami
+data:
+  X-Forwarded-Host: "$host"
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: umami-postgres
+  namespace: umami
+spec:
+  podSelector:
+    matchLabels:
+      app: umami-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: umami}}

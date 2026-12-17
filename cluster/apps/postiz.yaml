@@ -144,7 +144,13 @@ kind: Ingress
 metadata:
   name: postiz
   namespace: postiz
+  # Authentik guards the UI, so its first-run admin signup or default login is
+  # never open on the LAN (provider in authentik-dashboards.yaml).
   annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: postiz/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: "0"
 spec:
   ingressClassName: nginx
@@ -351,3 +357,56 @@ spec:
     - port: 7233
   selector:
     app: postiz-temporal
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: postiz
+data:
+  X-Forwarded-Host: "$host"
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postiz-postgres
+  namespace: postiz
+spec:
+  podSelector:
+    matchLabels:
+      app: postiz-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: postiz}}
+        - podSelector: {matchLabels: {app: postiz-temporal}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postiz-valkey
+  namespace: postiz
+spec:
+  podSelector:
+    matchLabels:
+      app: postiz-valkey
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: postiz}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postiz-temporal
+  namespace: postiz
+spec:
+  podSelector:
+    matchLabels:
+      app: postiz-temporal
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: postiz}}
+        # auto-setup's own CLI calls the frontend on the pod IP.
+        - podSelector: {matchLabels: {app: postiz-temporal}}

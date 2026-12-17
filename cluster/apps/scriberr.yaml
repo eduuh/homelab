@@ -116,7 +116,13 @@ kind: Ingress
 metadata:
   name: scriberr
   namespace: scriberr
+  # Authentik guards the UI, so its first-run admin signup or default login is
+  # never open on the LAN (provider in authentik-dashboards.yaml).
   annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: scriberr/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: "0"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
@@ -137,3 +143,11 @@ spec:
                 name: scriberr
                 port:
                   number: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: scriberr
+data:
+  X-Forwarded-Host: "$host"
