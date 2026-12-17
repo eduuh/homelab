@@ -87,7 +87,9 @@ spec:
     requests:
       storage: 20Gi
 ---
-# Python env and model weights: re-downloadable, so one replica.
+# Python env and model weights: re-downloadable, so one replica. Scriberr
+# installs every engine (WhisperX, PyAnnote, NeMo Parakeet/Canary) whether or
+# not there is a GPU; 20Gi filled before the first start finished.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -99,7 +101,7 @@ spec:
   storageClassName: longhorn-single
   resources:
     requests:
-      storage: 20Gi
+      storage: 50Gi
 ---
 apiVersion: v1
 kind: Service
