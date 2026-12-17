@@ -1581,7 +1581,7 @@ configuration. This is not a firewall problem and no setting fixes it.
 What works instead:
 
 **Tailscale (recommended).** Already in use — there is a policy file at
-`tailscale-acl.hujson` in this repo. It traverses CGNAT via DERP relays, needs
+`tailscale/policy.hujson` in this repo. It traverses CGNAT via DERP relays, needs
 no inbound ports, and a subnet router advertising `10.10.0.0/24` gives remote
 access to home resources without exposing anything. Install the OPNsense plugin
 so the firewall *is* the subnet router, rather than dedicating another device to
@@ -1676,7 +1676,7 @@ Each step is verifiable on its own. Do not proceed past a failed step.
 **Phase 4 — hardening**
 
 19. **Tailscale subnet router**; strip the dead `tag:k8s` rules from
-    `tailscale-acl.hujson`.
+    `tailscale/policy.hujson`.
 20. **DHCP snooping** on the MikroTik bridge.
 21. **Suricata in IDS mode on WAN.** Run about a week and tune.
 22. **Flip Suricata to IPS** once the alert stream is quiet and understood.
