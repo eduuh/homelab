@@ -32,8 +32,6 @@ resources:
   - postiz-secret.yaml
   - postiz.yaml
   - scriberr.yaml
-  - umami-secret.yaml
-  - umami.yaml
   - ntfy-secret.yaml
   - ntfy-webpush-secret.yaml
   - ntfy.yaml
