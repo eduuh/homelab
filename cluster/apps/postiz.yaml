@@ -171,14 +171,16 @@ spec:
                 port:
                   number: 80
 ---
-# Media must bypass Authentik: Postiz fetches its own /uploads URLs to stream
-# files to YouTube and TikTok, and gets the login redirect otherwise. File
-# names are random; the UI stays guarded by the Ingress above.
+# Postiz fetches its own /uploads URLs to stream media to YouTube and TikTok,
+# and would get Authentik's login redirect. This path skips Authentik for pod
+# IPs only (ingress-nginx sees them unmasqueraded); everyone else gets 403.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: postiz-uploads
   namespace: postiz
+  annotations:
+    nginx.ingress.kubernetes.io/whitelist-source-range: 10.244.0.0/16
 spec:
   ingressClassName: nginx
   tls:
