@@ -1,0 +1,153 @@
+# Scriberr: local Whisper transcription -> transcripts and SRT/VTT subtitles.
+# No CUDA in this cluster, so models run on CPU; pick small/medium models.
+# The first account registered in the UI is the admin.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: scriberr
+  labels:
+    name: scriberr
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scriberr
+  namespace: scriberr
+  labels:
+    app: scriberr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: scriberr
+  template:
+    metadata:
+      labels:
+        app: scriberr
+    spec:
+      enableServiceLinks: false
+      containers:
+      - name: scriberr
+        image: ghcr.io/rishikanthc/scriberr:v1.2.0
+        env:
+        - {name: PUID, value: "1000"}
+        - {name: PGID, value: "1000"}
+        - {name: APP_ENV, value: production}
+        - {name: ALLOWED_ORIGINS, value: https://scriberr.eduuh.com}
+        ports:
+        - containerPort: 8080
+          name: http
+        # First start installs the WhisperX Python env, which takes minutes.
+        startupProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 10
+          failureThreshold: 90
+        livenessProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 30
+          failureThreshold: 3
+        volumeMounts:
+        - name: data
+          mountPath: /app/data
+        - name: env
+          mountPath: /app/whisperx-env
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 6Gi
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: scriberr-data
+      - name: env
+        persistentVolumeClaim:
+          claimName: scriberr-env
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: scriberr-data
+  namespace: scriberr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 20Gi
+---
+# Python env and model weights: re-downloadable, so one replica.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: scriberr-env
+  namespace: scriberr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn-single
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scriberr
+  namespace: scriberr
+spec:
+  ports:
+    - port: 80
+      targetPort: 8080
+  selector:
+    app: scriberr
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: scriberr
+  namespace: scriberr
+  # Authentik guards the UI, so its first-run admin signup or default login is
+  # never open on the LAN (provider in authentik-dashboards.yaml).
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: scriberr/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - scriberr.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+    - host: scriberr.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: scriberr
+                port:
+                  number: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: scriberr
+data:
+  X-Forwarded-Host: "$host"

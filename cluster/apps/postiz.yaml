@@ -1,0 +1,412 @@
+# Postiz: schedules posts to YouTube, LinkedIn, X, Bluesky, Mastodon, ...
+# Versions follow upstream's compose (github.com/gitroomhq/postiz-docker-compose),
+# except Temporal runs on the app's Postgres with SQL visibility instead of a
+# second Postgres plus Elasticsearch.
+#
+# eduuh.com is not internet-facing. OAuth callbacks still work (the browser
+# follows them), but platforms that fetch media by URL (Instagram, TikTok)
+# cannot reach /uploads.
+#
+# enableServiceLinks is off everywhere: a Service named like a Temporal or
+# Postiz setting would otherwise be injected as an env var and override it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: postiz
+  labels:
+    name: postiz
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postiz
+  namespace: postiz
+  labels:
+    app: postiz
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: postiz
+  template:
+    metadata:
+      labels:
+        app: postiz
+    spec:
+      enableServiceLinks: false
+      containers:
+      - name: postiz
+        image: ghcr.io/gitroomhq/postiz-app:v2.28.0
+        envFrom:
+        - secretRef:
+            name: postiz-secret
+        env:
+        - name: MAIN_URL
+          value: https://postiz.eduuh.com
+        - name: FRONTEND_URL
+          value: https://postiz.eduuh.com
+        - name: NEXT_PUBLIC_BACKEND_URL
+          value: https://postiz.eduuh.com/api
+        - name: BACKEND_INTERNAL_URL
+          value: http://localhost:3000
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postiz-secret
+              key: POSTGRES_PASSWORD
+        - name: DATABASE_URL
+          value: postgresql://postiz:$(POSTGRES_PASSWORD)@postiz-postgres:5432/postiz
+        - name: REDIS_URL
+          value: redis://postiz-valkey:6379
+        - name: TEMPORAL_ADDRESS
+          value: postiz-temporal:7233
+        - name: IS_GENERAL
+          value: "true"
+        # Lets the first account register, then closes sign-ups.
+        - name: DISABLE_REGISTRATION
+          value: "true"
+        - name: RUN_CRON
+          value: "true"
+        - name: STORAGE_PROVIDER
+          value: local
+        - name: UPLOAD_DIRECTORY
+          value: /uploads
+        - name: NEXT_PUBLIC_UPLOAD_DIRECTORY
+          value: /uploads
+        - name: NX_ADD_PLUGINS
+          value: "false"
+        ports:
+        - containerPort: 5000
+          name: http
+        startupProbe:
+          httpGet:
+            path: /
+            port: 5000
+          periodSeconds: 10
+          failureThreshold: 60
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 5000
+          periodSeconds: 30
+          failureThreshold: 3
+        volumeMounts:
+        - name: uploads
+          mountPath: /uploads
+        - name: config
+          mountPath: /config
+        resources:
+          requests:
+            cpu: 200m
+            memory: 1Gi
+          limits:
+            memory: 3Gi
+      volumes:
+      - name: uploads
+        persistentVolumeClaim:
+          claimName: postiz-uploads
+      # Holds a generated .env only; settings come from the env above.
+      - name: config
+        emptyDir: {}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postiz-uploads
+  namespace: postiz
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postiz
+  namespace: postiz
+spec:
+  ports:
+    - port: 80
+      targetPort: 5000
+  selector:
+    app: postiz
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: postiz
+  namespace: postiz
+  # Authentik guards the UI, so its first-run admin signup or default login is
+  # never open on the LAN (provider in authentik-dashboards.yaml).
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: postiz/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - postiz.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+    - host: postiz.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: postiz
+                port:
+                  number: 80
+---
+# Holds Postiz's database and, created by Temporal's auto-setup, the
+# temporal and temporal_visibility databases.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postiz-postgres
+  namespace: postiz
+spec:
+  selector:
+    app: postiz-postgres
+  ports:
+    - {name: postgres, port: 5432}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postiz-postgres
+  namespace: postiz
+spec:
+  serviceName: postiz-postgres
+  selector:
+    matchLabels:
+      app: postiz-postgres
+  template:
+    metadata:
+      labels:
+        app: postiz-postgres
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          env:
+            - {name: POSTGRES_USER, value: postiz}
+            - {name: POSTGRES_DB, value: postiz}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postiz-secret
+                  key: POSTGRES_PASSWORD
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, postiz, -d, postiz]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources:
+          requests:
+            storage: 5Gi
+---
+# Job queue and cache only; jobs of record live in Temporal.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postiz-valkey
+  namespace: postiz
+  labels:
+    app: postiz-valkey
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postiz-valkey
+  template:
+    metadata:
+      labels:
+        app: postiz-valkey
+    spec:
+      enableServiceLinks: false
+      containers:
+      - name: valkey
+        image: valkey/valkey:9.2.2-alpine3.25
+        args: ["--save", "", "--appendonly", "no"]
+        ports:
+        - containerPort: 6379
+        readinessProbe:
+          exec:
+            command: [valkey-cli, ping]
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postiz-valkey
+  namespace: postiz
+spec:
+  ports:
+    - port: 6379
+  selector:
+    app: postiz-valkey
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postiz-temporal-dynamicconfig
+  namespace: postiz
+data:
+  dynamicconfig.yaml: |
+    limit.maxIDLength:
+      - value: 255
+        constraints: {}
+---
+# auto-setup creates and migrates its schemas on every start, then serves.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postiz-temporal
+  namespace: postiz
+  labels:
+    app: postiz-temporal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postiz-temporal
+  template:
+    metadata:
+      labels:
+        app: postiz-temporal
+    spec:
+      enableServiceLinks: false
+      containers:
+      - name: temporal
+        image: temporalio/auto-setup:1.28.1
+        env:
+        - {name: DB, value: postgres12}
+        - {name: DB_PORT, value: "5432"}
+        - {name: POSTGRES_SEEDS, value: postiz-postgres}
+        - {name: POSTGRES_USER, value: postiz}
+        - name: POSTGRES_PWD
+          valueFrom:
+            secretKeyRef:
+              name: postiz-secret
+              key: POSTGRES_PASSWORD
+        - {name: ENABLE_ES, value: "false"}
+        - {name: TEMPORAL_NAMESPACE, value: default}
+        - {name: DYNAMIC_CONFIG_FILE_PATH, value: config/dynamicconfig/dynamicconfig.yaml}
+        # Listen on the pod IP, not the container hostname's.
+        - name: BIND_ON_IP
+          value: 0.0.0.0
+        - name: TEMPORAL_BROADCAST_ADDRESS
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        ports:
+        - containerPort: 7233
+        readinessProbe:
+          tcpSocket:
+            port: 7233
+          periodSeconds: 10
+        volumeMounts:
+        - name: dynamicconfig
+          mountPath: /etc/temporal/config/dynamicconfig
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 1Gi
+      volumes:
+      - name: dynamicconfig
+        configMap:
+          name: postiz-temporal-dynamicconfig
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postiz-temporal
+  namespace: postiz
+spec:
+  ports:
+    - port: 7233
+  selector:
+    app: postiz-temporal
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: postiz
+data:
+  X-Forwarded-Host: "$host"
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postiz-postgres
+  namespace: postiz
+spec:
+  podSelector:
+    matchLabels:
+      app: postiz-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: postiz}}
+        - podSelector: {matchLabels: {app: postiz-temporal}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postiz-valkey
+  namespace: postiz
+spec:
+  podSelector:
+    matchLabels:
+      app: postiz-valkey
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: postiz}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postiz-temporal
+  namespace: postiz
+spec:
+  podSelector:
+    matchLabels:
+      app: postiz-temporal
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: postiz}}
+        # auto-setup's own CLI calls the frontend on the pod IP.
+        - podSelector: {matchLabels: {app: postiz-temporal}}
