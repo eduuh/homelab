@@ -256,7 +256,13 @@ kind: Ingress
 metadata:
   name: open-seo
   namespace: open-seo
+  # Authentik guards the UI, so its first-run admin signup is never open on
+  # the LAN (provider in authentik-dashboards.yaml).
   annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: open-seo/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 20m
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
@@ -277,3 +283,11 @@ spec:
                 name: open-seo
                 port:
                   number: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: open-seo
+data:
+  X-Forwarded-Host: "$host"

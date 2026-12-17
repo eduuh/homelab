@@ -185,12 +185,28 @@ data:
         identifiers: {target: !KeyOf umami-app, order: 0}
         attrs:
           user: !Find [authentik_core.user, [username, akadmin]]
+      - model: authentik_providers_proxy.proxyprovider
+        id: open-seo
+        identifiers: {name: OpenSEO}
+        attrs:
+          mode: forward_single
+          external_host: https://seo.eduuh.com
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        id: open-seo-app
+        identifiers: {slug: open-seo}
+        attrs: {name: OpenSEO, provider: !KeyOf open-seo}
+      - model: authentik_policies.policybinding
+        identifiers: {target: !KeyOf open-seo-app, order: 0}
+        attrs:
+          user: !Find [authentik_core.user, [username, akadmin]]
       - model: authentik_outposts.outpost
         identifiers: {managed: goauthentik.io/outposts/embedded}
         attrs:
           name: authentik Embedded Outpost
           type: proxy
-          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr, !KeyOf bazarr, !KeyOf postiz, !KeyOf scriberr, !KeyOf umami]
+          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr, !KeyOf bazarr, !KeyOf postiz, !KeyOf scriberr, !KeyOf umami, !KeyOf open-seo]
           config:
             authentik_host: https://auth.eduuh.com
 ---
@@ -203,7 +219,7 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com, bazarr.eduuh.com, postiz.eduuh.com, scriberr.eduuh.com, umami.eduuh.com]
+    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com, bazarr.eduuh.com, postiz.eduuh.com, scriberr.eduuh.com, umami.eduuh.com, seo.eduuh.com]
       secretName: eduuh-wildcard-tls
   rules:
     - host: longhorn.eduuh.com
@@ -234,4 +250,6 @@ spec:
     - host: scriberr.eduuh.com
       http: *outpost
     - host: umami.eduuh.com
+      http: *outpost
+    - host: seo.eduuh.com
       http: *outpost
