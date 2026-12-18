@@ -17,7 +17,6 @@
 # (it gets that router's DHCP address) and open http://<that-ip>:8096 on the TV.
 machine:
   # Image Factory schematic: i915, intel-ucode, iscsi-tools, util-linux-tools.
-  # i915 exposes /dev/dri for Quick Sync transcoding.
   install:
     image: factory.talos.dev/installer/249d9135de54962744e917cfe654117000cba369f9152fbab9d055a00aa3664f:v1.14.8
     disk: /dev/nvme0n1
@@ -52,12 +51,13 @@ machine:
       kind: Pod
       metadata:
         name: jellyfin-portable
-        # PSA there is privileged, which the /dev/dri access below needs.
         namespace: media
         labels:
           app: jellyfin-portable
       spec:
-        # Static pods get no Service; the TV reaches it on the node's own IP.
+        # Static pods get no Service, and offline there is no pod network
+        # (flannel needs the API). The TV reaches it on the node's own IP;
+        # the NetworkRuleConfig below limits who can.
         hostNetwork: true
         dnsPolicy: ClusterFirstWithHostNet
         tolerations:
@@ -78,18 +78,17 @@ machine:
               - name: media
                 mountPath: /media
                 readOnly: true
-              - name: dri
-                mountPath: /dev/dri
             resources:
               requests:
                 cpu: 500m
                 memory: 512Mi
               limits:
                 memory: 4Gi
+            # No /dev/dri: a static pod cannot use the device plugin, and
+            # granting it means privileged on a host that joins strange
+            # networks. Transcoding is CPU-only; local clients mostly direct-play.
             securityContext:
-              # A static pod cannot use the device plugin, so the cgroup only
-              # allows /dev/dri when privileged.
-              privileged: true
+              allowPrivilegeEscalation: false
             livenessProbe:
               httpGet:
                 path: /health
@@ -107,9 +106,6 @@ machine:
             hostPath:
               path: /var/mnt/portable/media
               type: DirectoryOrCreate
-          - name: dri
-            hostPath:
-              path: /dev/dri
 ---
 # worker.yaml also carries HostnameConfig (auto: stable), which Talos rejects
 # alongside a static hostname. Drop it.
@@ -134,3 +130,58 @@ provisioning:
     match: system_disk
   minSize: 100GiB
   grow: true
+---
+# Ingress firewall: this node joins networks we do not control. Block by
+# default; the home LAN and pod CIDR keep full access (kubelet, apid, flannel
+# VXLAN, metrics), and Jellyfin is open only to private ranges - away, that is
+# the travel router's clients.
+apiVersion: v1alpha1
+kind: NetworkDefaultActionConfig
+ingress: block
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: home-tcp
+portSelector:
+  ports:
+    - 1-65535
+  protocol: tcp
+ingress:
+  - subnet: 10.10.0.0/24
+  - subnet: 10.244.0.0/16
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: home-udp
+portSelector:
+  ports:
+    - 1-65535
+  protocol: udp
+ingress:
+  - subnet: 10.10.0.0/24
+  - subnet: 10.244.0.0/16
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: jellyfin
+portSelector:
+  ports:
+    - 8096
+  protocol: tcp
+ingress:
+  - subnet: 10.0.0.0/8
+  - subnet: 172.16.0.0/12
+  - subnet: 192.168.0.0/16
+---
+# Lets TV and phone apps find the server without typing its IP.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: jellyfin-discovery
+portSelector:
+  ports:
+    - 7359
+  protocol: udp
+ingress:
+  - subnet: 10.0.0.0/8
+  - subnet: 172.16.0.0/12
+  - subnet: 192.168.0.0/16
