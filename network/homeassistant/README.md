@@ -116,6 +116,14 @@ Losses are two UI helpers (in `.storage`, not YAML):
 - `sensor.inverter_losses_energy` (integration, left Riemann, kWh, 1 min max
   sub-interval) of the above. Also listed as the device "Inverter losses".
 
+**Never turn on child lock on the feed or bypass plug.** On this firmware,
+enabling it switched the relay off, and while it is on the plug ignores Zigbee
+"on" commands too, not only the button. HA then shows `on` for a relay that is
+off. On 2026-12-18 that cut the inverter's grid for ~5 minutes (and fired a
+false outage alert) until the lock was cleared and the relay re-sent `on`.
+To check a relay, read the device rather than trusting the entity: ZHA cluster
+0x0006 attribute 0x0000 (on/off) and 0x8000 (child lock).
+
 This sees only losses on grid energy. DC-side losses on solar and battery are
 invisible to a plug. The plug reports a few seconds ahead of the inverter, so a
 source switch leaves a brief spike.
@@ -130,9 +138,9 @@ source switch leaves a brief spike.
 - **One controllable load.** Shedding can only reach the TV. The water pump is
   now on a switchable Zigbee plug (`switch.water_pump`) but no automation uses it.
 - **Two plugs that must not be switched off.** `switch.inverter_grid_feed` and
-  `switch.inverter_bypass` are tappable in the UI and on the plugs themselves.
-  Turning off the bypass leaves the house dark when the inverter dies. Child
-  lock is off and both are still visible.
+  `switch.inverter_bypass` are hidden in the UI and not exposed to Assist/MCP,
+  but the button on each plug still works. Child lock cannot fix that: see the
+  Zigbee section.
 - **Presence is untested.** The companion app should provide a device_tracker,
   which would make "only when away" and quiet hours possible. Nothing uses it
   yet.
