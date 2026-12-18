@@ -200,3 +200,24 @@ spec:
           annotations:
             summary: "Essential apps no longer fit on amd-w-minipc"
             description: "Essential pods request {{ $value | humanize1024 }}B of memory, more than amd-w-minipc can hold alone. If intel-w-laptopvm goes down, some of them will not reschedule. Trim requests or move an app out of homelab-essential (cluster/scheduling/priority-class.yaml)."
+        # The CPU twin of the rule above; it replaces KubeCPUOvercommit.
+        - alert: EssentialAppsCPUDontFitOnMinipc
+          expr: |
+            sum(
+              sum by (namespace, pod) (kube_pod_container_resource_requests{resource="cpu"})
+              and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)
+              and on (namespace, pod) (
+                kube_pod_info{priority_class=~"homelab-essential|system-node-critical|system-cluster-critical|longhorn-critical"}
+                unless on (namespace, pod) (
+                  kube_pod_owner{owner_kind="DaemonSet"}
+                  and on (namespace, pod) kube_pod_info{node!="amd-w-minipc"}
+                )
+              )
+            )
+            > on () sum(kube_node_status_allocatable{resource="cpu", node="amd-w-minipc"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Essential apps' CPU requests no longer fit on amd-w-minipc"
+            description: "Essential pods request {{ $value | humanize }} CPU cores, more than amd-w-minipc can hold alone. If intel-w-laptopvm goes down, some of them will not reschedule. Trim requests or move an app out of homelab-essential (cluster/scheduling/priority-class.yaml)."
