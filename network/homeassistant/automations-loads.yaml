@@ -17,6 +17,10 @@
 # shedding. "Deep freezer always on" below switches it back on the moment it
 # reports off, and the reconciler re-checks every 15 minutes as a backstop.
 #
+# The water pump (Zigbee plug) is the same: "Water pump always on" switches it
+# back on and pins its power-on state to "On". Its button is the likely cause -
+# on 2026-12-18 it was switched off at the plug with no HA context.
+#
 # The last automation is the important one. A schedule that switches something
 # off and on again has a silent failure mode: if Home Assistant is restarting
 # or the plug is unreachable at switch-on time, the "on" never happens and the
@@ -127,6 +131,50 @@ actions:
       - action: select.select_option
         target: { entity_id: select.deep_freezer_initial_state }
         data: { option: "on" }
+
+---
+alias: Load — water pump always on
+id: load_water_pump_always_on
+description: >-
+  Switches the water pump plug (Zigbee) back on the moment it reports off, and
+  pins its power-on state to "On" so it comes back by itself after a power cut,
+  even while Home Assistant cannot reach it.
+mode: queued
+triggers:
+  - trigger: state
+    entity_id:
+      - switch.water_pump
+      - select.water_pump_power_on_state
+    to: ~
+  - trigger: homeassistant
+    event: start
+actions:
+  - if:
+      - condition: state
+        entity_id: switch.water_pump
+        state: "off"
+    then:
+      - action: switch.turn_on
+        target: { entity_id: switch.water_pump }
+      - action: script.power_notify
+        data:
+          severity: warning
+          tag: water_pump_always_on
+          title: Water pump was off
+          message: >-
+            The water pump plug reported off. It must always be on; it has been
+            turned back on.
+  # ZHA's option is "On", not tuya_local's lowercase "on".
+  - if:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: select.water_pump_power_on_state
+            state: ["On", "unavailable", "unknown"]
+    then:
+      - action: select.select_option
+        target: { entity_id: select.water_pump_power_on_state }
+        data: { option: "On" }
 
 ---
 alias: Load — reconcile scheduled loads
