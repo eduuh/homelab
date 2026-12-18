@@ -30,6 +30,11 @@ metadata:
 data:
   rsyncd.conf: |
     use chroot = no
+    # No symlink can lead a client outside /media, and it reads as the media
+    # stack's user, not root.
+    munge symlinks = yes
+    uid = 1000
+    gid = 1000
     [media]
       path = /media
       read only = yes
