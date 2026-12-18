@@ -140,7 +140,8 @@ source switch leaves a brief spike.
 - **Two plugs that must not be switched off.** `switch.inverter_grid_feed` and
   `switch.inverter_bypass` are hidden in the UI and not exposed to Assist/MCP,
   but the button on each plug still works. Child lock cannot fix that: see the
-  Zigbee section.
+  Zigbee section. `load_zigbee_always_on` switches either back on within an
+  hour, so an accidental press costs at most that.
 - **Presence is untested.** The companion app should provide a device_tracker,
   which would make "only when away" and quiet hours possible. Nothing uses it
   yet.

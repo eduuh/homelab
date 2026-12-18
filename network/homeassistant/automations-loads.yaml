@@ -17,9 +17,10 @@
 # shedding. "Deep freezer always on" below switches it back on the moment it
 # reports off, and the reconciler re-checks every 15 minutes as a backstop.
 #
-# The water pump (Zigbee plug) is the same: "Water pump always on" switches it
-# back on and pins its power-on state to "On". Its button is the likely cause -
-# on 2026-12-18 it was switched off at the plug with no HA context.
+# The three Zigbee plugs (water pump, inverter grid feed, inverter bypass) are
+# always on too, but a manual switch-off is honoured for up to one hour: the
+# config is the authority, an override is temporary. Child lock is not an
+# option on these plugs (see README), so this is their only guard.
 #
 # The last automation is the important one. A schedule that switches something
 # off and on again has a silent failure mode: if Home Assistant is restarting
@@ -133,48 +134,88 @@ actions:
         data: { option: "on" }
 
 ---
-alias: Load — water pump always on
-id: load_water_pump_always_on
+alias: Load — Zigbee plugs always on (1 h override)
+id: load_zigbee_always_on
 description: >-
-  Switches the water pump plug (Zigbee) back on the moment it reports off, and
-  pins its power-on state to "On" so it comes back by itself after a power cut,
-  even while Home Assistant cannot reach it.
+  The water pump, inverter grid feed and inverter bypass plugs are always on.
+  A manual switch-off is allowed but lasts at most one hour; then the plug is
+  switched back on. Each plug's power-on state is pinned to "On" so it comes
+  back by itself after a power cut, even while Home Assistant cannot reach it.
 mode: queued
+variables:
+  plugs:
+    - switch.water_pump
+    - switch.inverter_grid_feed
+    - switch.inverter_bypass
 triggers:
   - trigger: state
+    entity_id: [switch.water_pump, switch.inverter_grid_feed, switch.inverter_bypass]
+    from: "on"
+    to: "off"
+    id: "override"
+  - trigger: state
+    entity_id: [switch.water_pump, switch.inverter_grid_feed, switch.inverter_bypass]
+    to: "off"
+    for: { hours: 1 }
+    id: "expired"
+  - trigger: state
     entity_id:
-      - switch.water_pump
       - select.water_pump_power_on_state
+      - select.inverter_grid_feed_power_on_state
+      - select.inverter_bypass_power_on_state
     to: ~
+    id: "power_on_state"
+  # Backstop: a `for:` timer does not survive a restart. last_changed resets
+  # on restart too, so an override can outlive a restart by up to an hour.
+  - trigger: time_pattern
+    minutes: "/15"
+    id: "reconcile"
   - trigger: homeassistant
     event: start
+    id: "reconcile"
 actions:
   - if:
-      - condition: state
-        entity_id: switch.water_pump
-        state: "off"
+      - condition: trigger
+        id: "override"
     then:
-      - action: switch.turn_on
-        target: { entity_id: switch.water_pump }
       - action: script.power_notify
         data:
           severity: warning
-          tag: water_pump_always_on
-          title: Water pump was off
+          tag: "always_on_{{ trigger.entity_id }}"
+          title: "{{ state_attr(trigger.entity_id, 'friendly_name') }} switched off"
           message: >-
-            The water pump plug reported off. It must always be on; it has been
-            turned back on.
-  # ZHA's option is "On", not tuya_local's lowercase "on".
-  - if:
-      - condition: not
-        conditions:
-          - condition: state
-            entity_id: select.water_pump_power_on_state
-            state: ["On", "unavailable", "unknown"]
-    then:
-      - action: select.select_option
-        target: { entity_id: select.water_pump_power_on_state }
-        data: { option: "On" }
+            Manual override. It will be switched back on at
+            {{ (now() + timedelta(hours=1)).strftime('%H:%M') }}.
+      - stop: override started
+
+  - repeat:
+      for_each: "{{ plugs }}"
+      sequence:
+        - if:
+            - condition: template
+              value_template: >-
+                {{ is_state(repeat.item, 'off') and
+                   now() - states[repeat.item].last_changed >= timedelta(hours=1) }}
+          then:
+            - action: switch.turn_on
+              target: { entity_id: "{{ repeat.item }}" }
+            - action: script.power_notify
+              data:
+                severity: info
+                tag: "always_on_{{ repeat.item }}"
+                title: "{{ state_attr(repeat.item, 'friendly_name') }} back on"
+                message: The one-hour manual override expired; it has been switched back on.
+        # ZHA's option is "On", not tuya_local's lowercase "on".
+        - variables:
+            pos: "{{ repeat.item | replace('switch.', 'select.') }}_power_on_state"
+        - if:
+            - condition: template
+              value_template: >-
+                {{ states(pos) not in ['On', 'unavailable', 'unknown'] }}
+          then:
+            - action: select.select_option
+              target: { entity_id: "{{ pos }}" }
+              data: { option: "On" }
 
 ---
 alias: Load — reconcile scheduled loads
