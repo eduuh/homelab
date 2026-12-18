@@ -121,23 +121,24 @@ apiVersion: v1alpha1
 kind: HostnameConfig
 $patch: delete
 ---
-# Cap EPHEMERAL (images, logs, emptyDirs) so the user volume below gets the rest
-# of the 1TB. Without a cap EPHEMERAL grows to fill the disk first.
+# Cap EPHEMERAL (images, logs, emptyDirs). Without a cap it grows to fill the
+# disk before the user volume below is made.
 apiVersion: v1alpha1
 kind: VolumeConfig
 name: EPHEMERAL
 provisioning:
   maxSize: 100GiB
 ---
-# Mounted at /var/mnt/portable: jellyfin/ (config) and media/ (the synced subset).
+# The laptop's 500GiB media share, mounted at /var/mnt/portable: jellyfin/
+# (config) and media/ (the travel copy). The rest of the 1TB stays unallocated.
 apiVersion: v1alpha1
 kind: UserVolumeConfig
 name: portable
 provisioning:
   diskSelector:
     match: system_disk
-  minSize: 100GiB
-  grow: true
+  minSize: 500GiB
+  maxSize: 500GiB
 ---
 # Ingress firewall: this node joins networks we do not control. Block by
 # default; the home LAN and pod CIDR keep full access (kubelet, apid, flannel

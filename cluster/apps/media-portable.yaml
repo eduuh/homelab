@@ -1,9 +1,11 @@
-# Fills the portable worker (intel-w-portable) with a chosen subset of the media
-# library, for its offline Jellyfin static pod (provisioning/nodes/intel-w-portable.yaml).
+# Fills the portable worker (intel-w-portable) with a travel copy of chosen
+# titles, for its offline Jellyfin static pod (provisioning/nodes/intel-w-portable.yaml).
+# The home pool stays the only real library; this is a deliberate copy.
 #
-# media-storage is RWO on amd-w-minipc, so the laptop cannot mount it: a small
-# rsync daemon on amd-w-minipc serves it read-only, and an hourly CronJob on the
-# laptop pulls into its user volume. While the laptop is away its job just sits
+# The pools (media-storage on amd, media-vm on the VM, media-bulk on station's
+# HDD) are mounted on amd-w-minipc, where the media pods use them: a small rsync
+# daemon there serves all three read-only under /nvme, /vm and /hdd, and an
+# hourly CronJob on the laptop pulls into its user volume. While the laptop is away its job just sits
 # Pending until activeDeadlineSeconds and the next one tries again.
 ---
 apiVersion: v1
@@ -12,13 +14,13 @@ metadata:
   name: portable-rules
   namespace: media
 data:
-  # What goes on the laptop: rsync filter rules, paths relative to /media, first
-  # match wins. Add a `+ /movies/<folder>/**` or `+ /tv/<folder>/**` line per
-  # title, above the last two lines. Whatever is not listed is DELETED from the
+  # What goes on the laptop: rsync filter rules, first match wins. Add a
+  # `+ /*/movies/<folder>/**` or `+ /*/tv/<folder>/**` line per title, above
+  # the last two lines; the leading /* matches whichever pool holds it. Whatever is not listed is DELETED from the
   # laptop on the next sync - with no titles listed, the laptop is emptied.
   portable.rules: |
-    # + /movies/Example Movie (2020)/**
-    # + /tv/Example Show/**
+    # + /*/movies/Example Movie (2020)/**
+    # + /*/tv/Example Show/**
     + */
     - *
 ---
@@ -30,13 +32,13 @@ metadata:
 data:
   rsyncd.conf: |
     use chroot = no
-    # No symlink can lead a client outside /media, and it reads as the media
+    # No symlink can lead a client outside /src, and it reads as the media
     # stack's user, not root.
     munge symlinks = yes
     uid = 1000
     gid = 1000
     [media]
-      path = /media
+      path = /src
       read only = yes
 ---
 apiVersion: apps/v1
@@ -67,8 +69,14 @@ spec:
           volumeMounts:
             - name: conf
               mountPath: /etc/rsyncd
-            - name: media
-              mountPath: /media
+            - name: nvme
+              mountPath: /src/nvme
+              readOnly: true
+            - name: vm
+              mountPath: /src/vm
+              readOnly: true
+            - name: hdd
+              mountPath: /src/hdd
               readOnly: true
           resources:
             requests:
@@ -80,9 +88,17 @@ spec:
         - name: conf
           configMap:
             name: portable-rsyncd
-        - name: media
+        - name: nvme
           persistentVolumeClaim:
             claimName: media-storage
+            readOnly: true
+        - name: vm
+          persistentVolumeClaim:
+            claimName: media-vm
+            readOnly: true
+        - name: hdd
+          persistentVolumeClaim:
+            claimName: media-bulk
             readOnly: true
 ---
 apiVersion: v1
