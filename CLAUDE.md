@@ -165,11 +165,15 @@ no further setup.
 
 ## Network Layout
 
-- LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`; office `10.20.0.0/24` and the LAN reach each other; OFFICE cannot reach IOT or the firewall)
+- LAN subnet: `10.10.0.0/24` (was `10.0.0.0/24`). Proxmox `nic0`, the old OFFICE
+  port, joined the LAN bridge `vmbr0` on 2026-12-18; station's cable is on it.
+  OFFICE (`10.20.0.0/24`, OPNsense opt4 on `vmbr1`) is empty and pending removal
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
 - Worker: `10.10.0.201` (`intel-w-laptopvm`) - a libvirt VM on station (the Omarchy
   desktop), bridged (`br0`) onto the LAN. Moved off OFFICE (`10.20.0.50`) on
   2026-12-14 when OFFICE lost link after a power cut. Labelled out of MetalLB.
+  If station's `br0` is re-created after libvirt starts the VM, `vnet0` drops
+  out of the bridge and the node goes `NotReady`: `sudo ip link set vnet0 master br0`.
   Built by `provisioning/laptop-vm.sh`; patch `provisioning/nodes/intel-w-laptopvm.yaml`.
   Static in Talos, and Kea-reserved on the LAN subnet for MAC
   `52:54:00:10:20:50` (set in `laptop-vm.sh`) so nothing else is handed `.201`
