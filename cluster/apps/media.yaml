@@ -36,15 +36,34 @@ metadata:
   name: media-bulk
   namespace: media
 spec:
-  # Archive tier: the 2TB HDD on station over NFS
-  # (cluster/storage/csi-driver-nfs.yaml), mounted at /archive. Watched media
-  # moves here from media-storage nightly - see media-archiver.yaml.
+  # The 2TB HDD on station over NFS (cluster/storage/csi-driver-nfs.yaml),
+  # mounted at /archive. A library root in its own right: Sonarr/Radarr import
+  # onto it directly (media-archiver is suspended).
   storageClassName: nfs-bulk
   accessModes:
     - ReadWriteMany
   resources:
     requests:
       storage: 1800Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-vm
+  namespace: media
+  labels:
+    recurring-job-source.longhorn.io: enabled
+    recurring-job-group.longhorn.io/no-backup: enabled
+spec:
+  # intel-w-laptopvm's 300Gi share of the media pool, single replica pinned
+  # there (longhorn-media-vm). Mounted at /media-vm next to /media (amd's share)
+  # and /archive (station's HDD); each is a root folder in Sonarr/Radarr.
+  storageClassName: longhorn-media-vm
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 300Gi
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -193,12 +212,18 @@ spec:
             - |
               echo "Creating media directory structure..."
               mkdir -p /media/tv /media/movies /media/downloads /media/downloads/incomplete \
-                /media/downloads/tv /media/downloads/movies
+                /media/downloads/tv /media/downloads/movies \
+                /media-vm/tv /media-vm/movies /archive/tv /archive/movies
               chown -R 1000:1000 /media/tv /media/movies /media/downloads
+              chown 1000:1000 /media-vm/tv /media-vm/movies /archive/tv /archive/movies
               echo "Media directories created."
           volumeMounts:
             - name: media
               mountPath: /media
+            - name: media-vm
+              mountPath: /media-vm
+            - name: archive
+              mountPath: /archive
       containers:
         - name: sonarr
           image: lscr.io/linuxserver/sonarr:4.0.19
@@ -218,6 +243,8 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: media-vm
+              mountPath: /media-vm
             - name: archive
               mountPath: /archive
           readinessProbe:
@@ -256,6 +283,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: media-vm
+          persistentVolumeClaim:
+            claimName: media-vm
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -408,6 +438,8 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: media-vm
+              mountPath: /media-vm
             - name: archive
               mountPath: /archive
           readinessProbe:
@@ -446,6 +478,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: media-vm
+          persistentVolumeClaim:
+            claimName: media-vm
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -665,6 +700,9 @@ spec:
             - name: media
               mountPath: /media
               readOnly: true
+            - name: media-vm
+              mountPath: /media-vm
+              readOnly: true
             - name: archive
               mountPath: /archive
               readOnly: true
@@ -711,6 +749,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: media-vm
+          persistentVolumeClaim:
+            claimName: media-vm
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -841,6 +882,8 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: media-vm
+              mountPath: /media-vm
             - name: archive
               mountPath: /archive
           startupProbe:
@@ -873,6 +916,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: media-vm
+          persistentVolumeClaim:
+            claimName: media-vm
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -1318,6 +1364,17 @@ data:
       fi
     }
 
+    # ensure_rf URL KEY PATH: add the root folder unless the app already has it.
+    ensure_rf() {
+      if curl -s "$1/api/v3/rootfolder" -H "X-Api-Key: $2" | grep -Eq "\"path\": \"$3/?\""; then
+        echo "  Root folder $3 already configured ($1)"
+      else
+        echo "  Adding root folder $3 ($1)..."
+        curl -s -X POST "$1/api/v3/rootfolder" -H "X-Api-Key: $2" \
+          -H "Content-Type: application/json" -d "{\"path\": \"$3\"}" > /dev/null
+      fi
+    }
+
     # TRaSH media management: import srt subtitles alongside the video, and
     # let custom-format scores (not propers/repacks) decide upgrades.
     tune_mm() {
@@ -1367,18 +1424,10 @@ data:
           "tags": []
         }'
 
-    # Check if root folder exists
-    EXISTING_RF=$(curl -s "${SONARR_URL}/api/v3/rootfolder" -H "X-Api-Key: ${SONARR_API_KEY}" | grep -c "/media/tv" || true)
-    if [ "$EXISTING_RF" = "0" ]; then
-      echo "  Adding root folder /media/tv to Sonarr..."
-      curl -s -X POST "${SONARR_URL}/api/v3/rootfolder" \
-        -H "X-Api-Key: ${SONARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{"path": "/media/tv"}' > /dev/null
-      echo "  Root folder added to Sonarr"
-    else
-      echo "  Root folder already configured in Sonarr"
-    fi
+    # One root folder per media pool: amd NVMe, VM NVMe, station HDD.
+    for rf in /media/tv /media-vm/tv /archive/tv; do
+      ensure_rf "${SONARR_URL}" "${SONARR_API_KEY}" "$rf"
+    done
 
     # --- Configure Radarr ---
     echo "Configuring Radarr..."
@@ -1405,18 +1454,9 @@ data:
         }'
 
 
-    # Check if root folder exists
-    EXISTING_RF=$(curl -s "${RADARR_URL}/api/v3/rootfolder" -H "X-Api-Key: ${RADARR_API_KEY}" | grep -c "/media/movies" || true)
-    if [ "$EXISTING_RF" = "0" ]; then
-      echo "  Adding root folder /media/movies to Radarr..."
-      curl -s -X POST "${RADARR_URL}/api/v3/rootfolder" \
-        -H "X-Api-Key: ${RADARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{"path": "/media/movies"}' > /dev/null
-      echo "  Root folder added to Radarr"
-    else
-      echo "  Root folder already configured in Radarr"
-    fi
+    for rf in /media/movies /media-vm/movies /archive/movies; do
+      ensure_rf "${RADARR_URL}" "${RADARR_API_KEY}" "$rf"
+    done
 
     tune_mm "${SONARR_URL}" "${SONARR_API_KEY}"
     tune_mm "${RADARR_URL}" "${RADARR_API_KEY}"
