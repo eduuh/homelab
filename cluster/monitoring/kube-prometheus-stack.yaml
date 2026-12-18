@@ -80,9 +80,13 @@ spec:
     # survives (cluster/scheduling/priority-class.yaml). The question that can
     # still fail is whether the essential pods fit, and
     # EssentialAppsDontFitOnMinipc in cluster-alerts.yaml asks exactly that.
+    # KubeCPUOvercommit is the same question for CPU and fails the same way:
+    # losing amd-w-minipc loses the control plane anyway, so its CPU is not
+    # spare. EssentialAppsCPUDontFitOnMinipc is its replacement.
     defaultRules:
       disabled:
         KubeMemoryOvercommit: true
+        KubeCPUOvercommit: true
     grafana:
       enabled: true
       # Its PVC is ReadWriteOnce and the chart defaults to RollingUpdate, so
