@@ -1,0 +1,150 @@
+# Fills the portable worker (intel-w-portable) with a chosen subset of the media
+# library, for its offline Jellyfin static pod (provisioning/nodes/intel-w-portable.yaml).
+#
+# media-storage is RWO on amd-w-minipc, so the laptop cannot mount it: a small
+# rsync daemon on amd-w-minipc serves it read-only, and an hourly CronJob on the
+# laptop pulls into its user volume. While the laptop is away its job just sits
+# Pending until activeDeadlineSeconds and the next one tries again.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portable-rules
+  namespace: media
+data:
+  # What goes on the laptop: rsync filter rules, paths relative to /media, first
+  # match wins. Add a `+ /movies/<folder>/**` or `+ /tv/<folder>/**` line per
+  # title, above the last two lines. Whatever is not listed is DELETED from the
+  # laptop on the next sync - with no titles listed, the laptop is emptied.
+  portable.rules: |
+    # + /movies/Example Movie (2020)/**
+    # + /tv/Example Show/**
+    + */
+    - *
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portable-rsyncd
+  namespace: media
+data:
+  rsyncd.conf: |
+    use chroot = no
+    [media]
+      path = /media
+      read only = yes
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portable-rsyncd
+  namespace: media
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: portable-rsyncd
+  template:
+    metadata:
+      labels:
+        app: portable-rsyncd
+    spec:
+      # Same node as every other media-storage consumer (RWO).
+      nodeSelector:
+        kubernetes.io/hostname: amd-w-minipc
+      containers:
+        - name: rsyncd
+          image: instrumentisto/rsync-ssh:alpine3.23
+          command: ["rsync", "--daemon", "--no-detach", "--config=/etc/rsyncd/rsyncd.conf"]
+          ports:
+            - name: rsync
+              containerPort: 873
+          volumeMounts:
+            - name: conf
+              mountPath: /etc/rsyncd
+            - name: media
+              mountPath: /media
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: conf
+          configMap:
+            name: portable-rsyncd
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-storage
+            readOnly: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portable-rsyncd
+  namespace: media
+spec:
+  selector:
+    app: portable-rsyncd
+  ports:
+    - name: rsync
+      port: 873
+      targetPort: rsync
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: portable-sync
+  namespace: media
+spec:
+  schedule: "15 * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      # Also bounds a job stuck Pending while the laptop is away.
+      activeDeadlineSeconds: 21600
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            homelab/portable: "true"
+          tolerations:
+            - key: homelab/portable
+              operator: Exists
+              effect: NoSchedule
+          containers:
+            - name: sync
+              image: instrumentisto/rsync-ssh:alpine3.23
+              command:
+                - rsync
+                - -a
+                - --prune-empty-dirs
+                - --delete
+                - --delete-excluded
+                - --partial
+                - --filter=merge /rules/portable.rules
+                - rsync://portable-rsyncd.media.svc.cluster.local/media/
+                - /dst/
+              volumeMounts:
+                - name: rules
+                  mountPath: /rules
+                - name: dst
+                  mountPath: /dst
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+          volumes:
+            - name: rules
+              configMap:
+                name: portable-rules
+            # The user volume the Jellyfin static pod reads from.
+            - name: dst
+              hostPath:
+                path: /var/mnt/portable/media
+                type: DirectoryOrCreate
