@@ -86,6 +86,40 @@ already reports SoC across the usable range, this under-states what is
 available. Under-stating is the right direction to be wrong when the number
 informs a decision about shutting servers down.
 
+## Zigbee
+
+ZHA on a Home Assistant Connect ZBT-1. Three Tuya TS011F metering plugs
+(`_TZ3000_qeuvnohg`), paired 2026-12-18. Each reports power, current, voltage
+and a lifetime kWh counter (`*_summation_delivered`, already `total_increasing`,
+so no template is needed).
+
+| Device | Entities | Carries | Energy dashboard |
+|---|---|---|---|
+| Water pump | `*.water_pump*` | the pump, straight off the grid | grid source + device |
+| Inverter grid feed | `*.inverter_grid_feed*` | the inverter's AC input | not counted (see below) |
+| Inverter bypass | `*.inverter_bypass*` | the whole house when the inverter is out of the loop | grid source |
+
+The inverter feed was identified by forcing `Utility first`: it read 299-336 W
+while `sensor.growatt_spf_spe_grid_power` read 284-304 W, and the other two
+stayed at 0. The Zigbee water pump replaced a tuya_local Wi-Fi breaker
+(STY-63TM), deleted the same day; `water_pump_energy_total` went with it.
+
+Grid import is the sum of four sources: the inverter's own
+`growatt_spf_spe_grid_energy_in`, the water pump, the bypass, and
+`sensor.inverter_losses_energy`. The feed plug is not a source itself — the
+inverter counter plus losses already equal it, so adding it would double count.
+
+Losses are two UI helpers (in `.storage`, not YAML):
+
+- `sensor.inverter_losses_power` (template): feed plug W minus inverter grid W,
+  floored at 0, and 0 when either is unavailable.
+- `sensor.inverter_losses_energy` (integration, left Riemann, kWh, 1 min max
+  sub-interval) of the above. Also listed as the device "Inverter losses".
+
+This sees only losses on grid energy. DC-side losses on solar and battery are
+invisible to a plug. The plug reports a few seconds ahead of the inverter, so a
+source switch leaves a brief spike.
+
 ## Known gaps
 
 - **Nine writable inverter controls that will fail.** HA exposes
@@ -93,8 +127,12 @@ informs a decision about shutting servers down.
   setting changes* disabled, so any write — a dashboard mis-tap, a future
   automation — fails. They are excluded from MCP, but still tappable in the UI.
   Hide them, or enable writes deliberately.
-- **One controllable load.** Shedding can only reach the TV. Zigbee smart plugs
-  would widen this considerably, and the coordinator is installed and idle.
+- **One controllable load.** Shedding can only reach the TV. The water pump is
+  now on a switchable Zigbee plug (`switch.water_pump`) but no automation uses it.
+- **Two plugs that must not be switched off.** `switch.inverter_grid_feed` and
+  `switch.inverter_bypass` are tappable in the UI and on the plugs themselves.
+  Turning off the bypass leaves the house dark when the inverter dies. Child
+  lock is off and both are still visible.
 - **Presence is untested.** The companion app should provide a device_tracker,
   which would make "only when away" and quiet hours possible. Nothing uses it
   yet.
