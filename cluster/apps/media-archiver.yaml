@@ -101,6 +101,9 @@ metadata:
   name: media-archiver
   namespace: media
 spec:
+  # Suspended 2026-12-18: station's HDD is now a library root that Sonarr/Radarr
+  # import onto directly, alongside the NVMe pools, so nothing is tiered.
+  suspend: true
   schedule: "30 3 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3

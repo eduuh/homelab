@@ -25,3 +25,22 @@ parameters:
   staleReplicaTimeout: "2880"
   fromBackup: ""
   fsType: ext4
+---
+# Single-replica media volume pinned to intel-w-laptopvm (node tag media-vm):
+# that node's share of the media pool, used by the media pods on amd-w-minipc
+# over the network. dataLocality is disabled so Longhorn never moves the one
+# replica to the consumer's node - media is never replicated or relocated.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-media-vm
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "1"
+  dataLocality: "disabled"
+  nodeSelector: "media-vm"
+  staleReplicaTimeout: "2880"
+  fsType: ext4
