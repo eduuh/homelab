@@ -17,6 +17,7 @@
 # (it gets that router's DHCP address) and open http://<that-ip>:8096 on the TV.
 machine:
   # Image Factory schematic: i915, intel-ucode, iscsi-tools, util-linux-tools.
+  # i915 exposes /dev/dri (UHD 620) for Jellyfin's Quick Sync transcoding.
   install:
     image: factory.talos.dev/installer/249d9135de54962744e917cfe654117000cba369f9152fbab9d055a00aa3664f:v1.14.8
     disk: /dev/nvme0n1
@@ -78,17 +79,20 @@ machine:
               - name: media
                 mountPath: /media
                 readOnly: true
+              - name: dri
+                mountPath: /dev/dri
             resources:
               requests:
                 cpu: 500m
                 memory: 512Mi
               limits:
                 memory: 4Gi
-            # No /dev/dri: a static pod cannot use the device plugin, and
-            # granting it means privileged on a host that joins strange
-            # networks. Transcoding is CPU-only; local clients mostly direct-play.
+            # Privileged for /dev/dri: a static pod cannot use the device
+            # plugin (it needs the API), and without privileged the device cgroup
+            # denies the mounted node. Accepted risk, bounded by the ingress
+            # firewall below and Jellyfin's admin password.
             securityContext:
-              allowPrivilegeEscalation: false
+              privileged: true
             livenessProbe:
               httpGet:
                 path: /health
@@ -106,6 +110,10 @@ machine:
             hostPath:
               path: /var/mnt/portable/media
               type: DirectoryOrCreate
+          - name: dri
+            hostPath:
+              path: /dev/dri
+              type: Directory
 ---
 # worker.yaml also carries HostnameConfig (auto: stable), which Talos rejects
 # alongside a static hostname. Drop it.
