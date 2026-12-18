@@ -120,6 +120,9 @@ metadata:
   name: portable-sync
   namespace: media
 spec:
+  # Until intel-w-portable joins: with no node to run on, every run would sit
+  # Pending. Set false once it is Ready.
+  suspend: true
   schedule: "15 * * * *"
   concurrencyPolicy: Forbid
   jobTemplate:
