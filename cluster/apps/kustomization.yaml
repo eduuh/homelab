@@ -60,6 +60,10 @@ patches:
 # file changes, which changes the Deployment's pod template, so editing
 # cluster/apps/glance/glance.yml rolls the glance pod automatically.
 configMapGenerator:
+  - name: sabnzbd-scripts
+    namespace: media
+    files:
+      - sabnzbd/unpack-nested.py
   - name: glance-config
     namespace: glance
     files:

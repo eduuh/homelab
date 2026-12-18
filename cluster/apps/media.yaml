@@ -1019,6 +1019,27 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+        - name: unpack-config
+          image: lscr.io/linuxserver/sabnzbd:5.1.2
+          command:
+            - python3
+            - -c
+            - |
+              from configobj import ConfigObj
+
+              config = ConfigObj("/config/sabnzbd.ini")
+              config["misc"]["script_dir"] = "/scripts"
+              config["misc"]["script_can_fail"] = "1"
+              categories = config.setdefault("categories", {})
+              for name in ("tv", "movies"):
+                  category = categories.setdefault(name, {})
+                  category["pp"] = "3"
+                  category["script"] = "unpack-nested.py"
+                  category.setdefault("dir", name)
+              config.write()
+          volumeMounts:
+            - name: config
+              mountPath: /config
       containers:
         - name: sabnzbd
           image: lscr.io/linuxserver/sabnzbd:5.1.2
@@ -1038,6 +1059,9 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
           # tcpSocket, not httpGet: SABnzbd 403s any request whose Host header
           # is not whitelisted, and kubelet probes address the pod by IP.
           readinessProbe:
@@ -1065,6 +1089,10 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: scripts
+          configMap:
+            name: sabnzbd-scripts
+            defaultMode: 0555
 ---
 apiVersion: v1
 kind: Service
