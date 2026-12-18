@@ -106,10 +106,10 @@
 
 # Energy counters the Energy dashboard will not accept without help.
 #
-# The six sockets all expose a cumulative Wh counter, but tuya_local tags only
-# two of them `total_increasing`. The other four are tagged `measurement`, and
+# The Tuya Wi-Fi sockets all expose a cumulative Wh counter, but tuya_local tags
+# only some of them `total_increasing`. The rest are tagged `measurement`, and
 # the Energy dashboard refuses those outright — it needs a total, because it
-# integrates by differencing consecutive values. The result is that four
+# integrates by differencing consecutive values. The result is that those
 # appliances are silently unofferable in the picker with no explanation given.
 #
 # The underlying values ARE cumulative totals; the tag is simply wrong in those
@@ -141,16 +141,6 @@
       state: "{{ states('sensor.tv_energy') }}"
       availability: >-
         {{ states('sensor.tv_energy') not in
-           ['unknown', 'unavailable', 'none'] }}
-
-    - name: Water pump energy total
-      unique_id: water_pump_energy_total
-      unit_of_measurement: Wh
-      device_class: energy
-      state_class: total_increasing
-      state: "{{ states('sensor.water_pump_energy') }}"
-      availability: >-
-        {{ states('sensor.water_pump_energy') not in
            ['unknown', 'unavailable', 'none'] }}
 
     - name: Washing machine energy total
