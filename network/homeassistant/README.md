@@ -86,6 +86,39 @@ already reports SoC across the usable range, this under-states what is
 available. Under-stating is the right direction to be wrong when the number
 informs a decision about shutting servers down.
 
+## Solar hardware
+
+Read off the labels (Immich: inverter 2025-11-20, panel 2026-08-12), not
+assumed. Solar Assistant's forecast was configured for a ~5 kW array; the real
+array is half that.
+
+| Part | What |
+|---|---|
+| Panels | 4 x Jinko **JKM625N-66HL4M-BDV**, bifacial N-type, 2382 x 1134 x 30 mm |
+| Per panel (STC) | Pmax 625 W, Vmp 40.88 V, Imp 15.29 A, Voc 49.28 V, Isc 16.14 A |
+| Wiring | 2S2P: two pairs of 2 in series, pairs paralleled by an MC4 Y-branch |
+| Array (STC) | 2.5 kW, Vmp 81.8 V, Imp 30.6 A, Voc 98.6 V, Isc 32.3 A |
+| Inverter | Growatt **SPF 3000TL HVM-24**, off-grid, 3000 VA / 3000 W, 24 V battery |
+| Inverter PV input | **1 string**, MPPT 30-80 V DC, **max Voc 102 V DC**, max charge 50 A |
+
+Online datasheets for the SPF 3000TL HVM-24 disagree with this unit's label
+(one gives MPPT 60-115 V and Voc 145 V); this model has had revisions, so the
+label is the authority.
+
+- **Never put more than 2 panels in series.** A pair's STC Voc is 98.6 V
+  against the 102 V limit, and Voc rises as panels cool (Jinko family sheet:
+  -0.25 %/degC). 3S is ~148 V and 4S ~197 V: either destroys the PV input.
+  Highest PV voltage Solar Assistant has sampled: 94.5 V (2026-07).
+- **`pv_*_2` is not a second input.** Solar Assistant creates PV2 sensors for
+  the SPF family; this model has one string, so they read 0 forever.
+- **Output is about half of nameplate.** Noon PV is 0.9-1.2 kW at 11-13 A
+  (2026-12, 14-day average), best 1.46 kW (2026-11). Two healthy pairs should
+  give ~25-28 A. Not yet settled whether one pair is down or the inverter is
+  throttling: noon PV voltage sits at ~83 V, above the 80 V MPPT ceiling and
+  above a hot Vmp, which is what a throttled tracker looks like; brief spikes
+  to 18-25 A during MPPT sweeps exceed one pair's Isc. A clamp reading per
+  pair at noon (battery below 90 %) decides it.
+
 ## Zigbee
 
 ZHA on a Home Assistant Connect ZBT-1. Three Tuya TS011F metering plugs
