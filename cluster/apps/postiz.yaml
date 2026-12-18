@@ -360,10 +360,26 @@ spec:
               fieldPath: status.podIP
         ports:
         - containerPort: 7233
-        readinessProbe:
-          tcpSocket:
-            port: 7233
+        # A TCP check passed while the frontend refused gRPC after Postgres
+        # restarted (2026-12-18), leaving Postiz's backend unable to start.
+        # The cluster health RPC catches that, and liveness restarts it.
+        startupProbe:
+          exec:
+            command: [temporal, operator, cluster, health, --address, "127.0.0.1:7233"]
           periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 60
+        readinessProbe:
+          exec:
+            command: [temporal, operator, cluster, health, --address, "127.0.0.1:7233"]
+          periodSeconds: 15
+          timeoutSeconds: 10
+        livenessProbe:
+          exec:
+            command: [temporal, operator, cluster, health, --address, "127.0.0.1:7233"]
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 4
         volumeMounts:
         - name: dynamicconfig
           mountPath: /etc/temporal/config/dynamicconfig
