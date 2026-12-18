@@ -109,11 +109,12 @@ label is the authority.
   against the 102 V limit, and Voc rises as panels cool (Jinko family sheet:
   -0.25 %/degC). 3S is ~148 V and 4S ~197 V: either destroys the PV input.
   Highest PV voltage Solar Assistant has sampled: 94.5 V (2026-07).
-- **Solar Assistant's "Rated power (W)" is 5100, should be 2500.** It drives
-  `pv_power_predicted` and `pv_energy_remaining_today`, so both read double.
-  On 2026-12-19 the configuration form (Devices -> Disconnect -> edit ->
-  Connect) discarded the new value twice; change it by hand and reload to
-  confirm. Disconnecting pauses monitoring.
+- **Solar Assistant's "Rated power (W)" is 2500** (was 5100 until
+  2026-12-19). It drives `pv_power_predicted` and `pv_energy_remaining_today`.
+  To change it: Configuration -> Devices -> Disconnect, edit, **press Enter**
+  (the form saves on submit; Tab or clicking Connect discards the edit), then
+  Connect and reload to confirm. Disconnecting pauses monitoring; the status
+  shows "No response" for a few seconds after reconnecting.
 - **Home Assistant's elevation is 0** (the default; never set).
 - **`pv_*_2` is not a second input.** Solar Assistant creates PV2 sensors for
   the SPF family; this model has one string, so they read 0 forever.
