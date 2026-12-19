@@ -65,7 +65,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: glance
-        image: docker.io/glanceapp/glance:v0.8.6
+        image: docker.io/glanceapp/glance:v0.8.8
         # The image's entrypoint already points at /app/config/glance.yml,
         # which is where the ConfigMap is mounted. Glance never writes to it -
         # that is why the ConfigMap can be mounted directly, with no init
