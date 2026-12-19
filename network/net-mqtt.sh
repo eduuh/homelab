@@ -63,7 +63,9 @@ WAN_LOSS=$(gw_field WAN_DHCP 4)
 # error into "0 0 0", and Home Assistant showed a busy resolver answering zero
 # queries. Now: log in with the password in $PH_PASS_FILE (root, mode 600),
 # read, and log out so the runs do not pile up against max_sessions.
-# The password travels on stdin, never on a command line.
+# The password travels on stdin, never on a command line. Its source is the
+# 1Password item "Pi-hole 2 (10.10.0.106)" in vault homelab-ops: when that
+# changes (it did on 2026-12-16), copy it to $PH_PASS_FILE or DNS goes null.
 PH=""
 if [ -r "$PH_PASS_FILE" ]; then
   PH=$(python3 -c 'import json,sys; print(json.dumps({"password": open(sys.argv[1]).read().strip()}))' "$PH_PASS_FILE" |

@@ -35,6 +35,7 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `scripts-notify.yaml` | `script.power_notify` — the single delivery path | `scripts.yaml` |
 | `automations-power.yaml` | 4 automations: episode, tiers, shedding, startup | merged into `automations.yaml` |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
+| `recorder.yaml` | history retention: 365 days | `homelab/recorder.yaml` + `recorder: !include` |
 | `exposed-entities.md` | what Assist and MCP can see | `.storage/homeassistant.exposed_entities` |
 
 Order matters when reapplying: helpers and templates first, then the notify
