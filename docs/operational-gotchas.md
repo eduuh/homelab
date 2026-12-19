@@ -185,3 +185,27 @@ OPNsense, then restart Unbound.
 Its MAC is `b0:41:6f:0f:31:ae`, so a magic packet to the LAN broadcast can
 start it if Wake-on-LAN is enabled in its BIOS. Its own clock came back right
 (Talos syncs `time.cloudflare.com`).
+
+## OPNsense shaper: reload dnctl before ipfw
+
+2026-12-19: enabling the traffic shaper from a script cut the internet. On
+OPNsense 26 the pipes and queues belong to a separate `dnctl` service;
+`configctl ipfw reload` only loads the rules. The rules went live pointing at
+pipes that did not exist in the kernel, and every WAN packet was dropped. The
+sign is rules in `ipfw show` while `dnctl pipe show` is empty.
+
+Apply it the way Firewall > Shaper > Apply does, in this order:
+
+```
+configctl template reload OPNsense/Shaper
+configctl template reload OPNsense/IPFW
+configctl shaper reload    # pipes and queues (dnctl)
+configctl ipfw reload      # rules
+```
+
+Then check `dnctl pipe show` lists every pipe. Rules added through the model in
+the same PHP process as their pipes fail validation ("Related pipe or queue not
+found"): save the pipes first, then add rules in a new process.
+
+The "OPNsense Router API" key in 1Password returns 401 as of 2026-12-19, so
+this was done over SSH as root (`sh -s`, since root's shell is csh).
