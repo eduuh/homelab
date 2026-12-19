@@ -1,0 +1,4 @@
+# Keep a year of history so outage frequency (sensor.grid_status) can be read
+# back over seasons. The default is 10 days. At ~27 MB/day this grows the
+# database to roughly 10 GB, inside the 23 GB free on /mnt/data (2026-12-19).
+purge_keep_days: 365
