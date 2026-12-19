@@ -146,6 +146,11 @@ pages:
                 url: https://blog.eduuh.com
                 check-url: http://blog-web.blog.svc.cluster.local:80
                 icon: mdi:post-outline
+              - title: Trading (owner only)
+                url: https://money.eduuh.com
+                # Check the SSO edge, never grant Glance backend access.
+                check-url: https://money.eduuh.com/outpost.goauthentik.io/ping
+                icon: mdi:chart-line
 
           - type: monitor
             title: Open-source
