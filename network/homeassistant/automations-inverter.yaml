@@ -48,35 +48,15 @@
 alias: Inverter — grid carries heavy loads
 id: inverter_grid_assist_high_load
 description: >-
-  Above 900 W, hand the load to the grid so the battery is spared. Only while
-  mains is present, and only after the load has been sustained.
+  Above 900 W for 10 seconds, hand the load to healthy mains so the battery is
+  spared, even while solar is available.
 mode: single
 triggers:
-  # ONE minute, chosen on 2026-12-14 to hand loads such as the microwave to the
-  # grid sooner. It was three minutes, for the reason below, which still applies.
-  #
-  # Something in this house duty-cycles: about 90 seconds at ~1250 W, then about
-  # 80 seconds at ~250 W, over and over. A thermostat somewhere. With a
-  # one-minute dwell that 90-second burst satisfied the trigger every single
-  # cycle, so the inverter went to grid roughly every ten minutes and sat there
-  # while the actual load was 250 W.
-  #
-  # Averaged across the cycle the house draws about 780 W, which is below the
-  # threshold. It should never have switched at all. The instantaneous reading
-  # was the wrong thing to trigger on, and a dwell longer than the burst is the
-  # cheapest way to say "sustained" without adding a smoothing integration.
-  #
-  # The threshold is now 900 W, below that ~1250 W burst, and the one-minute
-  # dwell is shorter than it, so the burst switches to grid on every cycle.
-  # If that flapping matters more than a fast hand-off, go back to 3 minutes.
-  #
-  # Live (read back 2026-12-19) it is 1300 W for 3 minutes: changed in the HA
-  # UI after the note above was written. This file now matches the appliance.
   - trigger: numeric_state
     entity_id: sensor.growatt_spf_spe_load_power
-    above: 1300
+    above: 900
     for:
-      minutes: 3
+      seconds: 10
 conditions:
   # Pointless without mains: nothing for the utility slot to draw from, and the
   # inverter falls back to battery anyway. This only avoids a futile write.
@@ -93,16 +73,6 @@ conditions:
       - condition: state
         entity_id: select.growatt_spf_spe_output_source_priority
         state: Utility first
-  # Not while the sun and battery can carry it (added 2026-12-19). In Utility
-  # first the grid takes the load and the panels only charge the battery, so a
-  # midday kettle left most of the solar unused (11 Dec: load 1930 W, PV 626 W).
-  # The solar charger caps PV at ~1.2 kW anyway (README "Solar hardware"); the
-  # battery covers the rest and the afternoon refills it.
-  - condition: template
-    alias: Sun and battery can carry it
-    value_template: >-
-      {{ not (states('sensor.growatt_spf_spe_pv_power') | float(0) >= 500
-              and states('sensor.growatt_spf_spe_battery_state_of_charge') | float(0) >= 50) }}
 actions:
   - action: select.select_option
     target: { entity_id: select.growatt_spf_spe_output_source_priority }
@@ -191,10 +161,9 @@ conditions:
   # load it caught the burst about half the time and engaged grid assist on a
   # house that averaged 780 W.
   #
-  # Engaging is now the sole job of `inverter_grid_assist_high_load`, which has a
-  # one-minute dwell (see there for why that no longer filters the burst). This one is a
-  # safety net for the opposite failure: a mode that got stuck on, which is what
-  # `numeric_state` being crossing-triggered leaves behind.
+  # Engaging is the sole job of `inverter_grid_assist_high_load`, with its
+  # ten-second dwell. This is a safety net for a mode that got stuck on after
+  # a missed low-load crossing.
   - condition: template
     value_template: >-
       {% set load = states('sensor.growatt_spf_spe_load_power') | float(0) %}
