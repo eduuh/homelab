@@ -88,3 +88,8 @@ spec:
     # standby doubled up on a node; one per node is enough.
     longhornGlobalManager:
       replicas: 2
+    csi:
+      # Talos: the driver deployer cannot detect the kubelet root dir (its
+      # detection pod fails) and exits with "Need to specify --kubelet-root-dir",
+      # crashlooping. Talos's kubelet uses the standard path.
+      kubeletRootDir: /var/lib/kubelet

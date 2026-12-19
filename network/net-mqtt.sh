@@ -7,7 +7,7 @@
 #
 #   OPNsense gateways  latency / loss / up-down, straight from dpinger
 #   Pi-hole 2          queries, blocked, block rate (local API, no auth needed)
-#   netstats           today's and this month's GB and the last speed test, from the CSVs
+#   netstats           GB today (down/up) and this billing cycle, and the last speed test
 #
 # There is no HACS integration involved. Everything goes over the MQTT broker
 # already carrying the solar data, announced with HA discovery, so Home
@@ -57,15 +57,15 @@ gw_field() { echo "$GW" | awk -v n="$1" -v f="$2" '$1==n {print $f}'; }
 
 WAN_MS=$(gw_field WAN_DHCP 2      | awk '{printf "%.1f", $1/1000}')
 WAN_LOSS=$(gw_field WAN_DHCP 4)
-VPN_MS=$(gw_field SURFSHARK_GW 2  | awk '{printf "%.1f", $1/1000}')
-VPN_LOSS=$(gw_field SURFSHARK_GW 4)
 
 # Pi-hole v6 answered /api/stats/summary without auth until a web password was
 # set on 2026-11-30. After that it returned 401, the parser below turned the
 # error into "0 0 0", and Home Assistant showed a busy resolver answering zero
 # queries. Now: log in with the password in $PH_PASS_FILE (root, mode 600),
 # read, and log out so the runs do not pile up against max_sessions.
-# The password travels on stdin, never on a command line.
+# The password travels on stdin, never on a command line. Its source is the
+# 1Password item "Pi-hole 2 (10.10.0.106)" in vault homelab-ops: when that
+# changes (it did on 2026-12-16), copy it to $PH_PASS_FILE or DNS goes null.
 PH=""
 if [ -r "$PH_PASS_FILE" ]; then
   PH=$(python3 -c 'import json,sys; print(json.dumps({"password": open(sys.argv[1]).read().strip()}))' "$PH_PASS_FILE" |
@@ -90,15 +90,44 @@ except Exception:
     print("null", "null", "null")
 ' 2>/dev/null)"
 
-# netstats stores per-sample deltas, so summing today's rows survives the
-# counter resets that raw interface totals do not.
-CSV="$NETSTATS_DIR/$(date +%Y-%m).csv"
-TODAY_GB=$(awk -F, -v d="$(date +%Y-%m-%d)" 'NR>1 && $1!="" {
-    if (strftime("%Y-%m-%d", $1) == d) { s += $6 + $7 }
-  } END { printf "%.2f", s/1073741824 }' "$CSV" 2>/dev/null)
-# One CSV per month, so the month's total is every row in it.
-MONTH_GB=$(awk -F, 'NR>1 && $1!="" { s += $6 + $7 } END { printf "%.2f", s/1073741824 }' "$CSV" 2>/dev/null)
-read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print d, u}' "$CSV" 2>/dev/null)"
+# netstats stores per-sample deltas, so summing rows survives the counter
+# resets that raw interface totals do not.
+#
+# Usage is reported per ISP billing cycle, not per calendar month: the plan
+# renews every 30 days from its start, so "this month" was never the number
+# that runs out. A cycle straddles two monthly CSVs, and so can the last speed
+# test, hence reading both. Keep the anchor in step with netreport.sh.
+read -r TODAY_DOWN TODAY_UP CYCLE_GB CYCLE_LEFT CYCLE_PROJ SPD_DOWN SPD_UP <<<"$(
+  python3 - "$NETSTATS_DIR" "${CYCLE_ANCHOR:-2026-12-17}" "${CYCLE_DAYS:-30}" <<'PY' 2>/dev/null
+import sys, csv, time, datetime as dt
+d, n = sys.argv[1], int(sys.argv[3])
+anchor, today = dt.date.fromisoformat(sys.argv[2]), dt.date.today()
+start = anchor + dt.timedelta(days=(today - anchor).days // n * n)
+GB = 1073741824
+down = up = cyc = 0
+sd = su = "null"
+for m in sorted({start.strftime("%Y-%m"), today.strftime("%Y-%m")}):
+    try:
+        f = open(f"{d}/{m}.csv", errors="replace")
+    except OSError:
+        continue
+    # NUL lines are what an unclean shutdown leaves; see netreport.sh.
+    for r in csv.DictReader(ln for ln in f if "\0" not in ln):
+        try:
+            ts, i, o = int(r["ts"]), int(r["d_in"] or 0), int(r["d_out"] or 0)
+        except (ValueError, TypeError, KeyError):
+            continue
+        day = dt.date.fromtimestamp(ts)
+        if day >= start: cyc += i + o
+        if day == today: down += i; up += o
+        if (r.get("down_mbps") or "").strip(): sd, su = r["down_mbps"], r["up_mbps"]
+# Pace over the elapsed part of the cycle, floored at a day so the first hours
+# do not project a few GB into terabytes.
+elapsed = max((time.time() - time.mktime(start.timetuple())) / 86400, 1)
+left = n - (today - start).days - 1
+print(f"{down/GB:.2f} {up/GB:.2f} {cyc/GB:.2f} {left} {cyc/GB/elapsed*n:.0f} {sd} {su}")
+PY
+)"
 
 # ---------------------------------------------------------------- announce --
 
@@ -122,33 +151,47 @@ read -r SPD_DOWN SPD_UP <<<"$(awk -F, 'NR>1 && $10!="" {d=$10; u=$11} END {print
   # $7 names the payload field whose nullness decides availability. Only the
   # gateway-derived entities pass it: if the OPNsense read fails, DNS and
   # netstats figures are still perfectly good and should stay visible.
-  ann() { # slug name unit template icon [class] [avail-field]
-    local extra="" av=""
-    [ -n "${6:-}" ] && extra=",\"device_class\":\"$6\",\"state_class\":\"measurement\""
+  #
+  # $8 is the state_class. Every sensor gets one: without it HA keeps ten days
+  # of raw states and no long-term statistics, so there is nothing to draw a
+  # weekly latency or a per-day usage bar from. The usage counters are
+  # total_increasing, so HA reads their midnight / new-cycle drop to zero as a
+  # meter reset and a statistics graph's "change" per day is that day's usage.
+  ann() { # slug name field unit icon [device_class] [avail-field] [state_class]
+    local extra=",\"state_class\":\"${8:-measurement}\"" av=""
+    [ -n "${6:-}" ] && extra="$extra,\"device_class\":\"$6\""
     [ -n "${7:-}" ] && av=",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.$7 is not none else 'offline' }}\""
     pub "homeassistant/sensor/home_network/$1/config" \
 "{\"name\":\"$2\",\"unique_id\":\"home_network_$1\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ value_json.$3 }}\",\"unit_of_measurement\":\"$4\",\"icon\":\"$5\",\"expire_after\":1200,$DEV$extra$av}"
   }
-  ann wan_latency   "WAN latency"      wan_ms      ms     mdi:speedometer duration wan_ms
-  ann wan_loss      "WAN loss"         wan_loss    "%"    mdi:close-network ""     wan_loss
-  ann vpn_latency   "VPN latency"      vpn_ms      ms     mdi:vpn          duration vpn_ms
-  ann vpn_loss      "VPN loss"         vpn_loss    "%"    mdi:vpn          ""       vpn_loss
-  ann dns_queries   "DNS queries"      dns_total   ""     mdi:dns            ""     dns_total
-  ann dns_blocked   "DNS blocked"      dns_blocked ""     mdi:shield-check   ""     dns_total
-  ann dns_pct       "DNS block rate"   dns_pct     "%"    mdi:shield-percent ""     dns_total
-  ann usage_today   "Data used today"  gb_today    GB     mdi:download     data_size
-  ann usage_month   "Data used this month" gb_month GB     mdi:calendar-month data_size
-  ann speed_down    "Last speed down"  down_mbps   Mbit/s mdi:download-network
-  ann speed_up      "Last speed up"    up_mbps     Mbit/s mdi:upload-network
+  TI=total_increasing
+  ann wan_latency   "WAN latency"      wan_ms      ms     mdi:speedometer    duration  wan_ms
+  ann wan_loss      "WAN loss"         wan_loss    "%"    mdi:close-network  ""        wan_loss
+  ann dns_queries   "DNS queries"      dns_total   ""     mdi:dns            ""        dns_total
+  ann dns_blocked   "DNS blocked"      dns_blocked ""     mdi:shield-check   ""        dns_total
+  ann dns_pct       "DNS block rate"   dns_pct     "%"    mdi:shield-percent ""        dns_total
+  ann usage_today   "Data used today"  gb_today    GB     mdi:swap-vertical  data_size "" $TI
+  ann usage_today_down "Downloaded today" gb_today_down GB mdi:download      data_size "" $TI
+  ann usage_today_up   "Uploaded today"   gb_today_up   GB mdi:upload        data_size "" $TI
+  ann usage_cycle   "Data used this cycle" gb_cycle GB    mdi:calendar-sync  data_size "" $TI
+  ann cycle_projected "Projected cycle total" gb_cycle_proj GB mdi:chart-line data_size
+  ann cycle_days_left "Days left in cycle" cycle_days_left d mdi:calendar-clock
+  ann speed_down    "Last speed down"  down_mbps   Mbit/s mdi:download-network data_rate down_mbps
+  ann speed_up      "Last speed up"    up_mbps     Mbit/s mdi:upload-network   data_rate up_mbps
 
   # Without the availability_template these two are the most dangerous entities
   # here: `wan_up` is a binary, so a null reading falls to OFF and the house
   # reads a measurement failure as an internet outage.
   pub 'homeassistant/binary_sensor/home_network/wan_up/config' \
 "{\"name\":\"WAN up\",\"unique_id\":\"home_network_wan_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.wan_up else 'OFF' }}\",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.wan_up is not none else 'offline' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
-  pub 'homeassistant/binary_sensor/home_network/vpn_up/config' \
-"{\"name\":\"VPN up\",\"unique_id\":\"home_network_vpn_up\",\"state_topic\":\"homelab/network/state\",\"value_template\":\"{{ 'ON' if value_json.vpn_up else 'OFF' }}\",\"availability_topic\":\"homelab/network/state\",\"availability_template\":\"{{ 'online' if value_json.vpn_up is not none else 'offline' }}\",\"device_class\":\"connectivity\",\"expire_after\":1200,$DEV}"
-  if [ "$ANNOUNCE" = 1 ] && [ "$DRY" != 1 ]; then echo "announced 13 entities"; fi
+  # Surfshark was removed from OPNsense on 2026-12-15; an empty retained
+  # config deletes its three entities from Home Assistant.
+  # The calendar-month figure was replaced by the billing cycle on 2026-12-17.
+  for e in sensor/home_network/vpn_latency sensor/home_network/vpn_loss binary_sensor/home_network/vpn_up \
+           sensor/home_network/usage_month; do
+    pub "homeassistant/$e/config" ""
+  done
+  if [ "$ANNOUNCE" = 1 ] && [ "$DRY" != 1 ]; then echo "announced 14 entities"; fi
 }
 
 # ----------------------------------------------------------------- publish --
@@ -172,8 +215,9 @@ up_from_loss() {
   if [ "${1%.*}" -lt 100 ] 2>/dev/null; then echo true; else echo false; fi
 }
 
-pub homelab/network/state "$(printf '{"wan_ms":%s,"wan_loss":%s,"wan_up":%s,"vpn_ms":%s,"vpn_loss":%s,"vpn_up":%s,"dns_total":%s,"dns_blocked":%s,"dns_pct":%s,"gb_today":%s,"gb_month":%s,"down_mbps":%s,"up_mbps":%s}' \
+pub homelab/network/state "$(printf '{"wan_ms":%s,"wan_loss":%s,"wan_up":%s,"dns_total":%s,"dns_blocked":%s,"dns_pct":%s,"gb_today":%s,"gb_today_down":%s,"gb_today_up":%s,"gb_cycle":%s,"gb_cycle_proj":%s,"cycle_days_left":%s,"down_mbps":%s,"up_mbps":%s}' \
   "${WAN_MS:-null}"   "${WAN_LOSS:-null}" "$(up_from_loss "${WAN_LOSS:-}")" \
-  "${VPN_MS:-null}"   "${VPN_LOSS:-null}" "$(up_from_loss "${VPN_LOSS:-}")" \
   "${PH_TOTAL:-null}" "${PH_BLOCKED:-null}" "${PH_PCT:-null}" \
-  "${TODAY_GB:-0}" "${MONTH_GB:-0}" "${SPD_DOWN:-0}"   "${SPD_UP:-0}")"
+  "$(awk -v a="${TODAY_DOWN:-0}" -v b="${TODAY_UP:-0}" 'BEGIN{printf "%.2f", a+b}')" \
+  "${TODAY_DOWN:-0}" "${TODAY_UP:-0}" "${CYCLE_GB:-0}" "${CYCLE_PROJ:-0}" "${CYCLE_LEFT:-null}" \
+  "${SPD_DOWN:-null}" "${SPD_UP:-null}")"

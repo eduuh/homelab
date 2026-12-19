@@ -6,7 +6,7 @@
 # pool for a 200Gi volume. One replica halves that.
 #
 # dataLocality: best-effort keeps the replica on the same node as the workload,
-# so Jellyfin reads and qBittorrent writes stay on local NVMe instead of
+# so Jellyfin reads and SABnzbd writes stay on local NVMe instead of
 # crossing the network. The media pods are pinned to amd-w-minipc, so in
 # practice the replica settles there too.
 #
@@ -24,4 +24,23 @@ parameters:
   dataLocality: "best-effort"
   staleReplicaTimeout: "2880"
   fromBackup: ""
+  fsType: ext4
+---
+# Single-replica media volume pinned to intel-w-laptopvm (node tag media-vm):
+# that node's share of the media pool, used by the media pods on amd-w-minipc
+# over the network. dataLocality is disabled so Longhorn never moves the one
+# replica to the consumer's node - media is never replicated or relocated.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-media-vm
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "1"
+  dataLocality: "disabled"
+  nodeSelector: "media-vm"
+  staleReplicaTimeout: "2880"
   fsType: ext4

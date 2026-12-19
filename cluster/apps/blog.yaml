@@ -1,9 +1,13 @@
-# The blog's test environment: a static build of eduuh/wira360 (main by
-# default) served at blog.eduuh.com before it ships to eduuh.com on Cloudflare
-# Pages. Same shape as forge-web in forge.yaml.
+# The blog's test environment at blog.eduuh.com, a preview of what ships to
+# eduuh.com on Cloudflare Pages. blog-web runs as a live Node server
+# (wira360 apps/blog-web/Dockerfile.live) that reads posts on every request.
 #
-# Publish Blog Image in eduuh/wira360 pins each new sha-<short>@sha256 below on
-# every blog push to main (deploy key HOMELAB_DEPLOY_KEY); Flux rolls it out.
+# Posts come from git-sync, which pulls eduuh/bits-and-atoms main every 30s
+# into /sync/current. A merged post shows within that, with no image build.
+# Drafts show here (SHOW_DRAFTS=true); production never shows them.
+#
+# Publish Blog Image in eduuh/wira360 pins a new sha-<short>@sha256 below only
+# when the site code changes (deploy key HOMELAB_DEPLOY_KEY); Flux rolls it out.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -60,19 +64,66 @@ spec:
         runAsNonRoot: true
         runAsUser: 101
         runAsGroup: 101
+        fsGroup: 101
         seccompProfile:
           type: RuntimeDefault
+      volumes:
+        - name: content
+          emptyDir: {}
+      # One sync before the server starts, so it never boots without posts.
+      initContainers:
+        - name: content-init
+          image: registry.k8s.io/git-sync/git-sync:v4.8.1
+          args:
+            - --repo=https://github.com/eduuh/bits-and-atoms
+            - --ref=main
+            - --root=/sync
+            - --link=current
+            - --depth=1
+            # As uid 101 the emptyDir isn't owned by the user running git.
+            - --git-config=safe.directory:*
+            - --one-time
+          securityContext: &sidecarSecurity
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          env:
+            - { name: HOME, value: /tmp }
+          volumeMounts:
+            - { name: content, mountPath: /sync }
       containers:
+        - name: content-sync
+          image: registry.k8s.io/git-sync/git-sync:v4.8.1
+          args:
+            - --repo=https://github.com/eduuh/bits-and-atoms
+            - --ref=main
+            - --root=/sync
+            - --link=current
+            - --depth=1
+            # As uid 101 the emptyDir isn't owned by the user running git.
+            - --git-config=safe.directory:*
+            - --period=30s
+          securityContext: *sidecarSecurity
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          env:
+            - { name: HOME, value: /tmp }
+          volumeMounts:
+            - { name: content, mountPath: /sync }
         - name: web
-          image: ghcr.io/eduuh/blog-web:sha-ba5d7ba@sha256:21d73f63b7b0b7cb0595483914a6a0dc0f373763b3b5335c7dca5f2ce34bfc15
+          image: ghcr.io/eduuh/blog-web:sha-9e94827@sha256:35b5e53f4bf194b9ec2e88c82e72732e954042452a9fbb0313b03971173dbc4a
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
+          env:
+            - { name: SHOW_DRAFTS, value: "true" }
           ports:
             - { name: http, containerPort: 8080 }
+          volumeMounts:
+            - { name: content, mountPath: /sync, readOnly: true }
           resources:
-            requests: { cpu: 25m, memory: 32Mi }
-            limits: { memory: 128Mi }
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 384Mi }
           readinessProbe:
             httpGet: { path: /, port: http }
             periodSeconds: 10

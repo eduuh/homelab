@@ -85,67 +85,7 @@ spec:
             port:
               name: https
 ---
-# --- Pi-hole 1 (Raspberry Pi / Solar Assistant appliance) --------------------
-# Pi-hole's API rides on :8080 here; :80 on the same box is Solar Assistant, a
-# different service entirely - hence the ingress is named for the service, not
-# the host. Bare `/` returns 403 and only /admin answers, so app-root 302s the
-# root. app-root rewrites nothing else, so /api stays reachable.
-apiVersion: v1
-kind: Service
-metadata:
-  name: pihole1-external
-  namespace: default
-spec:
-  ports:
-  - name: http
-    port: 8080
-    targetPort: 8080
-    protocol: TCP
----
-apiVersion: discovery.k8s.io/v1
-kind: EndpointSlice
-metadata:
-  name: pihole1-external-ipv4
-  namespace: default
-  labels:
-    kubernetes.io/service-name: pihole1-external
-addressType: IPv4
-ports:
-  - name: http
-    port: 8080
-    protocol: TCP
-endpoints:
-  - addresses:
-      - 10.10.0.105
-    conditions:
-      ready: true
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: pihole1
-  namespace: default
-  annotations:
-    nginx.ingress.kubernetes.io/app-root: /admin
-spec:
-  ingressClassName: nginx
-  tls:
-  - hosts:
-    - pihole.eduuh.com
-    secretName: eduuh-wildcard-tls
-  rules:
-  - host: pihole.eduuh.com
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: pihole1-external
-            port:
-              name: http
----
-# --- Solar Assistant (same Pi as Pi-hole 1, :80) ----------------------------
+# --- Solar Assistant (Raspberry Pi 10.10.0.105, :80) ------------------------
 # A Phoenix LiveView app: the dashboard streams over a WebSocket, so the read
 # timeout goes to 3600 or the live view reconnects every minute.
 apiVersion: v1

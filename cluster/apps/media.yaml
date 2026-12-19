@@ -36,9 +36,9 @@ metadata:
   name: media-bulk
   namespace: media
 spec:
-  # Archive tier: the 2TB HDD on station over NFS
-  # (cluster/storage/csi-driver-nfs.yaml), mounted at /archive. Watched media
-  # moves here from media-storage nightly - see media-archiver.yaml.
+  # The 2TB HDD on station over NFS (cluster/storage/csi-driver-nfs.yaml),
+  # mounted at /archive. A library root in its own right: Sonarr/Radarr import
+  # onto it directly (media-archiver is suspended).
   storageClassName: nfs-bulk
   accessModes:
     - ReadWriteMany
@@ -49,15 +49,21 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: qbittorrent-config
+  name: media-vm
   namespace: media
+  labels:
+    recurring-job-source.longhorn.io: enabled
+    recurring-job-group.longhorn.io/no-backup: enabled
 spec:
-  storageClassName: longhorn
+  # intel-w-laptopvm's 300Gi share of the media pool, single replica pinned
+  # there (longhorn-media-vm). Mounted at /media-vm next to /media (amd's share)
+  # and /archive (station's HDD); each is a root folder in Sonarr/Radarr.
+  storageClassName: longhorn-media-vm
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 1Gi
+      storage: 300Gi
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -124,235 +130,18 @@ spec:
     requests:
       storage: 5Gi
 ---
-# qBittorrent - Torrent Client
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: qbittorrent
-  namespace: media
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app: qbittorrent
-  template:
-    metadata:
-      labels:
-        app: qbittorrent
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: amd-w-minipc
-      initContainers:
-        # Seeds qBittorrent.conf with a real WebUI credential. The previous
-        # version disabled auth entirely for 10.0.0.0/8 via AuthSubnetWhitelist,
-        # which left the WebUI open to anyone on the LAN. The password hash comes
-        # from the recyclarr-secrets Secret and is re-asserted on every start, so
-        # the credential stays the one git knows about.
-        - name: config-init
-          image: busybox:1.37
-          env:
-            - name: QBT_USER
-              valueFrom:
-                secretKeyRef:
-                  name: recyclarr-secrets
-                  key: QBITTORRENT_USER
-            - name: QBT_PBKDF2
-              valueFrom:
-                secretKeyRef:
-                  name: recyclarr-secrets
-                  key: QBITTORRENT_PASSWORD_PBKDF2
-          command:
-            - sh
-            - -c
-            - |
-              set -e
-              CONFIG_DIR="/config/qBittorrent"
-              CONFIG_FILE="${CONFIG_DIR}/qBittorrent.conf"
-              mkdir -p "${CONFIG_DIR}"
-              if [ ! -f "${CONFIG_FILE}" ]; then
-                echo "Creating initial qBittorrent config..."
-                cat > "${CONFIG_FILE}" << EOF
-              [AutoRun]
-              enabled=false
-
-              [BitTorrent]
-              Session\DefaultSavePath=/media/downloads
-              Session\TempPath=/media/downloads/incomplete
-              Session\TempPathEnabled=true
-
-              [Preferences]
-              General\Locale=en
-              WebUI\Address=*
-              WebUI\Port=8080
-              WebUI\LocalHostAuth=true
-              WebUI\AuthSubnetWhitelistEnabled=false
-              WebUI\CSRFProtection=true
-              WebUI\Username=${QBT_USER}
-              WebUI\Password_PBKDF2="${QBT_PBKDF2}"
-              Downloads\SavePath=/media/downloads
-              Downloads\TempPath=/media/downloads/incomplete
-              Downloads\TempPathEnabled=true
-              EOF
-                echo "Config created."
-              else
-                echo "Config exists - re-asserting auth settings..."
-                # Drop the old LAN auth bypass and any stale credential lines.
-                sed -i '/AuthSubnetWhitelist/d; /LocalHostAuth/d; /WebUI.Username=/d; /WebUI.Password_PBKDF2=/d; /WebUI.CSRFProtection=/d' "${CONFIG_FILE}"
-                grep -q '^\[Preferences\]' "${CONFIG_FILE}" || echo '[Preferences]' >> "${CONFIG_FILE}"
-                # awk, not sed: sed's `a` command strips the backslashes that
-                # qBittorrent's "WebUI\Key=value" syntax depends on.
-                awk -v u="${QBT_USER}" -v p="${QBT_PBKDF2}" '
-                  { print }
-                  /^\[Preferences\]$/ {
-                    print "WebUI\\LocalHostAuth=true"
-                    print "WebUI\\AuthSubnetWhitelistEnabled=false"
-                    # CSRF on: the ingress passes Host through unchanged, and
-                    # Sonarr/Radarr call the API without Origin/Referer.
-                    print "WebUI\\CSRFProtection=true"
-                    print "WebUI\\Username=" u
-                    print "WebUI\\Password_PBKDF2=\"" p "\""
-                  }' "${CONFIG_FILE}" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "${CONFIG_FILE}"
-              fi
-              chown -R 1000:1000 "${CONFIG_DIR}"
-              echo "Auth configured for user ${QBT_USER}."
-          volumeMounts:
-            - name: config
-              mountPath: /config
-        # All qBittorrent traffic leaves through Surfshark. gluetun's firewall
-        # drops everything else, so a dropped tunnel stops torrents instead of
-        # leaking the home IP. Native sidecar: qBittorrent waits for it.
-        - name: gluetun
-          image: qmcgaw/gluetun:v3.40.0
-          restartPolicy: Always
-          securityContext:
-            capabilities:
-              add: ["NET_ADMIN"]
-          env:
-            - name: VPN_SERVICE_PROVIDER
-              value: surfshark
-            - name: VPN_TYPE
-              value: wireguard
-            # Talos ships the WireGuard module, so no /dev/net/tun is needed.
-            - name: WIREGUARD_IMPLEMENTATION
-              value: kernelspace
-            - name: WIREGUARD_PRIVATE_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: qbittorrent-vpn
-                  key: WIREGUARD_PRIVATE_KEY
-            - name: WIREGUARD_ADDRESSES
-              value: "10.14.0.2/16"
-            - name: SERVER_COUNTRIES
-              value: "South Africa"
-            # WebUI reachable from the ingress and Sonarr/Radarr.
-            - name: FIREWALL_INPUT_PORTS
-              value: "8080"
-            # Pod, service and LAN ranges stay off the tunnel.
-            - name: FIREWALL_OUTBOUND_SUBNETS
-              value: "10.244.0.0/16,10.96.0.0/12,10.10.0.0/24"
-            - name: TZ
-              value: UTC
-          startupProbe:
-            exec:
-              command: ["/gluetun-entrypoint", "healthcheck"]
-            periodSeconds: 5
-            failureThreshold: 60
-          livenessProbe:
-            exec:
-              command: ["/gluetun-entrypoint", "healthcheck"]
-            periodSeconds: 60
-            failureThreshold: 5
-          resources:
-            requests:
-              cpu: 20m
-              memory: 64Mi
-            limits:
-              memory: 256Mi
-      # Resolve through gluetun (DNS over TLS inside the tunnel), so tracker
-      # lookups don't leak to the home resolver. qBittorrent needs no
-      # cluster DNS names.
-      dnsPolicy: None
-      dnsConfig:
-        nameservers: ["127.0.0.1"]
-      containers:
-        - name: qbittorrent
-          image: lscr.io/linuxserver/qbittorrent:5.2.3
-          imagePullPolicy: IfNotPresent
-          env:
-            - name: PUID
-              value: "1000"
-            - name: PGID
-              value: "1000"
-            - name: TZ
-              value: "UTC"
-            - name: WEBUI_PORT
-              value: "8080"
-          ports:
-            - name: webui
-              containerPort: 8080
-            - name: torrent-tcp
-              containerPort: 6881
-              protocol: TCP
-            - name: torrent-udp
-              containerPort: 6881
-              protocol: UDP
-          volumeMounts:
-            - name: config
-              mountPath: /config
-            - name: media
-              mountPath: /media
-          resources:
-            requests:
-              cpu: 100m
-              memory: 256Mi
-            limits:
-              memory: 1Gi
-      volumes:
-        - name: config
-          persistentVolumeClaim:
-            claimName: qbittorrent-config
-        - name: media
-          persistentVolumeClaim:
-            claimName: media-storage
----
 apiVersion: v1
-kind: Service
+kind: PersistentVolumeClaim
 metadata:
-  name: qbittorrent
+  name: bazarr-config
   namespace: media
 spec:
-  selector:
-    app: qbittorrent
-  ports:
-    - name: webui
-      port: 8080
-      targetPort: webui
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: qbittorrent
-  namespace: media
-  annotations:
-spec:
-  ingressClassName: nginx
-  rules:
-    - host: qbittorrent.eduuh.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: qbittorrent
-                port:
-                  number: 8080
-  tls:
-    - secretName: eduuh-wildcard-tls
-      hosts:
-        - qbittorrent.eduuh.com
+  storageClassName: longhorn
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
 ---
 # Sonarr - TV Show Management
 apiVersion: apps/v1
@@ -402,6 +191,16 @@ spec:
               else
                 echo "API key already correct"
               fi
+              # Authentik guards the UI at the ingress; External stops Sonarr
+              # asking for a second login. Safe only while the sonarr
+              # NetworkPolicy (cluster/security/network-policies-apps.yaml)
+              # keeps other pods from reading the API key via /initialize.json.
+              if ! grep -q "<AuthenticationMethod>External</AuthenticationMethod>" "$CFG"; then
+                sed -i -e "/<AuthenticationMethod>/d" \
+                  -e "s#</Config>#  <AuthenticationMethod>External</AuthenticationMethod>\n</Config>#" "$CFG"
+                chown 1000:1000 "$CFG"
+                echo "set AuthenticationMethod=External"
+              fi
           volumeMounts:
             - name: config
               mountPath: /config
@@ -413,12 +212,18 @@ spec:
             - |
               echo "Creating media directory structure..."
               mkdir -p /media/tv /media/movies /media/downloads /media/downloads/incomplete \
-                /media/downloads/tv /media/downloads/movies
+                /media/downloads/tv /media/downloads/movies \
+                /media-vm/tv /media-vm/movies /archive/tv /archive/movies
               chown -R 1000:1000 /media/tv /media/movies /media/downloads
+              chown 1000:1000 /media-vm/tv /media-vm/movies /archive/tv /archive/movies
               echo "Media directories created."
           volumeMounts:
             - name: media
               mountPath: /media
+            - name: media-vm
+              mountPath: /media-vm
+            - name: archive
+              mountPath: /archive
       containers:
         - name: sonarr
           image: lscr.io/linuxserver/sonarr:4.0.19
@@ -438,6 +243,8 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: media-vm
+              mountPath: /media-vm
             - name: archive
               mountPath: /archive
           readinessProbe:
@@ -476,6 +283,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: media-vm
+          persistentVolumeClaim:
+            claimName: media-vm
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -498,7 +308,12 @@ kind: Ingress
 metadata:
   name: sonarr
   namespace: media
+  # Authentik guards the UI (provider in authentik-dashboards.yaml).
   annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: media/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
 spec:
   ingressClassName: nginx
   rules:
@@ -516,6 +331,42 @@ spec:
     - secretName: eduuh-wildcard-tls
       hosts:
         - sonarr.eduuh.com
+---
+# /api and /feed stay outside Authentik: they need Sonarr's API key, and
+# phone apps and calendar feeds cannot do an Authentik login.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sonarr-api
+  namespace: media
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: sonarr.eduuh.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: &sonarr
+              service:
+                name: sonarr
+                port:
+                  number: 8989
+          - path: /feed
+            pathType: Prefix
+            backend: *sonarr
+  tls:
+    - secretName: eduuh-wildcard-tls
+      hosts:
+        - sonarr.eduuh.com
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: media
+data:
+  X-Forwarded-Host: "$host"
 ---
 # Radarr - Movie Management
 apiVersion: apps/v1
@@ -587,6 +438,8 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: media-vm
+              mountPath: /media-vm
             - name: archive
               mountPath: /archive
           readinessProbe:
@@ -625,6 +478,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: media-vm
+          persistentVolumeClaim:
+            claimName: media-vm
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -683,6 +539,7 @@ spec:
     metadata:
       labels:
         app: prowlarr
+        sonarr-client: "true"
     spec:
       nodeSelector:
         kubernetes.io/hostname: amd-w-minipc
@@ -843,6 +700,9 @@ spec:
             - name: media
               mountPath: /media
               readOnly: true
+            - name: media-vm
+              mountPath: /media-vm
+              readOnly: true
             - name: archive
               mountPath: /archive
               readOnly: true
@@ -889,6 +749,9 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: media-vm
+          persistentVolumeClaim:
+            claimName: media-vm
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -932,6 +795,176 @@ spec:
     - secretName: eduuh-wildcard-tls
       hosts:
         - jellyfin.eduuh.com
+---
+# Bazarr - English subtitles for everything Sonarr and Radarr manage. It saves
+# .srt files next to the video, where Jellyfin picks them up (Jellyfin itself
+# mounts the media read-only). The English language profile is set by
+# media-init; the connections are pinned below.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bazarr
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bazarr
+  template:
+    metadata:
+      labels:
+        app: bazarr
+        sonarr-client: "true"
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: amd-w-minipc
+      initContainers:
+        # Pin the Sonarr/Radarr connections, the default English profile for
+        # new series and movies, and Bazarr's own API key. Every other setting
+        # stays as the UI left it.
+        - name: config-init
+          image: mikefarah/yq:4.55.1
+          securityContext:
+            runAsUser: 0
+          envFrom:
+            - secretRef:
+                name: recyclarr-secrets
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              CFG=/config/config/config.yaml
+              mkdir -p /config/config
+              [ -s "$CFG" ] || echo '{}' > "$CFG"
+              # Derived from the Sonarr key so media-init can compute the same
+              # value without a separate secret.
+              export BAZARR_API_KEY=$(printf 'bazarr:%s' "$SONARR_API_KEY" | sha256sum | cut -c1-32)
+              yq -i '
+                .auth.apikey = strenv(BAZARR_API_KEY) |
+                .general.use_sonarr = true |
+                .general.use_radarr = true |
+                .sonarr.ip = "sonarr.media.svc.cluster.local" |
+                .sonarr.port = 8989 |
+                .sonarr.apikey = strenv(SONARR_API_KEY) |
+                .radarr.ip = "radarr.media.svc.cluster.local" |
+                .radarr.port = 7878 |
+                .radarr.apikey = strenv(RADARR_API_KEY) |
+                .general.serie_default_enabled = true |
+                .general.serie_default_profile = 1 |
+                .general.movie_default_enabled = true |
+                .general.movie_default_profile = 1 |
+                .general.enabled_providers = ((.general.enabled_providers // []) + ["subvault", "yifysubtitles"] | unique)
+              ' "$CFG"
+              chown -R 1000:1000 /config
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      containers:
+        - name: bazarr
+          image: lscr.io/linuxserver/bazarr:1.6.3
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "UTC"
+          ports:
+            - name: web
+              containerPort: 6767
+          # Same paths as Sonarr and Radarr, so no path mappings are needed.
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /media
+            - name: media-vm
+              mountPath: /media-vm
+            - name: archive
+              mountPath: /archive
+          startupProbe:
+            httpGet:
+              path: /api/system/ping
+              port: web
+            periodSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /api/system/ping
+              port: web
+            periodSeconds: 20
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /api/system/ping
+              port: web
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: bazarr-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-storage
+        - name: media-vm
+          persistentVolumeClaim:
+            claimName: media-vm
+        - name: archive
+          persistentVolumeClaim:
+            claimName: media-bulk
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bazarr
+  namespace: media
+spec:
+  selector:
+    app: bazarr
+  ports:
+    - name: web
+      port: 6767
+      targetPort: web
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bazarr
+  namespace: media
+  # Bazarr runs without a login of its own, so Authentik guards it (provider
+  # in authentik-dashboards.yaml). media-init talks to the Service directly.
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: media/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: bazarr.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bazarr
+                port:
+                  number: 6767
+  tls:
+    - secretName: eduuh-wildcard-tls
+      hosts:
+        - bazarr.eduuh.com
 ---
 # SABnzbd - Usenet Download Client
 apiVersion: apps/v1
@@ -1032,6 +1065,27 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+        - name: unpack-config
+          image: lscr.io/linuxserver/sabnzbd:5.1.2
+          command:
+            - python3
+            - -c
+            - |
+              from configobj import ConfigObj
+
+              config = ConfigObj("/config/sabnzbd.ini")
+              config["misc"]["script_dir"] = "/scripts"
+              config["misc"]["script_can_fail"] = "1"
+              categories = config.setdefault("categories", {})
+              for name in ("tv", "movies"):
+                  category = categories.setdefault(name, {})
+                  category["pp"] = "3"
+                  category["script"] = "unpack-nested.py"
+                  category.setdefault("dir", name)
+              config.write()
+          volumeMounts:
+            - name: config
+              mountPath: /config
       containers:
         - name: sabnzbd
           image: lscr.io/linuxserver/sabnzbd:5.1.2
@@ -1051,6 +1105,9 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /media
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
           # tcpSocket, not httpGet: SABnzbd 403s any request whose Host header
           # is not whitelisted, and kubelet probes address the pod by IP.
           readinessProbe:
@@ -1078,6 +1135,10 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-storage
+        - name: scripts
+          configMap:
+            name: sabnzbd-scripts
+            defaultMode: 0555
 ---
 apiVersion: v1
 kind: Service
@@ -1228,6 +1289,9 @@ spec:
       # clears itself, a persistent one is re-raised by the next run.
       ttlSecondsAfterFinished: 86400
       template:
+        metadata:
+          labels:
+            sonarr-client: "true"
         spec:
           restartPolicy: OnFailure
           containers:
@@ -1267,10 +1331,6 @@ data:
     SONARR_URL="http://sonarr.media.svc.cluster.local:8989"
     RADARR_URL="http://radarr.media.svc.cluster.local:7878"
     PROWLARR_URL="http://prowlarr.media.svc.cluster.local:9696"
-    QBITTORRENT_URL="http://qbittorrent.media.svc.cluster.local:8080"
-    QBITTORRENT_HOST="qbittorrent.media.svc.cluster.local"
-    QBITTORRENT_PORT="8080"
-    # QBITTORRENT_USER / QBITTORRENT_PASSWORD arrive via envFrom recyclarr-secrets.
     # The WebUI now requires auth, so the download client must present them.
     SABNZBD_HOST="sabnzbd.media.svc.cluster.local"
     SABNZBD_PORT="8080"
@@ -1332,6 +1392,17 @@ data:
       fi
     }
 
+    # ensure_rf URL KEY PATH: add the root folder unless the app already has it.
+    ensure_rf() {
+      if curl -s "$1/api/v3/rootfolder" -H "X-Api-Key: $2" | grep -Eq "\"path\": \"$3/?\""; then
+        echo "  Root folder $3 already configured ($1)"
+      else
+        echo "  Adding root folder $3 ($1)..."
+        curl -s -X POST "$1/api/v3/rootfolder" -H "X-Api-Key: $2" \
+          -H "Content-Type: application/json" -d "{\"path\": \"$3\"}" > /dev/null
+      fi
+    }
+
     # TRaSH media management: import srt subtitles alongside the video, and
     # let custom-format scores (not propers/repacks) decide upgrades.
     tune_mm() {
@@ -1350,9 +1421,6 @@ data:
     echo "=== Media Stack Init ==="
 
     # Wait for all services to be ready
-    # The WebUI root answers 200 unauthenticated; /api/v2/* returns 403 now that
-    # auth is on, so probing the API here would never succeed.
-    wait_for_service "${QBITTORRENT_URL}/" "qBittorrent"
     # /ping is unauthenticated; /api/*/system/status returns 401 without an API
     # key, so probing it first burned the full 30-attempt budget (150s) per
     # service before falling back. Probe /ping first.
@@ -1363,54 +1431,8 @@ data:
     # --- Configure Sonarr ---
     echo "Configuring Sonarr..."
 
-    # qBittorrent. Create it if absent, otherwise PUT over the existing one:
-    # the credentials are defined here, so an existing client with stale (or
-    # empty) ones must be corrected rather than skipped.
-    QBT_BODY='{
-          "enable": true,
-          "protocol": "torrent",
-          "priority": 1,
-          "name": "qBittorrent",
-          "implementation": "QBittorrent",
-          "configContract": "QBittorrentSettings",
-          "fields": [
-            {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
-            {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
-            {"name": "useSsl", "value": false},
-            {"name": "username", "value": "'"${QBITTORRENT_USER}"'"},
-            {"name": "password", "value": "'"${QBITTORRENT_PASSWORD}"'"},
-            {"name": "tvCategory", "value": "tv"},
-            {"name": "tvImportedCategory", "value": ""},
-            {"name": "recentTvPriority", "value": 0},
-            {"name": "olderTvPriority", "value": 0},
-            {"name": "initialState", "value": 0},
-            {"name": "sequentialOrder", "value": false},
-            {"name": "firstAndLast", "value": false}
-          ],
-          "tags": []
-        }'
-    QBT_ID=$(dc_id "$(curl -s "${SONARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${SONARR_API_KEY}")" "qBittorrent")
-    if [ -z "${QBT_ID}" ]; then
-      echo "  Adding qBittorrent download client to Sonarr..."
-      RESULT=$(curl -s -X POST "${SONARR_URL}/api/v3/downloadclient" \
-        -H "X-Api-Key: ${SONARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d "${QBT_BODY}")
-    else
-      echo "  Updating qBittorrent in Sonarr (id ${QBT_ID})..."
-      RESULT=$(curl -s -X PUT "${SONARR_URL}/api/v3/downloadclient/${QBT_ID}" \
-        -H "X-Api-Key: ${SONARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d "$(echo "${QBT_BODY}" | sed 's/^{/{"id": '"${QBT_ID}"',/')")
-    fi
-    if echo "$RESULT" | grep -q '"id"'; then
-      echo "  qBittorrent configured in Sonarr"
-    else
-      echo "  WARNING: Failed to configure qBittorrent in Sonarr: $RESULT"
-    fi
-
-    # SABnzbd (Usenet). Added alongside qBittorrent so Sonarr can use either
-    # protocol; SABnzbd's api_key is pinned by its config-init container.
+    # SABnzbd (Usenet), the only download client since qBittorrent went on
+    # 2026-12-16. Its api_key is pinned by its config-init container.
     upsert "${SONARR_URL}/api/v3/downloadclient" "${SONARR_API_KEY}" "SABnzbd" '{
           "enable": true,
           "protocol": "usenet",
@@ -1430,70 +1452,16 @@ data:
           "tags": []
         }'
 
-    # Check if root folder exists
-    EXISTING_RF=$(curl -s "${SONARR_URL}/api/v3/rootfolder" -H "X-Api-Key: ${SONARR_API_KEY}" | grep -c "/media/tv" || true)
-    if [ "$EXISTING_RF" = "0" ]; then
-      echo "  Adding root folder /media/tv to Sonarr..."
-      curl -s -X POST "${SONARR_URL}/api/v3/rootfolder" \
-        -H "X-Api-Key: ${SONARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{"path": "/media/tv"}' > /dev/null
-      echo "  Root folder added to Sonarr"
-    else
-      echo "  Root folder already configured in Sonarr"
-    fi
+    # One root folder per media pool: amd NVMe, VM NVMe, station HDD.
+    for rf in /media/tv /media-vm/tv /archive/tv; do
+      ensure_rf "${SONARR_URL}" "${SONARR_API_KEY}" "$rf"
+    done
 
     # --- Configure Radarr ---
     echo "Configuring Radarr..."
 
-    # qBittorrent. Create it if absent, otherwise PUT over the existing one:
-    # the credentials are defined here, so an existing client with stale (or
-    # empty) ones must be corrected rather than skipped.
-    QBT_BODY='{
-          "enable": true,
-          "protocol": "torrent",
-          "priority": 1,
-          "name": "qBittorrent",
-          "implementation": "QBittorrent",
-          "configContract": "QBittorrentSettings",
-          "fields": [
-            {"name": "host", "value": "'"${QBITTORRENT_HOST}"'"},
-            {"name": "port", "value": '"${QBITTORRENT_PORT}"'},
-            {"name": "useSsl", "value": false},
-            {"name": "username", "value": "'"${QBITTORRENT_USER}"'"},
-            {"name": "password", "value": "'"${QBITTORRENT_PASSWORD}"'"},
-            {"name": "movieCategory", "value": "movies"},
-            {"name": "movieImportedCategory", "value": ""},
-            {"name": "recentMoviePriority", "value": 0},
-            {"name": "olderMoviePriority", "value": 0},
-            {"name": "initialState", "value": 0},
-            {"name": "sequentialOrder", "value": false},
-            {"name": "firstAndLast", "value": false}
-          ],
-          "tags": []
-        }'
-    QBT_ID=$(dc_id "$(curl -s "${RADARR_URL}/api/v3/downloadclient" -H "X-Api-Key: ${RADARR_API_KEY}")" "qBittorrent")
-    if [ -z "${QBT_ID}" ]; then
-      echo "  Adding qBittorrent download client to Radarr..."
-      RESULT=$(curl -s -X POST "${RADARR_URL}/api/v3/downloadclient" \
-        -H "X-Api-Key: ${RADARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d "${QBT_BODY}")
-    else
-      echo "  Updating qBittorrent in Radarr (id ${QBT_ID})..."
-      RESULT=$(curl -s -X PUT "${RADARR_URL}/api/v3/downloadclient/${QBT_ID}" \
-        -H "X-Api-Key: ${RADARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d "$(echo "${QBT_BODY}" | sed 's/^{/{"id": '"${QBT_ID}"',/')")
-    fi
-    if echo "$RESULT" | grep -q '"id"'; then
-      echo "  qBittorrent configured in Radarr"
-    else
-      echo "  WARNING: Failed to configure qBittorrent in Radarr: $RESULT"
-    fi
-
-    # SABnzbd (Usenet). Added alongside qBittorrent so Radarr can use either
-    # protocol; SABnzbd's api_key is pinned by its config-init container.
+    # SABnzbd (Usenet), the only download client since qBittorrent went on
+    # 2026-12-16. Its api_key is pinned by its config-init container.
     upsert "${RADARR_URL}/api/v3/downloadclient" "${RADARR_API_KEY}" "SABnzbd" '{
           "enable": true,
           "protocol": "usenet",
@@ -1514,21 +1482,21 @@ data:
         }'
 
 
-    # Check if root folder exists
-    EXISTING_RF=$(curl -s "${RADARR_URL}/api/v3/rootfolder" -H "X-Api-Key: ${RADARR_API_KEY}" | grep -c "/media/movies" || true)
-    if [ "$EXISTING_RF" = "0" ]; then
-      echo "  Adding root folder /media/movies to Radarr..."
-      curl -s -X POST "${RADARR_URL}/api/v3/rootfolder" \
-        -H "X-Api-Key: ${RADARR_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d '{"path": "/media/movies"}' > /dev/null
-      echo "  Root folder added to Radarr"
-    else
-      echo "  Root folder already configured in Radarr"
-    fi
+    for rf in /media/movies /media-vm/movies /archive/movies; do
+      ensure_rf "${RADARR_URL}" "${RADARR_API_KEY}" "$rf"
+    done
 
     tune_mm "${SONARR_URL}" "${SONARR_API_KEY}"
     tune_mm "${RADARR_URL}" "${RADARR_API_KEY}"
+
+    # qBittorrent is gone from the cluster; its leftover client entry fails
+    # every health check, so drop it from both apps.
+    for APP in "${SONARR_URL}|${SONARR_API_KEY}" "${RADARR_URL}|${RADARR_API_KEY}"; do
+      U=${APP%%|*}; KEY=${APP#*|}
+      ID=$(dc_id "$(curl -s "$U/api/v3/downloadclient" -H "X-Api-Key: $KEY")" "qBittorrent")
+      [ -z "$ID" ] || { curl -s -X DELETE "$U/api/v3/downloadclient/$ID" -H "X-Api-Key: $KEY" \
+        && echo "  Removed qBittorrent ($U)"; }
+    done
 
     # --- Usenet servers in SABnzbd ---
     # USENET1_*, USENET2_*, ... from the usenet-provider secret, in priority
@@ -1551,47 +1519,19 @@ data:
       else echo "  WARNING: SABnzbd server ${NM} failed: $(echo "$R" | cut -c1-160)"; fi
     done
 
-    # Prefer usenet: the default delay profile picks usenet releases first and
-    # only takes a torrent when usenet has nothing acceptable.
+    # Usenet only: SABnzbd is the sole download client, so the default delay
+    # profile must never pick a torrent release (it would have nowhere to go).
     for APP in "${SONARR_URL}|${SONARR_API_KEY}" "${RADARR_URL}|${RADARR_API_KEY}"; do
       U=${APP%%|*}; KEY=${APP#*|}
       DP=$(curl -s "$U/api/v3/delayprofile/1" -H "X-Api-Key: $KEY" \
-        | sed -E 's/"preferredProtocol": "[a-z]+"/"preferredProtocol": "usenet"/; s/"enableUsenet": false/"enableUsenet": true/; s/"enableTorrent": false/"enableTorrent": true/')
+        | sed -E 's/"preferredProtocol": "[a-z]+"/"preferredProtocol": "usenet"/; s/"enableUsenet": false/"enableUsenet": true/; s/"enableTorrent": true/"enableTorrent": false/')
       if curl -s -X PUT "$U/api/v3/delayprofile/1" -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
           -d "$DP" | grep -q '"preferredProtocol": "usenet"'; then
-        echo "  Usenet preferred ($U)"
+        echo "  Usenet only ($U)"
       else
         echo "  WARNING: could not set preferred protocol ($U)"
       fi
     done
-
-    # --- qBittorrent categories (TRaSH) ---
-    # Each category saves to its own folder on the library volume, so imports
-    # are hardlinks; automatic torrent management keeps torrents in them.
-    echo "Configuring qBittorrent categories..."
-    QJ=/tmp/qbt.cookies
-    # qBittorrent 5 answers a good login with 204 and no body (4.x: 200 "Ok.").
-    QS=$(curl -s -o /dev/null -w '%{http_code}' -c "$QJ" \
-      --data-urlencode "username=${QBITTORRENT_USER}" \
-      --data-urlencode "password=${QBITTORRENT_PASSWORD}" \
-      "${QBITTORRENT_URL}/api/v2/auth/login" || true)
-    if [ "$QS" = "204" ] || { [ "$QS" = "200" ] && grep -q SID "$QJ"; }; then
-      for c in tv movies; do
-        curl -s -b "$QJ" -o /dev/null --data "category=$c&savePath=/media/downloads/$c" \
-          "${QBITTORRENT_URL}/api/v2/torrents/createCategory" || true
-        curl -s -b "$QJ" -o /dev/null --data "category=$c&savePath=/media/downloads/$c" \
-          "${QBITTORRENT_URL}/api/v2/torrents/editCategory" || true
-      done
-      # TRaSH: no UPnP (never let a pod open ports on the router), and refuse
-      # executables and shortcuts, which fake releases use to carry malware.
-      curl -s -b "$QJ" -o /dev/null --data-urlencode \
-        'json={"auto_tmm_enabled":true,"category_changed_tmm_enabled":true,"upnp":false,"excluded_file_names_enabled":true,"excluded_file_names":"*.exe\n*.bat\n*.cmd\n*.com\n*.scr\n*.lnk\n*.msi\n*.vbs\n*.js\n*.jar\n*.ps1\n*.apk\n*.zipx\n*.arj"}' \
-        "${QBITTORRENT_URL}/api/v2/app/setPreferences" || true
-      echo "  qBittorrent categories set"
-    else
-      echo "  WARNING: could not log in to qBittorrent to set categories"
-    fi
-    rm -f "$QJ"
 
     # --- Configure Prowlarr ---
     echo "Configuring Prowlarr..."
@@ -1645,6 +1585,30 @@ data:
           "tags": []
         }'
 
+    # --- Configure Bazarr ---
+    # English is the only language, and profile 1 "English" is the default
+    # Bazarr's config-init assigns to new series and movies. Posting the
+    # profile list replaces it, so this is safe to repeat.
+    echo "Configuring Bazarr..."
+    BAZARR_URL="http://bazarr.media.svc.cluster.local:6767"
+    BAZARR_API_KEY=$(printf 'bazarr:%s' "$SONARR_API_KEY" | sha256sum | cut -c1-32)
+    wait_for_service "${BAZARR_URL}/api/system/ping" "Bazarr"
+    CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BAZARR_URL}/api/system/settings" \
+      -H "X-API-KEY: ${BAZARR_API_KEY}" \
+      --data-urlencode "languages-enabled=en" \
+      --data-urlencode 'languages-profiles=[{"profileId":1,"name":"English","cutoff":null,"items":[{"id":1,"language":"en","audio_exclude":"False","audio_only_include":"False","hi":"False","forced":"False"}],"mustContain":[],"mustNotContain":[],"originalFormat":null}]')
+    if [ "$CODE" = "204" ]; then
+      echo "  Bazarr English profile set"
+      # A sync that ran before profile 1 existed failed to insert anything
+      # (foreign key), so sync again now that it does.
+      for T in update_series update_movies; do
+        curl -s -o /dev/null -X POST "${BAZARR_URL}/api/system/tasks" \
+          -H "X-API-KEY: ${BAZARR_API_KEY}" --data-urlencode "taskid=$T"
+      done
+    else
+      echo "  WARNING: Bazarr settings returned HTTP $CODE"
+    fi
+
     echo "=== Media Stack Init Complete ==="
 ---
 apiVersion: batch/v1
@@ -1654,10 +1618,16 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "11"
+    media-init/version: "12"
+    # A Job's pod template is immutable: without this, editing it while a run
+    # exists fails Flux's dry-run and blocks every later apply. Flux recreates
+    # the Job instead; the script is idempotent.
+    kustomize.toolkit.fluxcd.io/force: enabled
 spec:
-  ttlSecondsAfterFinished: 300
   template:
+    metadata:
+      labels:
+        sonarr-client: "true"
     spec:
       restartPolicy: OnFailure
       containers:

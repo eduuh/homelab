@@ -1,0 +1,270 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: karakeep
+  labels:
+    name: karakeep
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: karakeep
+  namespace: karakeep
+  labels:
+    app: karakeep
+spec:
+  replicas: 1
+  # RWO volume and a SQLite database: one writer at a time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: karakeep
+  template:
+    metadata:
+      labels:
+        app: karakeep
+    spec:
+      containers:
+      - name: karakeep
+        image: ghcr.io/karakeep-app/karakeep:0.36.0
+        env:
+        - name: NEXTAUTH_URL
+          value: https://karakeep.eduuh.com
+        - name: DATA_DIR
+          value: /data
+        - name: MEILI_ADDR
+          value: http://karakeep-meilisearch:7700
+        - name: BROWSER_WEB_URL
+          value: http://karakeep-chrome:9222
+        # Sign in with Authentik (client registered by the karakeep blueprint
+        # in authentik.yaml). The admin also has a password login for when
+        # Authentik is down (1Password karakeep.karakeep-secret, fallback-*),
+        # so no auto-redirect. Sign-ups are closed: the account exists.
+        - name: DISABLE_PASSWORD_AUTH
+          value: "false"
+        - name: OAUTH_AUTO_REDIRECT
+          value: "false"
+        - name: DISABLE_SIGNUPS
+          value: "true"
+        - name: OAUTH_PROVIDER_NAME
+          value: Authentik
+        - name: OAUTH_WELLKNOWN_URL
+          value: https://auth.eduuh.com/application/o/karakeep/.well-known/openid-configuration
+        - name: OAUTH_CLIENT_ID
+          value: karakeep
+        envFrom:
+        - secretRef:
+            name: karakeep-secret
+        ports:
+        - containerPort: 3000
+          name: http
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          periodSeconds: 10
+          failureThreshold: 60
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          periodSeconds: 30
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          periodSeconds: 10
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        resources:
+          requests:
+            cpu: 100m
+            memory: 384Mi
+          limits:
+            memory: 1536Mi
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: karakeep-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: karakeep-data
+  namespace: karakeep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: karakeep
+  namespace: karakeep
+spec:
+  ports:
+    - port: 80
+      targetPort: 3000
+  selector:
+    app: karakeep
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: karakeep
+  namespace: karakeep
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - karakeep.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+    - host: karakeep.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: karakeep
+                port:
+                  number: 80
+---
+# Headless Chrome the crawler drives for screenshots and page archives.
+# Upstream publishes only the `release` tag.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: karakeep-chrome
+  namespace: karakeep
+  labels:
+    app: karakeep-chrome
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: karakeep-chrome
+  template:
+    metadata:
+      labels:
+        app: karakeep-chrome
+    spec:
+      containers:
+      - name: chrome
+        image: ghcr.io/karakeep-app/karakeep-chrome:release
+        args:
+        - --disable-gpu
+        - --disable-dev-shm-usage
+        - --hide-scrollbars
+        - --disable-blink-features=AutomationControlled
+        - --window-size=1440,900
+        ports:
+        - containerPort: 9222
+        resources:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+          limits:
+            memory: 1536Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: karakeep-chrome
+  namespace: karakeep
+spec:
+  ports:
+    - port: 9222
+  selector:
+    app: karakeep-chrome
+---
+# Version pinned to what karakeep's own compose file ships.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: karakeep-meilisearch
+  namespace: karakeep
+  labels:
+    app: karakeep-meilisearch
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: karakeep-meilisearch
+  template:
+    metadata:
+      labels:
+        app: karakeep-meilisearch
+    spec:
+      containers:
+      - name: meilisearch
+        image: getmeili/meilisearch:v1.55.0
+        env:
+        - name: MEILI_ENV
+          value: production
+        - name: MEILI_NO_ANALYTICS
+          value: "true"
+        - name: MEILI_MASTER_KEY
+          valueFrom:
+            secretKeyRef:
+              name: karakeep-secret
+              key: MEILI_MASTER_KEY
+        ports:
+        - containerPort: 7700
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 7700
+          periodSeconds: 10
+        volumeMounts:
+        - name: data
+          mountPath: /meili_data
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 1Gi
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: karakeep-meilisearch
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: karakeep-meilisearch
+  namespace: karakeep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: karakeep-meilisearch
+  namespace: karakeep
+spec:
+  ports:
+    - port: 7700
+  selector:
+    app: karakeep-meilisearch

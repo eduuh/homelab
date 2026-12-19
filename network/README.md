@@ -22,7 +22,7 @@ shown up in a diff. That is what this directory is for.
 
 `plain/` is sealed too because the repo is public: on their own the views hold
 no passwords, but together they are a complete map of the network - firewall
-rules, every device's MAC and reservation, the VPN layout. `git diff` still
+rules, every device's MAC and reservation. `git diff` still
 shows them as text once `./network/install-hooks.sh` has registered the `sops`
 diff driver and the age key is on the machine. Without the key the diff is
 ciphertext, the same as `secrets/`.
@@ -300,8 +300,10 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
   re-creating guests from `plain/proxmox.txt` by hand rather than restoring a
   config the way OPNsense and MikroTik can be restored.
 - **The guest backups survive a disk, not the house.** Two vzdump jobs now run
-  nightly to two different machines — 03:00 to `local` on the Proxmox system NVMe,
-  04:30 to `pve-dump-alt`, NFS on station's 2TB HDD — so losing either disk or
+  daily to two different machines — 10:00 to `local` on the Proxmox system NVMe,
+  11:00 to `pve-dump-alt`, NFS on station's 2TB HDD (moved from 03:00/04:30 on
+  2026-12-19 so they run on solar, not the battery; Longhorn's 10:00 backup
+  shares that HDD, hence the hour apart) — so losing either disk or
   the Proxmox board still leaves a full copy of OPNsense, Pi-hole 2 and Home
   Assistant. Both are in the same house; there is no off-site copy.
 - **Home Assistant has no sealed state.** No database, no `secrets.yaml`, no
@@ -313,13 +315,13 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
 ```
 Proxmox
 NVMe     1TB   pve-root (/) + pve-data thinpool: every VM disk
-                 /var/lib/vz/dump        <- vzdump 03:00, keep-last=2
+                 /var/lib/vz/dump        <- vzdump 10:00, keep-last=2
 NVMe     1TB   /srv/shared - family SMB share, see "Shared disk" below
 
 station (10.10.0.204)
 sda      2TB   /srv/k8s-bulk/longhorn-backup, bind-mounted at /srv/longhorn-backup
                  backupstore/            <- Longhorn, NFS-exported to the nodes
-                 pve-dump/dump/          <- vzdump 04:30, keep-last=2
+                 pve-dump/dump/          <- vzdump 11:00, keep-last=2
 ```
 
 Moved from the second NVMe to the HDD on 2026-12-13 to free that NVMe, and
@@ -416,6 +418,10 @@ Tailscale resolves it with whatever resolver it has and reaches it over the
 `10.10.0.1`, which Samba's `hosts allow` covers. Off LAN and off Tailscale the
 name resolves but nothing answers.
 
+`homelab.eduuh.com` -> `10.10.0.202` follows the same pattern for the `homenode`
+laptop (SSH, not HTTP, so it cannot go through the ingress). Kea reserves `.202` for
+its Wi-Fi MAC; its wired NIC has no reservation.
+
 ### NFS exports
 
 Both exports live on the HDD in station, and `/srv/longhorn-backup` is a bind mount of a
@@ -478,6 +484,19 @@ lives in `/etc/nethealth/ntfy-topic` (mode 600) and in the 1Password item
 | `deploy-nethealth.sh` | ships it there and installs the cron entry. Idempotent |
 | `ssh root@10.10.0.2 /usr/local/bin/nethealth` | run it now (pushes if anything fails) |
 
+nethealth runs once a day and lives on Proxmox, so it cannot see Proxmox die.
+A second watchdog, Gatus on the Solar Assistant Pi (`network/pi/`, deployed by
+`deploy-pi.sh`, UI `http://10.10.0.105:8090`), checks the firewall, Proxmox,
+DNS, the cluster and station every minute and pushes to the same ntfy topic.
+nethealth in turn checks that Gatus is alive (`watchdog.gatus`).
+
+`network/health-report.sh` reads the firewall, Proxmox and the Pi with the
+`homelab-health` key (`~/.ssh/homelab-health`, deliberately not in 1Password),
+so status is readable when 1Password is locked. That key can run only
+`network/health/homelab-health` (forced command, `restrict`, LAN/tailnet
+only): no shell, no other commands, no forwarding. `deploy-health-key.sh`
+installs it.
+
 Results live on Proxmox in `/var/log/nethealth/`, not in this repo - daily
 machine output would bury real config diffs in noise. Proxmox keeps 90 days.
 
@@ -535,7 +554,7 @@ The approved list and the house-specific config (`/etc/netguard/known`,
 Proxmox   */15 * * * *   netstats sample   ← reads counters, costs nothing
           05 7,19 * * *  netstats speed    ← active test, costs ~15MB
 
-Laptop    ./network/netreport.sh [today|month|speed|YYYY-MM]
+Laptop    ./network/netreport.sh [cycle|today|month|speed|YYYY-MM]
 ```
 
 **Two modes because they have very different costs.** Reading interface
@@ -552,7 +571,7 @@ twelve small files.
 ### Two views, different questions
 
 ```
-./network/usage.sh            # right now: totals since boot, per-segment, who is tunnelled
+./network/usage.sh            # right now: totals since boot, per-segment
 ./network/usage.sh history    # plus OPNsense's own daily RRD archive
 ./network/netreport.sh        # day-by-day history that survives reboots
 ```
@@ -565,14 +584,14 @@ history survives restarts. Use the first for "what is happening", the second for
 ### Reading it
 
 ```
-./network/netreport.sh           # this month, by day, with a bar chart
+./network/netreport.sh           # current 30-day billing cycle, by day
+./network/netreport.sh month     # this calendar month, by day, with a bar chart
 ./network/netreport.sh today     # today, by hour
 ./network/netreport.sh speed     # speed-test history + min/avg/max
 ./network/netreport.sh 2026-07   # any past month
 ```
 
-It reports download, upload, total, and how much went **through the VPN
-tunnel** — so you can see what the tunnelled devices are actually costing.
+It reports download, upload and total.
 
 ### Why deltas rather than raw totals
 

@@ -2,8 +2,9 @@
 #
 # What did the internet do? Usage in GB and speed over time.
 #
-#   ./network/netreport.sh            # this month, by day
-#   ./network/netreport.sh month      # same
+#   ./network/netreport.sh            # current billing cycle, by day
+#   ./network/netreport.sh cycle      # same
+#   ./network/netreport.sh month      # this calendar month, by day
 #   ./network/netreport.sh today      # today, by hour
 #   ./network/netreport.sh speed      # speed-test history
 #   ./network/netreport.sh 2026-07    # a specific month
@@ -15,26 +16,46 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/hosts.env"
 
-SSH_OPTS=(-o "ProxyCommand=nc %h %p" -o BatchMode=yes -o StrictHostKeyChecking=no
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no
           -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8)
+# nc proxy is a macOS workaround (as in backup.sh); Linux hosts may not have nc.
+[[ "$(uname)" == Darwin ]] && SSH_OPTS+=(-o "ProxyCommand=nc %h %p")
 
-WHAT="${1:-month}"
+# The ISP plan renews every 30 days, counted from the day it started. Change the
+# anchor when the plan changes.
+CYCLE_ANCHOR=2026-12-17
+CYCLE_DAYS=30
+
+WHAT="${1:-cycle}"
 case "$WHAT" in
-  month|today|speed) MONTH=$(date +%Y-%m) ;;
-  *)                 MONTH="$WHAT"; WHAT="month" ;;
+  month|today|speed|cycle) MONTH=$(date +%Y-%m) ;;
+  *)                       MONTH="$WHAT"; WHAT="month" ;;
 esac
+
+# A 30-day cycle straddles at most two monthly files: the one its first day is
+# in and this month's. awk keeps only the first header line.
+FILES="/var/log/netstats/$MONTH.csv"
+if [ "$WHAT" = cycle ]; then
+  read -r CYCLE_START CYCLE_END START_MONTH < <(python3 -c '
+import sys, datetime as dt
+a = dt.date.fromisoformat(sys.argv[1]); n = int(sys.argv[2]); t = dt.date.today()
+s = a + dt.timedelta(days=(t - a).days // n * n)
+print(s, s + dt.timedelta(days=n - 1), s.strftime("%Y-%m"))' "$CYCLE_ANCHOR" "$CYCLE_DAYS")
+  [ "$START_MONTH" != "$MONTH" ] && FILES="/var/log/netstats/$START_MONTH.csv $FILES"
+fi
 
 TMP=$(mktemp)
 trap 'rm -f "$TMP"' EXIT
-ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "cat /var/log/netstats/$MONTH.csv 2>/dev/null" > "$TMP"
+ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "awk 'NR==1 || FNR>1' $FILES 2>/dev/null" > "$TMP"
 [ -s "$TMP" ] || { echo "no data for $MONTH — has netstats run yet? (./network/deploy-netstats.sh)"; exit 1; }
 
 # The CSV goes in a file, not down stdin: stdin is already carrying this
 # script via the heredoc, and sys.stdin.read() would swallow the script
 # itself instead of the data.
-python3 - "$WHAT" "$MONTH" "$TMP" <<'PY'
+python3 - "$WHAT" "$MONTH" "$TMP" "${CYCLE_START:-}" "${CYCLE_END:-}" <<'PY'
 import sys, csv, io, time, datetime as dt
 what, month = sys.argv[1], sys.argv[2]
+cycle_start, cycle_end = sys.argv[4], sys.argv[5]
 
 # An unclean shutdown leaves NUL padding where the last appended samples were:
 # ext4 journals the file's new size but not the data blocks, so after the crash
@@ -87,6 +108,11 @@ if what == "today":
     today = dt.date.today().isoformat()
     rows = [r for r in rows if dt.datetime.fromtimestamp(int(r["ts"])).date().isoformat() == today]
     if not rows: print("nothing recorded today yet"); raise SystemExit
+if what == "cycle":
+    rows = [r for r in rows
+            if cycle_start <= dt.datetime.fromtimestamp(int(r["ts"])).date().isoformat() <= cycle_end]
+    print(f"  billing cycle {cycle_start} -> {cycle_end}\n")
+    if not rows: print("nothing recorded this cycle yet"); raise SystemExit
 
 buckets = {}
 for r in rows:
@@ -112,6 +138,10 @@ if what != "today":
         per_day = (ti + to) / GB / days
         print(f"\n  averaging {per_day:.2f} GB/day over {days} day(s)")
         print(f"  at that rate a 30-day month is {per_day*30:.0f} GB")
+    if what == "cycle":
+        left = (dt.date.fromisoformat(cycle_end) - dt.date.today()).days
+        print(f"  {left} day(s) left in this cycle; at that rate it ends near "
+              f"{(ti + to) / GB + per_day * left:.0f} GB")
     if tv:
         print(f"  {tv/(ti+to)*100:.0f}% of traffic went through the VPN tunnel")
 PY

@@ -40,7 +40,14 @@ read_counters() {
 now=$(date +%s)
 vals=$(read_counters)
 set -- $vals
-wan_in=${1:-0}; wan_out=${2:-0}; wg_in=${3:-0}; wg_out=${4:-0}
+# An unreachable firewall used to become a reading of 0, saved as the baseline,
+# so the next good sample counted every byte since boot as fifteen minutes of
+# traffic. Skip the sample instead: the next one measures across the gap.
+if [ -z "${1:-}" ] || [ -z "${2:-}" ]; then
+  echo "$(date '+%F %T') OPNsense counters unreadable; sample skipped"
+  exit 1
+fi
+wan_in=$1; wan_out=$2; wg_in=${3:-0}; wg_out=${4:-0}
 
 # Deltas against the previous sample. Interface counters reset on reboot and on
 # ifconfig reconfiguration — this network reconfigures interfaces often — so a

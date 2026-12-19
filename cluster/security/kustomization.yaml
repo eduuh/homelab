@@ -6,6 +6,8 @@ resources:
 
   # Network Policies - Microsegmentation
   - network-policies-baseline.yaml
+  - network-policies-apps.yaml
+  - kube-network-policies.yaml
 
   # Prometheus Rules for Security and Network Monitoring
   - prometheus-rules-security.yaml

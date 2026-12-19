@@ -19,8 +19,8 @@
       "minimumReleaseAge": "2 days"
     },
     {
-      "description": "The *arr apps, qBittorrent and Jellyfin move together.",
-      "matchPackageNames": ["/sonarr/", "/radarr/", "/prowlarr/", "/jellyfin/", "/qbittorrent/"],
+      "description": "The *arr apps and Jellyfin move together.",
+      "matchPackageNames": ["/sonarr/", "/radarr/", "/prowlarr/", "/jellyfin/"],
       "groupName": "media-stack"
     },
     {

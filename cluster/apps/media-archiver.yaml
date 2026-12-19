@@ -101,6 +101,9 @@ metadata:
   name: media-archiver
   namespace: media
 spec:
+  # Suspended 2026-12-18: station's HDD is now a library root that Sonarr/Radarr
+  # import onto directly, alongside the NVMe pools, so nothing is tiered.
+  suspend: true
   schedule: "30 3 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
@@ -110,8 +113,11 @@ spec:
       # Same reasoning as recyclarr: a failed Job keeps KubeJobFailed firing
       # until deleted. Expire it after a day.
       ttlSecondsAfterFinished: 86400
-      backoffLimit: 1
+      backoffLimit: 4
       template:
+        metadata:
+          labels:
+            sonarr-client: "true"
         spec:
           restartPolicy: Never
           securityContext:

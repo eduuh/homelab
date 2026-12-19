@@ -1,7 +1,7 @@
 # Scheduled load management for the metered sockets.
 #
-#   dispenser               off 22:00 - 09:00   standby draw only
-#   TV                      off 02:00 - 09:00   at the socket, kills standby too
+#   dispenser               off 00:00 - 09:00   standby draw only
+#   TV                      off 23:00 - 09:00   at the socket, kills standby too
 #   living room home system off 02:00 - 09:00
 #
 # Everything here runs off the solar/inverter, so each hour off is battery that
@@ -14,7 +14,13 @@
 # useful in the log. That is exactly how the first version of this file failed.
 #
 # The deep freezer is never switched off by anything: no schedule, no load
-# shedding. The reconciler below turns it back on whenever it finds it off.
+# shedding. "Deep freezer always on" below switches it back on the moment it
+# reports off, and the reconciler re-checks every 15 minutes as a backstop.
+#
+# The three Zigbee plugs (water pump, inverter grid feed, inverter bypass) are
+# always on too, but a manual switch-off is honoured for up to one hour: the
+# config is the authority, an override is temporary. Child lock is not an
+# option on these plugs (see README), so this is their only guard.
 #
 # The last automation is the important one. A schedule that switches something
 # off and on again has a silent failure mode: if Home Assistant is restarting
@@ -24,11 +30,11 @@
 
 alias: Load — dispenser overnight off
 id: load_dispenser_schedule
-description: Off 22:00-09:00. Nobody uses it while asleep.
+description: Off 00:00-09:00. Nobody uses it while asleep.
 mode: single
 triggers:
   - trigger: time
-    at: "22:00:00"
+    at: "00:00:00"
     id: "off"
   - trigger: time
     at: "09:00:00"
@@ -51,10 +57,14 @@ actions:
 alias: Load — TV and home system overnight off
 id: load_tv_home_schedule
 description: >-
-  Both off 02:00-09:00. Switched at the socket, so standby consumption goes too.
-  09:00 is an assumption — move it if you want them live earlier.
+  TV off 23:00-09:00, home system off 02:00-09:00. Switched at the socket, so
+  standby consumption goes too. 09:00 is an assumption — move it if you want
+  them live earlier.
 mode: single
 triggers:
+  - trigger: time
+    at: "23:00:00"
+    id: "tv_off"
   - trigger: time
     at: "02:00:00"
     id: "off"
@@ -64,13 +74,14 @@ triggers:
 conditions: []
 actions:
   - choose:
+      - conditions: [{ condition: trigger, id: "tv_off" }]
+        sequence:
+          - action: switch.turn_off
+            target: { entity_id: switch.tv }
       - conditions: [{ condition: trigger, id: "off" }]
         sequence:
           - action: switch.turn_off
-            target:
-              entity_id:
-                - switch.tv
-                - switch.living_room_home_system
+            target: { entity_id: switch.living_room_home_system }
       - conditions: [{ condition: trigger, id: "on" }]
         sequence:
           - action: switch.turn_on
@@ -78,6 +89,133 @@ actions:
               entity_id:
                 - switch.tv
                 - switch.living_room_home_system
+
+---
+alias: Load — deep freezer always on
+id: load_deep_freezer_always_on
+description: >-
+  Switches the freezer socket back on the moment it reports off, and pins the
+  plug's power-on state to "on" so it also comes back on by itself after a
+  power cut, even while Home Assistant cannot reach it.
+mode: queued
+triggers:
+  - trigger: state
+    entity_id:
+      - switch.deep_freezer
+      - select.deep_freezer_initial_state
+    to: ~
+  - trigger: homeassistant
+    event: start
+actions:
+  - if:
+      - condition: state
+        entity_id: switch.deep_freezer
+        state: "off"
+    then:
+      - action: switch.turn_on
+        target: { entity_id: switch.deep_freezer }
+      - action: script.power_notify
+        data:
+          severity: warning
+          tag: freezer_always_on
+          title: Freezer was off
+          message: >-
+            The deep freezer socket reported off. It must always be on; it has
+            been turned back on.
+  - if:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: select.deep_freezer_initial_state
+            state: ["on", "unavailable", "unknown"]
+    then:
+      - action: select.select_option
+        target: { entity_id: select.deep_freezer_initial_state }
+        data: { option: "on" }
+
+---
+alias: Load — Zigbee plugs always on (1 h override)
+id: load_zigbee_always_on
+description: >-
+  The water pump, inverter grid feed and inverter bypass plugs are always on.
+  A manual switch-off is allowed but lasts at most one hour; then the plug is
+  switched back on. Each plug's power-on state is pinned to "On" so it comes
+  back by itself after a power cut, even while Home Assistant cannot reach it.
+mode: queued
+variables:
+  plugs:
+    - switch.water_pump
+    - switch.inverter_grid_feed
+    - switch.inverter_bypass
+triggers:
+  - trigger: state
+    entity_id: [switch.water_pump, switch.inverter_grid_feed, switch.inverter_bypass]
+    from: "on"
+    to: "off"
+    id: "override"
+  - trigger: state
+    entity_id: [switch.water_pump, switch.inverter_grid_feed, switch.inverter_bypass]
+    to: "off"
+    for: { hours: 1 }
+    id: "expired"
+  - trigger: state
+    entity_id:
+      - select.water_pump_power_on_state
+      - select.inverter_grid_feed_power_on_state
+      - select.inverter_bypass_power_on_state
+    to: ~
+    id: "power_on_state"
+  # Backstop: a `for:` timer does not survive a restart. last_changed resets
+  # on restart too, so an override can outlive a restart by up to an hour.
+  - trigger: time_pattern
+    minutes: "/15"
+    id: "reconcile"
+  - trigger: homeassistant
+    event: start
+    id: "reconcile"
+actions:
+  - if:
+      - condition: trigger
+        id: "override"
+    then:
+      - action: script.power_notify
+        data:
+          severity: warning
+          tag: "always_on_{{ trigger.entity_id }}"
+          title: "{{ state_attr(trigger.entity_id, 'friendly_name') }} switched off"
+          message: >-
+            Manual override. It will be switched back on at
+            {{ (now() + timedelta(hours=1)).strftime('%H:%M') }}.
+      - stop: override started
+
+  - repeat:
+      for_each: "{{ plugs }}"
+      sequence:
+        - if:
+            - condition: template
+              value_template: >-
+                {{ is_state(repeat.item, 'off') and
+                   now() - states[repeat.item].last_changed >= timedelta(hours=1) }}
+          then:
+            - action: switch.turn_on
+              target: { entity_id: "{{ repeat.item }}" }
+            - action: script.power_notify
+              data:
+                severity: info
+                tag: "always_on_{{ repeat.item }}"
+                title: "{{ state_attr(repeat.item, 'friendly_name') }} back on"
+                message: The one-hour manual override expired; it has been switched back on.
+        # ZHA's option is "On", not tuya_local's lowercase "on".
+        - variables:
+            pos: "{{ repeat.item | replace('switch.', 'select.') }}_power_on_state"
+        - if:
+            - condition: template
+              value_template: >-
+                {{ states(pos) not in ['On', 'unavailable', 'unknown'] }}
+          then:
+            - action: select.select_option
+              target: { entity_id: "{{ pos }}" }
+              data: { option: "On" }
 
 ---
 alias: Load — reconcile scheduled loads
@@ -122,13 +260,14 @@ actions:
     entity_id: input_number.load_shed_stage
     below: 1
 
+  # No `before`: "after 09:00 before 00:00" wraps midnight and is always true.
+  # On its own, `after: 09:00` holds until midnight.
   - if:
       - condition: state
         entity_id: switch.dispenser
         state: "off"
       - condition: time
         after: "09:00:00"
-        before: "22:00:00"
     then:
       - action: switch.turn_on
         target: { entity_id: switch.dispenser }
@@ -136,10 +275,15 @@ actions:
   - if:
       - condition: time
         after: "09:00:00"
+        before: "23:00:00"
+    then:
+      - action: switch.turn_on
+        target: { entity_id: switch.tv }
+
+  - if:
+      - condition: time
+        after: "09:00:00"
         before: "02:00:00"
     then:
       - action: switch.turn_on
-        target:
-          entity_id:
-            - switch.tv
-            - switch.living_room_home_system
+        target: { entity_id: switch.living_room_home_system }

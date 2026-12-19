@@ -1,0 +1,230 @@
+# job-scout: polls job boards every two hours and pushes new matching roles to
+# ntfy (topic `jobs`). Discovery only; applying stays a human step.
+#
+# Sources are official public feeds, no scraping and no logins:
+#   greenhouse/lever/ashby - the company's own ATS board (fresh, often before LinkedIn)
+#   himalayas, remotive    - remote-job boards with free JSON APIs
+#
+# Edit `config.json` below to change roles, locations and companies; a company's
+# slug is the last path segment of its careers URL (boards.greenhouse.io/<slug>,
+# jobs.lever.co/<slug>, jobs.ashbyhq.com/<slug>). A wrong slug logs a 404 and is
+# skipped.
+#
+# Seen jobs live in SQLite on the job-scout-data volume, so each role is pushed
+# once. The first run pushes one digest of everything that matches today.
+# DRY_RUN=1 prints instead of pushing and records nothing.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jobs
+  labels:
+    name: jobs
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: job-scout
+  namespace: jobs
+data:
+  config.json: |
+    {
+      "title_include": ["engineer", "developer", "sre", "devops", "platform", "infrastructure"],
+      "title_exclude": ["intern", "manager", "director", "sales", "account executive", "recruit"],
+      "location_include": ["remote", "anywhere", "worldwide", "emea", "europe", "africa", "global"],
+      "location_exclude": [],
+      "greenhouse": ["gitlab", "grafanalabs", "tailscale", "cloudflare", "datadog"],
+      "lever": [],
+      "ashby": ["supabase", "linear", "posthog"],
+      "himalayas": true,
+      "remotive": true
+    }
+  scout.py: |
+    import json, os, re, sqlite3, sys, time, urllib.request
+
+    DRY_RUN = os.environ.get("DRY_RUN") == "1"
+    NTFY = os.environ.get("NTFY_URL", "http://ntfy.ntfy.svc.cluster.local")
+    cfg = json.load(open(os.environ.get("CONFIG", "/config/config.json")))
+
+    def get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "job-scout"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+
+    # Each source yields (id, company, title, location, url).
+    def greenhouse(slug):
+        for j in get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs")["jobs"]:
+            yield (f"gh:{slug}:{j['id']}", slug, j["title"], j["location"]["name"], j["absolute_url"])
+
+    def lever(slug):
+        for j in get(f"https://api.lever.co/v0/postings/{slug}?mode=json"):
+            loc = f"{j['categories'].get('location', '')} {j.get('workplaceType', '')}"
+            yield (f"lever:{slug}:{j['id']}", slug, j["text"], loc, j["hostedUrl"])
+
+    def ashby(slug):
+        for j in get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}")["jobs"]:
+            loc = j["location"] + (" Remote" if j.get("isRemote") else "")
+            yield (f"ashby:{slug}:{j['id']}", slug, j["title"], loc, j["jobUrl"])
+
+    def himalayas(_):
+        for j in get("https://himalayas.app/jobs/api?limit=100")["jobs"]:
+            loc = ", ".join(j.get("locationRestrictions") or []) or "Worldwide"
+            yield (f"himalayas:{j['guid']}", j["companyName"], j["title"], f"Remote {loc}", j["applicationLink"])
+
+    def remotive(_):
+        for j in get("https://remotive.com/api/remote-jobs")["jobs"]:
+            loc = j["candidate_required_location"] or "Worldwide"
+            yield (f"remotive:{j['id']}", j["company_name"], j["title"], f"Remote {loc}", j["url"])
+
+    def any_of(words, text):
+        return any(re.search(rf"\b{re.escape(w)}\b", text, re.I) for w in words)
+
+    def wanted(title, location):
+        return (any_of(cfg["title_include"], title)
+                and not any_of(cfg["title_exclude"], title)
+                and (not cfg["location_include"] or any_of(cfg["location_include"], location))
+                and not any_of(cfg.get("location_exclude", []), location))
+
+    def push(title, message, click=None):
+        body = {"topic": "jobs", "title": title, "message": message[:3900], "tags": ["briefcase"]}
+        if click:
+            body["click"] = click
+        if DRY_RUN:
+            print(f"PUSH {title}\n{message}\n")
+            return
+        req = urllib.request.Request(NTFY, data=json.dumps(body).encode(), method="POST", headers={
+            "Authorization": f"Bearer {os.environ['NTFY_TOKEN']}", "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=30).close()
+
+    db = sqlite3.connect(":memory:" if DRY_RUN else "/data/seen.db")
+    db.execute("CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, company TEXT, title TEXT,"
+               " location TEXT, url TEXT, first_seen INTEGER)")
+    first_run = db.execute("SELECT COUNT(*) FROM seen").fetchone()[0] == 0
+
+    sources = [(f, s) for name, f in [("greenhouse", greenhouse), ("lever", lever), ("ashby", ashby)]
+               for s in cfg.get(name, [])]
+    sources += [(f, None) for name, f in [("himalayas", himalayas), ("remotive", remotive)] if cfg.get(name)]
+
+    new, failed = [], 0
+    for fetch, slug in sources:
+        label = f"{fetch.__name__}:{slug}" if slug else fetch.__name__
+        try:
+            jobs = list(fetch(slug))
+        except Exception as e:
+            failed += 1
+            print(f"{label}: FAILED {e}")
+            continue
+        matched = [j for j in jobs if wanted(j[2], j[3])]
+        fresh = [j for j in matched if not db.execute("SELECT 1 FROM seen WHERE id=?", (j[0],)).fetchone()]
+        db.executemany("INSERT INTO seen VALUES (?,?,?,?,?,?)", [(*j, int(time.time())) for j in fresh])
+        new += fresh
+        print(f"{label}: {len(jobs)} open, {len(matched)} match, {len(fresh)} new")
+        for j in fresh:
+            print(f"  {j[2]} ({j[3].strip()}) {j[4]}")
+    db.commit()
+
+    if len(new) <= 5 and not first_run:
+        for _, company, title, loc, url in new:
+            push(f"{title} @ {company}", loc.strip(), url)
+    elif new:
+        lines = [f"{t} @ {c} ({l.strip()})\n{u}" for _, c, t, l, u in new[:20]]
+        if len(new) > 20:
+            lines.append(f"+{len(new) - 20} more in the job log")
+        push(f"{len(new)} matching roles" + (" open today" if first_run else " posted"), "\n\n".join(lines))
+
+    if sources and failed == len(sources):
+        sys.exit("every source failed")
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: job-scout-data
+  namespace: jobs
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: job-scout
+  namespace: jobs
+spec:
+  schedule: "15 */2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 86400
+      backoffLimit: 4
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: scout
+              image: python:3.13-alpine
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-u", "/config/scout.py"]
+              env:
+                - name: NTFY_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: job-scout
+                      key: NTFY_TOKEN
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                - name: data
+                  mountPath: /data
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+          volumes:
+            - name: config
+              configMap:
+                name: job-scout
+            - name: data
+              persistentVolumeClaim:
+                claimName: job-scout-data
+---
+# A token for its own ntfy user, write-only to topic `jobs`. In 1Password item
+# ntfy.ntfy-secret add: NTFY_AUTH_USERS `job-scout:<bcrypt>:user`,
+# NTFY_AUTH_ACCESS `job-scout:jobs:wo`, NTFY_AUTH_TOKENS `job-scout:<tk_...>`;
+# then store the same token here:
+#   op item create --vault homelab --category login --title jobs.job-scout NTFY_TOKEN=<tk_...>
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: job-scout
+  namespace: jobs
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: job-scout
+  data:
+    - secretKey: NTFY_TOKEN
+      remoteRef:
+        key: jobs.job-scout
+        property: NTFY_TOKEN

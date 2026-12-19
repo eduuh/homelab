@@ -1,0 +1,196 @@
+# Config patch for the portable worker: the ThinkPad (was `homenode`, Omarchy)
+# with a 1TB NVMe. It travels, and serves a subset of the media library offline
+# through a TV/phone on a travel router's Wi-Fi. Apply ON TOP of worker.yaml:
+#
+#   talosctl apply-config --insecure --nodes <dhcp-ip> \
+#     --file <(sops -d provisioning/worker.yaml) \
+#     --config-patch @provisioning/nodes/intel-w-portable.yaml
+#
+# Away from home it has no route to the control plane, so nothing scheduled
+# through the API can (re)start on it. Jellyfin is therefore a STATIC pod
+# (machine.pods): the kubelet runs it from this config with no API server, even
+# after an offline reboot. Changing it is `talosctl apply-config`, not a git push.
+# The media it serves is synced in by cluster/apps/media-portable.yaml while the
+# node is home.
+#
+# Talos has no Wi-Fi: the node needs ethernet. Away, plug it into a travel router
+# (it gets that router's DHCP address) and open http://<that-ip>:8096 on the TV.
+machine:
+  # Image Factory schematic: i915, intel-ucode, iscsi-tools, util-linux-tools.
+  # i915 exposes /dev/dri (UHD 620) for Jellyfin's Quick Sync transcoding.
+  install:
+    image: factory.talos.dev/installer/249d9135de54962744e917cfe654117000cba369f9152fbab9d055a00aa3664f:v1.14.8
+    disk: /dev/nvme0n1
+  network:
+    hostname: intel-w-portable
+    # DHCP, not static: away it must take whatever the travel router hands out.
+    # At home Kea reserves 10.10.0.202 for its MAC, so the kubelet's node IP is
+    # stable on the LAN.
+    #
+    # worker.yaml's list holds the control plane's static 10.10.0.200 on
+    # enp1s0; delete it or this node claims that address if its NIC has the
+    # same name.
+    interfaces:
+      - interface: enp1s0
+        $patch: delete
+      - deviceSelector:
+          physical: true
+        dhcp: true
+  nodeLabels:
+    node.kubernetes.io/exclude-from-external-load-balancers: ""
+    homelab/portable: "true"
+  # Keep every ordinary workload (and Longhorn replicas, whose manager does not
+  # tolerate this) off a node that regularly disappears.
+  nodeTaints:
+    homelab/portable: "true:NoSchedule"
+  time:
+    disabled: false
+    servers:
+      - time.cloudflare.com
+  pods:
+    - apiVersion: v1
+      kind: Pod
+      metadata:
+        name: jellyfin-portable
+        namespace: media
+        labels:
+          app: jellyfin-portable
+      spec:
+        # Static pods get no Service, and offline there is no pod network
+        # (flannel needs the API). The TV reaches it on the node's own IP;
+        # the NetworkRuleConfig below limits who can.
+        hostNetwork: true
+        dnsPolicy: ClusterFirstWithHostNet
+        tolerations:
+          - operator: Exists
+        containers:
+          - name: jellyfin
+            image: jellyfin/jellyfin:10.11.11
+            # Pulled once at home; never re-pulled offline.
+            imagePullPolicy: IfNotPresent
+            ports:
+              - name: web
+                containerPort: 8096
+            volumeMounts:
+              - name: config
+                mountPath: /config
+              - name: cache
+                mountPath: /cache
+              - name: media
+                mountPath: /media
+                readOnly: true
+              - name: dri
+                mountPath: /dev/dri
+            resources:
+              requests:
+                cpu: 500m
+                memory: 512Mi
+              limits:
+                memory: 4Gi
+            # Privileged for /dev/dri: a static pod cannot use the device
+            # plugin (it needs the API), and without privileged the device cgroup
+            # denies the mounted node. Accepted risk, bounded by the ingress
+            # firewall below and Jellyfin's admin password.
+            securityContext:
+              privileged: true
+            livenessProbe:
+              httpGet:
+                path: /health
+                port: 8096
+              initialDelaySeconds: 600
+              periodSeconds: 30
+        volumes:
+          - name: config
+            hostPath:
+              path: /var/mnt/portable/jellyfin
+              type: DirectoryOrCreate
+          - name: cache
+            emptyDir: {}
+          - name: media
+            hostPath:
+              path: /var/mnt/portable/media
+              type: DirectoryOrCreate
+          - name: dri
+            hostPath:
+              path: /dev/dri
+              type: Directory
+---
+# worker.yaml also carries HostnameConfig (auto: stable), which Talos rejects
+# alongside a static hostname. Drop it.
+apiVersion: v1alpha1
+kind: HostnameConfig
+$patch: delete
+---
+# Cap EPHEMERAL (images, logs, emptyDirs). Without a cap it grows to fill the
+# disk before the user volume below is made.
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: EPHEMERAL
+provisioning:
+  maxSize: 100GiB
+---
+# The laptop's 500GiB media share, mounted at /var/mnt/portable: jellyfin/
+# (config) and media/ (the travel copy). The rest of the 1TB stays unallocated.
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: portable
+provisioning:
+  diskSelector:
+    match: system_disk
+  minSize: 500GiB
+  maxSize: 500GiB
+---
+# Ingress firewall: this node joins networks we do not control. Block by
+# default; the home LAN and pod CIDR keep full access (kubelet, apid, flannel
+# VXLAN, metrics), and Jellyfin is open only to private ranges - away, that is
+# the travel router's clients.
+apiVersion: v1alpha1
+kind: NetworkDefaultActionConfig
+ingress: block
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: home-tcp
+portSelector:
+  ports:
+    - 1-65535
+  protocol: tcp
+ingress:
+  - subnet: 10.10.0.0/24
+  - subnet: 10.244.0.0/16
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: home-udp
+portSelector:
+  ports:
+    - 1-65535
+  protocol: udp
+ingress:
+  - subnet: 10.10.0.0/24
+  - subnet: 10.244.0.0/16
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: jellyfin
+portSelector:
+  ports:
+    - 8096
+  protocol: tcp
+ingress:
+  - subnet: 10.0.0.0/8
+  - subnet: 172.16.0.0/12
+  - subnet: 192.168.0.0/16
+---
+# Lets TV and phone apps find the server without typing its IP.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: jellyfin-discovery
+portSelector:
+  ports:
+    - 7359
+  protocol: udp
+ingress:
+  - subnet: 10.0.0.0/8
+  - subnet: 172.16.0.0/12
+  - subnet: 192.168.0.0/16

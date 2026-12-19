@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network</title>
+<style>
+:root{
+  --bg:#141518;--panel:#1d1f23;--panel2:#24272c;--line:#2e3137;--text:#e8eaed;--mute:#8b9099;--faint:#5d626b;
+  --blue:#4797ff;--blue-d:#2b6fd6;--violet:#a77bff;--green:#3ecf6e;--amber:#f5b041;--red:#ff5c5c;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.app{display:grid;grid-template-columns:64px 1fr;height:100%}
+nav{background:#0f1012;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px}
+.brand{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--blue),var(--violet));display:grid;place-items:center;margin-bottom:14px}
+.brand svg{width:20px;height:20px;stroke:#fff}
+nav a{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--mute);transition:.15s}
+nav a:hover{background:var(--panel);color:var(--text)}
+nav a.on{background:rgba(71,151,255,.14);color:var(--blue)}
+nav a svg{width:22px;height:22px}
+main{overflow:auto;padding:22px 28px 40px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+header h1{font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;background:var(--panel);font-size:12px;color:var(--mute)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.dot.up{background:var(--green);box-shadow:0 0 0 3px rgba(62,207,110,.18)}
+.dot.down{background:var(--red);box-shadow:0 0 0 3px rgba(255,92,92,.18)}
+.dot.warn{background:var(--amber)}
+.spacer{flex:1}
+.updated{font-size:12px;color:var(--faint)}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;gap:16px}
+.g-top{grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}
+.g-tiles{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
+.card h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:0 0 14px;display:flex;align-items:center;gap:8px}
+.rates{display:flex;gap:34px;margin-bottom:6px}
+.rate .v{font-size:30px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.rate .v small{font-size:14px;color:var(--mute);font-weight:500;margin-left:4px}
+.rate .k{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.sw{width:10px;height:3px;border-radius:2px}
+.chart{width:100%;height:190px;display:block}
+.chart .grid-l{stroke:var(--line);stroke-width:1}
+.chart text{fill:var(--faint);font-size:10px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;font-size:13px}
+.kv dt{color:var(--mute)}.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.tile .v{font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:14px;color:var(--mute);font-weight:500}
+.tile .s{color:var(--mute);font-size:12px;margin-top:2px}
+.bar{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--violet));border-radius:3px;transition:width .6s}
+.nets{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.net{background:var(--panel2);border-radius:12px;padding:14px 16px}
+.net .n{font-weight:600;display:flex;align-items:center;gap:8px}
+.net .tag{font-size:11px;color:var(--mute);font-weight:500}
+.net .r{display:flex;gap:16px;font-size:12px;color:var(--mute);margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.net .r b{color:var(--text);font-weight:600}
+.net svg{width:100%;height:38px;display:block}
+.section{margin-top:16px}
+/* topology */
+.topo-wrap{position:relative;height:calc(100vh - 120px);min-height:480px;background:
+  radial-gradient(circle at 1px 1px,#25282d 1px,transparent 0) 0 0/22px 22px,var(--panel);
+  border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+#topo{width:100%;height:100%;cursor:grab;touch-action:none}
+#topo.drag{cursor:grabbing}
+.link{fill:none;stroke:#3a3f47;stroke-width:2}
+.link.up{stroke:#2f5c9a}
+.flow{fill:none;stroke:var(--blue);stroke-width:2;stroke-dasharray:3 14;stroke-linecap:round;animation:flow 1.1s linear infinite;opacity:.9}
+.link.down{stroke-dasharray:4 6}
+@keyframes flow{to{stroke-dashoffset:-17}}
+.node{cursor:pointer}
+.node rect.box{fill:#22252a;stroke:#34383f;stroke-width:1;transition:stroke .15s}
+.node:hover rect.box,.node.sel rect.box{stroke:var(--blue)}
+.node .ic{fill:#2b3038}
+.node.up .ic{fill:rgba(71,151,255,.16)}
+.node .glyph{stroke:var(--mute);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.node.up .glyph{stroke:var(--blue)}
+.node .t{fill:var(--text);font-size:12.5px;font-weight:600}
+.node .ip{fill:var(--mute);font-size:11px;font-variant-numeric:tabular-nums}
+.node .st{fill:var(--faint)}
+.node.up .st{fill:var(--green)}
+.node.down .st{fill:var(--red)}
+.node.root rect.box{fill:#1a2a42;stroke:#2b4c7c}
+.zoom{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.zoom button{width:34px;height:34px;color:var(--mute);font-size:18px}
+.zoom button:hover{color:var(--text);background:#2c3036}
+.legend{position:absolute;left:16px;bottom:14px;display:flex;gap:14px;font-size:12px;color:var(--mute)}
+.legend span{display:flex;align-items:center;gap:6px}
+/* clients */
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.search{flex:1;min-width:220px;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--text);font:inherit;outline:none}
+.search:focus{border-color:var(--blue)}
+.chip{padding:7px 13px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--mute);font-size:13px}
+.chip.on{background:rgba(71,151,255,.14);border-color:transparent;color:var(--blue)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid #25282d;white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer;transition:background .1s}
+tbody tr:hover{background:#22252a}
+.who{display:flex;align-items:center;gap:11px}
+.av{width:32px;height:32px;border-radius:9px;background:var(--panel2);display:grid;place-items:center;flex:none}
+.av svg{width:18px;height:18px;stroke:var(--mute);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.av.up svg{stroke:var(--blue)}
+.who .nm{font-weight:600}.who .sub{font-size:12px;color:var(--mute)}
+.mute{color:var(--mute)}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(167,123,255,.16);color:var(--violet);margin-left:6px}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+/* drawer */
+.drawer{position:fixed;top:0;right:0;height:100%;width:360px;max-width:100%;background:#1a1c20;border-left:1px solid var(--line);
+  transform:translateX(100%);transition:transform .22s ease;padding:22px;overflow:auto;z-index:5;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
+.drawer.on{transform:none}
+.drawer .hd{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.drawer .hd .av{width:48px;height:48px;border-radius:13px}
+.drawer .hd .av svg{width:26px;height:26px}
+.drawer h3{margin:0;font-size:17px}
+.drawer .x{margin-left:auto;color:var(--mute);font-size:22px;width:32px;height:32px;border-radius:8px}
+.drawer .x:hover{background:var(--panel2);color:var(--text)}
+.drawer .kv{background:var(--panel);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.meter{margin:4px 0 14px}.meter .l{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.err{background:rgba(255,92,92,.1);color:#ff9d9d;border:1px solid rgba(255,92,92,.25);padding:10px 14px;border-radius:10px;margin-bottom:14px;display:none}
+@media (max-width:1000px){.g-top{grid-template-columns:1fr}.g-tiles{grid-template-columns:repeat(2,1fr)}main{padding:16px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8" fill="#fff"/></svg></div>
+    <a href="#dashboard" data-v="dashboard" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5" rx="2"/><rect x="13.5" y="11" width="7.5" height="10" rx="2"/><rect x="3" y="15" width="7.5" height="6" rx="2"/></svg></a>
+    <a href="#topology" data-v="topology" title="Topology"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="5" rx="1.5"/><rect x="2.5" y="16.5" width="6" height="5" rx="1.5"/><rect x="15.5" y="16.5" width="6" height="5" rx="1.5"/><path d="M12 7.5V12M5.5 16.5V12h13v4.5"/></svg></a>
+    <a href="#clients" data-v="clients" title="Clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18.5 14.8c1.6.7 2.6 2.4 3 5.2"/></svg></a>
+  </nav>
+  <main>
+    <header>
+      <h1 id="title">Dashboard</h1>
+      <span class="pill"><span class="dot" id="gw-dot"></span><span id="gw-text">Connecting…</span></span>
+      <span class="spacer"></span>
+      <span class="updated" id="updated"></span>
+    </header>
+    <div class="err" id="err"></div>
+
+    <section class="view" id="v-dashboard">
+      <div class="grid g-top">
+        <div class="card">
+          <h2>Internet throughput <span class="mute" style="text-transform:none;letter-spacing:0;font-weight:500">· last hour</span></h2>
+          <div class="rates">
+            <div class="rate"><div class="k"><span class="sw" style="background:var(--blue)"></span>Download</div><div class="v" id="wan-down">–</div></div>
+            <div class="rate"><div class="k"><span class="sw" style="background:var(--violet)"></span>Upload</div><div class="v" id="wan-up">–</div></div>
+          </div>
+          <svg class="chart" id="wan-chart" preserveAspectRatio="none"></svg>
+        </div>
+        <div class="card">
+          <h2><span class="dot" id="wan-dot"></span>WAN</h2>
+          <dl class="kv">
+            <dt>Status</dt><dd id="wan-status">–</dd>
+            <dt>Public IP</dt><dd id="wan-ip">–</dd>
+            <dt>Latency</dt><dd id="wan-rtt">–</dd>
+            <dt>Packet loss</dt><dd id="wan-loss">–</dd>
+            <dt>Monitor</dt><dd id="wan-mon">–</dd>
+            <dt>Gateway</dt><dd>OPNsense</dd>
+          </dl>
+        </div>
+      </div>
+      <div class="grid g-tiles">
+        <div class="card tile"><h2>Clients</h2><div class="v" id="t-clients">–</div><div class="s" id="t-clients-s">&nbsp;</div></div>
+        <div class="card tile"><h2>Infrastructure</h2><div class="v" id="t-infra">–</div><div class="s" id="t-infra-s">&nbsp;</div></div>
+        <div class="card tile"><h2>Firewall states</h2><div class="v" id="t-states">–</div><div class="bar"><i id="t-states-b" style="width:0"></i></div></div>
+        <div class="card tile"><h2>Kubernetes pods</h2><div class="v" id="t-pods">–</div><div class="s" id="t-pods-s">&nbsp;</div></div>
+      </div>
+      <div class="card section">
+        <h2>Networks</h2>
+        <div class="nets" id="nets"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-topology">
+      <div class="topo-wrap">
+        <svg id="topo"><g id="topo-g"></g></svg>
+        <div class="legend"><span><span class="dot up"></span>Online</span><span><span class="dot down"></span>Offline</span><span><span class="dot"></span>Not seen by scanner</span></div>
+        <div class="zoom"><button id="z-in" title="Zoom in">+</button><button id="z-out" title="Zoom out">−</button><button id="z-fit" title="Fit" style="font-size:14px">⤢</button></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-clients">
+      <div class="toolbar">
+        <input class="search" id="q" placeholder="Search name, IP, vendor or MAC" autocomplete="off">
+        <button class="chip on" data-f="all">All</button>
+        <button class="chip" data-f="online">Online</button>
+        <button class="chip" data-f="offline">Offline</button>
+        <button class="chip" data-f="new">New</button>
+      </div>
+      <div class="card" style="padding:4px 8px">
+        <table>
+          <thead><tr><th>Name</th><th>IP address</th><th>Vendor</th><th>Uplink</th><th>First seen</th><th>Last seen</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+<aside class="drawer" id="drawer"></aside>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const NS = "http://www.w3.org/2000/svg";
+
+const GLYPH = {
+  internet:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>',
+  gateway:'<path d="M12 3l8 3v5.5c0 4.6-3.3 8.3-8 9.5-4.7-1.2-8-4.9-8-9.5V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  switch:'<rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01"/>',
+  server:'<rect x="4" y="3" width="16" height="7.5" rx="1.8"/><rect x="4" y="13.5" width="16" height="7.5" rx="1.8"/><path d="M8 6.8h.01M8 17.2h.01M12 6.8h4M12 17.2h4"/>',
+  vm:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M8.5 9l2 1.5-2 1.5M12.5 12.5h3"/>',
+  desktop:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  laptop:'<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 19h19"/>',
+  phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  speaker:'<rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="14" r="3.2"/><path d="M12 7h.01"/>',
+  tv:'<rect x="2.5" y="5" width="19" height="12" rx="2"/><path d="M8 20.5h8"/>',
+  iot:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>',
+  device:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.5h.01"/>'
+};
+function kindOf(d){
+  const t = (d.devType || "").toLowerCase(), v = (d.devVendor || "").toLowerCase();
+  if (/phone|mobile|tablet/.test(t) || /apple|samsung|xiaomi|oppo|huawei|tecno|infinix/.test(v)) return "phone";
+  if (/speaker/.test(t)) return "speaker";
+  if (/tv|chromecast|streaming/.test(t)) return "tv";
+  if (/laptop|notebook/.test(t)) return "laptop";
+  if (/desktop|pc/.test(t)) return "desktop";
+  if (/vm|virtual/.test(t) || /qemu|proxmox/.test(v)) return "vm";
+  if (/server|nas/.test(t)) return "server";
+  if (/iot|raspberry|esp|camera|plug/.test(t + " " + v)) return "iot";
+  if (/router|switch|access point|ap/.test(t)) return "switch";
+  return "device";
+}
+const glyphSvg = k => `<svg viewBox="0 0 24 24">${GLYPH[k] || GLYPH.device}</svg>`;
+
+function fmtBps(b){
+  if (b == null || isNaN(b)) return ["–",""];
+  const u = ["bps","Kbps","Mbps","Gbps"]; let i = 0;
+  while (b >= 1000 && i < u.length - 1){ b /= 1000; i++; }
+  return [b >= 100 ? b.toFixed(0) : b >= 10 ? b.toFixed(1) : b.toFixed(2), u[i]];
+}
+const bpsHtml = b => { const [v,u] = fmtBps(b); return `${v}<small>${u}</small>`; };
+const bpsText = b => fmtBps(b).join(" ");
+function ago(s){
+  if (!s) return "–";
+  const t = new Date(String(s).replace(" ", "T")); if (isNaN(t)) return esc(s);
+  const m = (Date.now() - t) / 60000;
+  if (m < 1) return "just now"; if (m < 60) return `${Math.round(m)} min ago`;
+  if (m < 1440) return `${Math.round(m/60)} h ago`; return `${Math.round(m/1440)} d ago`;
+}
+const fmtDate = s => { const t = new Date(String(s || "").replace(" ", "T")); return isNaN(t) ? "–" : t.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}); };
+
+// ---------- data ----------
+const state = { topo:null, devices:[], prom:{}, series:{}, filter:"all", q:"", sel:null };
+
+async function getJSON(url){
+  const r = await fetch(url, {credentials:"same-origin"});
+  if (!r.ok) throw new Error(`${url.split("?")[0]} → ${r.status}`);
+  return r.json();
+}
+async function prom(q){
+  const j = await getJSON("/api/prom/query?query=" + encodeURIComponent(q));
+  return j.data.result;
+}
+async function promRange(q, secs, step){
+  const end = Math.floor(Date.now()/1000);
+  const j = await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-secs}&end=${end}&step=${step}`);
+  return j.data.result;
+}
+const one = r => r.length ? +r[0].value[1] : null;
+const byLabel = (r, l) => Object.fromEntries(r.map(x => [x.metric[l], +x.value[1]]));
+
+const WAN_RX = 'sum(rate(opnsense_interfaces_received_bytes_total{interface="WAN"}[2m]))*8';
+const WAN_TX = 'sum(rate(opnsense_interfaces_transmitted_bytes_total{interface="WAN"}[2m]))*8';
+
+async function loadProm(){
+  const [rx, tx, rtt, loss, gws, states, limit, ifRx, ifTx, pods, cpu, mem, up] = await Promise.all([
+    prom(WAN_RX), prom(WAN_TX),
+    prom('opnsense_gateways_rtt_milliseconds{name="WAN_DHCP"}'),
+    prom('opnsense_gateways_loss_percentage{name="WAN_DHCP"}'),
+    prom('opnsense_gateways_status{name="WAN_DHCP"}'),
+    prom('opnsense_pf_states_current'), prom('opnsense_pf_states_limit'),
+    prom('sum by (interface)(rate(opnsense_interfaces_received_bytes_total[2m]))*8'),
+    prom('sum by (interface)(rate(opnsense_interfaces_transmitted_bytes_total[2m]))*8'),
+    prom('count by (node)(kube_pod_info * on (namespace, pod) group_left() (kube_pod_status_phase{phase="Running"} == 1))'),
+    prom('1 - avg by (instance)(rate(node_cpu_seconds_total{mode="idle"}[5m]))'),
+    prom('1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes'),
+    prom('opnsense_up')
+  ]);
+  const ipOf = r => Object.fromEntries(r.map(x => [x.metric.instance.split(":")[0], +x.value[1]]));
+  state.prom = {
+    rx: one(rx), tx: one(tx), rtt: one(rtt), loss: one(loss), gwUp: one(gws), opnUp: one(up),
+    monitor: gws[0]?.metric.address, states: one(states), limit: one(limit),
+    ifRx: byLabel(ifRx, "interface"), ifTx: byLabel(ifTx, "interface"),
+    pods: byLabel(pods, "node"), cpu: ipOf(cpu), mem: ipOf(mem)
+  };
+}
+async function loadSeries(){
+  const [rx, tx, ifRx] = await Promise.all([
+    promRange(WAN_RX, 3600, 30), promRange(WAN_TX, 3600, 30),
+    promRange('sum by (interface)(rate(opnsense_interfaces_received_bytes_total[2m]) + rate(opnsense_interfaces_transmitted_bytes_total[2m]))*8', 3600, 60)
+  ]);
+  const pts = r => (r[0]?.values || []).map(([t,v]) => [t, +v]);
+  state.series = { rx: pts(rx), tx: pts(tx), ifs: Object.fromEntries(ifRx.map(s => [s.metric.interface, s.values.map(([t,v]) => [t,+v])])) };
+}
+async function loadDevices(){
+  const j = await getJSON("/api/devices");
+  state.devices = (j.devices || j || []).filter(d => !d.devIsArchived);
+}
+
+// ---------- model ----------
+function model(){
+  const topo = state.topo, byIp = {};
+  for (const d of state.devices) if (d.devLastIP) byIp[d.devLastIP] = d;
+  const infra = [topo.gateway, ...topo.nodes];
+  const infraIps = new Set(infra.map(n => n.ip));
+  const wanDev = state.devices.find(d => (d.devType || "").toLowerCase() === "gateway" && !String(d.devLastIP).startsWith("10."));
+  const status = d => !d ? "unknown" : (+d.devPresentLastScan ? "up" : "down");
+  const nodes = [];
+  nodes.push({ id:"internet", name:"Internet", kind:"internet", ip: wanDev?.devLastIP || "WAN", role:"ISP", status: state.prom.gwUp === 0 ? "down" : "up", root:true });
+  for (const n of infra){
+    const d = byIp[n.ip];
+    let st = status(d);
+    if (n === topo.gateway && state.prom.opnUp === 1) st = "up";
+    nodes.push({ ...n, id:n.ip, parent: n.parent || "internet", dev:d, status:st, infra:true });
+  }
+  for (const d of state.devices){
+    if (!d.devLastIP || infraIps.has(d.devLastIP) || d === wanDev) continue;
+    const parentIp = d.devParentMAC && state.devices.find(x => x.devMac === d.devParentMAC)?.devLastIP;
+    nodes.push({ id:d.devLastIP, ip:d.devLastIP, name:displayName(d), kind:kindOf(d), parent: parentIp || topo.defaultParent, dev:d, status:status(d) });
+  }
+  return nodes;
+}
+function displayName(d){
+  const n = d.devName || "";
+  if (n && !/name not found|unknown|\.svc\.cluster/i.test(n)) return n;
+  const v = (d.devVendor || "").replace(/\(.*?\)|,?\s*\b(inc|ltd|co|corp|corporation|corporate|gmbh|limited)\b\.?/gi, "").trim();
+  return (v || "Device") + " · " + String(d.devLastIP).split(".").pop();
+}
+
+// ---------- dashboard ----------
+function renderDashboard(nodes){
+  const p = state.prom;
+  $("#wan-down").innerHTML = bpsHtml(p.rx);
+  $("#wan-up").innerHTML = bpsHtml(p.tx);
+  const up = p.gwUp === 1;
+  $("#wan-dot").className = "dot " + (p.gwUp == null ? "" : up ? "up" : "down");
+  $("#gw-dot").className = $("#wan-dot").className;
+  $("#gw-text").textContent = p.gwUp == null ? "Gateway unknown" : up ? "Internet connected" : "Internet down";
+  $("#wan-status").textContent = p.gwUp == null ? "–" : up ? "Online" : "Offline";
+  $("#wan-ip").textContent = nodes[0].ip;
+  $("#wan-rtt").textContent = p.rtt == null ? "–" : p.rtt.toFixed(1) + " ms";
+  $("#wan-loss").textContent = p.loss == null ? "–" : p.loss.toFixed(1) + " %";
+  $("#wan-mon").textContent = p.monitor || "–";
+
+  const clients = nodes.filter(n => !n.infra && !n.root);
+  $("#t-clients").innerHTML = `${clients.filter(n => n.status === "up").length}<small> / ${clients.length}</small>`;
+  const newCount = clients.filter(n => n.dev && +n.dev.devIsNew).length;
+  $("#t-clients-s").textContent = newCount ? `${newCount} new this week` : "online now";
+  const infra = nodes.filter(n => n.infra);
+  const infraUp = infra.filter(n => n.status === "up").length;
+  $("#t-infra").innerHTML = `${infraUp}<small> / ${infra.length}</small>`;
+  const infraDown = infra.filter(n => n.status !== "up").map(n => n.name);
+  $("#t-infra-s").textContent = infraDown.length ? "Not seen: " + infraDown.join(", ") : "all healthy";
+  $("#t-states").innerHTML = p.states == null ? "–" : `${p.states.toLocaleString()}`;
+  $("#t-states-b").style.width = p.limit ? Math.max(1, 100 * p.states / p.limit) + "%" : "0";
+  const pods = Object.values(p.pods || {}).reduce((a,b) => a + b, 0);
+  $("#t-pods").textContent = pods || "–";
+  $("#t-pods-s").textContent = Object.entries(p.pods || {}).map(([n,c]) => `${n} ${c}`).join(" · ");
+
+  drawArea($("#wan-chart"), [{pts:state.series.rx || [], color:"#4797ff"}, {pts:state.series.tx || [], color:"#a77bff"}]);
+
+  const order = ["WAN","LAN","OFFICE","IOT","TAILSCALE"];
+  const names = [...new Set([...order.filter(n => n in (p.ifRx || {})), ...Object.keys(p.ifRx || {})])];
+  $("#nets").innerHTML = names.map(n => `
+    <div class="net">
+      <div class="n"><span class="dot up"></span>${esc(n)}<span class="tag">${n === "WAN" ? "Internet" : n === "TAILSCALE" ? "VPN" : "Network"}</span></div>
+      <div class="r"><span>↓ <b>${esc(bpsText(p.ifRx[n]))}</b></span><span>↑ <b>${esc(bpsText(p.ifTx[n]))}</b></span></div>
+      <svg data-if="${esc(n)}" preserveAspectRatio="none"></svg>
+    </div>`).join("");
+  document.querySelectorAll("#nets svg").forEach(s => spark(s, state.series.ifs?.[s.dataset.if] || []));
+}
+
+function drawArea(svg, sets){
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 190, pad = {l:66, r:6, t:8, b:20};
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const all = sets.flatMap(s => s.pts);
+  if (!all.length){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle">No data yet</text>`; return; }
+  const t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(...all.map(p => p[0]));
+  const max = niceMax(Math.max(...all.map(p => p[1]), 1));
+  const X = t => pad.l + (t - t0) / Math.max(1, t1 - t0) * (W - pad.l - pad.r);
+  const Y = v => H - pad.b - v / max * (H - pad.t - pad.b);
+  let g = "<defs>" + sets.map((s,i) => `<linearGradient id="ga${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".35"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`).join("") + "</defs>";
+  for (let i = 0; i <= 3; i++){
+    const v = max * i / 3, y = Y(v);
+    g += `<line class="grid-l" x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}"/><text x="${pad.l - 8}" y="${y + 3}" text-anchor="end">${esc(axisBps(v))}</text>`;
+  }
+  for (let i = 0; i <= 4; i++){
+    const t = t0 + (t1 - t0) * i / 4;
+    g += `<text x="${X(t)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${new Date(t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</text>`;
+  }
+  sets.forEach((s,i) => {
+    if (!s.pts.length) return;
+    const line = smooth(s.pts.map(p => [X(p[0]), Y(p[1])]));
+    g += `<path d="${line} L${X(s.pts.at(-1)[0])},${H - pad.b} L${X(s.pts[0][0])},${H - pad.b} Z" fill="url(#ga${i})"/>`;
+    g += `<path d="${line}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>`;
+  });
+  svg.innerHTML = g;
+}
+function spark(svg, pts){
+  const W = svg.clientWidth || 200, H = 38;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (pts.length < 2){ svg.innerHTML = ""; return; }
+  const max = Math.max(...pts.map(p => p[1]), 1), t0 = pts[0][0], t1 = pts.at(-1)[0];
+  const xy = pts.map(([t,v]) => [(t - t0) / (t1 - t0) * W, H - 2 - v / max * (H - 6)]);
+  const d = smooth(xy);
+  svg.innerHTML = `<path d="${d} L${W},${H} L0,${H} Z" fill="rgba(71,151,255,.14)"/><path d="${d}" fill="none" stroke="#4797ff" stroke-width="1.6"/>`;
+}
+function smooth(xy){
+  let d = `M${xy[0][0]},${xy[0][1]}`;
+  for (let i = 1; i < xy.length; i++){
+    const [x0,y0] = xy[i-1], [x1,y1] = xy[i], mx = (x0 + x1) / 2;
+    d += ` C${mx},${y0} ${mx},${y1} ${x1},${y1}`;
+  }
+  return d;
+}
+function axisBps(v){ const [n,u] = fmtBps(v); return `${+n} ${u}`; }
+function niceMax(v){ const e = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1,2,2.5,5,10]) if (m*e >= v) return m*e; return 10*e; }
+
+// ---------- topology ----------
+const NW = 176, NH = 58, GX = 22, GY = 70;
+const view = { x:0, y:0, k:1, fitted:false };
+function renderTopology(nodes){
+  const byId = Object.fromEntries(nodes.map(n => [n.id, {...n, kids:[]}]));
+  for (const n of Object.values(byId)) if (n.parent && byId[n.parent] && n.id !== n.parent) byId[n.parent].kids.push(n);
+  const rank = n => (n.infra ? 0 : 1) * 1e6 + (n.status === "up" ? 0 : 1e5) + (n.kids.length ? -n.kids.length : 0);
+  for (const n of Object.values(byId)) n.kids.sort((a,b) => rank(a) - rank(b) || String(a.name).localeCompare(b.name));
+  const root = byId.internet;
+  // Leaf clients under one parent wrap into rows instead of one endless line.
+  const COLS = 5;
+  function size(n){
+    const leaves = n.kids.filter(k => !k.kids.length && !k.infra), branches = n.kids.filter(k => !leaves.includes(k));
+    n.branches = branches; n.leaves = leaves;
+    branches.forEach(size);
+    const bw = branches.reduce((a,k) => a + k.w, 0) + Math.max(0, branches.length - 1) * GX;
+    const lw = leaves.length ? Math.min(leaves.length, COLS) * (NW + GX) - GX : 0;
+    n.w = Math.max(NW, bw + (bw && lw ? GX * 2 : 0) + lw);
+  }
+  function place(n, x, y){
+    n.x = x + n.w / 2 - NW / 2; n.y = y;
+    const cy = y + NH + GY;
+    const bw = n.branches.reduce((a,k) => a + k.w, 0) + Math.max(0, n.branches.length - 1) * GX;
+    const lw = n.leaves.length ? Math.min(n.leaves.length, COLS) * (NW + GX) - GX : 0;
+    let cx = x + (n.w - (bw + (bw && lw ? GX * 2 : 0) + lw)) / 2;
+    for (const k of n.branches){ place(k, cx, cy); cx += k.w + GX; }
+    if (bw && lw) cx += GX;
+    n.leaves.forEach((k,i) => { k.x = cx + (i % COLS) * (NW + GX); k.y = cy + Math.floor(i / COLS) * (NH + 26); k.w = NW; k.branches = []; k.leaves = []; });
+  }
+  size(root); place(root, 0, 0);
+  const all = Object.values(byId).filter(n => n.x != null);
+  let links = "", flows = "", boxes = "";
+  for (const n of all) for (const k of n.kids){
+    const x1 = n.x + NW/2, y1 = n.y + NH, x2 = k.x + NW/2, y2 = k.y, my = y1 + GY/2;
+    const d = `M${x1},${y1} V${my - 10} Q${x1},${my} ${x1 + Math.sign(x2 - x1) * 10},${my} H${x2 - Math.sign(x2 - x1) * 10} Q${x2},${my} ${x2},${my + 10} V${y2}`;
+    const dd = Math.abs(x2 - x1) < 20 ? `M${x1},${y1} V${y2}` : d;
+    links += `<path class="link ${k.status === "up" ? "up" : k.status}" d="${dd}"/>`;
+    if (k.status === "up" && (k.infra || n.root)) flows += `<path class="flow" d="${dd}" style="animation-duration:${flowSpeed(k)}s"/>`;
+  }
+  for (const n of all){
+    const ip = n.root ? n.ip : n.ip;
+    boxes += `<g class="node ${n.status} ${n.root ? "root" : ""} ${state.sel === n.id ? "sel" : ""}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})">
+      <rect class="box" width="${NW}" height="${NH}" rx="12"/>
+      <rect class="ic" x="10" y="11" width="36" height="36" rx="10"/>
+      <g class="glyph" transform="translate(16,17)">${GLYPH[n.kind] || GLYPH.device}</g>
+      <text class="t" x="56" y="26">${esc(trunc(n.name, 15))}</text>
+      <text class="ip" x="56" y="43">${esc(n.role && n.infra ? trunc(n.role, 18) : ip)}</text>
+      <circle class="st" cx="${NW - 14}" cy="14" r="4"/>
+    </g>`;
+  }
+  $("#topo-g").innerHTML = links + flows + boxes;
+  state.bounds = { w: root.w, h: Math.max(...all.map(n => n.y)) + NH };
+  if (!view.fitted && $("#v-topology").classList.contains("on")) fit();
+  applyView();
+}
+function flowSpeed(n){ const r = (state.prom.rx || 0) + (state.prom.tx || 0); return r > 50e6 ? .5 : r > 5e6 ? .8 : 1.4; }
+const trunc = (s, n) => (s = String(s ?? "")).length > n ? s.slice(0, n - 1) + "…" : s;
+function fit(){
+  const svg = $("#topo"), W = svg.clientWidth, H = svg.clientHeight, b = state.bounds;
+  if (!b || !W) return;
+  view.k = Math.min(1.25, (W - 60) / b.w, (H - 80) / b.h);
+  view.x = (W - b.w * view.k) / 2; view.y = 30; view.fitted = true; applyView();
+}
+function applyView(){ $("#topo-g").setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`); }
+function zoomAt(f, cx, cy){
+  const k = Math.min(3, Math.max(.2, view.k * f)); f = k / view.k;
+  view.x = cx - (cx - view.x) * f; view.y = cy - (cy - view.y) * f; view.k = k; applyView();
+}
+(function panzoom(){
+  const svg = $("#topo"); let drag = null, moved = false;
+  svg.addEventListener("wheel", e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.12 : 1/1.12, e.clientX - r.left, e.clientY - r.top); }, {passive:false});
+  svg.addEventListener("pointerdown", e => { drag = {x:e.clientX - view.x, y:e.clientY - view.y, sx:e.clientX, sy:e.clientY}; moved = false; });
+  addEventListener("pointermove", e => { if (!drag) return; if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4){ moved = true; svg.classList.add("drag"); } if (moved){ view.x = e.clientX - drag.x; view.y = e.clientY - drag.y; applyView(); } });
+  addEventListener("pointerup", e => {
+    if (drag && !moved){ const g = e.target.closest?.(".node"); if (g) openDrawer(g.dataset.id); }
+    drag = null; svg.classList.remove("drag");
+  });
+  const c = () => { const r = svg.getBoundingClientRect(); return [r.width/2, r.height/2]; };
+  $("#z-in").onclick = () => zoomAt(1.25, ...c());
+  $("#z-out").onclick = () => zoomAt(1/1.25, ...c());
+  $("#z-fit").onclick = fit;
+})();
+
+// ---------- clients ----------
+function renderClients(nodes){
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const q = state.q.toLowerCase();
+  const list = nodes.filter(n => n.dev && !n.root).filter(n => {
+    if (state.filter === "online" && n.status !== "up") return false;
+    if (state.filter === "offline" && n.status === "up") return false;
+    if (state.filter === "new" && !+n.dev.devIsNew) return false;
+    return !q || [n.name, n.ip, n.dev.devVendor, n.dev.devMac, n.role].some(v => String(v || "").toLowerCase().includes(q));
+  }).sort((a,b) => (a.status === "up" ? 0 : 1) - (b.status === "up" ? 0 : 1) || ipNum(a.ip) - ipNum(b.ip));
+  $("#rows").innerHTML = list.length ? list.map(n => `
+    <tr data-id="${esc(n.id)}">
+      <td><div class="who"><div class="av ${n.status}">${glyphSvg(n.kind)}</div><div><div class="nm">${esc(n.name)}${+n.dev.devIsNew ? '<span class="badge">New</span>' : ""}</div><div class="sub"><span class="dot ${n.status}" style="display:inline-block;width:6px;height:6px;margin-right:6px;box-shadow:none"></span>${n.status === "up" ? "Online" : "Offline"}${n.role ? " · " + esc(n.role) : ""}</div></div></div></td>
+      <td>${esc(n.ip)}</td>
+      <td class="mute">${esc(trunc(n.dev.devVendor || "–", 32))}</td>
+      <td class="mute">${esc(byId[n.parent]?.name || "–")}</td>
+      <td class="mute">${fmtDate(n.dev.devFirstConnection)}</td>
+      <td class="mute">${n.status === "up" ? "Now" : ago(n.dev.devLastConnection)}</td>
+    </tr>`).join("") : `<tr><td colspan="6" class="empty">No devices match.</td></tr>`;
+}
+const ipNum = ip => String(ip).split(".").reduce((a,o) => a * 256 + (+o || 0), 0);
+$("#rows").addEventListener("click", e => { const tr = e.target.closest("tr[data-id]"); if (tr) openDrawer(tr.dataset.id); });
+$("#q").addEventListener("input", e => { state.q = e.target.value; render(); });
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
+  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === c));
+  state.filter = c.dataset.f; render();
+});
+
+// ---------- drawer ----------
+function openDrawer(id){ state.sel = id; render(); }
+function renderDrawer(nodes){
+  const el = $("#drawer"), n = nodes.find(x => x.id === state.sel);
+  if (!n){ el.classList.remove("on"); return; }
+  const d = n.dev || {}, p = state.prom;
+  const row = (k, v) => v ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : "";
+  let metrics = "";
+  if (p.cpu?.[n.ip] != null){
+    const m = (l, v) => `<div class="meter"><div class="l"><span>${l}</span><span>${(v*100).toFixed(0)} %</span></div><div class="bar"><i style="width:${Math.max(1, v*100)}%"></i></div></div>`;
+    metrics = `<div class="kv" style="display:block">${m("CPU", p.cpu[n.ip])}${p.mem?.[n.ip] != null ? m("Memory", p.mem[n.ip]) : ""}${n.k8s && p.pods?.[n.k8s] ? `<div class="l mute" style="font-size:12px">${p.pods[n.k8s]} running pods</div>` : ""}</div>`;
+  }
+  if (n.kind === "gateway" || n.root){
+    metrics += `<dl class="kv">${row("Download", bpsText(p.rx))}${row("Upload", bpsText(p.tx))}${row("Latency", p.rtt != null ? p.rtt.toFixed(1) + " ms" : "")}${row("Firewall states", p.states?.toLocaleString())}</dl>`;
+  }
+  const parent = nodes.find(x => x.id === n.parent);
+  el.innerHTML = `
+    <div class="hd"><div class="av ${n.status}">${glyphSvg(n.kind)}</div>
+      <div><h3>${esc(n.name)}</h3><div class="mute" style="font-size:13px"><span class="dot ${n.status}" style="display:inline-block;width:7px;height:7px;margin-right:6px;box-shadow:none"></span>${n.status === "up" ? "Online" : n.status === "down" ? "Offline" : "Not seen by scanner"}</div></div>
+      <button class="x" id="dx" title="Close">×</button></div>
+    ${metrics}
+    <dl class="kv">
+      ${row("Role", n.role)}${row("IP address", n.ip)}${row("MAC", d.devMac)}${row("Vendor", d.devVendor)}
+      ${row("Type", d.devType)}${row("Uplink", parent?.name)}${row("Hostname", d.devName && d.devName !== n.name ? d.devName : "")}
+      ${row("First seen", d.devFirstConnection && fmtDate(d.devFirstConnection))}${row("Last seen", n.status === "up" ? "Now" : d.devLastConnection && ago(d.devLastConnection))}
+    </dl>`;
+  el.classList.add("on");
+  $("#dx").onclick = () => { state.sel = null; render(); };
+}
+addEventListener("keydown", e => { if (e.key === "Escape" && state.sel){ state.sel = null; render(); } });
+
+// ---------- shell ----------
+function route(){
+  const v = (location.hash || "#dashboard").slice(1);
+  const ok = ["dashboard","topology","clients"].includes(v) ? v : "dashboard";
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + ok));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v === ok));
+  $("#title").textContent = ok[0].toUpperCase() + ok.slice(1);
+  render();
+  if (ok === "topology" && !view.fitted) requestAnimationFrame(fit);
+}
+addEventListener("hashchange", route);
+addEventListener("resize", () => render());
+
+function render(){
+  if (!state.topo) return;
+  const nodes = model();
+  renderDashboard(nodes); renderTopology(nodes); renderClients(nodes); renderDrawer(nodes);
+}
+function showErr(errs){
+  const el = $("#err"), msgs = errs.filter(Boolean).map(e => e.message);
+  el.style.display = msgs.length ? "block" : "none";
+  el.textContent = msgs.length ? "Some data could not load: " + msgs.join(" · ") : "";
+}
+async function tick(full){
+  const jobs = [loadProm()];
+  if (full) jobs.push(loadSeries(), loadDevices());
+  const res = await Promise.allSettled(jobs);
+  showErr(res.map(r => r.reason));
+  $("#updated").textContent = "Updated " + new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  render();
+}
+(async function start(){
+  state.topo = await getJSON("/topology.json");
+  route();
+  await tick(true);
+  let n = 0;
+  setInterval(() => tick(++n % 4 === 0), 15000);
+})();
+</script>
+</body>
+</html>

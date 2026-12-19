@@ -22,4 +22,6 @@ spec:
         - fast
   evictionRequested: false
   name: intel-w-laptopvm
-  tags: []
+  # Selected by the longhorn-media-vm StorageClass: the VM's media share.
+  tags:
+    - media-vm

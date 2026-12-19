@@ -1,0 +1,318 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: paperless
+  labels:
+    name: paperless
+    # The paperless image starts as root (s6) and drops to its own user.
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paperless
+  namespace: paperless
+  labels:
+    app: paperless
+spec:
+  replicas: 1
+  # RWO volumes and a SQLite database: one writer at a time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: paperless
+  template:
+    metadata:
+      labels:
+        app: paperless
+    spec:
+      # The Service is named paperless, so service links would inject
+      # PAPERLESS_PORT=tcp://..., which Paperless reads as its own port.
+      enableServiceLinks: false
+      containers:
+      - name: paperless
+        image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0
+        env:
+        - name: PAPERLESS_URL
+          value: https://paperless.eduuh.com
+        # Paperless-GPT and Glance call the Service name; the probe sends localhost.
+        - name: PAPERLESS_ALLOWED_HOSTS
+          value: paperless.eduuh.com,paperless.paperless.svc.cluster.local,localhost
+        - name: PAPERLESS_REDIS
+          value: redis://localhost:6379
+        - name: PAPERLESS_DBENGINE
+          value: sqlite
+        - name: PAPERLESS_TIME_ZONE
+          value: Africa/Nairobi
+        - name: PAPERLESS_OCR_LANGUAGE
+          value: eng
+        # "Sign in with Authentik" (client in authentik.yaml). No sign-up via
+        # SSO: link the existing account once from Profile -> Connect.
+        - name: PAPERLESS_APPS
+          value: allauth.socialaccount.providers.openid_connect
+        - name: PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS
+          value: "false"
+        envFrom:
+        - secretRef:
+            name: paperless-secret
+        # PAPERLESS_SOCIALACCOUNT_PROVIDERS; optional so a missing 1Password
+        # field only removes the SSO button.
+        - secretRef:
+            name: paperless-oidc
+            optional: true
+        ports:
+        - containerPort: 8000
+          name: http
+        # First boot runs the database migrations.
+        startupProbe:
+          tcpSocket:
+            port: 8000
+          periodSeconds: 10
+          failureThreshold: 60
+        livenessProbe:
+          tcpSocket:
+            port: 8000
+          periodSeconds: 30
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /accounts/login/
+            port: 8000
+            httpHeaders:
+            - name: Host
+              value: localhost
+          periodSeconds: 10
+        volumeMounts:
+        - name: data
+          mountPath: /usr/src/paperless/data
+        - name: media
+          mountPath: /usr/src/paperless/media
+        resources:
+          requests:
+            cpu: 200m
+            memory: 768Mi
+          limits:
+            memory: 3Gi
+      # Task broker only; queued tasks are re-creatable, so no persistence.
+      - name: valkey
+        image: valkey/valkey:9.2.2-alpine3.25
+        args: ["--save", "", "--appendonly", "no"]
+        ports:
+        - containerPort: 6379
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            memory: 256Mi
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: paperless-data
+      - name: media
+        persistentVolumeClaim:
+          claimName: paperless-media
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paperless-data
+  namespace: paperless
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paperless-media
+  namespace: paperless
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paperless
+  namespace: paperless
+spec:
+  ports:
+    - port: 80
+      targetPort: 8000
+  selector:
+    app: paperless
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: paperless
+  namespace: paperless
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - paperless.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+    - host: paperless.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: paperless
+                port:
+                  number: 80
+---
+# paperless-gpt: LLM titles, tags, correspondents and OCR for Paperless.
+# Tag a document `paperless-gpt` to review suggestions in its UI, or
+# `paperless-gpt-auto` to apply them without review.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paperless-gpt
+  namespace: paperless
+  labels:
+    app: paperless-gpt
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: paperless-gpt
+  template:
+    metadata:
+      labels:
+        app: paperless-gpt
+    spec:
+      containers:
+      - name: paperless-gpt
+        image: icereed/paperless-gpt:v0.31.0
+        env:
+        - name: PAPERLESS_BASE_URL
+          value: http://paperless.paperless.svc.cluster.local
+        - name: PAPERLESS_PUBLIC_URL
+          value: https://paperless.eduuh.com
+        - name: LLM_PROVIDER
+          value: openai
+        - name: LLM_MODEL
+          value: gpt-4o-mini
+        - name: OCR_PROVIDER
+          value: llm
+        - name: VISION_LLM_PROVIDER
+          value: openai
+        - name: VISION_LLM_MODEL
+          value: gpt-4o-mini
+        - name: PDF_UPLOAD
+          value: "true"
+        - name: PDF_UPLOAD_MODE
+          value: version
+        envFrom:
+        - secretRef:
+            name: paperless-gpt-secret
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 10
+        volumeMounts:
+        - name: state
+          mountPath: /app/prompts
+          subPath: prompts
+        - name: state
+          mountPath: /app/config
+          subPath: config
+        - name: state
+          mountPath: /app/db
+          subPath: db
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 512Mi
+      volumes:
+      - name: state
+        persistentVolumeClaim:
+          claimName: paperless-gpt-state
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paperless-gpt-state
+  namespace: paperless
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paperless-gpt
+  namespace: paperless
+spec:
+  ports:
+    - port: 80
+      targetPort: 8080
+  selector:
+    app: paperless-gpt
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: paperless-gpt
+  namespace: paperless
+  # paperless-gpt has no login of its own and can rewrite every document, so
+  # Authentik guards it (provider in authentik-dashboards.yaml).
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: paperless/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - paperless-gpt.eduuh.com
+    secretName: eduuh-wildcard-tls
+  rules:
+    - host: paperless-gpt.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: paperless-gpt
+                port:
+                  number: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: paperless
+data:
+  X-Forwarded-Host: "$host"

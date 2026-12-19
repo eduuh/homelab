@@ -28,6 +28,16 @@ spec:
     crds: CreateReplace
   upgrade:
     crds: CreateReplace
+  # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: (Deployment|StatefulSet|DaemonSet)
+            patch: |
+              - op: add
+                path: /spec/template/spec/priorityClassName
+                value: homelab-essential
   values:
     # This cluster announces over L2 only (see metallb-config.yaml -
     # L2Advertisement, no BGPPeer anywhere). 0.16 turned frr-k8s on by default

@@ -9,8 +9,8 @@
 LAN client
     │
     ▼
-Pi-hole  10.10.0.105 (Raspberry Pi)  /  10.10.0.106 (Proxmox LXC 101)
-    │        handed out by Kea DHCP on the LAN subnet
+Pi-hole  10.10.0.106 (Proxmox LXC 101) - the only resolver
+    │        handed out by Kea DHCP on every subnet
     │
     ├── *.eduuh.com ──► 10.10.0.54 ──► ingress-nginx ──► app
     │
@@ -41,13 +41,18 @@ Pi-hole's admin UI does not accept wildcards under *Local DNS Records*, and a
 Pi-hole v6 with `misc.etc_dnsmasq_d = false`, so FTL never reads that directory.
 The wildcard has to go into `misc.dnsmasq_lines` in `pihole.toml` instead.
 
-Two lines are needed, not one:
+The first two lines are not enough on their own:
 
 ```
-address=/eduuh.com/10.10.0.54    # A  -> the ingress
-address=/eduuh.com/::            # AAAA sink
+address=/*.eduuh.com/10.10.0.54  # A  -> the ingress
+address=/*.eduuh.com/::          # AAAA sink
+local=/*.eduuh.com/              # never forward anything else (HTTPS records)
+server=/www.eduuh.com/#          # public blog, resolved upstream
+server=/_acme-challenge.eduuh.com/#
 address=/files.eduuh.com/10.10.0.2  # SMB share on Proxmox, not via ingress (see network/README.md)
 address=/files.eduuh.com/::
+address=/homelab.eduuh.com/10.10.0.202  # homenode laptop, SSH; same pattern as files
+address=/homelab.eduuh.com/::
 ```
 
 The first answers A records for the apex and every subdomain. The second is not
@@ -55,6 +60,11 @@ optional: with only the A line, dnsmasq still forwards AAAA (IPv6) queries
 upstream to Cloudflare, so a dual-stack client can follow the IPv6 answer to the
 proxied record and get a 522. `::` answers those locally with an unreachable
 address, forcing the client back to the working IPv4 record.
+
+`local=` closes the same hole for every other record type. Chrome also asks for
+the `HTTPS` record, which the `address=` lines do not cover; forwarded, it comes
+back from Cloudflare as a CNAME to the Pages blog with Cloudflare IP hints, and
+Chrome follows it to a 522 while curl still works (2026-12-16).
 
 Apply it over the v6 API (no drop-in file, no UI):
 
@@ -83,12 +93,6 @@ for roughly half of clients.
 | ingress-nginx | `10.10.0.54` | pinned via `loadBalancerIP`; the wildcard points here |
 | Syncthing (LB) | `10.10.0.56` | discovery/relay ports need a dedicated LB IP |
 | MetalLB pool | `10.10.0.53-10.10.0.60` | sits below the DHCP pool (`.100`-`.199`) |
-
-Do **not** assign cluster addresses in `10.10.0.208-10.10.0.223`. That is the
-`vpn_clients` range on OPNsense: traffic from it is force-routed through the
-Surfshark tunnel and hard-blocked by a kill-switch rule when the tunnel is
-down. A node or service there would fail intermittently in a way that looks
-like a cluster fault.
 
 ## Certificates
 
@@ -194,7 +198,7 @@ Pi-hole 2 and Home Assistant.
 
 ```bash
 # Should return 10.10.0.54
-dig @10.10.0.105 anything.eduuh.com +short
+dig @10.10.0.106 anything.eduuh.com +short
 
 # Certificate should be the wildcard, not a per-host cert
 echo | openssl s_client -connect 10.10.0.54:443 -servername memos.eduuh.com 2>/dev/null \

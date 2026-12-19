@@ -12,9 +12,9 @@ network, and a solar system that Home Assistant can see and act on.
                        │
                 OPNsense (Proxmox VM 100)  10.10.0.1
                        │
-    ┌──────────────┬───┴──────────┬──────────────┐
- TRUSTED         IOT            OFFICE          VPN
- 10.10.0.0/24    10.30.0.0/24   10.20.0.0/24    WireGuard slice
+    ┌──────────────┬───┴──────────┐
+ TRUSTED         IOT            OFFICE
+ 10.10.0.0/24    10.30.0.0/24   10.20.0.0/24
     │
     ├── Kubernetes: amd-w-minipc 10.10.0.200 + worker intel-w-laptopvm 10.10.0.201
     └── Proxmox 10.10.0.2: OPNsense, Pi-hole, Home Assistant
@@ -27,8 +27,8 @@ network, and a solar system that Home Assistant can see and act on.
 | Proxmox | `10.10.0.2` | hypervisor for the network VMs |
 | OPNsense | VM 100, `10.10.0.1` | routing, four segments, DHCP, DNS forwarding |
 | Home Assistant | VM 102, `10.10.0.52` | automations, dashboards, the house |
-| Pi-hole 1 | Raspberry Pi, `10.10.0.105` | DNS filtering; also runs Solar Assistant (Growatt inverter over USB, MQTT out) |
-| Pi-hole 2 | LXC 101, `10.10.0.106` | DNS filtering |
+| Solar Assistant | Raspberry Pi, `10.10.0.105` | Growatt inverter over USB, MQTT out |
+| Pi-hole | LXC 101, `10.10.0.106` | DNS filtering, the only resolver handed out |
 | MikroTik hEX | `10.10.0.100` | LAN/IoT switching, VLAN 30 |
 
 Every app is served as `*.eduuh.com` through the cluster's ingress, including
@@ -54,7 +54,7 @@ reach nothing else.
 | `network/` | the devices outside the cluster: backup snapshots, collectors, guards and their deploy scripts |
 | `network/homeassistant/` | automations, templates, scripts, dashboard — the versioned copy of what is on the appliance |
 | `network/plain/`, `network/secrets/` | device config snapshots, SOPS-encrypted (`git diff` decrypts `plain/`) |
-| `tailscale/`, `tailscale-acl.hujson` | tailnet ACLs |
+| `tailscale/policy.hujson` | tailnet ACLs, applied by `.github/workflows/tailscale.yml` on merge |
 | `docs/` | design and operations notes, indexed in `docs/README.md` |
 | `setup-*.sh`, `export-kubeconfig.sh` | bootstrap and access scripts |
 
@@ -85,7 +85,16 @@ makes all of the above readable.
 ## Docs
 
 <!-- workspan:blog:start -->
+- [Alerts That Wake the Right Person](https://eduuh.com/blog/who-gets-woken) — One notify call in Home Assistant reached every phone in the house, which was right for a dying battery and wrong for everything else. Routing by severity, a watchdog for a phone that goes quiet, and how the cluster's own alerts finally reach me.
+- [Home Assistant on a Segmented Network](https://eduuh.com/blog/home-assistant-network) — Home Assistant lives on my trusted VLAN and the things it controls live on IoT. Getting a Zigbee stick, device discovery and the network's own health across that line took a USB id, an mDNS repeater I'm only half happy with, and twelve MQTT entities.
 - [Homelab Hardware](https://eduuh.com/blog/homelab-hardware) — The three mini PCs I bought for a Kubernetes homelab, what they cost, and what is left of them now.
-- [Longhorn: distributed storage for my homelab](https://eduuh.com/blog/longhorn-distributed-storage) — How I use Longhorn for distributed block storage across my Kubernetes homelab. Replication, disk tags, GitOps management, and what happens when a node disappears for nine days.
+- [Letting the Grid Carry the Washing Machine](https://eduuh.com/blog/inverter-grid-assist) — I had Home Assistant switch my inverter to the grid whenever the house pulled hard, so the battery could sit out the washing machine. The inverter lied about one mode, another mode's name lied about what it did, and a thermostat flapped the transfer relay all day.
+- [Longhorn: distributed storage for my homelab](https://eduuh.com/blog/longhorn-distributed-storage) — How I use Longhorn for distributed block storage across my Kubernetes homelab. Replication, disk tags, GitOps management, and what happens when a node disappears.
 - [My Home Lab](https://eduuh.com/blog/my-home-lab) — A tour of my Kubernetes homelab on Talos Linux with GitOps and full observability.
+- [Opnsense - Firewall](https://eduuh.com/blog/opnsense-firewall) — The rules that seal my IoT segment, in the order they have to be written, and the two that look redundant until you understand what they are for.
+- [Pi-hole DNS on OPNsense with Kea and Unbound](https://eduuh.com/blog/pihole-opnsense-kea-unbound) — How DHCP points every segment of my network at one Pi-hole, which asks Unbound on OPNsense, which asks Quad9 over TLS. The Kea checkbox, the firewall rule order and the dnsmasq lines that make it work.
+- [The Checks That Lied](https://eduuh.com/blog/checks-that-lied) — I segmented my network, wrote tests to prove it, and watched the tests pass while measuring nothing at all. Then the same disease turned up in my home automation, and left a freezer switched off for thirteen hours in a house full of green ticks.
+- [What Pi-hole Does on My Network](https://eduuh.com/blog/my-pihole-config) — Every device on my network that takes DNS from DHCP asks one Pi-hole. In a day that was 67,716 lookups from 29 clients. It blocked 6,500, and only one ad server made its top ten. It also answers *.eduuh.com differently inside the house, and passes what it can't answer to Unbound, which asks Quad9 over TLS.
+- [What the Model Can See](https://eduuh.com/blog/home-assistant-mcp) — Home Assistant's MCP server let Claude read my house, but only the entities exposed to Assist. On a fresh install that was five, none of them about power. So I picked nineteen by hand and put the list in git. Then the list drifted, and git didn't notice.
+- [Wiring Home Assistant Into My Solar Inverter](https://eduuh.com/blog/home-assistant-solar-inverter) — A Growatt inverter, a Raspberry Pi running Solar Assistant, and Home Assistant on Proxmox. Bridging them took an MQTT broker, a form that silently discarded everything I typed, and a decision to keep the link read-only. Then it stopped watching the house and started switching it off.
 <!-- workspan:blog:end -->

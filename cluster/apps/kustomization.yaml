@@ -1,6 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - authentik.yaml
+  - authentik-dashboards.yaml
   - drawio.yaml
   - excalidraw.yaml
   - firewall.yaml
@@ -17,27 +19,62 @@ resources:
   - immich-secret.yaml
   - immich.yaml
   - memos.yaml
+  - paperless-secret.yaml
+  - paperless.yaml
+  - karakeep-secret.yaml
+  - karakeep.yaml
   - n8n.yaml
+  - netalertx-secret.yaml
+  - netalertx.yaml
+  - network-view.yaml
   - open-seo-secret.yaml
   - open-seo.yaml
+  - postiz-secret.yaml
+  - postiz.yaml
+  - scriberr.yaml
   - ntfy-secret.yaml
   - ntfy-webpush-secret.yaml
   - ntfy.yaml
   - postgres.yaml
   - media.yaml
   - media-archiver.yaml
+  - media-portable.yaml
+  - job-scout.yaml
   - gpu-device-plugin.yaml
   - media-secret.yaml
   - usenet-provider-secret.yaml
   - sabnzbd-login-secret.yaml
-  - qbittorrent-vpn-secret.yaml
   - syncthing.yaml
+
+# The plain-manifest workloads of the essential apps; their HelmReleases set it
+# with a postRenderer. See cluster/scheduling/priority-class.yaml.
+patches:
+  - target:
+      kind: (Deployment|StatefulSet)
+      namespace: (authentik|glance|ntfy|immich|media)
+    patch: |
+      - op: add
+        path: /spec/template/spec/priorityClassName
+        value: homelab-essential
 
 # Glance's config as a hashed ConfigMap. The hash suffix changes whenever the
 # file changes, which changes the Deployment's pod template, so editing
 # cluster/apps/glance/glance.yml rolls the glance pod automatically.
 configMapGenerator:
+  - name: sabnzbd-scripts
+    namespace: media
+    files:
+      - sabnzbd/unpack-nested.py
   - name: glance-config
     namespace: glance
     files:
       - glance/glance.yml
+  - name: network-view-web
+    namespace: netalertx
+    files:
+      - network-view/index.html
+      - network-view/topology.json
+  - name: network-view-nginx
+    namespace: netalertx
+    files:
+      - network-view/default.conf.template
