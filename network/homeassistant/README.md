@@ -73,7 +73,7 @@ arithmetic:
 
 | | | |
 |---|---|---|
-| `nameplate` | 5.1 kWh | what the pack is sold as |
+| `nameplate` | 5.1 kWh | two 2.56 kWh SRNE packs (see "Solar hardware") |
 | `dod` | 0.81 | fraction the manufacturer rates as safely extractable |
 | `cutoff` | 15% | the inverter's own `shutdown_battery_capacity` |
 
@@ -100,6 +100,7 @@ array is half that.
 | Array (STC) | 2.5 kW, Vmp 81.8 V, Imp 30.6 A, Voc 98.6 V, Isc 32.3 A |
 | Inverter | Growatt **SPF 3000TL HVM-24**, off-grid, 3000 VA / 3000 W, 24 V battery |
 | Inverter PV input | **1 string**, MPPT 30-80 V DC, **max Voc 102 V DC**, max charge 50 A |
+| Battery | 2 x SRNE **SR-EOS0EB-24** in parallel: each 25.6 V LiFePO4, 100 Ah, 2.56 kWh, max charge 100 A. Bank: 200 Ah, **5.12 kWh**, 200 A |
 
 Online datasheets for the SPF 3000TL HVM-24 disagree with this unit's label
 (one gives MPPT 60-115 V and Voc 145 V); this model has had revisions, so the
@@ -118,13 +119,23 @@ label is the authority.
 - **Home Assistant's elevation is 0** (the default; never set).
 - **`pv_*_2` is not a second input.** Solar Assistant creates PV2 sensors for
   the SPF family; this model has one string, so they read 0 forever.
-- **Output is about half of nameplate.** Noon PV is 0.9-1.2 kW at 11-13 A
-  (2026-12, 14-day average), best 1.46 kW (2026-11). Two healthy pairs should
-  give ~25-28 A. Not yet settled whether one pair is down or the inverter is
-  throttling: noon PV voltage sits at ~83 V, above the 80 V MPPT ceiling and
-  above a hot Vmp, which is what a throttled tracker looks like; brief spikes
-  to 18-25 A during MPPT sweeps exceed one pair's Isc. A clamp reading per
-  pair at noon (battery below 90 %) decides it.
+- **The inverter's solar charger caps PV at ~1.15-1.2 kW; both pairs work.**
+  Settled from Solar Assistant's raw data (2026-07-08 to 2026-12-19):
+  - PV current held above one pair's Isc (16.1 A, 17.8 A bifacial) for
+    20 minutes at a time: 20.4 A average at 52 V on 2026-07-29, 19.9 A on
+    2026-07-30; 30.2 A at 40 V on 2026-12-06. Only both pairs can do that.
+  - In 1,399 minutes with load above 1 kW and the battery *discharging*,
+    PV never exceeded 1,165 W and sat at a median 84 V, above the 80 V MPPT
+    ceiling. The inverter was short of power and still did not take more.
+  - The limit is the 50 A solar charger (label): ~50 A x 27 V. The battery
+    is not the limit: it charged at 20-26 A at any SoC, at ~27 V, well below
+    28.4 V, and has accepted up to ~48 A. Program 02 (max charging current,
+    10-80 A on the 24 V model) cannot be set while program 05 is "LI".
+  - More PV needs a second MPPT charge controller on the battery (150 V
+    input; a pair's Voc is 98.6 V), not more panels, rewiring or battery.
+- **Solar Assistant's clock was ~12 h off for part of Oct-Nov 2026.** PV in
+  that window is recorded at 16:00-02:00 UTC instead of 04:00-14:00. Filter
+  its history by PV > 0, not by clock hour, across that period.
 
 ## Zigbee
 
