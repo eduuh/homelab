@@ -257,7 +257,17 @@ Measured after (counters on rules 10/20, 10 s windows):
 It shares the line about evenly rather than 90/10. Inbound shaping only drops
 packets after they have crossed the ISP link, so it cannot force a busy TCP
 sender all the way down; the gain is latency and a fair share, not strict
-priority. Lower SABnzbd's connections or `DL-Pipe` to push it further.
+priority. In practice a speed test still got only 57 Mbit/s against Usenet's 83:
+the contention happens at the ISP before OPNsense sees it.
+
+So SABnzbd limits itself on a schedule (Config > Scheduling, in `sabnzbd.ini`):
+
+| Time (EAT) | Speed limit |
+|---|---|
+| 08:00–22:00 | 28% of `bandwidth_max` 18M ≈ 42 Mbit/s |
+| 22:00–08:00 | 100%, full line |
+
+The pod runs on EAT, so the times are local.
 
 Applying it took the internet down once: see
 `operational-gotchas.md`, "OPNsense shaper: reload dnctl before ipfw".
