@@ -14,7 +14,10 @@ spec:
   # server at replicas: 0 whose storage was itself a Longhorn PVC.
   groups:
     - default
-  cron: "0 2 * * *" # 2 AM daily
+  # 10:00 EAT (cron is UTC on these nodes). Moved from 02:00 UTC on 2026-12-19
+  # so the backup's disk and network load runs on solar, not on the battery
+  # overnight. See network/homeassistant/README.md "Solar hardware".
+  cron: "0 7 * * *"
   retain: 7
   concurrency: 2
   labels:
@@ -30,7 +33,7 @@ spec:
   task: backup
   groups:
     - default
-  cron: "0 4 * * 0" # 4 AM Sunday, staggered from daily 2 AM backup
+  cron: "30 7 * * 0" # 10:30 EAT Sunday, staggered after the daily 10:00 backup
   retain: 4
   concurrency: 2
   labels:

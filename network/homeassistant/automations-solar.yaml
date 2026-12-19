@@ -24,9 +24,10 @@
 # production is simply not harvested. That surplus is genuinely free, and it is
 # invisible unless something says so.
 #
-# 2000 W is a starting point, not a law. The array is 5.1 kW and the house
-# baseline is ~250 W, so this fires when there is roughly 1.75 kW spare. Raise
-# it if the pump is bigger than that; lower it if it never fires.
+# 2000 W is a starting point, not a law. The array is 2.5 kW (4 x 625 W, see
+# README "Solar hardware"), not the 5.1 kW once assumed here, and PV power has
+# never exceeded ~1.46 kW (2026-07..12). So as written this cannot fire; lower
+# it if it should.
 
 alias: Solar — surplus available
 id: sol_surplus

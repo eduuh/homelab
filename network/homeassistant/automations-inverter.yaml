@@ -69,11 +69,14 @@ triggers:
   # The threshold is now 900 W, below that ~1250 W burst, and the one-minute
   # dwell is shorter than it, so the burst switches to grid on every cycle.
   # If that flapping matters more than a fast hand-off, go back to 3 minutes.
+  #
+  # Live (read back 2026-12-19) it is 1300 W for 3 minutes: changed in the HA
+  # UI after the note above was written. This file now matches the appliance.
   - trigger: numeric_state
     entity_id: sensor.growatt_spf_spe_load_power
-    above: 900
+    above: 1300
     for:
-      minutes: 1
+      minutes: 3
 conditions:
   # Pointless without mains: nothing for the utility slot to draw from, and the
   # inverter falls back to battery anyway. This only avoids a futile write.
@@ -90,6 +93,16 @@ conditions:
       - condition: state
         entity_id: select.growatt_spf_spe_output_source_priority
         state: Utility first
+  # Not while the sun and battery can carry it (added 2026-12-19). In Utility
+  # first the grid takes the load and the panels only charge the battery, so a
+  # midday kettle left most of the solar unused (11 Dec: load 1930 W, PV 626 W).
+  # The solar charger caps PV at ~1.2 kW anyway (README "Solar hardware"); the
+  # battery covers the rest and the afternoon refills it.
+  - condition: template
+    alias: Sun and battery can carry it
+    value_template: >-
+      {{ not (states('sensor.growatt_spf_spe_pv_power') | float(0) >= 500
+              and states('sensor.growatt_spf_spe_battery_state_of_charge') | float(0) >= 50) }}
 actions:
   - action: select.select_option
     target: { entity_id: select.growatt_spf_spe_output_source_priority }
