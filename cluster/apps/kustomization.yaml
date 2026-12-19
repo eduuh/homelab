@@ -37,6 +37,7 @@ resources:
   - ntfy.yaml
   - postgres.yaml
   - media.yaml
+  - seerr.yaml
   - media-archiver.yaml
   - media-portable.yaml
   - job-scout.yaml

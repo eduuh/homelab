@@ -228,6 +228,10 @@ pages:
                 url: https://jellyfin.eduuh.com
                 check-url: http://jellyfin.media.svc.cluster.local:8096
                 icon: di:jellyfin
+              - title: Seerr
+                url: https://seerr.eduuh.com
+                check-url: http://seerr.media.svc.cluster.local/api/v1/settings/public
+                icon: mdi:movie-search-outline
               - title: Sonarr
                 url: https://sonarr.eduuh.com
                 check-url: http://sonarr.media.svc.cluster.local:8989
@@ -272,6 +276,7 @@ pages:
               - glanceapp/glance
               - immich-app/immich
               - jellyfin/jellyfin
+              - seerr-team/seerr
               - cert-manager/cert-manager
               - metallb/metallb
 
