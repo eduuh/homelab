@@ -300,8 +300,10 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
   re-creating guests from `plain/proxmox.txt` by hand rather than restoring a
   config the way OPNsense and MikroTik can be restored.
 - **The guest backups survive a disk, not the house.** Two vzdump jobs now run
-  nightly to two different machines — 03:00 to `local` on the Proxmox system NVMe,
-  04:30 to `pve-dump-alt`, NFS on station's 2TB HDD — so losing either disk or
+  daily to two different machines — 10:00 to `local` on the Proxmox system NVMe,
+  11:00 to `pve-dump-alt`, NFS on station's 2TB HDD (moved from 03:00/04:30 on
+  2026-12-19 so they run on solar, not the battery; Longhorn's 10:00 backup
+  shares that HDD, hence the hour apart) — so losing either disk or
   the Proxmox board still leaves a full copy of OPNsense, Pi-hole 2 and Home
   Assistant. Both are in the same house; there is no off-site copy.
 - **Home Assistant has no sealed state.** No database, no `secrets.yaml`, no
@@ -313,13 +315,13 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
 ```
 Proxmox
 NVMe     1TB   pve-root (/) + pve-data thinpool: every VM disk
-                 /var/lib/vz/dump        <- vzdump 03:00, keep-last=2
+                 /var/lib/vz/dump        <- vzdump 10:00, keep-last=2
 NVMe     1TB   /srv/shared - family SMB share, see "Shared disk" below
 
 station (10.10.0.204)
 sda      2TB   /srv/k8s-bulk/longhorn-backup, bind-mounted at /srv/longhorn-backup
                  backupstore/            <- Longhorn, NFS-exported to the nodes
-                 pve-dump/dump/          <- vzdump 04:30, keep-last=2
+                 pve-dump/dump/          <- vzdump 11:00, keep-last=2
 ```
 
 Moved from the second NVMe to the HDD on 2026-12-13 to free that NVMe, and
