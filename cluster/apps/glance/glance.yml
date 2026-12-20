@@ -247,6 +247,10 @@ pages:
                 url: https://diagrams.eduuh.com
                 check-url: http://drawio.drawio.svc.cluster.local:80
                 icon: di:draw-io
+              - title: MeTube
+                url: https://metube.eduuh.com
+                check-url: http://metube.metube.svc.cluster.local:80
+                icon: di:metube
 
           - type: monitor
             title: Media
