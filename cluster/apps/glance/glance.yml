@@ -28,43 +28,6 @@ pages:
           - type: clock
             hour-format: 24h
 
-          # The household SMB share on the Proxmox NVMe (network/README.md,
-          # "Shared disk"). No uptime light: glance only probes HTTP and
-          # this is SMB. Never put the password here - the page is unauthenticated.
-          # The html widget renders source bare (no frame, title ignored), so
-          # the source carries glance's own widget-header/widget-content markup.
-          - type: html
-            source: |
-              <div class="widget-header" style="margin-top:20px"><h2 class="uppercase">Shared drive</h2></div>
-              <div class="widget-content">
-              <p class="size-h4 color-highlight">files.eduuh.com/shared</p>
-              <p class="size-h6 color-subdue">Login <b>family</b>, password in 1Password, vault <b>Shared</b>: "SMB share - firewall (shared)". Works at home, in the office, and anywhere on Tailscale.</p>
-              <details style="margin-top:10px">
-                <summary class="size-h5 color-primary">Mac</summary>
-                <p class="size-h6">Finder, ⌘K, <code>smb://files.eduuh.com/shared</code>, Connect, Registered User. Tick "Remember this password in my keychain".</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">Windows</summary>
-                <p class="size-h6">File Explorer, right-click This PC, Map network drive. Folder <code>\\files.eduuh.com\shared</code>, tick Reconnect at sign-in and Connect using different credentials. User <code>WORKGROUP\family</code>.</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">Linux</summary>
-                <p class="size-h6">Files, Other Locations, Connect to Server <code>smb://files.eduuh.com/shared</code>, Registered User, domain <code>WORKGROUP</code>. Ctrl+D to bookmark.</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">Android</summary>
-                <p class="size-h6">Samsung: My Files, Network storage, Add, Network drive (SMB). Others: Material Files, Add storage, SMB server. Host <code>files.eduuh.com</code>, user <code>family</code>.</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">iPhone / iPad</summary>
-                <p class="size-h6">Files app, ••• (top right), Connect to Server, <code>smb://files.eduuh.com/shared</code>, Registered User.</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">Away from home</summary>
-                <p class="size-h6">Turn on Tailscale first, then connect the same way. Linux needs <code>sudo tailscale set --accept-routes</code> once.</p>
-              </details>
-              </div>
-
           # Where MeTube's downloads land: the metube-videos PVC on nfs-bulk
           # (cluster/apps/metube.yaml), i.e. station's 2TB HDD.
           - type: html
