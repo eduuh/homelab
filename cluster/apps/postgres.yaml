@@ -22,6 +22,17 @@ spec:
       labels:
         app: immich-postgres
     spec:
+      # Prefer the worker: amd-w-minipc ran out of memory on 2026-12-20 and Talos
+      # OOM-killed its BestEffort infra pods. Preferred, so it falls back to amd.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [intel-w-laptopvm]
       containers:
         - name: postgres
           image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
