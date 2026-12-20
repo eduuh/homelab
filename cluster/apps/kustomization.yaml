@@ -14,6 +14,7 @@ resources:
   - forge-mcp-funnel.yaml
   - wira360-web.yaml
   - it-tools.yaml
+  - registry.yaml
   - matrix-secret.yaml
   - matrix.yaml
   - immich-secret.yaml

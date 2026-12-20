@@ -239,6 +239,10 @@ pages:
                 url: https://tools.eduuh.com
                 check-url: http://it-tools.it-tools.svc.cluster.local:80
                 icon: di:it-tools
+              - title: Registry
+                url: https://registry.eduuh.com/readyz
+                check-url: http://zot.registry.svc.cluster.local:5000/readyz
+                icon: di:docker
               - title: draw.io
                 url: https://diagrams.eduuh.com
                 check-url: http://drawio.drawio.svc.cluster.local:80
