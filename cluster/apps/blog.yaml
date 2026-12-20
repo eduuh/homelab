@@ -1,13 +1,14 @@
-# The blog's test environment at blog.eduuh.com, a preview of what ships to
-# eduuh.com on Cloudflare Pages. blog-web runs as a live Node server
-# (wira360 apps/blog-web/Dockerfile.live) that reads posts on every request.
+# The blog at eduuh.com (blog.eduuh.com is the same site). blog-web runs as a
+# live Node server (wira360 apps/blog-web/Dockerfile.live) that reads posts on
+# every request.
 #
 # Posts come from git-sync, which pulls eduuh/bits-and-atoms main every 30s
 # into /sync/current. A merged post shows within that, with no image build.
-# Drafts show here (SHOW_DRAFTS=true); production never shows them.
+# Drafts stay hidden; SHOW_DRAFTS is set explicitly so no image can turn
+# them on.
 #
-# Publish Blog Image in eduuh/wira360 pins a new sha-<short>@sha256 below only
-# when the site code changes (deploy key HOMELAB_DEPLOY_KEY); Flux rolls it out.
+# wira360's Content Release pins a new sha-<short>@sha256 below only when the
+# site code changes; Flux rolls it out.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -116,7 +117,7 @@ spec:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
           env:
-            - { name: SHOW_DRAFTS, value: "true" }
+            - { name: SHOW_DRAFTS, value: "false" }
           ports:
             - { name: http, containerPort: 8080 }
           volumeMounts:
@@ -150,10 +151,19 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [blog.eduuh.com]
+    - hosts: [eduuh.com, blog.eduuh.com]
       secretName: eduuh-wildcard-tls
   rules:
     - host: blog.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: blog-web
+                port: { name: http }
+    - host: eduuh.com
       http:
         paths:
           - path: /

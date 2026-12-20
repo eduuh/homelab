@@ -142,7 +142,31 @@ pages:
                 url: https://typing.eduuh.com
                 check-url: http://typing-web.forge.svc.cluster.local:80
                 icon: mdi:keyboard-outline
-              - title: Blog (test)
+              - title: Hotspot
+                url: https://hotspot.eduuh.com
+                check-url: http://hotspot-web.forge.svc.cluster.local:80
+                icon: mdi:wifi
+              - title: Portfolio
+                url: https://portfolio.eduuh.com
+                check-url: http://portfolio-web.forge.svc.cluster.local:80
+                icon: mdi:briefcase-outline
+              - title: Work
+                url: https://work.eduuh.com
+                check-url: http://personal-web.forge.svc.cluster.local:80
+                icon: mdi:account-outline
+              - title: DSA
+                url: https://dsa.eduuh.com
+                check-url: http://dsa-web.forge.svc.cluster.local:80
+                icon: mdi:graph-outline
+              - title: Money
+                url: https://money.eduuh.com
+                check-url: http://trading-web.forge.svc.cluster.local:80
+                icon: mdi:chart-line
+              - title: Docs
+                url: https://docs.eduuh.com
+                check-url: http://docs-web.forge.svc.cluster.local:80
+                icon: mdi:book-open-outline
+              - title: Blog
                 url: https://blog.eduuh.com
                 check-url: http://blog-web.blog.svc.cluster.local:80
                 icon: mdi:post-outline
