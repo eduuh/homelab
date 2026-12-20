@@ -166,7 +166,7 @@ pages:
                 url: https://docs.eduuh.com
                 check-url: http://docs-web.forge.svc.cluster.local:80
                 icon: mdi:book-open-outline
-              - title: Blog (test)
+              - title: Blog
                 url: https://blog.eduuh.com
                 check-url: http://blog-web.blog.svc.cluster.local:80
                 icon: mdi:post-outline
