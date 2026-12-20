@@ -4,7 +4,8 @@
 #
 # Posts come from git-sync, which pulls eduuh/bits-and-atoms main every 30s
 # into /sync/current. A merged post shows within that, with no image build.
-# Drafts show here (SHOW_DRAFTS=true); production never shows them.
+# Drafts stay hidden, as on production: Dockerfile.live bakes in
+# SHOW_DRAFTS=true, so the Deployment turns it off explicitly.
 #
 # Publish Blog Image in eduuh/wira360 pins a new sha-<short>@sha256 below only
 # when the site code changes (deploy key HOMELAB_DEPLOY_KEY); Flux rolls it out.
@@ -116,7 +117,7 @@ spec:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
           env:
-            - { name: SHOW_DRAFTS, value: "true" }
+            - { name: SHOW_DRAFTS, value: "false" }
           ports:
             - { name: http, containerPort: 8080 }
           volumeMounts:
