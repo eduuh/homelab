@@ -123,7 +123,8 @@ sops cluster/cert-manager/cloudflare-api-token.yaml
 ```
 
 Scope the token narrowly: **Zone:DNS:Edit** and **Zone:Zone:Read**, restricted
-to `eduuh.com`.
+to `eduuh.com` and `wira360.com` (the latter for
+`cluster/cert-manager/wira360-certificate.yaml`).
 
 ## Public exposure
 

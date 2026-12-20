@@ -1,9 +1,8 @@
 # The two wira360.com names the homelab serves beside their eduuh.com twins
 # (docs-web and trading-web in cluster/apps/wira360-web.yaml). Kept apart from
 # the eduuh.com wildcard so a failing wira360.com challenge cannot hold up its
-# renewal. DNS-01 needs the Cloudflare token to cover the wira360.com zone as
-# well; until it does, this stays unissued and those hosts get the default
-# certificate. Mirrored to forge (the apps) and authentik (their outpost paths).
+# renewal. DNS-01 uses the same Cloudflare token ("HomeLab Token"), which covers
+# the wira360.com zone as well since 2026-12-20. Mirrored to forge (the apps) and authentik (their outpost paths).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
