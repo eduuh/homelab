@@ -31,12 +31,18 @@ Waiting for DNS-01 challenge propagation: dial tcp 1.1.1.1:53: i/o timeout
 ```
 
 The Cloudflare API calls (over 443) work fine - only the DNS *check* is
-blocked. Fix is to point the check at the LAN Pi-holes, which are reachable and
-forward TXT upstream (`cluster/cert-manager/cert-manager.yaml`):
+blocked. Fix is to point the check at OPNsense's Unbound, which the cluster
+may query (`cluster/cert-manager/cert-manager.yaml`). Never the Pi-hole: it
+answers every `*.eduuh.com` name locally, `_acme-challenge` TXT included.
 
 ```
---dns01-recursive-nameservers=10.10.0.1:53   # not the Pi-hole: see cert-manager.yaml
+--dns01-recursive-nameservers=10.10.0.1:53
 ```
+
+The chain is devices -> Pi-hole `10.10.0.106` -> OPNsense `10.10.0.1` -> Quad9;
+cert-manager joins at OPNsense. A challenge that was looked up before its TXT
+record existed stays NXDOMAIN at Quad9 for up to the zone's SOA minimum (30
+min on Cloudflare). Flushing Unbound on OPNsense does not help; wait it out.
 
 ## Pi-hole v6 here ignores /etc/dnsmasq.d/
 

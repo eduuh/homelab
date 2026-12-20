@@ -20,6 +20,7 @@ resources:
   - immich-secret.yaml
   - immich.yaml
   - memos.yaml
+  - metube.yaml
   - paperless-secret.yaml
   - paperless.yaml
   - karakeep-secret.yaml

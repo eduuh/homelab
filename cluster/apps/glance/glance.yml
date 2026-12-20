@@ -65,6 +65,18 @@ pages:
               </details>
               </div>
 
+          # Where MeTube's downloads land: the metube-videos PVC on nfs-bulk
+          # (cluster/apps/metube.yaml), i.e. station's 2TB HDD.
+          - type: html
+            source: |
+              <div class="widget-header" style="margin-top:20px"><h2 class="uppercase">YouTube downloads</h2></div>
+              <div class="widget-content">
+              <p class="size-h4 color-highlight"><a href="https://metube.eduuh.com" target="_blank">metube.eduuh.com</a></p>
+              <p class="size-h6 color-subdue">Paste a link, pick a quality, Add. Videos save to station's 2TB HDD:</p>
+              <p class="size-h6" style="margin-top:6px"><code>/srv/k8s-bulk/metube-metube-videos</code></p>
+              <p class="size-h6 color-subdue" style="margin-top:6px">Owned by <b>dush</b>, ready to edit. Choose MP4 in the format list for editors that dislike WebM.</p>
+              </div>
+
       - size: full
         widgets:
           # Incidents: what Alertmanager currently considers firing, which is
@@ -247,6 +259,10 @@ pages:
                 url: https://diagrams.eduuh.com
                 check-url: http://drawio.drawio.svc.cluster.local:80
                 icon: di:draw-io
+              - title: MeTube
+                url: https://metube.eduuh.com
+                check-url: http://metube.metube.svc.cluster.local:80
+                icon: di:metube
 
           - type: monitor
             title: Media
