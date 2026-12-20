@@ -1,0 +1,27 @@
+# Loopback only: the pod's Tailscale sidecar forwards tailnet port 22 here
+# (they share the pod's network namespace). Nothing else can reach sshd, not
+# the LAN and not other pods.
+Port 22
+ListenAddress 127.0.0.1
+
+# Host keys live on the PVC so the fingerprint survives restarts and rebuilds.
+HostKey /home/.devbox/ssh/ssh_host_ed25519_key
+
+PermitRootLogin no
+AllowUsers eduuh
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+# The user's own ~/.ssh/authorized_keys, plus the GitHub account's public keys
+# (github.com/<user>.keys), which the entrypoint writes on every start.
+AuthorizedKeysFile .ssh/authorized_keys /etc/ssh/authorized_keys.d/%u
+
+UsePAM yes
+# Agent forwarding lets git push with the laptop's key; no key lives in the pod.
+AllowAgentForwarding yes
+AllowTcpForwarding yes
+X11Forwarding no
+PrintMotd no
+AcceptEnv LANG LC_* COLORTERM TERM_PROGRAM
+ClientAliveInterval 60
+Subsystem sftp internal-sftp

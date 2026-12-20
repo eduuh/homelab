@@ -7,6 +7,9 @@
     // Kubernetes operator tags - autogroup:admin can manage these
     "tag:k8s-operator": ["autogroup:admin"],
     "tag:k8s": ["tag:k8s-operator", "autogroup:admin"],
+    // The dev box pod (cluster/apps/devbox.yaml). Its own tag, not tag:k8s, so
+    // it never inherits the funnel attribute below: it is a full shell.
+    "tag:devbox": ["autogroup:admin"],
   },
 
   // ACL rules
@@ -27,6 +30,12 @@
   "tests": [
     {
       "src": "tag:k8s",
+      "deny": ["10.10.0.1:443", "10.10.0.2:8006", "10.10.0.200:50000", "10.10.0.54:443"],
+    },
+    // The dev box (tag:devbox) reaches nothing over the tailnet; your own
+    // devices reach it through the autogroup:member rule above.
+    {
+      "src": "tag:devbox",
       "deny": ["10.10.0.1:443", "10.10.0.2:8006", "10.10.0.200:50000", "10.10.0.54:443"],
     },
   ],

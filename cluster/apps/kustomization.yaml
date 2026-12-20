@@ -8,6 +8,7 @@ resources:
   - firewall.yaml
   - glance.yaml
   - blog.yaml
+  - devbox.yaml
   - external-hosts.yaml
   - forge-secret.yaml
   - forge.yaml

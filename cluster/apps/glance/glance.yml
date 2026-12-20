@@ -247,6 +247,12 @@ pages:
                 url: https://diagrams.eduuh.com
                 check-url: http://drawio.drawio.svc.cluster.local:80
                 icon: di:draw-io
+              - title: Dev box
+                url: https://devbox.pig-logarithm.ts.net
+                # The Tailscale sidecar's /healthz: green once devbox is on the
+                # tailnet. sshd and ttyd are loopback-only, so not probed here.
+                check-url: http://devbox-health.devbox.svc.cluster.local:9002/healthz
+                icon: mdi:console
               - title: MeTube
                 url: https://metube.eduuh.com
                 check-url: http://metube.metube.svc.cluster.local:80

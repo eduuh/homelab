@@ -1,0 +1,311 @@
+# Personal dev box: one long-lived Ubuntu pod for C++/DSA work (eduuh/byte_s)
+# with nvim + tmux, reached from anywhere over Tailscale:
+#
+#   ssh eduuh@devbox                       daily driver (keys: github.com/eduuh.keys)
+#   https://devbox.pig-logarithm.ts.net    ttyd browser terminal, same tmux session
+#   kubectl exec -it -n devbox deploy/devbox -c devbox -- runuser -l eduuh   fallback
+#
+# Image: images/devbox (built by .github/workflows/devbox-image.yml). /home is a
+# Longhorn PVC, so dotfiles, nvim plugins, toolchains under $HOME and repos
+# survive restarts and image rebuilds; apt installs at runtime do not.
+#
+# The pod joins the tailnet as `devbox` (tag:devbox) through a Tailscale
+# sidecar, like forge-mcp. Unlike forge-mcp it is NEVER on Funnel: it is a full
+# shell, so the serve config below has no AllowFunnel and tag:devbox has no
+# funnel attribute in tailscale/policy.hujson. sshd and ttyd bind 127.0.0.1
+# only, so nothing on the LAN or the pod network can reach them either.
+# Auth key: 1Password item devbox.tailscale-authkey (field TS_AUTHKEY), a key
+# tagged tag:devbox. After the first login the node identity lives in the
+# devbox-tailscale-state Secret and the key is no longer used.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devbox
+  labels:
+    name: devbox
+    # Root entrypoint, sshd privilege separation and sudo need baseline;
+    # restricted forbids root and privilege escalation. Nothing here is
+    # privileged or uses host namespaces.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: devbox-tailscale
+  namespace: devbox
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: devbox-tailscale
+  data:
+    - secretKey: TS_AUTHKEY
+      remoteRef:
+        key: devbox.tailscale-authkey
+        property: TS_AUTHKEY
+---
+# ghcr.io/eduuh/devbox is published from this repo's workflow and starts out
+# private on GHCR; pull it with the same token as blog and forge.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: devbox-registry-secret
+  namespace: devbox
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: devbox-registry-secret
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: >-
+          {"auths":{"ghcr.io":{"username":"eduuh","password":"{{ .token }}","auth":"{{ printf "eduuh:%s" .token | b64enc }}"}}}
+  data:
+    - secretKey: token
+      remoteRef:
+        key: forge.forge-registry-secret
+        property: token
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: devbox
+  namespace: devbox
+# The dev box itself never talks to the API server; only the sidecar does.
+automountServiceAccountToken: false
+---
+# containerboot keeps the node's state in a Secret it creates and updates.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: devbox-tailscale
+  namespace: devbox
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [devbox-tailscale-state]
+    verbs: [get, update, patch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch, get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: devbox-tailscale
+  namespace: devbox
+subjects:
+  - kind: ServiceAccount
+    name: devbox
+    namespace: devbox
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: devbox-tailscale
+---
+# Tailnet port 22 -> sshd, 443 -> ttyd. The containers share the pod's network
+# namespace, so 127.0.0.1 here is the dev box container. Tailnet-only: no
+# AllowFunnel, ever.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: devbox-tailscale-serve
+  namespace: devbox
+data:
+  serve.json: |
+    {
+      "TCP": {
+        "22": { "TCPForward": "127.0.0.1:22" },
+        "443": { "HTTPS": true }
+      },
+      "Web": {
+        "${TS_CERT_DOMAIN}:443": {
+          "Handlers": {
+            "/": { "Proxy": "http://127.0.0.1:7681" }
+          }
+        }
+      }
+    }
+---
+# Daily Longhorn backup via the `default` recurring-job group, like every volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: devbox-home
+  namespace: devbox
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 50Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devbox
+  namespace: devbox
+  labels:
+    app: devbox
+spec:
+  replicas: 1
+  # devbox-home is ReadWriteOnce, and two pods would fight over one tailnet node.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: devbox
+  template:
+    metadata:
+      labels:
+        app: devbox
+    spec:
+      serviceAccountName: devbox
+      hostname: devbox
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: devbox-registry-secret
+      # The real hardware: compiles and clangd are much faster than on the
+      # intel-w-laptopvm VM, and amd is the control plane, so it is up whenever
+      # the cluster is.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - amd-w-minipc
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: devbox
+          # Rolling tag: rebuilds land on the next pod restart. Pin to a
+          # sha-<commit> tag from the workflow if you want restarts to be inert.
+          image: ghcr.io/eduuh/devbox:latest
+          imagePullPolicy: Always
+          env:
+            - name: DEVBOX_GITHUB_KEYS_USER
+              value: eduuh
+          securityContext:
+            # sudo needs it; the container is still not privileged and keeps
+            # the runtime's default capabilities.
+            allowPrivilegeEscalation: true
+            seccompProfile:
+              type: RuntimeDefault
+          # No CPU limit: compiles may burst across the whole node, and the
+          # request keeps the scheduler honest. Memory is capped so a runaway
+          # build cannot starve Jellyfin and the rest of amd.
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 6Gi
+          # sshd listens on the pod's loopback, which a tcpSocket probe (dialled
+          # from the node) cannot reach, so probe from inside the container.
+          readinessProbe:
+            exec:
+              command: [bash, -c, "exec 3<>/dev/tcp/127.0.0.1/22"]
+            periodSeconds: 20
+          livenessProbe:
+            exec:
+              command: [bash, -c, "exec 3<>/dev/tcp/127.0.0.1/22"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          volumeMounts:
+            - name: home
+              mountPath: /home
+        - name: tailscale
+          image: ghcr.io/tailscale/tailscale:v1.80.3
+          env:
+            - { name: TS_HOSTNAME, value: devbox }
+            - { name: TS_USERSPACE, value: "true" }
+            - { name: TS_KUBE_SECRET, value: devbox-tailscale-state }
+            - { name: TS_SERVE_CONFIG, value: /config/serve.json }
+            - { name: TS_EXTRA_ARGS, value: "--advertise-tags=tag:devbox" }
+            # /healthz on :9002, for the Glance tile (Service devbox-health).
+            - { name: TS_ENABLE_HEALTH_CHECK, value: "true" }
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: devbox-tailscale
+                  key: TS_AUTHKEY
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_UID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: serve, mountPath: /config, readOnly: true }
+            - { name: ts-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+      volumes:
+        - name: home
+          persistentVolumeClaim:
+            claimName: devbox-home
+        - name: serve
+          configMap:
+            name: devbox-tailscale-serve
+        # The ServiceAccount token, mounted into the sidecar only.
+        - name: ts-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - { key: ca.crt, path: ca.crt }
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef: { fieldPath: metadata.namespace }
+---
+# Only the sidecar's health endpoint; sshd and ttyd are loopback-only and have
+# no Service on purpose.
+apiVersion: v1
+kind: Service
+metadata:
+  name: devbox-health
+  namespace: devbox
+spec:
+  selector:
+    app: devbox
+  ports:
+    - name: healthz
+      port: 9002
+      targetPort: 9002
+---
+# Nothing in the cluster connects to the dev box except Glance's health probe.
+# sshd and ttyd are loopback-only anyway; this keeps it that way if a future
+# change binds them wider. Egress stays open: it is a dev machine.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: devbox
+  namespace: devbox
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}
+      ports:
+        - protocol: TCP
+          port: 9002

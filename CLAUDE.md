@@ -110,6 +110,9 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
   - `storage/`: Longhorn distributed storage
   - `monitoring/`: Prometheus, Grafana
   - `apps/`: Applications (media stack, home automation, databases, etc.)
+- **`images/`**: Container images built by GitHub Actions into `ghcr.io/eduuh/*`.
+  `devbox/` is the personal dev box (`cluster/apps/devbox.yaml`): `ssh eduuh@devbox`
+  or `https://devbox.pig-logarithm.ts.net` over Tailscale; see its README
 - **`provisioning/`**: Talos machine configs for node bootstrapping only (not K8s manifests)
   - `nodes/`: Node-specific patches
 - **`network/`**: The devices outside the cluster - OPNsense, Proxmox, MikroTik,
