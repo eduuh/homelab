@@ -316,7 +316,7 @@ Every device in `hosts.env` is now collected. What is still *not* in here:
 Proxmox
 NVMe     1TB   pve-root (/) + pve-data thinpool: every VM disk
                  /var/lib/vz/dump        <- vzdump 10:00, keep-last=2
-NVMe     1TB   /srv/shared - family SMB share, see "Shared disk" below
+NVMe     1TB   (removed 2026-12-20 for another node, see "Shared disk" below)
 
 station (10.10.0.204)
 sda      2TB   /srv/k8s-bulk/longhorn-backup, bind-mounted at /srv/longhorn-backup
@@ -391,35 +391,20 @@ that reaches the LAN over Tailscale: OPNsense's subnet router SNATs it to
 
 ### Shared disk
 
-```
-NVMe 1TB (Samsung 990 PRO, serial S7LANS0YB14594Z)
-       /srv/shared   <- ext4, label shared, fstab nofail, owned family:family 2775
-```
+Retired 2026-12-20. The second NVMe (Samsung 990 PRO, serial S7LANS0YB14594Z)
+held the household SMB share `smb://files.eduuh.com/shared`, which never held
+data. The share, the `family` user, Samba (`smbd`/`nmbd` disabled), the
+`/srv/shared` fstab line and the Pi-hole `files.eduuh.com` override are gone,
+and the disk was wiped (`wipefs`) to move to another node.
 
-An SMB share for the household, `smb://files.eduuh.com/shared` (= `10.10.0.2`), one login
-(`family`; password in 1Password vault `Shared`, item "SMB share - firewall
-(shared)"). Samba answers only 10.10.0.0/24 and 10.20.0.0/24. Not backed up. Anonymous share listing is
-off (`restrict anonymous = 2`).
-
-It was NTFS, so the disk would read in Windows if pulled out, until the
-2026-12-14 outage: the power cut left the volume dirty, ntfs3 refused to mount
-it, and `nofail` let the boot carry on without the share. Reformatted to ext4
-the same day, while it held nothing, so a power cut now ends in a journal replay
-and `fsck` at boot, as on the other disks. Samba's `force user = family`
-plus the directory's ownership stand in for the `uid=`/`gid=`/`umask=` mount
-options NTFS needed.
-
-`files.eduuh.com` is defined twice, on purpose. On both Pi-holes,
-`address=/files.eduuh.com/10.10.0.2` in `misc.dnsmasq_lines` beats the
-`*.eduuh.com` -> ingress wildcard (SMB cannot go through the ingress). In public
+`homelab.eduuh.com` -> `10.10.0.202` is defined twice, on purpose. On the Pi-hole,
+`address=/homelab.eduuh.com/10.10.0.202` in `misc.dnsmasq_lines` beats the
+`*.eduuh.com` -> ingress wildcard (SSH cannot go through the ingress). In public
 Cloudflare DNS it is a DNS-only A record to the same private IP, so a device on
 Tailscale resolves it with whatever resolver it has and reaches it over the
-`10.10.0.0/24` subnet route OPNsense advertises. Tailscale traffic is SNATed to
-`10.10.0.1`, which Samba's `hosts allow` covers. Off LAN and off Tailscale the
-name resolves but nothing answers.
+`10.10.0.0/24` subnet route OPNsense advertises.
 
-`homelab.eduuh.com` -> `10.10.0.202` follows the same pattern for the `homenode`
-laptop (SSH, not HTTP, so it cannot go through the ingress). Kea reserves `.202` for
+It is the `homenode` laptop. Kea reserves `.202` for
 its Wi-Fi MAC; its wired NIC has no reservation.
 
 ### NFS exports
