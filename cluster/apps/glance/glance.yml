@@ -198,6 +198,10 @@ pages:
                 url: https://element.eduuh.com
                 check-url: http://element.matrix.svc.cluster.local:80
                 icon: di:element
+              - title: Matrix
+                url: https://matrix.eduuh.com/_matrix/client/versions
+                check-url: http://continuwuity.matrix.svc.cluster.local:80/_matrix/client/versions
+                icon: di:matrix
               - title: ntfy
                 url: https://ntfy.eduuh.com
                 check-url: http://ntfy.ntfy.svc.cluster.local:80
@@ -267,6 +271,61 @@ pages:
 
       - size: small
         widgets:
+          # Node readiness and load, and Longhorn volume health, from
+          # Prometheus. Detached volumes report robustness "unknown", so only
+          # degraded and faulted count as unhealthy. Values above 90% go red.
+          - type: custom-api
+            title: Cluster
+            title-url: https://grafana.eduuh.com
+            cache: 1m
+            url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+            parameters:
+              query: kube_node_status_condition{condition="Ready",status="true"}
+            subrequests:
+              cpu:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: round(100 * (1 - avg by (nodename) (rate(node_cpu_seconds_total{mode="idle"}[5m]) * on(instance) group_left(nodename) node_uname_info)))
+              mem:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: round(max by (nodename) (100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info))
+              disk:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: round(max by (nodename) (100 * (1 - node_filesystem_avail_bytes{mountpoint="/var"} / node_filesystem_size_bytes{mountpoint="/var"}) * on(instance) group_left(nodename) node_uname_info))
+              volumes:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: count by (state) (longhorn_volume_robustness{state=~"healthy|degraded|faulted"} == 1)
+            template: |
+              {{ $cpu := (.Subrequest "cpu").JSON.Array "data.result" }}
+              {{ $mem := (.Subrequest "mem").JSON.Array "data.result" }}
+              {{ $disk := (.Subrequest "disk").JSON.Array "data.result" }}
+              <ul class="list list-gap-10">
+                {{ range .JSON.Array "data.result" }}
+                  {{ $node := .String "metric.node" }}
+                  <li>
+                    {{ if eq (.String "value.1") "1" }}
+                      <p class="size-h4 color-highlight">{{ $node }}</p>
+                    {{ else }}
+                      <p class="size-h4 color-negative">{{ $node }} · NotReady</p>
+                    {{ end }}
+                    <ul class="list-horizontal-text">
+                      {{ range $cpu }}{{ if eq (.String "metric.nodename") $node }}<li {{ if ge (.Float "value.1") 90.0 }}class="color-negative"{{ end }}>CPU {{ .String "value.1" }}%</li>{{ end }}{{ end }}
+                      {{ range $mem }}{{ if eq (.String "metric.nodename") $node }}<li {{ if ge (.Float "value.1") 90.0 }}class="color-negative"{{ end }}>RAM {{ .String "value.1" }}%</li>{{ end }}{{ end }}
+                      {{ range $disk }}{{ if eq (.String "metric.nodename") $node }}<li {{ if ge (.Float "value.1") 90.0 }}class="color-negative"{{ end }}>Disk {{ .String "value.1" }}%</li>{{ end }}{{ end }}
+                    </ul>
+                  </li>
+                {{ end }}
+              </ul>
+              <p class="size-h5 margin-top-15">Longhorn volumes</p>
+              <ul class="list-horizontal-text">
+                {{ range (.Subrequest "volumes").JSON.Array "data.result" }}
+                  <li {{ if ne (.String "metric.state") "healthy" }}class="color-negative"{{ end }}>{{ .String "value.1" }} {{ .String "metric.state" }}</li>
+                {{ end }}
+              </ul>
+
           # What this lab is running, and what upstream has shipped since.
           # Unauthenticated GitHub API: 60 requests/hour from the cluster's
           # egress IP, hence the long cache.
@@ -286,6 +345,9 @@ pages:
               - seerr-team/seerr
               - cert-manager/cert-manager
               - metallb/metallb
+              - kubernetes/ingress-nginx
+              - external-secrets/external-secrets
+              - goauthentik/authentik
 
   - name: Infra
     columns:
@@ -351,7 +413,7 @@ pages:
                 url: https://mikrotik.eduuh.com
                 check-url: http://10.10.0.100
                 icon: di:mikrotik
-              - title: Pi-hole 2
+              - title: Pi-hole
                 url: https://pihole2.eduuh.com
                 check-url: http://10.10.0.106/admin/
                 icon: di:pi-hole
