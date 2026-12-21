@@ -38,18 +38,8 @@ spec:
       labels:
         app: glance
     spec:
-      # Off intel-w-laptopvm: OFFICE cannot reach the firewall, so its 10.10.0.1
-      # monitor would read down from that replica. The spread below only counts
-      # nodes this allows, so both replicas share amd-w-minipc.
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: kubernetes.io/hostname
-                    operator: NotIn
-                    values:
-                      - intel-w-laptopvm
+      # One replica per node. intel-w-laptopvm is on the LAN since 2026-12-14
+      # and reaches every box the Home network monitors probe.
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
