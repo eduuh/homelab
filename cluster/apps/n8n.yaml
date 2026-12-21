@@ -11,7 +11,7 @@ metadata:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: n8n-storage
+  name: n8n-data
   namespace: n8n
 spec:
   accessModes:
@@ -19,7 +19,9 @@ spec:
   storageClassName: longhorn
   resources:
     requests:
-      storage: 50Gi
+      # Was n8n-storage at 50Gi with 1.4GiB used; replaced 2026-12-21 because
+      # Longhorn books the full size on each node, and amd-w-minipc was full.
+      storage: 5Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -108,7 +110,7 @@ spec:
       volumes:
       - name: storage
         persistentVolumeClaim:
-          claimName: n8n-storage
+          claimName: n8n-data
 ---
 apiVersion: v1
 kind: Service
