@@ -1127,6 +1127,11 @@ spec:
               cpu: 100m
               memory: 256Mi
             limits:
+              # par2 repair and unrar take every core they can get; on
+              # 2026-12-20 that starved amd-w-minipc until the control plane
+              # and Longhorn failed their liveness probes. Two cores keeps
+              # downloads moving and leaves the node room.
+              cpu: "2"
               memory: 2Gi
       volumes:
         - name: config
