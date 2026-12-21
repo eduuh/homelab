@@ -3,9 +3,7 @@
     "homeassistant": {
       "type": "sse",
       "url": "http://10.10.0.52/mcp_server/sse",
-      "headers": {
-        "Authorization": "Bearer ${HA_MCP_TOKEN}"
-      }
+      "headersHelper": "opa read op://homelab-ops/home-assistant-mcp/credential | jq -Rc '{Authorization: (\"Bearer \" + .)}'"
     }
   }
 }
