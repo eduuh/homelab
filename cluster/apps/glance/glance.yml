@@ -327,10 +327,12 @@ pages:
               </ul>
 
           # What this lab is running, and what upstream has shipped since.
-          # Unauthenticated GitHub API: 60 requests/hour from the cluster's
-          # egress IP, hence the long cache.
+          # Authenticated with a token from 1Password (homelab-glance-releases):
+          # unauthenticated, every pod start spent 13 of the home IP's 60
+          # requests/hour and the widget ran dry.
           - type: releases
             title: Upstream releases
+            token: ${GITHUB_TOKEN}
             cache: 6h
             show-source-icon: true
             limit: 12
