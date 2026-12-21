@@ -10,7 +10,7 @@ metadata:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: immich-library
+  name: immich-data
   namespace: immich
 spec:
   storageClassName: longhorn
@@ -18,7 +18,10 @@ spec:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 150Gi
+      # Was immich-library at 150Gi with ~40GiB used; replaced 2026-12-21 because
+      # Longhorn books the full size on each node, and amd-w-minipc was full.
+      # Longhorn expands online: raise this when the library nears it.
+      storage: 80Gi
 
 ---
 apiVersion: apps/v1
@@ -171,10 +174,10 @@ spec:
     immich:
       persistence:
         library:
-          existingClaim: immich-library
+          existingClaim: immich-data
     server:
       # Syncthing runs as a sidecar of the server, not as its own Deployment:
-      # both need immich-library, a ReadWriteOnce volume, so they must share a
+      # both need immich-data, a ReadWriteOnce volume, so they must share a
       # node. As two pods a required podAffinity could not guarantee it - after
       # the 2026-12-16 outage Syncthing was placed next to the *stale* server pod,
       # the new server landed on the other node and waited on the volume forever.
@@ -251,7 +254,7 @@ spec:
       persistence:
         screenshots:
           enabled: true
-          existingClaim: immich-library
+          existingClaim: immich-data
           globalMounts:
             - path: /mnt/screenshots
               subPath: screenshots
