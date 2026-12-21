@@ -102,6 +102,13 @@ kind: Ingress
 metadata:
   name: metube
   namespace: metube
+  # Authentik guards the UI: MeTube fetches any URL it is given, so it must
+  # not be open to everyone on the LAN (provider in authentik-dashboards.yaml).
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: metube/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
 spec:
   ingressClassName: nginx
   tls:
@@ -119,3 +126,11 @@ spec:
             name: metube
             port:
               name: http
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: metube
+data:
+  X-Forwarded-Host: "$host"
