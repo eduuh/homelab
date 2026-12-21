@@ -1,0 +1,15 @@
+# Default memory request for every container in longhorn-system that sets
+# none - chiefly the CSI sidecars (attacher, provisioner, resizer, snapshotter,
+# peak 60-83Mi) and the csi-plugin, which longhorn-driver-deployer creates with
+# no resources and no chart value to set them. Request only, no limit, so it
+# just lifts them out of BestEffort for the OOM controller.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-memory-request
+  namespace: longhorn-system
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        memory: 64Mi
