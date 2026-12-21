@@ -167,5 +167,5 @@ spec:
   data:
     - secretKey: GITHUB_TOKEN
       remoteRef:
-        key: glance.glance-github-token
-        property: GITHUB_TOKEN
+        key: homelab-glance-releases
+        property: credential
