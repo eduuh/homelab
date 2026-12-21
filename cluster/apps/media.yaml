@@ -1044,8 +1044,12 @@ spec:
               EOF
               else
                 echo "Config exists - re-asserting api_key, host_whitelist and login..."
-                sed -i '/^api_key /d; /^nzb_key /d; /^host_whitelist /d; /^username /d; /^password /d' "$CFG"
+                # Only touch [misc]: [[servers]] entries have their own
+                # username/password lines (the Usenet logins), and deleting
+                # those on every start left SABnzbd unable to download.
                 awk -v k="${SAB_API_KEY}" -v w="${WHITELIST}" -v u="${SAB_USERNAME}" -v pw="${SAB_PASSWORD}" '
+                  /^\[/ { misc = ($0 == "[misc]") }
+                  misc && /^(api_key|nzb_key|host_whitelist|username|password) / { next }
                   { print }
                   /^\[misc\]$/ {
                     print "api_key = " k
@@ -1668,7 +1672,7 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "13"
+    media-init/version: "14"
     # A Job's pod template is immutable: without this, editing it while a run
     # exists fails Flux's dry-run and blocks every later apply. Flux recreates
     # the Job instead; the script is idempotent.
