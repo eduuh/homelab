@@ -56,6 +56,10 @@ spec:
       nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
       taintToleration: "node-role.kubernetes.io/control-plane:NoSchedule;node-role.kubernetes.io/master:NoSchedule"
       storageMinimalAvailablePercentage: 15
+      # Scheduling counts full volume sizes, but most volumes are thin
+      # (amd hit 100% scheduled with 25% of the disk free). The 15% floor
+      # above still guards real free space.
+      storageOverProvisioningPercentage: 150
       recurringSuccessfulJobsHistoryLimit: 1
       recurringFailedJobsHistoryLimit: 3
       # Upgrade volume engines to the new engine image automatically after each
