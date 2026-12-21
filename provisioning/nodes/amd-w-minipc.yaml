@@ -5,3 +5,9 @@ machine:
     image: factory.talos.dev/installer/65cf8364cd0de4cf7b851dc7067a2db83d0ba04f11d8635c6cd3334be6ffb825:v1.14.8
   network:
     hostname: amd-w-minipc
+---
+apiVersion: v1alpha1
+kind: EthernetConfig
+name: enp1s0
+wakeOnLan:
+  - magic
