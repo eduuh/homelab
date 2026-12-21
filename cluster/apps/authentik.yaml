@@ -167,6 +167,17 @@ spec:
       labels:
         app: authentik-postgres
     spec:
+      # Prefer the worker: amd-w-minipc ran out of memory on 2026-12-20 and Talos
+      # OOM-killed its BestEffort infra pods. Preferred, so it falls back to amd.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [intel-w-laptopvm]
       containers:
         - name: postgres
           image: postgres:18-alpine
@@ -231,6 +242,19 @@ spec:
               - op: add
                 path: /spec/template/spec/priorityClassName
                 value: homelab-essential
+              # Prefer the worker: amd-w-minipc ran out of memory on 2026-12-20 and Talos
+              # OOM-killed its BestEffort infra pods. Preferred, so it falls back to amd.
+              - op: add
+                path: /spec/template/spec/affinity
+                value:
+                  nodeAffinity:
+                    preferredDuringSchedulingIgnoredDuringExecution:
+                      - weight: 100
+                        preference:
+                          matchExpressions:
+                            - key: kubernetes.io/hostname
+                              operator: In
+                              values: [intel-w-laptopvm]
   values:
     authentik:
       existingSecret:
