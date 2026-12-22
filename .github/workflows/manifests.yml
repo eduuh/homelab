@@ -1,0 +1,39 @@
+name: Manifests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Install flux and kubeconform
+        run: |
+          curl -fsSLo flux.tgz https://github.com/fluxcd/flux2/releases/download/v2.9.4/flux_2.9.4_linux_amd64.tar.gz
+          curl -fsSLo kubeconform.tgz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          sha256sum -c <<'EOF'
+          c2c397a52930f52d2005c01d276116b059d062de379386d58e98115380a766a2  flux.tgz
+          9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  kubeconform.tgz
+          EOF
+          sudo tar xzf flux.tgz -C /usr/local/bin flux
+          sudo tar xzf kubeconform.tgz -C /usr/local/bin kubeconform
+          rm flux.tgz kubeconform.tgz
+
+      # On a PR the checkout is a merge commit; its first parent is main.
+      - name: Build, validate and check for removals
+        env:
+          ALLOW_DELETION: ${{ contains(github.event.pull_request.labels.*.name, 'allow-deletion') }}
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: scripts/check-manifests.sh $BASE
