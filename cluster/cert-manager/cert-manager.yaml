@@ -63,8 +63,18 @@ spec:
                   operator: NotIn
                   values:
                     - intel-w-laptopvm
+    # Memory requests sized to the 7-day peak (2026-12-21). Without any request a
+    # pod is BestEffort, the first thing Talos's OOM controller kills: on 2026-12-20
+    # that took out cert-manager on amd-w-minipc.
+    resources:
+      requests: {memory: 96Mi}
+    cainjector:
+      resources:
+        requests: {memory: 80Mi}
     webhook:
       timeoutSeconds: 4
+      resources:
+        requests: {memory: 64Mi}
     extraArgs:
       # OPNsense blocks outbound port 53 from the cluster, so 1.1.1.1/8.8.8.8
       # are unreachable and the DNS-01 self-check ("waiting for propagation")

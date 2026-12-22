@@ -106,3 +106,33 @@ spec:
           podSelector: {matchLabels: {app.kubernetes.io/component: controller}}
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}
           podSelector: {matchLabels: {app: glance}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: trading-web
+  namespace: forge
+spec:
+  podSelector:
+    matchLabels:
+      app: trading-web
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: docs-web
+  namespace: forge
+spec:
+  podSelector:
+    matchLabels:
+      app: docs-web
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}

@@ -185,12 +185,92 @@ data:
         identifiers: {target: !KeyOf open-seo-app, order: 0}
         attrs:
           user: !Find [authentik_core.user, [username, akadmin]]
+      - model: authentik_providers_proxy.proxyprovider
+        id: money
+        identifiers: {name: Money}
+        attrs:
+          mode: forward_single
+          external_host: https://money.eduuh.com
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        id: money-app
+        identifiers: {slug: money}
+        attrs: {name: Money, provider: !KeyOf money}
+      - model: authentik_policies.policybinding
+        identifiers: {target: !KeyOf money-app, order: 0}
+        attrs:
+          user: !Find [authentik_core.user, [username, akadmin]]
+      - model: authentik_providers_proxy.proxyprovider
+        id: money-wira360
+        identifiers: {name: Money (wira360)}
+        attrs:
+          mode: forward_single
+          external_host: https://money.wira360.com
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        id: money-wira360-app
+        identifiers: {slug: money-wira360}
+        attrs: {name: Money (wira360), provider: !KeyOf money-wira360}
+      - model: authentik_policies.policybinding
+        identifiers: {target: !KeyOf money-wira360-app, order: 0}
+        attrs:
+          user: !Find [authentik_core.user, [username, akadmin]]
+      - model: authentik_providers_proxy.proxyprovider
+        id: docs
+        identifiers: {name: Docs}
+        attrs:
+          mode: forward_single
+          external_host: https://docs.eduuh.com
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        id: docs-app
+        identifiers: {slug: docs}
+        attrs: {name: Docs, provider: !KeyOf docs}
+      - model: authentik_policies.policybinding
+        identifiers: {target: !KeyOf docs-app, order: 0}
+        attrs:
+          user: !Find [authentik_core.user, [username, akadmin]]
+      - model: authentik_providers_proxy.proxyprovider
+        id: docs-wira360
+        identifiers: {name: Docs (wira360)}
+        attrs:
+          mode: forward_single
+          external_host: https://docs.wira360.com
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        id: docs-wira360-app
+        identifiers: {slug: docs-wira360}
+        attrs: {name: Docs (wira360), provider: !KeyOf docs-wira360}
+      - model: authentik_policies.policybinding
+        identifiers: {target: !KeyOf docs-wira360-app, order: 0}
+        attrs:
+          user: !Find [authentik_core.user, [username, akadmin]]
+      - model: authentik_providers_proxy.proxyprovider
+        id: metube
+        identifiers: {name: MeTube}
+        attrs:
+          mode: forward_single
+          external_host: https://metube.eduuh.com
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        id: metube-app
+        identifiers: {slug: metube}
+        attrs: {name: MeTube, provider: !KeyOf metube}
+      - model: authentik_policies.policybinding
+        identifiers: {target: !KeyOf metube-app, order: 0}
+        attrs:
+          user: !Find [authentik_core.user, [username, akadmin]]
       - model: authentik_outposts.outpost
         identifiers: {managed: goauthentik.io/outposts/embedded}
         attrs:
           name: authentik Embedded Outpost
           type: proxy
-          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr, !KeyOf bazarr, !KeyOf postiz, !KeyOf scriberr, !KeyOf open-seo]
+          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr, !KeyOf bazarr, !KeyOf postiz, !KeyOf scriberr, !KeyOf open-seo, !KeyOf money, !KeyOf money-wira360, !KeyOf docs, !KeyOf docs-wira360, !KeyOf metube]
           config:
             authentik_host: https://auth.eduuh.com
 ---
@@ -203,8 +283,10 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com, bazarr.eduuh.com, postiz.eduuh.com, scriberr.eduuh.com, seo.eduuh.com]
+    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com, bazarr.eduuh.com, postiz.eduuh.com, scriberr.eduuh.com, seo.eduuh.com, money.eduuh.com, docs.eduuh.com, metube.eduuh.com]
       secretName: eduuh-wildcard-tls
+    - hosts: [money.wira360.com, docs.wira360.com]
+      secretName: wira360-web-tls
   rules:
     - host: longhorn.eduuh.com
       http: &outpost
@@ -234,4 +316,14 @@ spec:
     - host: scriberr.eduuh.com
       http: *outpost
     - host: seo.eduuh.com
+      http: *outpost
+    - host: money.eduuh.com
+      http: *outpost
+    - host: money.wira360.com
+      http: *outpost
+    - host: docs.eduuh.com
+      http: *outpost
+    - host: docs.wira360.com
+      http: *outpost
+    - host: metube.eduuh.com
       http: *outpost

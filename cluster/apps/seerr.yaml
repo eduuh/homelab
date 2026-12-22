@@ -1,0 +1,223 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: seerr-config
+  namespace: media
+spec:
+  storageClassName: longhorn
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: seerr-bootstrap
+  namespace: media
+data:
+  init.cjs: |
+    const fs = require('node:fs');
+
+    async function main() {
+      const file = '/app/config/settings.json';
+      if (fs.existsSync(file)) {
+        console.log('Keeping existing Seerr settings');
+        return;
+      }
+
+      async function server(app, port, profileName, directory) {
+        const hostname = `${app}.media.svc.cluster.local`;
+        const apiKey = process.env[`${app.toUpperCase()}_API_KEY`];
+        if (!apiKey) throw new Error(`Missing ${app} API key`);
+
+        async function get(endpoint) {
+          const response = await fetch(`http://${hostname}:${port}/api/v3/${endpoint}`, {
+            headers: { 'X-Api-Key': apiKey },
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!response.ok) throw new Error(`${app} ${endpoint}: HTTP ${response.status}`);
+          return response.json();
+        }
+
+        const [profiles, folders] = await Promise.all([get('qualityprofile'), get('rootfolder')]);
+        const profile = profiles.find(item => item.name === profileName);
+        if (!profile) throw new Error(`${app}: missing quality profile ${profileName}`);
+        if (!folders.some(item => item.path === directory && item.accessible)) {
+          throw new Error(`${app}: root folder ${directory} is unavailable`);
+        }
+
+        return {
+          id: 0, name: app, hostname, port, apiKey, useSsl: false, baseUrl: '',
+          activeProfileId: profile.id, activeProfileName: profile.name,
+          activeDirectory: directory, tags: [], is4k: false, isDefault: true,
+          externalUrl: `https://${app}.eduuh.com`, syncEnabled: true,
+          preventSearch: false, tagRequests: false, overrideRule: [],
+        };
+      }
+
+      const [radarr, sonarr] = await Promise.all([
+        server('radarr', 7878, 'HD Bluray + WEB', '/media/movies'),
+        server('sonarr', 8989, 'WEB-1080p', '/media/tv'),
+      ]);
+      // Other storage roots remain selectable through Seerr's advanced request options.
+      const settings = {
+        main: { applicationUrl: 'https://seerr.eduuh.com', mediaServerType: 4 },
+        network: { trustProxy: true, csrfProtection: true },
+        jellyfin: { externalHostname: 'https://jellyfin.eduuh.com' },
+        radarr: [{ ...radarr, minimumAvailability: 'released' }],
+        sonarr: [{
+          ...sonarr, seriesType: 'standard', animeSeriesType: 'anime',
+          enableSeasonFolders: true, monitorNewItems: 'all',
+        }],
+        public: { initialized: false },
+      };
+      fs.writeFileSync(file, JSON.stringify(settings, null, 2), { flag: 'wx', mode: 0o600 });
+      console.log('Seeded Seerr with existing Sonarr and Radarr profiles');
+    }
+
+    main().catch(error => {
+      console.error(error.message);
+      process.exitCode = 1;
+    });
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seerr
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: seerr
+  template:
+    metadata:
+      labels:
+        app: seerr
+        sonarr-client: "true"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: configure
+          image: ghcr.io/seerr-team/seerr:v3.5.2
+          command: [node, /bootstrap/init.cjs]
+          env:
+            - name: SONARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: SONARR_API_KEY
+            - name: RADARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: recyclarr-secrets
+                  key: RADARR_API_KEY
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+            - name: bootstrap
+              mountPath: /bootstrap
+              readOnly: true
+      containers:
+        - name: seerr
+          image: ghcr.io/seerr-team/seerr:v3.5.2
+          env:
+            - name: TZ
+              value: Africa/Nairobi
+            - name: LOG_LEVEL
+              value: info
+          ports:
+            - name: http
+              containerPort: 5055
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            httpGet:
+              path: /api/v1/settings/public
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/v1/settings/public
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/settings/public
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: seerr-config
+        - name: bootstrap
+          configMap:
+            name: seerr-bootstrap
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seerr
+  namespace: media
+spec:
+  selector:
+    app: seerr
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: seerr
+  namespace: media
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - seerr.eduuh.com
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: seerr.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: seerr
+                port:
+                  number: 80

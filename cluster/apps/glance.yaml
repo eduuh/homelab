@@ -38,18 +38,8 @@ spec:
       labels:
         app: glance
     spec:
-      # Off intel-w-laptopvm: OFFICE cannot reach the firewall, so its 10.10.0.1
-      # monitor would read down from that replica. The spread below only counts
-      # nodes this allows, so both replicas share amd-w-minipc.
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: kubernetes.io/hostname
-                    operator: NotIn
-                    values:
-                      - intel-w-laptopvm
+      # One replica per node. intel-w-laptopvm is on the LAN since 2026-12-14
+      # and reaches every box the Home network monitors probe.
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -70,6 +60,14 @@ spec:
         # which is where the ConfigMap is mounted. Glance never writes to it -
         # that is why the ConfigMap can be mounted directly, with no init
         # container copying it to a writable volume.
+        # Read by the releases widget as ${GITHUB_TOKEN}. Glance refuses to
+        # start if a referenced variable is unset, so the Secret is required.
+        env:
+          - name: GITHUB_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: glance-github-token
+                key: GITHUB_TOKEN
         ports:
           - containerPort: 8080
         volumeMounts:
@@ -150,3 +148,24 @@ spec:
   selector:
     matchLabels:
       app: glance
+---
+# A fine-grained GitHub token with no permissions (public repos only), so the
+# releases widget gets 5000 requests/hour instead of the 60 an unauthenticated
+# client shares with everything else behind the home IP.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: glance-github-token
+  namespace: glance
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: glance-github-token
+  data:
+    - secretKey: GITHUB_TOKEN
+      remoteRef:
+        key: homelab-glance-releases
+        property: credential

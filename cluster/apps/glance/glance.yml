@@ -28,41 +28,16 @@ pages:
           - type: clock
             hour-format: 24h
 
-          # The household SMB share on the Proxmox NVMe (network/README.md,
-          # "Shared disk"). No uptime light: glance only probes HTTP and
-          # this is SMB. Never put the password here - the page is unauthenticated.
-          # The html widget renders source bare (no frame, title ignored), so
-          # the source carries glance's own widget-header/widget-content markup.
+          # Where MeTube's downloads land: the metube-videos PVC on nfs-bulk
+          # (cluster/apps/metube.yaml), i.e. station's 2TB HDD.
           - type: html
             source: |
-              <div class="widget-header" style="margin-top:20px"><h2 class="uppercase">Shared drive</h2></div>
+              <div class="widget-header" style="margin-top:20px"><h2 class="uppercase">YouTube downloads</h2></div>
               <div class="widget-content">
-              <p class="size-h4 color-highlight">files.eduuh.com/shared</p>
-              <p class="size-h6 color-subdue">Login <b>family</b>, password in 1Password, vault <b>Shared</b>: "SMB share - firewall (shared)". Works at home, in the office, and anywhere on Tailscale.</p>
-              <details style="margin-top:10px">
-                <summary class="size-h5 color-primary">Mac</summary>
-                <p class="size-h6">Finder, ⌘K, <code>smb://files.eduuh.com/shared</code>, Connect, Registered User. Tick "Remember this password in my keychain".</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">Windows</summary>
-                <p class="size-h6">File Explorer, right-click This PC, Map network drive. Folder <code>\\files.eduuh.com\shared</code>, tick Reconnect at sign-in and Connect using different credentials. User <code>WORKGROUP\family</code>.</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">Linux</summary>
-                <p class="size-h6">Files, Other Locations, Connect to Server <code>smb://files.eduuh.com/shared</code>, Registered User, domain <code>WORKGROUP</code>. Ctrl+D to bookmark.</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">Android</summary>
-                <p class="size-h6">Samsung: My Files, Network storage, Add, Network drive (SMB). Others: Material Files, Add storage, SMB server. Host <code>files.eduuh.com</code>, user <code>family</code>.</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">iPhone / iPad</summary>
-                <p class="size-h6">Files app, ••• (top right), Connect to Server, <code>smb://files.eduuh.com/shared</code>, Registered User.</p>
-              </details>
-              <details style="margin-top:6px">
-                <summary class="size-h5 color-primary">Away from home</summary>
-                <p class="size-h6">Turn on Tailscale first, then connect the same way. Linux needs <code>sudo tailscale set --accept-routes</code> once.</p>
-              </details>
+              <p class="size-h4 color-highlight"><a href="https://metube.eduuh.com" target="_blank">metube.eduuh.com</a></p>
+              <p class="size-h6 color-subdue">Paste a link, pick a quality, Add. Videos save to station's 2TB HDD:</p>
+              <p class="size-h6" style="margin-top:6px"><code>/srv/k8s-bulk/metube-metube-videos</code></p>
+              <p class="size-h6 color-subdue" style="margin-top:6px">Owned by <b>dush</b>, ready to edit. Choose MP4 in the format list for editors that dislike WebM.</p>
               </div>
 
       - size: full
@@ -142,7 +117,31 @@ pages:
                 url: https://typing.eduuh.com
                 check-url: http://typing-web.forge.svc.cluster.local:80
                 icon: mdi:keyboard-outline
-              - title: Blog (test)
+              - title: Hotspot
+                url: https://hotspot.eduuh.com
+                check-url: http://hotspot-web.forge.svc.cluster.local:80
+                icon: mdi:wifi
+              - title: Portfolio
+                url: https://portfolio.eduuh.com
+                check-url: http://portfolio-web.forge.svc.cluster.local:80
+                icon: mdi:briefcase-outline
+              - title: Work
+                url: https://work.eduuh.com
+                check-url: http://personal-web.forge.svc.cluster.local:80
+                icon: mdi:account-outline
+              - title: DSA
+                url: https://dsa.eduuh.com
+                check-url: http://dsa-web.forge.svc.cluster.local:80
+                icon: mdi:graph-outline
+              - title: Money
+                url: https://money.eduuh.com
+                check-url: http://trading-web.forge.svc.cluster.local:80
+                icon: mdi:chart-line
+              - title: Docs
+                url: https://docs.eduuh.com
+                check-url: http://docs-web.forge.svc.cluster.local:80
+                icon: mdi:book-open-outline
+              - title: Blog
                 url: https://blog.eduuh.com
                 check-url: http://blog-web.blog.svc.cluster.local:80
                 icon: mdi:post-outline
@@ -199,6 +198,10 @@ pages:
                 url: https://element.eduuh.com
                 check-url: http://element.matrix.svc.cluster.local:80
                 icon: di:element
+              - title: Matrix
+                url: https://matrix.eduuh.com/_matrix/client/versions
+                check-url: http://continuwuity.matrix.svc.cluster.local:80/_matrix/client/versions
+                icon: di:matrix
               - title: ntfy
                 url: https://ntfy.eduuh.com
                 check-url: http://ntfy.ntfy.svc.cluster.local:80
@@ -215,10 +218,18 @@ pages:
                 url: https://tools.eduuh.com
                 check-url: http://it-tools.it-tools.svc.cluster.local:80
                 icon: di:it-tools
+              - title: Registry
+                url: https://registry.eduuh.com/readyz
+                check-url: http://zot.registry.svc.cluster.local:5000/readyz
+                icon: di:docker
               - title: draw.io
                 url: https://diagrams.eduuh.com
                 check-url: http://drawio.drawio.svc.cluster.local:80
                 icon: di:draw-io
+              - title: MeTube
+                url: https://metube.eduuh.com
+                check-url: http://metube.metube.svc.cluster.local:80
+                icon: di:metube
 
           - type: monitor
             title: Media
@@ -228,6 +239,10 @@ pages:
                 url: https://jellyfin.eduuh.com
                 check-url: http://jellyfin.media.svc.cluster.local:8096
                 icon: di:jellyfin
+              - title: Seerr
+                url: https://seerr.eduuh.com
+                check-url: http://seerr.media.svc.cluster.local/api/v1/settings/public
+                icon: mdi:movie-search-outline
               - title: Sonarr
                 url: https://sonarr.eduuh.com
                 check-url: http://sonarr.media.svc.cluster.local:8989
@@ -256,11 +271,68 @@ pages:
 
       - size: small
         widgets:
+          # Node readiness and load, and Longhorn volume health, from
+          # Prometheus. Detached volumes report robustness "unknown", so only
+          # degraded and faulted count as unhealthy. Values above 90% go red.
+          - type: custom-api
+            title: Cluster
+            title-url: https://grafana.eduuh.com
+            cache: 1m
+            url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+            parameters:
+              query: kube_node_status_condition{condition="Ready",status="true"}
+            subrequests:
+              cpu:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: round(100 * (1 - avg by (nodename) (rate(node_cpu_seconds_total{mode="idle"}[5m]) * on(instance) group_left(nodename) node_uname_info)))
+              mem:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: round(max by (nodename) (100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info))
+              disk:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: round(max by (nodename) (100 * (1 - node_filesystem_avail_bytes{mountpoint="/var"} / node_filesystem_size_bytes{mountpoint="/var"}) * on(instance) group_left(nodename) node_uname_info))
+              volumes:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: count by (state) (longhorn_volume_robustness{state=~"healthy|degraded|faulted"} == 1)
+            template: |
+              {{ $cpu := (.Subrequest "cpu").JSON.Array "data.result" }}
+              {{ $mem := (.Subrequest "mem").JSON.Array "data.result" }}
+              {{ $disk := (.Subrequest "disk").JSON.Array "data.result" }}
+              <ul class="list list-gap-10">
+                {{ range .JSON.Array "data.result" }}
+                  {{ $node := .String "metric.node" }}
+                  <li>
+                    {{ if eq (.String "value.1") "1" }}
+                      <p class="size-h4 color-highlight">{{ $node }}</p>
+                    {{ else }}
+                      <p class="size-h4 color-negative">{{ $node }} · NotReady</p>
+                    {{ end }}
+                    <ul class="list-horizontal-text">
+                      {{ range $cpu }}{{ if eq (.String "metric.nodename") $node }}<li {{ if ge (.Float "value.1") 90.0 }}class="color-negative"{{ end }}>CPU {{ .String "value.1" }}%</li>{{ end }}{{ end }}
+                      {{ range $mem }}{{ if eq (.String "metric.nodename") $node }}<li {{ if ge (.Float "value.1") 90.0 }}class="color-negative"{{ end }}>RAM {{ .String "value.1" }}%</li>{{ end }}{{ end }}
+                      {{ range $disk }}{{ if eq (.String "metric.nodename") $node }}<li {{ if ge (.Float "value.1") 90.0 }}class="color-negative"{{ end }}>Disk {{ .String "value.1" }}%</li>{{ end }}{{ end }}
+                    </ul>
+                  </li>
+                {{ end }}
+              </ul>
+              <p class="size-h5 margin-top-15">Longhorn volumes</p>
+              <ul class="list-horizontal-text">
+                {{ range (.Subrequest "volumes").JSON.Array "data.result" }}
+                  <li {{ if ne (.String "metric.state") "healthy" }}class="color-negative"{{ end }}>{{ .String "value.1" }} {{ .String "metric.state" }}</li>
+                {{ end }}
+              </ul>
+
           # What this lab is running, and what upstream has shipped since.
-          # Unauthenticated GitHub API: 60 requests/hour from the cluster's
-          # egress IP, hence the long cache.
+          # Authenticated with a token from 1Password (homelab-glance-releases):
+          # unauthenticated, every pod start spent 13 of the home IP's 60
+          # requests/hour and the widget ran dry.
           - type: releases
             title: Upstream releases
+            token: ${GITHUB_TOKEN}
             cache: 6h
             show-source-icon: true
             limit: 12
@@ -272,8 +344,12 @@ pages:
               - glanceapp/glance
               - immich-app/immich
               - jellyfin/jellyfin
+              - seerr-team/seerr
               - cert-manager/cert-manager
               - metallb/metallb
+              - kubernetes/ingress-nginx
+              - external-secrets/external-secrets
+              - goauthentik/authentik
 
   - name: Infra
     columns:
@@ -339,7 +415,7 @@ pages:
                 url: https://mikrotik.eduuh.com
                 check-url: http://10.10.0.100
                 icon: di:mikrotik
-              - title: Pi-hole 2
+              - title: Pi-hole
                 url: https://pihole2.eduuh.com
                 check-url: http://10.10.0.106/admin/
                 icon: di:pi-hole

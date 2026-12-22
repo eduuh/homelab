@@ -46,10 +46,17 @@ spec:
     # so switching the backend off costs nothing here.
     frrk8s:
       enabled: false
+    # Memory requests sized to the 7-day peak (2026-12-21). Without any request a
+    # pod is BestEffort, the first thing Talos's OOM controller kills: on 2026-12-20
+    # that took out MetalLB on amd-w-minipc.
     controller:
       enabled: true
+      resources:
+        requests: {memory: 96Mi}
     speaker:
       enabled: true
+      resources:
+        requests: {memory: 96Mi}
       # amd-w-minipc is a control-plane node, and Talos gives control-plane
       # nodes the standard node.kubernetes.io/exclude-from-external-load-balancers
       # label. MetalLB honours it and refuses to announce from such a node, so

@@ -1044,8 +1044,12 @@ spec:
               EOF
               else
                 echo "Config exists - re-asserting api_key, host_whitelist and login..."
-                sed -i '/^api_key /d; /^nzb_key /d; /^host_whitelist /d; /^username /d; /^password /d' "$CFG"
+                # Only touch [misc]: [[servers]] entries have their own
+                # username/password lines (the Usenet logins), and deleting
+                # those on every start left SABnzbd unable to download.
                 awk -v k="${SAB_API_KEY}" -v w="${WHITELIST}" -v u="${SAB_USERNAME}" -v pw="${SAB_PASSWORD}" '
+                  /^\[/ { misc = ($0 == "[misc]") }
+                  misc && /^(api_key|nzb_key|host_whitelist|username|password) / { next }
                   { print }
                   /^\[misc\]$/ {
                     print "api_key = " k
@@ -1127,6 +1131,11 @@ spec:
               cpu: 100m
               memory: 256Mi
             limits:
+              # par2 repair and unrar take every core they can get; on
+              # 2026-12-20 that starved amd-w-minipc until the control plane
+              # and Longhorn failed their liveness probes. Two cores keeps
+              # downloads moving and leaves the node room.
+              cpu: "2"
               memory: 2Gi
       volumes:
         - name: config
@@ -1489,6 +1498,51 @@ data:
     tune_mm "${SONARR_URL}" "${SONARR_API_KEY}"
     tune_mm "${RADARR_URL}" "${RADARR_API_KEY}"
 
+    # Tell Jellyfin to rescan after each import. Its library monitor cannot see
+    # new files on /archive (NFS has no inotify), so without this a new title
+    # waits for the next scheduled scan. The paths are the same in all three
+    # apps, so no path mapping.
+    if [ -n "${JELLYFIN_API_KEY:-}" ]; then
+      JF_FIELDS='"implementation": "MediaBrowser",
+          "configContract": "MediaBrowserSettings",
+          "fields": [
+            {"name": "host", "value": "jellyfin.media.svc.cluster.local"},
+            {"name": "port", "value": 8096},
+            {"name": "useSsl", "value": false},
+            {"name": "apiKey", "value": "'"${JELLYFIN_API_KEY}"'"},
+            {"name": "notify", "value": false},
+            {"name": "updateLibrary", "value": true}
+          ],
+          "tags": []'
+      upsert "${RADARR_URL}/api/v3/notification" "${RADARR_API_KEY}" "Jellyfin" '{
+          "name": "Jellyfin",
+          "onDownload": true, "onUpgrade": true, "onRename": true,
+          "onMovieDelete": true, "onMovieFileDelete": true,
+          '"${JF_FIELDS}"'
+        }'
+      upsert "${SONARR_URL}/api/v3/notification" "${SONARR_API_KEY}" "Jellyfin" '{
+          "name": "Jellyfin",
+          "onDownload": true, "onUpgrade": true, "onImportComplete": true, "onRename": true,
+          "onSeriesDelete": true, "onEpisodeFileDelete": true,
+          '"${JF_FIELDS}"'
+        }'
+
+      # Backstop for anything the notification misses (manual copies, the
+      # archiver): scan the library hourly instead of Jellyfin's default 12h.
+      # The id is Jellyfin's fixed id for "Scan Media Library".
+      JF_URL="http://jellyfin.media.svc.cluster.local:8096"
+      if curl -sf -X POST "${JF_URL}/ScheduledTasks/7738148ffcd07979c7ceb148e06b3aed/Triggers" \
+          -H "Authorization: MediaBrowser Token=\"${JELLYFIN_API_KEY}\"" \
+          -H "Content-Type: application/json" \
+          -d '[{"Type": "IntervalTrigger", "IntervalTicks": 36000000000}]'; then
+        echo "  Jellyfin library scan set to hourly"
+      else
+        echo "  WARNING: failed to set the Jellyfin scan interval"
+      fi
+    else
+      echo "  WARNING: no JELLYFIN_API_KEY, skipping the Jellyfin notification"
+    fi
+
     # qBittorrent is gone from the cluster; its leftover client entry fails
     # every health check, so drop it from both apps.
     for APP in "${SONARR_URL}|${SONARR_API_KEY}" "${RADARR_URL}|${RADARR_API_KEY}"; do
@@ -1618,7 +1672,7 @@ metadata:
   namespace: media
   annotations:
     # Change this value to force job recreation
-    media-init/version: "12"
+    media-init/version: "14"
     # A Job's pod template is immutable: without this, editing it while a run
     # exists fails Flux's dry-run and blocks every later apply. Flux recreates
     # the Job instead; the script is idempotent.
@@ -1641,6 +1695,11 @@ spec:
             # without one.
             - secretRef:
                 name: usenet-provider
+                optional: true
+            # Jellyfin API key for the import notification; optional so a
+            # missing key only skips that step.
+            - secretRef:
+                name: media-archiver
                 optional: true
           volumeMounts:
             - name: scripts

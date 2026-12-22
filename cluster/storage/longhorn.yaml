@@ -56,6 +56,10 @@ spec:
       nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
       taintToleration: "node-role.kubernetes.io/control-plane:NoSchedule;node-role.kubernetes.io/master:NoSchedule"
       storageMinimalAvailablePercentage: 15
+      # Scheduling counts full volume sizes, but most volumes are thin
+      # (amd hit 100% scheduled with 25% of the disk free). The 15% floor
+      # above still guards real free space.
+      storageOverProvisioningPercentage: 150
       recurringSuccessfulJobsHistoryLimit: 1
       recurringFailedJobsHistoryLimit: 3
       # Upgrade volume engines to the new engine image automatically after each
@@ -74,7 +78,14 @@ spec:
       # also hosts intel-w-laptopvm, so losing station takes one replica and
       # the backups; amd-w-minipc still holds the other replica.
       backupTarget: "nfs://10.10.0.204:/srv/longhorn-backup"
+    # Memory requests sized to the 7-day peak (2026-12-21). Without any request a
+    # pod is BestEffort, the first thing Talos's OOM controller kills: on 2026-12-20
+    # that took out longhorn-manager and the CSI sidecars on amd-w-minipc.
+    # The sidecars the driver deployer creates have no chart value: the
+    # LimitRange in longhorn-limitrange.yaml gives them one.
     longhornManager:
+      resources:
+        requests: {memory: 320Mi}
       tolerations:
       - key: "node-role.kubernetes.io/control-plane"
         operator: "Exists"
@@ -88,6 +99,8 @@ spec:
     # standby doubled up on a node; one per node is enough.
     longhornGlobalManager:
       replicas: 2
+      resources:
+        requests: {memory: 128Mi}
     csi:
       # Talos: the driver deployer cannot detect the kubelet root dir (its
       # detection pod fails) and exits with "Need to specify --kubelet-root-dir",

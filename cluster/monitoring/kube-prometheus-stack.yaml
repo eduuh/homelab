@@ -95,6 +95,17 @@ spec:
       # That is exactly how the 80.x -> 88.x upgrade stalled.
       deploymentStrategy:
         type: Recreate
+      # Prefer the worker: amd-w-minipc ran out of memory on 2026-12-20 and Talos
+      # OOM-killed its BestEffort infra pods. Preferred, so it falls back to amd.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [intel-w-laptopvm]
       # Measured 764Mi at peak (2026-12-16); without a request it is invisible
       # to the scheduler when it has to pre-empt for room on one node.
       resources:
@@ -201,5 +212,16 @@ spec:
     kubeStateMetrics:
       enabled: true
 
+    # Memory requests sized to the 7-day peak (2026-12-21). Without any request a
+    # pod is BestEffort, the first thing Talos's OOM controller kills: on 2026-12-20
+    # that took out the operator and kube-state-metrics on amd-w-minipc.
     prometheusOperator:
       enabled: true
+      resources:
+        requests: {memory: 96Mi}
+    kube-state-metrics:
+      resources:
+        requests: {memory: 96Mi}
+    prometheus-node-exporter:
+      resources:
+        requests: {memory: 40Mi}

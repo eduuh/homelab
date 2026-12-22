@@ -14,11 +14,13 @@ resources:
   - forge-mcp-funnel.yaml
   - wira360-web.yaml
   - it-tools.yaml
+  - registry.yaml
   - matrix-secret.yaml
   - matrix.yaml
   - immich-secret.yaml
   - immich.yaml
   - memos.yaml
+  - metube.yaml
   - paperless-secret.yaml
   - paperless.yaml
   - karakeep-secret.yaml
@@ -37,6 +39,7 @@ resources:
   - ntfy.yaml
   - postgres.yaml
   - media.yaml
+  - seerr.yaml
   - media-archiver.yaml
   - media-portable.yaml
   - job-scout.yaml

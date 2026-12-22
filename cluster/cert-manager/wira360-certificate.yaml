@@ -1,0 +1,24 @@
+# The two wira360.com names the homelab serves beside their eduuh.com twins
+# (docs-web and trading-web in cluster/apps/wira360-web.yaml). Kept apart from
+# the eduuh.com wildcard so a failing wira360.com challenge cannot hold up its
+# renewal. DNS-01 uses the same Cloudflare token ("HomeLab Token"), which covers
+# the wira360.com zone as well since 2026-12-20. Mirrored to forge (the apps) and authentik (their outpost paths).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wira360-web
+  namespace: cert-manager
+spec:
+  secretName: wira360-web-tls
+  secretTemplate:
+    annotations:
+      reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+      reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
+      reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "authentik,forge"
+      reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "authentik,forge"
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - docs.wira360.com
+    - money.wira360.com

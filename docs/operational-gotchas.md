@@ -31,12 +31,18 @@ Waiting for DNS-01 challenge propagation: dial tcp 1.1.1.1:53: i/o timeout
 ```
 
 The Cloudflare API calls (over 443) work fine - only the DNS *check* is
-blocked. Fix is to point the check at the LAN Pi-holes, which are reachable and
-forward TXT upstream (`cluster/cert-manager/cert-manager.yaml`):
+blocked. Fix is to point the check at OPNsense's Unbound, which the cluster
+may query (`cluster/cert-manager/cert-manager.yaml`). Never the Pi-hole: it
+answers every `*.eduuh.com` name locally, `_acme-challenge` TXT included.
 
 ```
---dns01-recursive-nameservers=10.10.0.1:53   # not the Pi-hole: see cert-manager.yaml
+--dns01-recursive-nameservers=10.10.0.1:53
 ```
+
+The chain is devices -> Pi-hole `10.10.0.106` -> OPNsense `10.10.0.1` -> Quad9;
+cert-manager joins at OPNsense. A challenge that was looked up before its TXT
+record existed stays NXDOMAIN at Quad9 for up to the zone's SOA minimum (30
+min on Cloudflare). Flushing Unbound on OPNsense does not help; wait it out.
 
 ## Pi-hole v6 here ignores /etc/dnsmasq.d/
 
@@ -185,3 +191,27 @@ OPNsense, then restart Unbound.
 Its MAC is `b0:41:6f:0f:31:ae`, so a magic packet to the LAN broadcast can
 start it if Wake-on-LAN is enabled in its BIOS. Its own clock came back right
 (Talos syncs `time.cloudflare.com`).
+
+## OPNsense shaper: reload dnctl before ipfw
+
+2026-12-19: enabling the traffic shaper from a script cut the internet. On
+OPNsense 26 the pipes and queues belong to a separate `dnctl` service;
+`configctl ipfw reload` only loads the rules. The rules went live pointing at
+pipes that did not exist in the kernel, and every WAN packet was dropped. The
+sign is rules in `ipfw show` while `dnctl pipe show` is empty.
+
+Apply it the way Firewall > Shaper > Apply does, in this order:
+
+```
+configctl template reload OPNsense/Shaper
+configctl template reload OPNsense/IPFW
+configctl shaper reload    # pipes and queues (dnctl)
+configctl ipfw reload      # rules
+```
+
+Then check `dnctl pipe show` lists every pipe. Rules added through the model in
+the same PHP process as their pipes fail validation ("Related pipe or queue not
+found"): save the pipes first, then add rules in a new process.
+
+The "OPNsense Router API" key in 1Password returns 401 as of 2026-12-19, so
+this was done over SSH as root (`sh -s`, since root's shell is csh).

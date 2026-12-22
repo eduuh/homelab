@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/sokoni-web:sha-2462604@sha256:dcafb579b361846aa8cf20187957f0ba37cc2488218005e2498cf01740de10d9
+          image: registry.eduuh.com/eduuh/sokoni-web:sha-582818c@sha256:3b3a06274ea73226680dcaa680ff6786bb28e030207121519cccb1bcaecdfa6b
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -99,7 +99,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/admin-web:sha-2462604@sha256:be7364a18541e43482c68d4e2d528d55684e7eabdbed804f15a87eddda3789d5
+          image: ghcr.io/eduuh/admin-web:sha-69f0b81@sha256:c23b463de06c60639bad3e36fe951909d1c463cd74f4d935058cccd0316fc186
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -172,7 +172,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/typing-web:sha-2462604@sha256:31d00ba5e1fb2dccd370d329501a0619042f07e9c1ea7f482a5c31325bb9a99c
+          image: ghcr.io/eduuh/typing-web:sha-69f0b81@sha256:4ac2198778b6e5c32e74b3b9d7c87c749fb681ada376130fa17cf57e656c58c6
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -219,3 +219,487 @@ spec:
               service:
                 name: typing-web
                 port: { name: http }
+---
+# Bootstrapped on :latest; wira360's publish workflows pin each to
+# sha-<short>@sha256 the first time they build it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hotspot-web
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hotspot-web
+  template:
+    metadata:
+      labels:
+        app: hotspot-web
+    spec:
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/hotspot-web:sha-69f0b81@sha256:a796c9bc7d8bc85a010a7d6c779830c7357b05423b1884603c84677f6d2d2ede
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hotspot-web
+  namespace: forge
+spec:
+  selector:
+    app: hotspot-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hotspot-web
+  namespace: forge
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [hotspot.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: hotspot.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hotspot-web
+                port: { name: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portfolio-web
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: portfolio-web
+  template:
+    metadata:
+      labels:
+        app: portfolio-web
+    spec:
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/portfolio-web:sha-69f0b81@sha256:0f35138d26e1b910b82487029c0f7a02d50fc11c345a2639f39b1ac14ff2baf2
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portfolio-web
+  namespace: forge
+spec:
+  selector:
+    app: portfolio-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: portfolio-web
+  namespace: forge
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [portfolio.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: portfolio.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: portfolio-web
+                port: { name: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: personal-web
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: personal-web
+  template:
+    metadata:
+      labels:
+        app: personal-web
+    spec:
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/personal-web:sha-03267fe@sha256:f8f9b8a049f3519ed649e590a39c806ef4ec6940d47144479467561bb2ebebe3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: personal-web
+  namespace: forge
+spec:
+  selector:
+    app: personal-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: personal-web
+  namespace: forge
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [work.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: work.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: personal-web
+                port: { name: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dsa-web
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dsa-web
+  template:
+    metadata:
+      labels:
+        app: dsa-web
+    spec:
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/dsa-web:sha-03267fe@sha256:c1386c6fb8afd46e27a4d2a1b9a3041ad94ddb89bb094cc2edfc666872cea402
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dsa-web
+  namespace: forge
+spec:
+  selector:
+    app: dsa-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dsa-web
+  namespace: forge
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [dsa.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: dsa.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dsa-web
+                port: { name: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trading-web
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: trading-web
+  template:
+    metadata:
+      labels:
+        app: trading-web
+    spec:
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/trading-web:sha-03267fe@sha256:bc9cc649c279b88afa7bdccd07bbdaa2f4c0bd2c052db61402dd51a9e358eaed
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trading-web
+  namespace: forge
+spec:
+  selector:
+    app: trading-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+# The trading journal is private: Authentik guards both hosts, as Cloudflare
+# Access does on Pages.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: trading-web
+  namespace: forge
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: forge/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [money.eduuh.com]
+      secretName: eduuh-wildcard-tls
+    - hosts: [money.wira360.com]
+      secretName: wira360-web-tls
+  rules:
+    - host: money.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: trading-web
+                port: { name: http }
+    - host: money.wira360.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: trading-web
+                port: { name: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docs-web
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: docs-web
+  template:
+    metadata:
+      labels:
+        app: docs-web
+    spec:
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/docs-web:sha-03267fe@sha256:3dd3108b1aa0012c51213d3242d1a4a4a83003873d0d5f0cb5882c163482ebe4
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: docs-web
+  namespace: forge
+spec:
+  selector:
+    app: docs-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+# The contributor docs are owner-only: Authentik guards both hosts, as
+# Cloudflare Access does on Pages.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: docs-web
+  namespace: forge
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: forge/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [docs.eduuh.com]
+      secretName: eduuh-wildcard-tls
+    - hosts: [docs.wira360.com]
+      secretName: wira360-web-tls
+  rules:
+    - host: docs.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: docs-web
+                port: { name: http }
+    - host: docs.wira360.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: docs-web
+                port: { name: http }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: forge
+data:
+  X-Forwarded-Host: "$host"

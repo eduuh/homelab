@@ -49,9 +49,7 @@ address=/*.eduuh.com/::          # AAAA sink
 local=/*.eduuh.com/              # never forward anything else (HTTPS records)
 server=/www.eduuh.com/#          # public blog, resolved upstream
 server=/_acme-challenge.eduuh.com/#
-address=/files.eduuh.com/10.10.0.2  # SMB share on Proxmox, not via ingress (see network/README.md)
-address=/files.eduuh.com/::
-address=/homelab.eduuh.com/10.10.0.202  # homenode laptop, SSH; same pattern as files
+address=/homelab.eduuh.com/10.10.0.202  # homenode laptop, SSH, not via ingress (see network/README.md)
 address=/homelab.eduuh.com/::
 ```
 
@@ -123,7 +121,8 @@ sops cluster/cert-manager/cloudflare-api-token.yaml
 ```
 
 Scope the token narrowly: **Zone:DNS:Edit** and **Zone:Zone:Read**, restricted
-to `eduuh.com`.
+to `eduuh.com` and `wira360.com` (the latter for
+`cluster/cert-manager/wira360-certificate.yaml`).
 
 ## Public exposure
 

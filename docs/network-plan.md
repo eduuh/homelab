@@ -217,6 +217,62 @@ changed for OFFICE specifically:
 The `nic0` port is free and the Glovary has four; spending one on the segment
 that most needs to be un-bridgeable is the right use of it.
 
+### Traffic shaping — Usenet yields (built 2026-12-19)
+
+The line is 150 Mbit/s symmetric (speedtest-tracker: ~143/143 idle, 5 ms).
+SABnzbd at 110 connections took the whole line: other traffic got 5–12 Mbit/s
+and the household saw the internet as "very slow".
+
+Usenet is matched by **port, not host**. SABnzbd runs as a pod on
+`amd-w-minipc` and Flannel SNATs it to the node IP `10.10.0.200`, which it shares
+with Jellyfin and the *arr apps. Every provider is on TCP 563, so inbound
+traffic from source port 563 is Usenet and nothing else.
+
+Firewall > Shaper on OPNsense:
+
+| Object | Settings |
+|---|---|
+| Pipe 1 `DL-Pipe` | 115 Mbit/s (~80% of line), WF2Q+ |
+| Pipe 2 `UL-Pipe` | 130 Mbit/s, FQ-CoDel, ECN |
+| Queue 1 `DL-High` | DL-Pipe, weight 90, CoDel + ECN |
+| Queue 2 `DL-Bulk` | DL-Pipe, weight 10, CoDel + ECN |
+| Rule 10 | WAN in, TCP, src port 563 → `DL-Bulk` |
+| Rule 20 | WAN in, any → `DL-High` |
+| Rule 30 | WAN out, any → `UL-Pipe` |
+
+SABnzbd's server connections are part of the fix: **12 / 12 / 6**
+(`usenet-farm` / `frugal` / `frugal-bonus`, was 40 / 50 / 20). They live in
+`sabnzbd.ini` on its PVC, not in git. With ~110 connections each flow loses too
+little to back off, so OPNsense's drops did nothing; 20 connections capped
+Usenet at ~60 Mbit/s even on an idle line, and 30 was the balance.
+
+Measured after (counters on rules 10/20, 10 s windows):
+
+| | Usenet | Everything else |
+|---|---|---|
+| Usenet alone | ~80 Mbit/s | background only |
+| Ookla test competing | 66 Mbit/s | 66 Mbit/s |
+| Latency under load | — | 9 ms (10 ms idle) |
+
+It shares the line about evenly rather than 90/10. Inbound shaping only drops
+packets after they have crossed the ISP link, so it cannot force a busy TCP
+sender all the way down; the gain is latency and a fair share, not strict
+priority. In practice a speed test still got only 57 Mbit/s against Usenet's 83:
+the contention happens at the ISP before OPNsense sees it.
+
+So SABnzbd limits itself on a schedule (Config > Scheduling, in `sabnzbd.ini`):
+
+| Time (EAT) | Speed limit |
+|---|---|
+| 08:00–22:00 | 28% of `bandwidth_max` 18M ≈ 42 Mbit/s |
+| 22:00–08:00 | 100%, full line |
+
+The pod runs on EAT, so the times are local.
+
+Applying it took the internet down once: see
+`operational-gotchas.md`, "OPNsense shaper: reload dnctl before ipfw".
+Pre-shaper config backup: `/conf/config.xml.pre-shaper-20261219-120803`.
+
 ## Stale config — the trap that cost a day
 
 Every component carried leftovers from the previous `192.168.1.x` / `192.168.20.x`
