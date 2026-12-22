@@ -221,3 +221,26 @@ spec:
           annotations:
             summary: "Essential apps' CPU requests no longer fit on amd-w-minipc"
             description: "Essential pods request {{ $value | humanize }} CPU cores, more than amd-w-minipc can hold alone. If intel-w-laptopvm goes down, some of them will not reschedule. Trim requests or move an app out of homelab-essential (cluster/scheduling/priority-class.yaml)."
+
+    - name: flux
+      interval: 1m
+      rules:
+        # max by drops the ready label: a failing object flips between False and
+        # Unknown on every retry, which would restart the `for` clock.
+        - alert: FluxNotReady
+          expr: max by (customresource_kind, name) (gotk_resource_info{ready!="True"}) == 1
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Flux {{ $labels.customresource_kind }} {{ $labels.name }} is not Ready"
+            description: "It has not been Ready for 15 minutes, so changes merged to main may not be reaching the cluster. Check: flux get all -n flux-system"
+
+        - alert: FluxMetricsMissing
+          expr: absent(gotk_resource_info{customresource_kind="Kustomization"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Flux state is not being monitored"
+            description: "kube-state-metrics exports no Flux Kustomization, so FluxNotReady cannot fire."
