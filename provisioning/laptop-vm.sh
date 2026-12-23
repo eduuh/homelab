@@ -5,6 +5,9 @@
 set -euo pipefail
 
 NIC=eno1
+STATION_IP=10.10.0.204/24
+GATEWAY=10.10.0.1
+DNS=10.10.0.106,10.10.0.1
 MAC=52:54:00:10:20:50
 NAME=intel-w-laptopvm
 # CPU: enough to hold every pod's CPU request on its own, so the cluster
@@ -31,15 +34,24 @@ EOF
 sysctl --system >/dev/null
 
 # Move the desktop's wired link onto br0 so the VM sits on the desktop's segment (the LAN).
-# br0 clones eno1's MAC, so Kea hands the desktop the same address as before.
+# br0 clones eno1's MAC, so the Kea reservation for it still matches.
+# The address is static: the nodes and Proxmox mount NFS from it by IP, and on
+# 2026-12-22 the ISP router's DHCP leaked onto the LAN and handed station
+# 192.168.100.22, which took NFS, the media stack and the Longhorn backups down.
+br0_ip4=(ipv4.method manual ipv4.addresses "$STATION_IP" ipv4.gateway "$GATEWAY" ipv4.dns "$DNS")
 if ! nmcli -t -f NAME con show | grep -qx br0; then
   nic_mac=$(cat /sys/class/net/$NIC/address)
   nmcli con add type bridge ifname br0 con-name br0 \
-    bridge.stp no ethernet.cloned-mac-address "$nic_mac" ipv4.method auto
+    bridge.stp no ethernet.cloned-mac-address "$nic_mac" "${br0_ip4[@]}"
   nmcli con add type bridge-slave ifname $NIC con-name br0-$NIC master br0
   old=$(nmcli -t -f NAME,DEVICE con show --active | awk -F: -v d=$NIC '$2==d{print $1}')
   [ -n "$old" ] && nmcli con mod "$old" connection.autoconnect no && nmcli con down "$old"
   nmcli con up br0
+else
+  # An existing br0 may still be on DHCP. reapply changes the address in place;
+  # `con up` would re-create the bridge and drop the VM's vnet0 out of it.
+  nmcli con mod br0 "${br0_ip4[@]}"
+  nmcli device reapply br0
 fi
 
 [ -f "$ISO" ] || curl -fL -o "$ISO" \
