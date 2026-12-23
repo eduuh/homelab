@@ -23,16 +23,15 @@ Control plane endpoint: `https://10.10.0.200:6443`
 |---|---|---|---|
 | `amd-w-minipc` | Control plane, schedulable | `10.10.0.200` | AMD mini PC, LAN |
 | `intel-w-laptopvm` | Worker | `10.10.0.201` | libvirt VM on station (the Omarchy desktop), LAN |
-| `intel-w-portable` | Portable worker | `10.10.0.202` at home (DHCP, Kea-reserved) | ThinkPad, ethernet only |
+| `intel-w-lenovo` | Worker | `10.10.0.202` (DHCP, Kea-reserved) | ThinkPad, ethernet only, LAN |
 
-`intel-w-portable` travels and is regularly `NotReady`. It is tainted
-`homelab/portable`, so ordinary workloads and Longhorn replicas stay off it. It
-runs an offline Jellyfin as a Talos static pod
-(`provisioning/nodes/intel-w-portable.yaml`).
+All three stay in the house and take ordinary workloads. `intel-w-lenovo` holds no
+Longhorn replicas: it has no node config in `cluster/storage/`. It also runs a
+second Jellyfin as a Talos static pod (`provisioning/nodes/intel-w-lenovo.yaml`).
 
 ## Resource Capacity
 
-Measured 2026-12-13, before `intel-w-portable` was added:
+Measured 2026-12-13, before `intel-w-lenovo` (8 CPU, ~30 GiB) was added:
 
 | Node | CPU | Memory | Longhorn disk (`/var/lib/longhorn`) |
 |---|---|---|---|

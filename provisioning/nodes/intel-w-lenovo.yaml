@@ -1,20 +1,18 @@
-# Config patch for the portable worker: the ThinkPad (was `homenode`, Omarchy)
-# with a 1TB NVMe. It travels, and serves a subset of the media library offline
-# through a TV/phone on a travel router's Wi-Fi. Apply ON TOP of worker.yaml:
+# Config patch for the second worker: the ThinkPad (was `homenode`, Omarchy)
+# with a 1TB NVMe. It stays in the house and takes ordinary workloads; it also
+# serves a subset of the media library from its own disk. Away from home, reach
+# it through OPNsense's Tailscale subnet route. Apply ON TOP of worker.yaml:
 #
 #   talosctl apply-config --insecure --nodes <dhcp-ip> \
 #     --file <(sops -d provisioning/worker.yaml) \
 #     --config-patch @provisioning/nodes/intel-w-lenovo.yaml
 #
-# Away from home it has no route to the control plane, so nothing scheduled
-# through the API can (re)start on it. Jellyfin is therefore a STATIC pod
-# (machine.pods): the kubelet runs it from this config with no API server, even
-# after an offline reboot. Changing it is `talosctl apply-config`, not a git push.
-# The media it serves is synced in by cluster/apps/media-portable.yaml while the
-# node is home.
+# Its Jellyfin is a STATIC pod (machine.pods): the kubelet runs it from this
+# config with no API server, so it keeps serving when the control plane is down.
+# Changing it is `talosctl apply-config`, not a git push. The media it serves is
+# synced in by cluster/apps/media-portable.yaml; open http://10.10.0.202:8096.
 #
-# Talos has no Wi-Fi: the node needs ethernet. Away, plug it into a travel router
-# (it gets that router's DHCP address) and open http://<that-ip>:8096 on the TV.
+# Talos has no Wi-Fi: the node needs ethernet.
 machine:
   # Image Factory schematic: i915, intel-ucode, iscsi-tools, util-linux-tools.
   # i915 exposes /dev/dri (UHD 620) for Jellyfin's Quick Sync transcoding.
@@ -23,9 +21,8 @@ machine:
     disk: /dev/nvme0n1
   network:
     hostname: intel-w-lenovo
-    # DHCP, not static: away it must take whatever the travel router hands out.
-    # At home Kea reserves 10.10.0.202 for its MAC, so the kubelet's node IP is
-    # stable on the LAN.
+    # DHCP: Kea reserves 10.10.0.202 for its MAC, so the kubelet's node IP is
+    # stable.
     #
     # If it ever boots onto a different address first (it took 10.10.0.110 from
     # the pool on 2026-12-23), flannel keeps advertising that one in the node's
@@ -43,12 +40,8 @@ machine:
         dhcp: true
   nodeLabels:
     node.kubernetes.io/exclude-from-external-load-balancers: ""
+    # Only a selector: cluster/apps/media-portable.yaml finds the node by it.
     homelab/portable: "true"
-  # No taint since 2026-12-23: no travel is planned, so it is an ordinary
-  # worker and a Longhorn node. If it ever does leave, drain it first
-  # (`kubectl drain intel-w-lenovo --ignore-daemonsets --delete-emptydir-data`)
-  # or its pods and replicas go down with it; to keep workloads off for good,
-  # restore `nodeTaints: {homelab/portable: "true:NoSchedule"}`.
   time:
     disabled: false
     servers:
@@ -62,9 +55,8 @@ machine:
         labels:
           app: jellyfin-portable
       spec:
-        # Static pods get no Service, and offline there is no pod network
-        # (flannel needs the API). The TV reaches it on the node's own IP;
-        # the NetworkRuleConfig below limits who can.
+        # On the node's own IP, so it needs neither a Service nor the pod
+        # network. The NetworkRuleConfig below limits who can reach it.
         hostNetwork: true
         dnsPolicy: ClusterFirstWithHostNet
         tolerations:
@@ -72,7 +64,6 @@ machine:
         containers:
           - name: jellyfin
             image: jellyfin/jellyfin:10.11.11
-            # Pulled once at home; never re-pulled offline.
             imagePullPolicy: IfNotPresent
             ports:
               - name: web
@@ -135,8 +126,8 @@ name: EPHEMERAL
 provisioning:
   maxSize: 100GiB
 ---
-# The laptop's 500GiB media share, mounted at /var/mnt/portable: jellyfin/
-# (config) and media/ (the travel copy). The rest of the 1TB stays unallocated.
+# The ThinkPad's 500GiB media share, mounted at /var/mnt/portable: jellyfin/
+# (config) and media/ (the local copy). The rest of the 1TB stays unallocated.
 apiVersion: v1alpha1
 kind: UserVolumeConfig
 name: portable
@@ -146,10 +137,9 @@ provisioning:
   minSize: 500GiB
   maxSize: 500GiB
 ---
-# Ingress firewall: this node joins networks we do not control. Block by
-# default; the home LAN and pod CIDR keep full access (kubelet, apid, flannel
-# VXLAN, metrics), and Jellyfin is open only to private ranges - away, that is
-# the travel router's clients.
+# Ingress firewall. Block by default; the home LAN and pod CIDR keep full access
+# (kubelet, apid, flannel VXLAN, metrics), and Jellyfin is open to private
+# ranges. Tailscale clients arrive as 10.10.0.1, so they count as the LAN.
 apiVersion: v1alpha1
 kind: NetworkDefaultActionConfig
 ingress: block

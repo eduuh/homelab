@@ -179,8 +179,6 @@ alive=" $(opn 'arp -an | grep -oE "\([0-9.]+\)" | tr -d "()"; t=$(( $(date +%s) 
 stale=0
 for ip in $(opn "grep -oE '(10|172|192)\.[0-9]+\.[0-9]+\.[0-9]+' /usr/local/etc/kea/kea-dhcp4.conf | sort -u"); do
   case "$ip" in *.0|*.255) continue ;; esac
-  # intel-w-lenovo's reservation: the laptop travels, often for over a week.
-  [ "$ip" = 10.10.0.202 ] && continue
   case "$pools" in *" $ip "*) continue ;; esac
   case "$alive" in *" $ip "*) continue ;; esac
   stale=$((stale+1)); staleips="${staleips:-} $ip"
