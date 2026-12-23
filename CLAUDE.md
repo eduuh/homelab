@@ -193,7 +193,8 @@ no further setup.
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
-- Station (the Omarchy desktop): `10.10.0.204`, Kea-reserved. Its 2TB HDD
+- Station (the Omarchy desktop): `10.10.0.204`, static on `br0`
+  (`provisioning/laptop-vm.sh`) and Kea-reserved. Its 2TB HDD
   serves `nfs-bulk`, the Longhorn backup target and Proxmox's second vzdump
   copy over NFS (`network/station-nfs.sh`). Moved from Proxmox 2026-12-14
 - DNS: one Pi-hole, `10.10.0.106` (Proxmox LXC 101), outside the cluster. The Pi
