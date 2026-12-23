@@ -78,7 +78,7 @@ arithmetic:
 | `dod` | 0.81 | fraction the manufacturer rates as safely extractable |
 | `cutoff` | 15% | the inverter's own `shutdown_battery_capacity` |
 
-`power-guard.sh` on the hypervisor does **not** duplicate these — it acts on
+`power_guard.py` on the hypervisor does **not** duplicate these — it acts on
 state of charge alone and never computes kilowatt-hours. What the two share is
 only the meaning of the 15% cutoff and the 20% margin the guard leaves above it.
 

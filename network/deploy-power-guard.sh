@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 #
 # Install (or update) the critical-battery shutdown guard on the Proxmox host.
-# Idempotent — re-run after editing power-guard.sh.
+# Idempotent — re-run after editing power_guard.py.
 #
-# The MQTT password is read from the SOPS-sealed store rather than baked into
-# the script, and lands in a root-only file on the host.
+#   deploy-power-guard.sh           # install and switch to it
+#   deploy-power-guard.sh --stage   # put it beside the live guard as
+#                                   # power-guard.new, try it, switch nothing
+#
+# The MQTT password comes from the environment rather than being baked into the
+# script, and lands in a root-only file on the host. --stage does not need it.
 
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,25 +19,53 @@ SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no
           -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8)
 # nc proxy is a macOS workaround (as in backup.sh); Linux hosts may not have nc.
 [[ "$(uname)" == Darwin ]] && SSH_OPTS+=(-o "ProxyCommand=nc %h %p")
+pve() { ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" "$@"; }
 
-: "${MQTT_PASS:?set MQTT_PASS in the environment (the solar-assistant broker password)}"
+STAGE=0
+case "${1:-}" in
+  "") : "${MQTT_PASS:?set MQTT_PASS in the environment (the solar-assistant broker password)}" ;;
+  --stage) STAGE=1 ;;
+  *) echo "usage: $0 [--stage]" >&2; exit 1 ;;
+esac
 
-echo "==> shipping power-guard to $PVE_HOST"
-ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
-  'cat > /usr/local/bin/power-guard && chmod +x /usr/local/bin/power-guard' \
-  < "$REPO_ROOT/network/power-guard.sh"
+echo "==> shipping power-guard to $PVE_HOST as power-guard.new"
+pve 'cat > /usr/local/bin/power-guard.new && chmod 755 /usr/local/bin/power-guard.new' \
+  < "$REPO_ROOT/network/power_guard.py"
+
+if [ "$STAGE" = 1 ]; then
+  echo "==> the live guard sees"
+  pve '/usr/local/bin/power-guard --status' || true
+  echo "==> the new guard sees"
+  pve '/usr/local/bin/power-guard.new --status && /usr/local/bin/power-guard.new --dry-run'
+  echo "==> staged only; the live guard is unchanged. Run without --stage to switch."
+  exit 0
+fi
 
 echo "==> installing broker credential (root-only)"
-printf '%s' "$MQTT_PASS" | ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
-  'cat > /etc/power-guard.pass && chmod 600 /etc/power-guard.pass'
+printf '%s' "$MQTT_PASS" | pve 'umask 077 && cat > /etc/power-guard.pass && chmod 600 /etc/power-guard.pass'
 
-echo "==> installing cron entry (every minute)"
-ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" 'bash -s' <<'REMOTE'
-apt-get install -y bc mosquitto-clients >/dev/null 2>&1 || true
-for c in bc mosquitto_pub mosquitto_sub; do
+echo "==> checking the tools it needs"
+pve 'bash -s' <<'REMOTE'
+apt-get install -y mosquitto-clients >/dev/null 2>&1 || true
+for c in python3 mosquitto_pub mosquitto_sub; do
   command -v "$c" >/dev/null || { echo "$c is missing and could not be installed - power-guard cannot work" >&2; exit 1; }
 done
+mkdir -p /var/lib/power-guard
+REMOTE
 
+# --status fails unless it can read the inverter, so a guard that cannot do its
+# job never replaces one that can.
+echo "==> switching to it, if it can read the inverter"
+pve 'bash -s' <<'REMOTE'
+set -e
+cd /usr/local/bin
+./power-guard.new --status || { echo "the new guard cannot read the inverter - live guard left as it was" >&2; exit 1; }
+[ ! -e power-guard ] || cp -p power-guard power-guard.prev
+mv power-guard.new power-guard
+REMOTE
+
+echo "==> installing cron entry (every minute)"
+pve 'bash -s' <<'REMOTE'
 cat > /etc/cron.d/power-guard <<'CRON'
 # Graceful shutdown when the battery is nearly flat during a grid outage.
 # Every minute: it needs to react inside the last hour of runtime, and a poll
@@ -43,45 +75,17 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 * * * * * root /usr/local/bin/power-guard >/dev/null 2>&1
 CRON
 chmod 644 /etc/cron.d/power-guard
-mkdir -p /var/lib/power-guard
 systemctl restart cron 2>/dev/null || service cron restart 2>/dev/null || true
 echo "  cron installed"
 REMOTE
 
-echo "==> announcing the guard to Home Assistant (MQTT discovery, retained)"
-ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" 'bash -s' <<'REMOTE'
-PASS=$(cat /etc/power-guard.pass)
-pub() { mosquitto_pub -h 10.10.0.105 -u homeassistant -P "$PASS" -t "$1" -m "$2" -r; }
-
-DEV='"device":{"identifiers":["power_guard"],"name":"Power guard","manufacturer":"homelab","model":"Proxmox critical-battery shutdown"}'
-
-# expire_after is the point of the heartbeat: if the guard stops publishing,
-# these go Unavailable in HA. Without it a dead guard looks identical to a
-# healthy one that simply has nothing to report.
-pub 'homeassistant/sensor/power_guard/status/config' \
-  "{\"name\":\"Status\",\"unique_id\":\"power_guard_status\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ value_json.status }}\",\"json_attributes_topic\":\"homelab/power_guard/state\",\"expire_after\":300,\"icon\":\"mdi:power-plug-off\",$DEV}"
-
-pub 'homeassistant/sensor/power_guard/confirmations/config' \
-  "{\"name\":\"Confirmations\",\"unique_id\":\"power_guard_confirmations\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ value_json.confirmations }}\",\"expire_after\":300,\"icon\":\"mdi:counter\",$DEV}"
-
-pub 'homeassistant/binary_sensor/power_guard/armed/config' \
-  "{\"name\":\"Armed\",\"unique_id\":\"power_guard_armed\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ 'ON' if value_json.armed else 'OFF' }}\",\"expire_after\":300,\"icon\":\"mdi:shield-check\",$DEV}"
-
-pub 'homeassistant/binary_sensor/power_guard/on_battery/config' \
-  "{\"name\":\"On battery\",\"unique_id\":\"power_guard_on_battery\",\"state_topic\":\"homelab/power_guard/state\",\"value_template\":\"{{ 'ON' if value_json.on_battery else 'OFF' }}\",\"device_class\":\"power\",\"expire_after\":300,$DEV}"
-
-echo "  4 entities announced"
-REMOTE
-
-echo "==> current view from the host"
-ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" '/usr/local/bin/power-guard --status'
-
 cat <<'EOF'
 
-==> installed. Two things to know:
+==> installed. It announces itself to Home Assistant on its next run. To know:
 
   Disable at any time:  ssh root@PVE 'touch /etc/power-guard.disabled'
   Watch it think:       ssh root@PVE 'tail -f /var/log/power-guard.log'
+  Go back:              ssh root@PVE 'mv /usr/local/bin/power-guard.prev /usr/local/bin/power-guard'
 
   This only helps if the host powers itself back on when mains returns.
   Check the BIOS "Restore on AC power loss" setting is set to Power On —
