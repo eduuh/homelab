@@ -38,47 +38,45 @@ spec:
             description: "Node {{ $labels.node }} has only {{ $value | printf \"%.1f\" }}% disk space remaining. Immediate action required."
 
         # Volume health alerts
+        # Since Longhorn 1.11, state and robustness are no longer a number: there
+        # is one series per value in the `state` label, 1 for the current one and
+        # 0 for the rest. Comparing against the old enum numbers never matches.
         - alert: LonghornVolumeDegraded
-          expr: longhorn_volume_robustness == 2
+          expr: longhorn_volume_robustness{state="degraded"} == 1
           for: 5m
           labels:
             severity: warning
             category: storage
           annotations:
             summary: "Longhorn volume {{ $labels.volume }} is degraded"
-            description: "Volume {{ $labels.volume }} in namespace {{ $labels.namespace }} is degraded. Replica count may be below desired."
+            description: "Volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) has been degraded for more than 5 minutes. It has fewer healthy replicas than desired."
 
+        # 5m rides out a node reboot, which faults the single-replica volumes on it.
         - alert: LonghornVolumeFaulted
-          expr: longhorn_volume_robustness == 3
-          for: 1m
+          expr: longhorn_volume_robustness{state="faulted"} == 1
+          for: 5m
           labels:
             severity: critical
             category: storage
           annotations:
             summary: "Longhorn volume {{ $labels.volume }} is faulted"
-            description: "Volume {{ $labels.volume }} in namespace {{ $labels.namespace }} is faulted. Data may be at risk."
+            description: "Volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) has been faulted for more than 5 minutes. Data may be at risk."
 
-        # 3 = detached, NOT 2. Longhorn's volume state enum is
-        # 1=creating 2=attached 3=detached 4=attaching 5=detaching 6=deleting,
-        # so `== 2` fired on every ATTACHED volume. From 26 Aug this alert fired
-        # continuously for all ten healthy volumes - and would have stayed silent
-        # if one genuinely detached. An alert that is loud when things are fine
-        # and quiet when they break is worse than no alert: it trained the list
-        # to be ignored, and it made the one volume that really was detached
-        # indistinguishable from the nine that were not.
+        # The excluded PVCs are mounted only by CronJobs (etcd-snapshot.yaml,
+        # job-scout.yaml), so they are detached between runs.
         - alert: LonghornVolumeDetached
-          expr: longhorn_volume_state == 3
+          expr: longhorn_volume_state{state="detached", pvc!~"etcd-snapshots|job-scout-data"} == 1
           for: 10m
           labels:
             severity: warning
             category: storage
           annotations:
             summary: "Longhorn volume {{ $labels.volume }} detached for >10min"
-            description: "Volume {{ $labels.volume }} has been detached. Check if the workload is running."
+            description: "Volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) has been detached. Check if the workload is running."
 
         # Disk health alerts
         - alert: LonghornDiskNotSchedulable
-          expr: longhorn_disk_schedulable == 0
+          expr: longhorn_disk_status{condition="schedulable"} == 0
           for: 5m
           labels:
             severity: warning
@@ -88,8 +86,18 @@ spec:
             description: "Disk {{ $labels.disk }} on node {{ $labels.node }} is not schedulable. New volumes cannot be created on this disk."
 
         # Node alerts
+        - alert: LonghornNodeDown
+          expr: longhorn_node_status{condition="ready"} == 0
+          for: 5m
+          labels:
+            severity: critical
+            category: storage
+          annotations:
+            summary: "Longhorn node {{ $labels.node }} is down"
+            description: "Longhorn node {{ $labels.node }} has not been ready for more than 5 minutes."
+
         - alert: LonghornNodeNotSchedulable
-          expr: longhorn_node_schedulable == 0
+          expr: min by (node) (longhorn_node_status{condition=~"schedulable|allowScheduling"}) == 0
           for: 5m
           labels:
             severity: warning
@@ -99,18 +107,20 @@ spec:
             description: "Node {{ $labels.node }} is not schedulable for Longhorn volumes."
 
         # Backup alerts
+        # 4 = Error. Longhorn deletes a failed backup after a day (its
+        # failed-backup-ttl default), which clears this.
         - alert: LonghornBackupFailed
-          expr: increase(longhorn_backup_error_total[1h]) > 0
+          expr: longhorn_backup_state == 4
           for: 5m
           labels:
             severity: warning
             category: storage
           annotations:
-            summary: "Longhorn backup failures detected"
-            description: "Backup errors have occurred in the last hour. Check Longhorn UI for details."
+            summary: "Longhorn backup of {{ $labels.volume }} failed"
+            description: "Backup {{ $labels.backup }} of volume {{ $labels.volume }} is in the Error state. Check the Longhorn UI for details."
 
         # Silence is the failure mode that cost us: backups simply stopped and
-        # nothing errored. The daily job runs at 02:00 UTC, so 26h without a
+        # nothing errored. The daily job runs at 07:00 UTC, so 26h without a
         # successful run means it is not running. (A dead cluster cannot fire
         # this - nethealth on Proxmox checks the backupstore for that case.)
         - alert: LonghornDailyBackupStale
@@ -122,14 +132,3 @@ spec:
           annotations:
             summary: "Longhorn daily backup has not succeeded in 26h"
             description: "The daily-backup CronJob last succeeded {{ $value | humanizeDuration }} ago."
-
-        # Replica rebuild alerts
-        - alert: LonghornReplicaRebuildSlowly
-          expr: longhorn_volume_actual_size_bytes > 0 and longhorn_volume_robustness == 2 and time() - longhorn_volume_last_degraded_at > 1800
-          for: 5m
-          labels:
-            severity: warning
-            category: storage
-          annotations:
-            summary: "Longhorn volume {{ $labels.volume }} rebuild taking >30min"
-            description: "Volume {{ $labels.volume }} has been rebuilding for over 30 minutes."

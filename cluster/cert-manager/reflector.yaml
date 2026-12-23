@@ -26,8 +26,17 @@ spec:
         name: emberstack
         namespace: flux-system
   targetNamespace: cert-manager
+  timeout: 5m
   install:
     createNamespace: true
+    # Retry in place: install remediation is an uninstall.
+    strategy:
+      name: RetryOnFailure
+  # Stateless, no CRDs: rolling back is safe.
+  upgrade:
+    remediation:
+      retries: 2
+      remediateLastFailure: true
   # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
   postRenderers:
     - kustomize:

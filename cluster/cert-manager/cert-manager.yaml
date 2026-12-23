@@ -23,11 +23,22 @@ spec:
         name: jetstack
         namespace: flux-system
   targetNamespace: cert-manager
+  timeout: 10m
   install:
     createNamespace: true
     crds: Create
+    # Retry in place: install remediation is an uninstall.
+    strategy:
+      name: RetryOnFailure
+  # Roll back: a dead webhook rejects the issuer and certificate, failing the
+  # whole Flux apply. Certificates live in Secrets, which a rollback leaves
+  # alone. `crds.enabled` templates the CRDs, so they roll back too, despite
+  # `crds` here (which covers a chart's crds/ only).
   upgrade:
     crds: CreateReplace
+    remediation:
+      retries: 2
+      remediateLastFailure: true
   # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
   postRenderers:
     - kustomize:

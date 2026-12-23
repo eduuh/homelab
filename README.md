@@ -17,22 +17,26 @@ network, and a solar system that Home Assistant can see and act on.
  10.10.0.0/24    10.30.0.0/24   10.20.0.0/24
     │
     ├── Kubernetes: amd-w-minipc 10.10.0.200 + worker intel-w-laptopvm 10.10.0.201
+    │               + portable worker intel-w-portable 10.10.0.202 (when home)
+    ├── station 10.10.0.204: hosts the worker VM, serves NFS
     └── Proxmox 10.10.0.2: OPNsense, Pi-hole, Home Assistant
 ```
 
 | Host | Where | What |
 |---|---|---|
 | `amd-w-minipc` | `10.10.0.200` | Talos control plane, schedulable |
-| `intel-w-laptopvm` | `10.10.0.201` | Talos worker, a libvirt VM on the Omarchy desktop |
+| `intel-w-laptopvm` | `10.10.0.201` | Talos worker, a libvirt VM on station |
+| `intel-w-portable` | `10.10.0.202` at home | Talos worker on a ThinkPad that travels; serves Jellyfin offline |
+| Station | `10.10.0.204` | the Omarchy desktop: runs the worker VM, serves bulk storage and backups over NFS |
 | Proxmox | `10.10.0.2` | hypervisor for the network VMs |
-| OPNsense | VM 100, `10.10.0.1` | routing, four segments, DHCP, DNS forwarding |
+| OPNsense | VM 100, `10.10.0.1` | routing, segments, DHCP, DNS forwarding. OFFICE is empty and pending removal |
 | Home Assistant | VM 102, `10.10.0.52` | automations, dashboards, the house |
 | Solar Assistant | Raspberry Pi, `10.10.0.105` | Growatt inverter over USB, MQTT out |
 | Pi-hole | LXC 101, `10.10.0.106` | DNS filtering, the only resolver handed out |
 | MikroTik hEX | `10.10.0.100` | LAN/IoT switching, VLAN 30 |
 
 Every app is served as `*.eduuh.com` through the cluster's ingress, including
-the boxes outside it (Proxmox, Pi-holes, Home Assistant, OPNsense) via
+the boxes outside it (Proxmox, Pi-hole, Home Assistant, OPNsense) via
 reverse-proxy Services in `cluster/apps/external-hosts.yaml` and
 `cluster/apps/firewall.yaml`. Tailscale is how the house is reached from
 outside, with OPNsense as the subnet router.
@@ -56,7 +60,9 @@ reach nothing else.
 | `network/plain/`, `network/secrets/` | device config snapshots, SOPS-encrypted (`git diff` decrypts `plain/`) |
 | `tailscale/policy.hujson` | tailnet ACLs, applied by `.github/workflows/tailscale.yml` on merge |
 | `docs/` | design and operations notes, indexed in `docs/README.md` |
-| `setup-*.sh`, `export-kubeconfig.sh` | bootstrap and access scripts |
+| `scripts/` | `homelab-env.sh` (credentials for `kubectl`, `talosctl`, `sops`) and check scripts |
+| `setup-flux-secrets.sh` | one-time: gives Flux the age key |
+| `export-kubeconfig.sh` | old name for `scripts/homelab-env.sh`, zsh only |
 
 The Home Assistant directory exists because the appliance is the only place that
 config lives otherwise, and its UI is the only thing that can read it. A rebuilt

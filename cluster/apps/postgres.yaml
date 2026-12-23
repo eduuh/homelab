@@ -8,10 +8,8 @@ metadata:
   namespace: immich
 spec:
   serviceName: immich-postgres
-  # This is a shared database instance used by:
-  # 1. Immich (Main application)
-  # 2. Nextcloud (External database)
-  # Do not scale down or delete without considering impact on all dependent services.
+  # Used by Immich only (DB_HOSTNAME in immich.yaml). Immich is down whenever
+  # this is, so do not scale it down or delete it on its own.
   # Kubernetes will automatically restart this pod if it crashes (Always restart policy).
   replicas: 1
   selector:

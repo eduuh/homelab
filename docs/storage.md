@@ -168,6 +168,73 @@ kubectl label volumes.longhorn.io <volume-name> -n longhorn-system \
    - In Longhorn UI: Volume > Snapshots > Revert
    - Scale workload back up
 
+## Dumps and Snapshots on `nfs-bulk`
+
+Kept outside Longhorn so they can be read without the cluster: on station
+(`10.10.0.204`) they are plain files, readable by root only.
+
+| What | When (UTC) | Kept | On station, under `/srv/k8s-bulk/` |
+|------|------------|------|------------------------------------|
+| Postgres dumps (`cluster/apps/postgres-backups.yaml`) | 08:00-08:30 daily | 7 days | `<namespace>-postgres-dumps/<timestamp>/<db>.dump` for `authentik`, `forge`, `postiz`, `immich` |
+| etcd snapshot (`cluster/networking/etcd-snapshot.yaml`) | 02:00 daily | 7 days | `kube-system-etcd-snapshots/etcd-<timestamp>.db` |
+
+The etcd snapshot is **not enabled yet**: `cluster/networking/kustomization.yaml`
+lists the steps.
+
+**Station is a single point of failure for all of this.** The dumps, the etcd
+snapshots and the Longhorn backup target share its one HDD, and it also hosts
+the worker VM. While its NFS server is unreachable no backup of any kind is
+taken: the jobs hit `activeDeadlineSeconds`, fail, and raise `KubeJobFailed`. If
+the disk dies, every backup is gone and only the live volumes are left.
+
+### Database Dumps
+
+Take one now, for example before an upgrade:
+
+```bash
+kubectl -n forge create job --from=cronjob/postgres-backup manual-1
+kubectl -n forge logs job/manual-1 -f
+```
+
+To restore, stop the app, copy the dump off station and feed it to the server.
+`--clean` drops the existing objects first. For forge (database `tracker`):
+
+```bash
+kubectl -n forge scale deployment forge-api --replicas=0
+kubectl -n forge exec -i forge-postgres-0 -- \
+  sh -c 'pg_restore -U "$POSTGRES_USER" -d tracker --clean --if-exists --no-owner --exit-on-error --single-transaction' \
+  < tracker.dump
+kubectl -n forge scale deployment forge-api --replicas=1
+```
+
+Flux may scale the app back up on its next sync; `flux suspend kustomization
+flux-system` first, and resume it afterwards. `postiz-postgres` also holds
+Temporal's `temporal` database: restore it from the same timestamp.
+
+Immich's vector extensions need `public` on the search path, which dumps clear.
+Restore into an empty database, through `sed` as Immich's own docs do:
+
+```bash
+kubectl -n immich exec -i immich-postgres-0 -- sh -c 'pg_restore -f - \
+  | sed "s/SELECT pg_catalog.set_config(.search_path., .., false);/SELECT pg_catalog.set_config('"'search_path', 'public, pg_catalog'"', true);/" \
+  | psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction -v ON_ERROR_STOP=1' \
+  < immich.dump
+```
+
+### etcd Snapshots
+
+For a control plane that has lost its etcd data. The node needs the same machine
+config as before (`provisioning/controlplane.yaml`): it holds the key that
+encrypts the Secrets inside the snapshot.
+
+```bash
+talosctl -e 10.10.0.200 -n 10.10.0.200 bootstrap --recover-from=./etcd-<timestamp>.db
+```
+
+Do not run this on its own: the steps before it decide whether the Longhorn
+replicas on the node survive. Follow [RECOVER-AMD-NODE.md](RECOVER-AMD-NODE.md),
+case B.
+
 ## Monitoring
 
 ### Check Backup Status
@@ -234,4 +301,6 @@ kubectl get backuptargets.longhorn.io -n longhorn-system
 | `cluster/storage/longhorn-media-storageclass.yaml` | `longhorn-media` StorageClass |
 | `cluster/storage/csi-driver-nfs.yaml` | NFS CSI driver and the `nfs-bulk` StorageClass |
 | `cluster/storage/longhorn-recurring-jobs.yaml` | Recurring backup/snapshot jobs |
+| `cluster/apps/postgres-backups.yaml` | Nightly Postgres dumps |
+| `cluster/networking/etcd-snapshot.yaml` | etcd snapshots (not enabled) |
 | `cluster/storage/node-*.yaml` | Per-node disk configuration |

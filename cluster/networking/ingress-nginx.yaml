@@ -23,11 +23,22 @@ spec:
         name: ingress-nginx
         namespace: flux-system
   targetNamespace: ingress-nginx
+  # A replaced pod may drain for 5 minutes and the DaemonSet rolls one node at a
+  # time, so the default 5m can fail a healthy upgrade.
+  timeout: 15m
   install:
     createNamespace: false
     crds: CreateReplace
+    # Retry in place: install remediation is an uninstall.
+    strategy:
+      name: RetryOnFailure
+  # Stateless: go back to the version that served traffic. One retry, because
+  # every attempt restarts the only way into the cluster's apps.
   upgrade:
     crds: CreateReplace
+    remediation:
+      retries: 1
+      remediateLastFailure: true
   # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
   postRenderers:
     - kustomize:
