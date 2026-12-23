@@ -11,7 +11,7 @@ resources:
   - external-hosts.yaml
   - forge-secret.yaml
   - forge.yaml
-  - forge-mcp-funnel.yaml
+  - forge-mcp-tunnel.yaml
   - wira360-web.yaml
   - it-tools.yaml
   - registry.yaml
@@ -38,6 +38,7 @@ resources:
   - ntfy-webpush-secret.yaml
   - ntfy.yaml
   - postgres.yaml
+  - postgres-backups.yaml
   - media.yaml
   - seerr.yaml
   - media-archiver.yaml
@@ -50,7 +51,8 @@ resources:
   - syncthing.yaml
 
 # The plain-manifest workloads of the essential apps; their HelmReleases set it
-# with a postRenderer. See cluster/scheduling/priority-class.yaml.
+# with a postRenderer. See cluster/scheduling/priority-class.yaml. CronJobs (such
+# as postgres-backups.yaml) are not matched: a backup must not evict an app.
 patches:
   - target:
       kind: (Deployment|StatefulSet)
@@ -85,3 +87,19 @@ configMapGenerator:
     namespace: netalertx
     files:
       - network-view/default.conf.template
+  - name: postgres-backup-script
+    namespace: authentik
+    files:
+      - postgres-backup/dump.sh
+  - name: postgres-backup-script
+    namespace: forge
+    files:
+      - postgres-backup/dump.sh
+  - name: postgres-backup-script
+    namespace: postiz
+    files:
+      - postgres-backup/dump.sh
+  - name: postgres-backup-script
+    namespace: immich
+    files:
+      - postgres-backup/dump.sh

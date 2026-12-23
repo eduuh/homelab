@@ -29,18 +29,30 @@ spec:
   chart:
     spec:
       chart: csi-driver-nfs
-      version: "4.x"
+      # Exact: a range upgrades unreviewed. Renovate proposes upgrades for review.
+      version: "4.13.6"
       sourceRef:
         kind: HelmRepository
         name: csi-driver-nfs
       interval: 1h0m0s
   targetNamespace: kube-system
+  timeout: 5m
   # Helm's wait needs the csi-nfs-node DaemonSet on every node, so one dead
   # node fails the release (it did on 2026-12-12, worker NotReady) and Flux
   # stops retrying. The driver works per node regardless.
   install:
     disableWait: true
+    # Retry in place: install remediation is an uninstall.
+    strategy:
+      name: RetryOnFailure
+  # Stateless, so roll back. With no wait, only a rejected apply or a failed
+  # hook counts as a failure, never a driver that crashes afterwards.
   upgrade:
+    disableWait: true
+    remediation:
+      retries: 2
+      remediateLastFailure: true
+  rollback:
     disableWait: true
   values:
     controller:

@@ -33,8 +33,18 @@ spec:
         name: longhorn
       interval: 1h0m0s
   targetNamespace: longhorn-system
+  timeout: 15m
+  # Never roll back or uninstall: Longhorn does not support downgrades, and an
+  # uninstall can take the volumes with it. `remediation.retries` would roll
+  # back between attempts, so retry the same version in place instead.
   install:
     createNamespace: true
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 10m
   values:
     persistence:
       # 2, not 3. replica-soft-anti-affinity is false, so replicas must sit on

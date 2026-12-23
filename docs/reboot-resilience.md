@@ -16,21 +16,21 @@ boot:
 UPS + graceful shutdown prevents hard-kill corruption. This doc covers the
 remaining software resilience.
 
-The cluster is `amd-w-minipc` (control plane, `10.10.0.200`) and
-`intel-w-laptopvm` (worker, `10.10.0.201`, on the LAN). Status of
-each workstream as of 2026-12-13:
+The cluster is `amd-w-minipc` (control plane, `10.10.0.200`),
+`intel-w-laptopvm` (worker, `10.10.0.201`) and `intel-w-portable`, a laptop that
+travels and serves Jellyfin without the control plane by design. This doc is
+about the first two. What the repo declares, checked 2026-12-23:
 
 | Workstream | Status |
 |---|---|
-| 1. etcd snapshots | Manifest written, **not enabled** (commented out of `cluster/networking/kustomization.yaml` until its Secret exists) |
-| 2. Local NTP | **Not applied.** The worker uses `time.cloudflare.com` (`provisioning/nodes/intel-w-laptopvm.yaml`); the control plane uses the Talos default |
-| 3. Registry mirror | **Not built.** `machine.registries` is empty on both nodes |
+| 1. etcd snapshots | CronJob in `cluster/networking/etcd-snapshot.yaml`. It is deployed only if that file is listed, uncommented, in `cluster/networking/kustomization.yaml` |
+| 2. Local NTP | **Not applied.** The workers use `time.cloudflare.com` (`provisioning/nodes/`); the control plane config sets no time server, so it uses the Talos default |
+| 3. Registry mirror | **Not built.** No config in `provisioning/` sets a registry mirror |
 
 ## Workstream 1 — etcd snapshots
 
-Daily snapshot of the Talos control-plane etcd, written to a 5Gi Longhorn PVC
-(`etcd-snapshots` in `kube-system`). NFS was the original target; see the
-manifest's header for why it moved.
+A nightly CronJob snapshots the control plane's etcd. Where the snapshots are
+stored and how long they are kept is in [storage.md](storage.md).
 
 **Manifest:** `cluster/networking/etcd-snapshot.yaml`
 
@@ -41,53 +41,42 @@ a minimal talosconfig scoped to the `os:etcd:backup` role, so the CronJob
 cannot do anything else via the Talos API.
 
 ```bash
-# On the workstation: sets TALOSCONFIG and KUBECONFIG from provisioning/
+# On the workstation: sets TALOSCONFIG and KUBECONFIG
 source scripts/homelab-env.sh
 
-# Generate a scoped config (roles can be further narrowed if needed)
-talosctl -n 10.10.0.200 config new /tmp/etcd-snapshot.talosconfig \
+# Generate a scoped config, on tmpfs. It expires after a year (8760h)
+talosctl -n 10.10.0.200 config new "$XDG_RUNTIME_DIR/homelab/etcd-snapshot.talosconfig" \
   --roles os:etcd:backup \
   --crt-ttl 8760h
-
-# Create the Secret (plaintext, then encrypt)
-kubectl create secret generic etcd-snapshot-talosconfig \
-  --namespace kube-system \
-  --from-file=config=/tmp/etcd-snapshot.talosconfig \
-  --dry-run=client -o yaml > /tmp/etcd-snapshot-secret.yaml
-
-# Encrypt in place and commit
-sops --encrypt --in-place /tmp/etcd-snapshot-secret.yaml
-mv /tmp/etcd-snapshot-secret.yaml cluster/networking/etcd-snapshot-secret.yaml
-
-# Add to cluster/networking/kustomization.yaml resources list, and
-# uncomment etcd-snapshot.yaml there
-#   - etcd-snapshot-secret.yaml
-
-rm /tmp/etcd-snapshot.talosconfig
 ```
+
+Store it the way every other cluster Secret is stored
+(`cluster/README-SECRETS.md`): a 1Password item
+`kube-system.etcd-snapshot-talosconfig` in the `homelab` vault, with the file's
+contents **base64-encoded** in a field named `config`. The `ExternalSecret` that
+decodes it is already in `cluster/networking/etcd-snapshot.yaml`; the exact
+`op item create` command and the line to uncomment are in
+`cluster/networking/kustomization.yaml`. Then delete the file. Repeat before the certificate expires, or
+the snapshots stop.
 
 **Verify:**
 ```bash
 kubectl -n kube-system get cronjob etcd-snapshot
 kubectl -n kube-system create job --from=cronjob/etcd-snapshot manual-1
 kubectl -n kube-system logs job/manual-1 -f
-# Expect: talosctl pulls image, writes /snapshots/etcd/etcd-<ts>.db, lists dir
+# Expect: a new etcd-<ts>.db in the directory listing
 ```
 
-**Restore (in an outage):**
-```bash
-# Take a fresh one if etcd still answers, or copy one off the etcd-snapshots PVC
-talosctl -n 10.10.0.200 etcd snapshot /tmp/latest.db
-talosctl bootstrap --recover-from /tmp/latest.db -n 10.10.0.200
-```
+**Restore:** follow [RECOVER-AMD-NODE.md](RECOVER-AMD-NODE.md), case B. Do not
+start with `talosctl bootstrap`: the steps before it decide whether the Longhorn
+replicas on the node survive.
 
 ## Workstream 2 — Local NTP
 
 Proposed: point Talos at a LAN NTP server so the cluster can boot with
 correct time even when WAN is down. Before applying, confirm OPNsense
-(`10.10.0.1`) serves NTP, and note that the worker sits on OFFICE, which may
-reach `10.10.0.1` only on 443 and 53: it needs a firewall rule for UDP 123, or
-keeps its public server.
+(`10.10.0.1`) serves NTP to the LAN. Leave `intel-w-portable` on its public
+server: away from home it cannot reach `10.10.0.1`.
 
 **Files:** `provisioning/nodes/amd-w-minipc.yaml`,
 `provisioning/nodes/intel-w-laptopvm.yaml` (the worker patch already sets
@@ -124,8 +113,9 @@ talosctl -n 10.10.0.200 service timed status
 ## Workstream 3 — Local container registry mirror
 
 Proposed, not built: a pull-through cache on Proxmox so Talos nodes can pull
-images without WAN. `<zot-ip>` below is unassigned: pick a static LAN address
-outside the DHCP pool (`.100-.199`) and the MetalLB pool (`.53-.60`), and allow the OFFICE worker to reach it on 5000.
+images without WAN. The zot at `registry.eduuh.com` (`cluster/apps/registry.yaml`)
+is not this: it runs inside the cluster and holds our own images.
+`<zot-ip>` below is unassigned: pick a static LAN address outside the DHCP pool (`.100-.199`) and the MetalLB pool (`.53-.60`).
 
 ### 3a. Provision Zot on Proxmox
 
