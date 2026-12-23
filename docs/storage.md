@@ -176,7 +176,7 @@ Kept outside Longhorn so they can be read without the cluster: on station
 
 | What | When (UTC) | Kept | On station, under `/srv/k8s-bulk/` |
 |------|------------|------|------------------------------------|
-| Postgres dumps (`cluster/apps/postgres-backups.yaml`) | 08:00-08:30 daily | 7 days | `<namespace>-postgres-dumps/<timestamp>/<db>.dump` for `authentik`, `forge`, `postiz`, `immich` |
+| Postgres dumps (`cluster/apps/postgres-backups.yaml`) | 08:00-08:40 daily | 7 days | `<namespace>-postgres-dumps/<timestamp>/<db>.dump` for `authentik`, `forge`, `postiz`, `immich`, `nextcloud` |
 | etcd snapshot (`cluster/networking/etcd-snapshot.yaml`) | 02:00 daily | 7 days | `kube-system-etcd-snapshots/etcd-<timestamp>.db` |
 
 The etcd snapshot is **not enabled yet**: `cluster/networking/kustomization.yaml`

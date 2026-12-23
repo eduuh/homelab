@@ -224,6 +224,16 @@ pages:
             cache: 1m
             sites:
               - *immich
+              - &nextcloud
+                title: Nextcloud
+                url: https://nextcloud.eduuh.com
+                check-url: http://nextcloud.nextcloud.svc.cluster.local:80/status.php
+                icon: di:nextcloud
+              - &nextcloud-office
+                title: Nextcloud Office
+                url: https://office.eduuh.com/healthcheck
+                check-url: http://nextcloud-office.nextcloud.svc.cluster.local:80/healthcheck
+                icon: mdi:file-document-edit-outline
               - *paperless
               - &paperless-gpt
                 title: Paperless-GPT
@@ -738,6 +748,8 @@ pages:
               - *blog
               - *docs
               - *dsa
+              - *nextcloud
+              - *nextcloud-office
               - *paperless-gpt
               - *karakeep
               - *syncthing
