@@ -184,12 +184,14 @@ no further setup.
   Built by `provisioning/laptop-vm.sh`; patch `provisioning/nodes/intel-w-laptopvm.yaml`.
   Static in Talos, and Kea-reserved on the LAN subnet for MAC
   `52:54:00:10:20:50` (set in `laptop-vm.sh`) so nothing else is handed `.201`
-- Portable worker: `10.10.0.202` (`intel-w-portable`) - the ThinkPad, ethernet
+- Portable worker: `10.10.0.202` (`intel-w-lenovo`) - the ThinkPad, ethernet
   only (Talos has no Wi-Fi), DHCP with a Kea reservation for MAC `00:2b:67:30:46:b5`.
   It travels and is regularly `NotReady`; tainted `homelab/portable` so nothing
   else lands there. Offline Jellyfin is a Talos static pod in its machine config
   serving a 500GiB travel copy of titles picked in `cluster/apps/media-portable.yaml`.
-  The home Jellyfin on amd stays the main one. Patch `provisioning/nodes/intel-w-portable.yaml`
+  The home Jellyfin on amd stays the main one. Patch `provisioning/nodes/intel-w-lenovo.yaml`.
+  Its being away raises no alert: exempted by name and by `10.10.0.202` in
+  `cluster/monitoring/` and `network/nethealth-daily.sh`
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
