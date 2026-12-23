@@ -3,6 +3,35 @@
 How the cluster survives power cycles, ISP outages, and cold boots with
 critical external dependencies unreachable.
 
+## When the internet is down
+
+What to expect in the house, from what the repo declares (no outage drill has
+been run yet):
+
+| Keeps working | Why |
+|---|---|
+| `*.eduuh.com` on the LAN | Pi-hole answers the wildcard itself; nodes and pods use the same Pi-hole |
+| HTTPS | The certificate is already in the cluster. Renewal waits for the internet |
+| Authentik sign-in, Jellyfin, Immich, Nextcloud, Paperless, Home Assistant | All local |
+| Restarting a pod on the same node | Images are pinned and `IfNotPresent`, so the node's copy is used |
+
+| Stops | Until then |
+|---|---|
+| A pod moving to a node that has never run its image | Avoid draining nodes or deleting pods. Workstream 3 fixes this |
+| Recreating the `blog-web` pod | Its init container clones the posts from GitHub |
+| Forge's Google sign-in | Existing sessions only |
+| Deploys (Flux pulls GitHub) | The cluster keeps running the last applied state |
+| Remote access over Tailscale, and the Cloudflare tunnel | Use the LAN |
+| Downloads, speed tests, release widgets | Nothing to do |
+
+If names stop resolving, go by IP: Proxmox `https://10.10.0.2:8006`, OPNsense
+`https://10.10.0.1`, Pi-hole `http://10.10.0.106`, Jellyfin on the ThinkPad
+`http://10.10.0.202:8096`.
+
+`network/tests/test_wan_outage.py` runs in CI and fails if a manifest needs a
+registry to restart (`imagePullPolicy: Always`, `:latest`) or a node patch loses
+its `bootTimeout`.
+
 ## Threat model
 
 A homelab without this hardening has these hard dependencies on internet at
@@ -10,7 +39,7 @@ boot:
 - Container image pulls (`ghcr.io`, `registry.k8s.io`, `docker.io`, `quay.io`)
 - Flux → GitHub clone
 - Helm chart fetches
-- NTP (`pool.ntp.org`) — no time = TLS breaks = nothing starts
+- NTP — Talos waits for time sync before starting Kubernetes, forever by default
 - cert-manager ACME challenges (soft — existing certs still work)
 
 UPS + graceful shutdown prevents hard-kill corruption. This doc covers the
@@ -18,12 +47,12 @@ remaining software resilience.
 
 The cluster is `amd-w-minipc` (control plane, `10.10.0.200`) and the workers
 `intel-w-desktop` (`10.10.0.201`) and `intel-w-lenovothinkpad` (`10.10.0.202`). What the
-repo declares, checked 2026-12-23:
+repo declares, checked 2026-12-24:
 
 | Workstream | Status |
 |---|---|
 | 1. etcd snapshots | CronJob in `cluster/networking/etcd-snapshot.yaml`. It is deployed only if that file is listed, uncommented, in `cluster/networking/kustomization.yaml` |
-| 2. Local NTP | **Not applied.** The workers use `time.cloudflare.com` (`provisioning/nodes/`); the control plane config sets no time server, so it uses the Talos default |
+| 2. Boot without NTP | `bootTimeout: 2m0s` in all three node patches (`provisioning/nodes/`). Live only after `talosctl apply-config` on each node |
 | 3. Registry mirror | **Not built.** No config in `provisioning/` sets a registry mirror |
 
 ## Workstream 1 — etcd snapshots
@@ -70,43 +99,36 @@ kubectl -n kube-system logs job/manual-1 -f
 start with `talosctl bootstrap`: the steps before it decide whether the Longhorn
 replicas on the node survive.
 
-## Workstream 2 — Local NTP
+## Workstream 2 — Boot without NTP
 
-Proposed: point Talos at a LAN NTP server so the cluster can boot with
-correct time even when WAN is down. Before applying, confirm OPNsense
-(`10.10.0.1`) serves NTP to the LAN.
+Talos holds back etcd and the kubelet until the clock is synced. With
+`bootTimeout` unset it waits forever, so a power cut during an internet outage
+would keep the whole cluster down. Each node patch sets `bootTimeout: 2m0s`: the
+node then starts on its own hardware clock and keeps retrying NTP.
 
-**Files:** `provisioning/nodes/amd-w-minipc.yaml`,
-`provisioning/nodes/intel-w-desktop.yaml`,
-`provisioning/nodes/intel-w-lenovothinkpad.yaml` (the worker patches already set
-`machine.time`)
+OPNsense (`10.10.0.1`) does serve NTP to the LAN (checked 2026-12-24) but is not
+in the list on purpose. It takes its clock from the Proxmox board, which came
+back from the 2026-12-14 power cut set to 2025. Nodes with a correct clock of
+their own could then be set back a year and reject every certificate. Reconsider
+once the board's CMOS battery is replaced.
 
-**Patch:**
-```yaml
-machine:
-  time:
-    disabled: false
-    servers:
-      - 10.10.0.1             # OPNsense (LAN NTP) — confirm it serves NTP
-      - time.cloudflare.com   # fallback when WAN is up
-    bootTimeout: 2m0s
-```
-
-**Apply:**
+**Apply** (a git push does not change Talos; one node at a time):
 ```bash
-# The node patches are plaintext; edit them directly, then apply per node
-talosctl apply-config -n 10.10.0.200 \
+source scripts/homelab-env.sh
+talosctl apply-config -e 10.10.0.200 -n 10.10.0.200 --mode=no-reboot --dry-run \
   --file <(sops -d provisioning/controlplane.yaml) \
   --config-patch @provisioning/nodes/amd-w-minipc.yaml
-talosctl apply-config -n 10.10.0.201 \
-  --file <(sops -d provisioning/worker.yaml) \
-  --config-patch @provisioning/nodes/intel-w-desktop.yaml
 ```
+
+Read the diff: it should show only `machine.time`. Then run it again without
+`--dry-run`. The workers use `provisioning/worker.yaml` with their own patch:
+`10.10.0.201` with `intel-w-desktop.yaml`, `10.10.0.202` with
+`intel-w-lenovothinkpad.yaml`.
 
 **Verify:**
 ```bash
-talosctl -n 10.10.0.200 service timed status
-# Expect: HEALTHY, synced against 10.10.0.1
+talosctl -e 10.10.0.200 -n 10.10.0.200,10.10.0.201,10.10.0.202 get timestatus
+# Expect SYNCED true on every node
 ```
 
 ## Workstream 3 — Local container registry mirror

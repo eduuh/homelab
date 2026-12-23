@@ -43,6 +43,9 @@ machine:
     disabled: false
     servers:
       - time.cloudflare.com
+      - 162.159.200.1
+    # Boot without internet: see amd-w-minipc.yaml.
+    bootTimeout: 2m0s
 ---
 # worker.yaml also carries HostnameConfig (auto: stable), which Talos rejects
 # alongside a static hostname. Drop it.
