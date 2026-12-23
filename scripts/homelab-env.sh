@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Source me (bash or zsh): exports SOPS_AGE_KEY_FILE, KUBECONFIG, TALOSCONFIG,
 # and HOMELAB_SSH_AUTH_SOCK - an ssh-agent holding the device SSH keys.
 #
@@ -10,6 +11,7 @@
 # run this unattended. Without it, plain `op` prompts once for the age key, and the
 # device keys stay with the 1Password SSH agent (which prompts per use).
 
+# shellcheck disable=SC2296  # ${(%):-%x} is zsh's BASH_SOURCE
 _hl_repo="$(git -C "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")" rev-parse --show-toplevel)"
 _hl_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/homelab"
 _hl_key_ref="${HOMELAB_AGE_KEY_REF:-op://homelab-ops/sops-age-key/private-key}"

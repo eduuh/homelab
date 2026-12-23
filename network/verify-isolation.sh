@@ -168,9 +168,12 @@ else
     else printf '  %-44s ✗\n' "$1"; total_fails=$((total_fails+1)); fi
   }
 
-  [ "$filtering" = "true" ]; chk "bridgeLocal vlan-filtering enabled" $?
-  case ",$tagged," in *,ether1,*) [ 0 = 0 ];; *) [ 0 = 1 ];; esac; chk "VLAN 30 tagged on uplink ether1" $?
-  case ",$tagged," in *,ether3,*) [ 0 = 0 ];; *) [ 0 = 1 ];; esac; chk "VLAN 30 tagged on uplink ether3" $?
+  is_tagged() { case ",$tagged," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+
+  [ "$filtering" = "true" ] && rc=0 || rc=1
+  chk "bridgeLocal vlan-filtering enabled" "$rc"
+  is_tagged ether1; chk "VLAN 30 tagged on uplink ether1" $?
+  is_tagged ether3; chk "VLAN 30 tagged on uplink ether3" $?
 
   missing=$(comm -23 <(echo "$all_ifaces") <(echo "$bridged"))
   [ -z "$missing" ]; chk "every interface is a bridge port" $?

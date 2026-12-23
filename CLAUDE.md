@@ -162,6 +162,12 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
    Assistant return `400`.
    See `docs/operational-gotchas.md`, "Proxied apps see the NODE IP".
 
+8. **Shell or Python.** Use shell only to run commands in sequence. Use Python
+   (standard library only) once a script parses structured data, does decimal
+   maths, keeps state or decides whether something is healthy. Existing scripts
+   that break this are ported one at a time, carrying their comments over.
+   CI runs ShellCheck on every shell script.
+
 ## SOPS Encryption
 
 Configured in `.sops.yaml`:

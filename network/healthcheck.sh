@@ -74,7 +74,8 @@ subnets=$(opn "grep -c '\"subnet\"' /usr/local/etc/kea/kea-dhcp4.conf")
 # that actually bit this network is Kea running while having REFUSED its config,
 # and that logs DHCP4_INIT_FAIL / CONFIG_LOAD_FAIL. Proof of function is the
 # real DHCP lease taken in section 8.
-if opn 'grep -c -E "DHCP4_INIT_FAIL|CONFIG_LOAD_FAIL" /var/log/kea/latest.log' | grep -qv '^0$'; then
+kea_fails=$(opn 'grep -c -E "DHCP4_INIT_FAIL|CONFIG_LOAD_FAIL" /var/log/kea/latest.log')
+if [ "${kea_fails:-0}" != 0 ]; then
   no "Kea logged a config failure — it is running but may be serving nothing"
 else
   ok "Kea shows no config-load failure"

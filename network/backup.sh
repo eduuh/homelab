@@ -501,10 +501,15 @@ esac
 
     echo
     echo "### resolver liveness (each must answer, or DHCP is handing out a dead DNS)"
+    # shellcheck disable=SC2043  # a list on purpose: resolvers come and go
     for ip in 10.10.0.106; do
       printf '  %-14s ' "$ip"
-      dig +short +time=3 +tries=1 example.com "@$ip" 2>/dev/null | paste -sd' ' - \
-        | grep -q . && echo "OK" || echo "NO ANSWER"
+      # dig prints timeouts to stdout, so its exit status has to count too.
+      if answer=$(dig +short +time=3 +tries=1 example.com "@$ip" 2>/dev/null) && [ -n "$answer" ]; then
+        echo "OK"
+      else
+        echo "NO ANSWER"
+      fi
     done
   } > "$PLAIN/pihole.txt"
   log "wrote plain/pihole.txt"

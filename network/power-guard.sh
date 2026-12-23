@@ -97,6 +97,16 @@ announce() {
 }
 announce
 
+# Every threshold below is compared with bc. Without it `(( $(... | bc) ))` is an
+# empty expression, which is false: the guard would report "ok" on a flat battery
+# and never shut anything down. The payload has no "armed", so HA shows it off.
+if ! command -v bc >/dev/null; then
+  log "ERROR: bc is not installed — cannot compare readings, NOT guarding (apt-get install bc)"
+  echo 0 > "$STATE"
+  publish '{"status":"blind","reason":"bc is not installed"}'
+  exit 1
+fi
+
 # ---------------------------------------------------------------- read state --
 
 # One subscription for both topics. -W bounds the wait so a dead broker cannot

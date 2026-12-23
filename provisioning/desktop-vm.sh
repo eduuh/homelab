@@ -39,7 +39,8 @@ sysctl --system >/dev/null
 # 2026-12-22 the ISP router's DHCP leaked onto the LAN and handed station
 # 192.168.100.22, which took NFS, the media stack and the Longhorn backups down.
 br0_ip4=(ipv4.method manual ipv4.addresses "$STATION_IP" ipv4.gateway "$GATEWAY" ipv4.dns "$DNS")
-if ! nmcli -t -f NAME con show | grep -qx br0; then
+cons=$(nmcli -t -f NAME con show)
+if ! grep -qx br0 <<<"$cons"; then
   nic_mac=$(cat /sys/class/net/$NIC/address)
   nmcli con add type bridge ifname br0 con-name br0 \
     bridge.stp no ethernet.cloned-mac-address "$nic_mac" "${br0_ip4[@]}"

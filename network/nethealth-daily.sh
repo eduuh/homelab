@@ -79,6 +79,7 @@ done
 #
 # So: assert the ANSWER, not the reply.
 VIP=10.10.0.54
+# shellcheck disable=SC2043  # a list on purpose: resolvers come and go
 for s in 10.10.0.106; do
   bad=""
   for h in homepage.eduuh.com longhorn.eduuh.com images.eduuh.com; do
