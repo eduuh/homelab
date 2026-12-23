@@ -83,10 +83,15 @@ spec:
     # KubeCPUOvercommit is the same question for CPU and fails the same way:
     # losing amd-w-minipc loses the control plane anyway, so its CPU is not
     # spare. EssentialAppsCPUDontFitOnMinipc is its replacement.
+    # The last three are re-created in cluster-alerts.yaml (portable-node group)
+    # with an exemption for the laptop node that travels.
     defaultRules:
       disabled:
         KubeMemoryOvercommit: true
         KubeCPUOvercommit: true
+        TargetDown: true
+        KubeDaemonSetRolloutStuck: true
+        KubePodNotReady: true
     grafana:
       enabled: true
       # Its PVC is ReadWriteOnce and the chart defaults to RollingUpdate, so
@@ -162,6 +167,20 @@ spec:
         serviceMonitorSelectorNilUsesHelmValues: false
         podMonitorSelectorNilUsesHelmValues: false
         ruleSelectorNilUsesHelmValues: false
+        # intel-w-lenovo travels: it is NotReady, and its hourly portable-sync job
+        # Pending then failed, whenever it is away. Drop only those alerts; its
+        # disk, memory and pressure alerts still fire while it is home. The cost:
+        # a sync that fails at home does not alert either.
+        additionalAlertRelabelConfigs:
+          - source_labels: [alertname, node]
+            regex: (KubeNodeNotReady|KubeNodeUnreachable|KubeNodeReadinessFlapping|KubeletInstanceUnreachable);intel-w-lenovo
+            action: drop
+          - source_labels: [alertname, namespace, pod]
+            regex: PodNotReady;media;portable-sync-.+
+            action: drop
+          - source_labels: [alertname, namespace, job_name]
+            regex: KubeJobFailed;media;portable-sync-.+
+            action: drop
       ingress:
         enabled: true
         ingressClassName: nginx

@@ -397,15 +397,17 @@ data. The share, the `family` user, Samba (`smbd`/`nmbd` disabled), the
 `/srv/shared` fstab line and the Pi-hole `files.eduuh.com` override are gone,
 and the disk was wiped (`wipefs`) to move to another node.
 
-`homelab.eduuh.com` -> `10.10.0.202` is defined twice, on purpose. On the Pi-hole,
-`address=/homelab.eduuh.com/10.10.0.202` in `misc.dnsmasq_lines` beats the
-`*.eduuh.com` -> ingress wildcard (SSH cannot go through the ingress). In public
-Cloudflare DNS it is a DNS-only A record to the same private IP, so a device on
-Tailscale resolves it with whatever resolver it has and reaches it over the
-`10.10.0.0/24` subnet route OPNsense advertises.
+### Portable worker address
 
-It is the `homenode` laptop. Kea reserves `.202` for
-its Wi-Fi MAC; its wired NIC has no reservation.
+`10.10.0.202` belongs to `intel-w-lenovo`, the ThinkPad that was `homenode`.
+Talos has no Wi-Fi, so Kea must reserve it for the **wired** MAC
+(`00:2b:67:30:46:b5`). `.202` was first reserved for the laptop's Wi-Fi MAC: if
+that entry is still there, edit it rather than adding a second one for the same
+address, because one bad reservation can make Kea refuse its whole config.
+
+`homelab.eduuh.com` pointed here for SSH to `homenode`. Talos has no SSH, so the
+name is retired: remove its two `address=/homelab.eduuh.com/...` lines from the
+Pi-hole's `misc.dnsmasq_lines` and its DNS-only A record from Cloudflare.
 
 ### NFS exports
 

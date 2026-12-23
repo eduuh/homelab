@@ -189,7 +189,9 @@ no further setup.
   It travels and is regularly `NotReady`; tainted `homelab/portable` so nothing
   else lands there. Offline Jellyfin is a Talos static pod in its machine config
   serving a 500GiB travel copy of titles picked in `cluster/apps/media-portable.yaml`.
-  The home Jellyfin on amd stays the main one. Patch `provisioning/nodes/intel-w-lenovo.yaml`
+  The home Jellyfin on amd stays the main one. Patch `provisioning/nodes/intel-w-lenovo.yaml`.
+  Its being away raises no alert: exempted by name and by `10.10.0.202` in
+  `cluster/monitoring/` and `network/nethealth-daily.sh`
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
