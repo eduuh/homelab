@@ -39,6 +39,11 @@ spec:
         - {name: PGID, value: "1000"}
         - {name: APP_ENV, value: production}
         - {name: ALLOWED_ORIGINS, value: https://scriberr.eduuh.com}
+        # WhisperX pins Python 3.10 and the image has 3.11, so uv downloads one.
+        # By default it goes in the container's home, which a restart wipes: the
+        # venv on the env volume then points at nothing and uv rebuilds it,
+        # downloading several GB. Keep the interpreter next to the venv.
+        - {name: UV_PYTHON_INSTALL_DIR, value: /app/whisperx-env/.uv-python}
         ports:
         - containerPort: 8080
           name: http
