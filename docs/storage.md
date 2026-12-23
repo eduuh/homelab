@@ -12,7 +12,7 @@ to NFS on the Proxmox host, plus an NFS-backed `nfs-bulk` class for large data.
 | Node | Role | IP | Longhorn disk | Reserved |
 |------|------|----|---------------|----------|
 | amd-w-minipc | control-plane (schedulable) | 10.10.0.200 | `/var/lib/longhorn`, ~1TB NVMe | 100 GiB |
-| intel-w-desktop | worker (libvirt VM, LAN) | 10.10.0.201 | `/var/lib/longhorn` | 30 GiB |
+| intel-w-desktop | worker (libvirt VM, LAN) | 10.10.0.201 | `/var/lib/longhorn`, ~950 GiB NVMe | 30 GiB |
 
 Per-node disk config: `cluster/storage/node-<name>.yaml`.
 
@@ -39,7 +39,7 @@ Use these tags in StorageClasses or volume selectors:
 
 | StorageClass | Provisioner | Replicas | Reclaim | Use Case |
 |--------------|-------------|----------|---------|----------|
-| `longhorn` (default) | Longhorn | 2 | Delete | Critical data (databases, configs) |
+| `longhorn` (default) | Longhorn | 2 | Retain | Critical data (databases, configs) |
 | `longhorn-single` | Longhorn | 1 | Delete | Non-critical, re-downloadable data (caches, downloads) |
 | `longhorn-media` | Longhorn | 1 (best-effort locality) | Retain | The media library |
 | `longhorn-static` | Longhorn | - | Delete | Created by Longhorn for pre-provisioned volumes |

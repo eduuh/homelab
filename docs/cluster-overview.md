@@ -36,7 +36,7 @@ Measured 2026-12-13, before `intel-w-lenovothinkpad` (8 CPU, ~30 GiB) was added:
 | Node | CPU | Memory | Longhorn disk (`/var/lib/longhorn`) |
 |---|---|---|---|
 | `amd-w-minipc` | 16 | ~12.5 GiB | ~930 GiB |
-| `intel-w-desktop` | 8 | ~15.6 GiB | ~400 GiB |
+| `intel-w-desktop` | 8 | ~15.6 GiB | ~950 GiB (2026-12-23) |
 
 `provisioning/desktop-vm.sh` has given the VM 10 vCPUs since 2026-12-16.
 

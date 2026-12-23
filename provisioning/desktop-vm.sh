@@ -9,6 +9,8 @@ STATION_IP=10.10.0.204/24
 GATEWAY=10.10.0.1
 DNS=10.10.0.106,10.10.0.1
 MAC=52:54:00:10:20:50
+# Station's second NVMe, given whole to the VM. By partuuid: nvme0/nvme1 swap.
+DISK=/dev/disk/by-partuuid/9463697d-72ca-402c-bb46-d7bcbf29fa2c
 NAME=intel-w-desktop
 # CPU: enough to hold every pod's CPU request on its own, so the cluster
 # survives losing amd-w-minipc and KubeCPUOvercommit stays quiet (8.2 cores
@@ -68,7 +70,7 @@ fi
 if ! virsh dominfo $NAME >/dev/null 2>&1; then
   virt-install --name $NAME --osinfo linux2024 \
     --vcpus $VCPUS --memory $MEM_MIB --cpu host-passthrough \
-    --disk size=400,bus=virtio,format=qcow2 \
+    --disk path=$DISK,bus=virtio,format=raw,driver.discard=unmap \
     --cdrom "$ISO" --boot hd,cdrom \
     --network bridge=br0,model=virtio,mac=$MAC \
     --channel unix,target.type=virtio,target.name=org.qemu.guest_agent.0 \

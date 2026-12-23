@@ -1,5 +1,5 @@
 # Longhorn node for intel-w-desktop, the libvirt VM on the Omarchy desktop
-# (400 GB qcow2). Disk key matches what Longhorn registered on first join.
+# (a whole 1TB NVMe partition, ~950 GiB). Disk key matches what Longhorn registered on first join.
 ---
 apiVersion: longhorn.io/v1beta2
 kind: Node
@@ -14,8 +14,8 @@ spec:
       diskType: filesystem
       evictionRequested: false
       path: /var/lib/longhorn
-      # 30 GiB (~7.5%), down from 40 to fit immich-library at 150Gi. Longhorn's
-      # default 30% reserve leaves too little for the 2-replica volumes.
+      # 30 GiB (~3%). The 15% storageMinimalAvailablePercentage floor in
+      # longhorn.yaml is the larger guard.
       storageReserved: 32212254720
       tags:
         - nvme
