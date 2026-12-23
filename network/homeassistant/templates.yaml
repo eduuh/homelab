@@ -3,13 +3,13 @@
 # Include from configuration.yaml as:  template: !include homelab/templates.yaml
 #
 # Before this, 5.1 kWh and the 15% cutoff were hard-coded into two automations
-# and again into power-guard.sh on the hypervisor. Three copies of a number that
+# and again into power_guard.py on the hypervisor. Three copies of a number that
 # changes when the bank changes.
 #
-# power-guard.sh still carries its own copy, deliberately: it must keep working
+# power_guard.py still carries its own copy, deliberately: it must keep working
 # when Home Assistant is down or being shut down, so it cannot depend on an
 # entity defined here. The duplication is a decision, not an oversight — if the
-# bank changes, both this file and power-guard.sh need editing, and the README
+# bank changes, both this file and power_guard.py need editing, and the README
 # says so.
 
 - sensor:

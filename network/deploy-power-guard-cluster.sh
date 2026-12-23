@@ -7,7 +7,7 @@
 #     nodes down; cannot change their config or read secrets), made from the
 #     admin talosconfig that scripts/homelab-env.sh provides, never written
 #     outside tmpfs on this machine
-#   - the current power-guard.sh
+# The guard itself is installed by deploy-power-guard.sh.
 # Run after `source scripts/homelab-env.sh`.
 
 set -euo pipefail
@@ -48,9 +48,6 @@ roles=$(talosctl --talosconfig "$tmp/op" config info 2>/dev/null | sed -n 's/^Ro
 [ "$roles" = "os:operator" ] || { echo "generated credential has roles '$roles', expected os:operator - not installing" >&2; exit 1; }
 echo "  roles: $roles"
 pve 'install -d -m 700 /etc/power-guard && umask 077 && cat > /etc/power-guard/talosconfig' < "$tmp/op"
-
-echo "==> power-guard script"
-pve 'cat > /usr/local/bin/power-guard && chmod +x /usr/local/bin/power-guard' < "$REPO_ROOT/network/power-guard.sh"
 
 echo "==> credential check from Proxmox (read-only calls)"
 for ip in "$WORKER" "$CP"; do

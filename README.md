@@ -68,7 +68,7 @@ The Home Assistant directory exists because the appliance is the only place that
 config lives otherwise, and its UI is the only thing that can read it. A rebuilt
 instance restores from here.
 
-`power-guard.sh` deliberately runs on the hypervisor rather than in Home
+`power_guard.py` deliberately runs on the hypervisor rather than in Home
 Assistant: Home Assistant is a VM on the machine being shut down, and a guard
 that dies with the thing it guards is not a guard.
 
