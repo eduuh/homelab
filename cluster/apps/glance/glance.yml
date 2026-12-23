@@ -541,6 +541,12 @@ pages:
                 url: https://pihole2.eduuh.com
                 check-url: http://10.10.0.106/admin/
                 icon: di:pi-hole
+              # No web page of its own: only the nodes and Proxmox may reach it.
+              - &image-cache
+                title: Image cache
+                url: https://proxmox.eduuh.com
+                check-url: http://10.10.0.203:5000/readyz
+                icon: di:docker
               - &network
                 title: Network
                 url: https://network.eduuh.com
@@ -774,5 +780,6 @@ pages:
               - *opnsense
               - *mikrotik-hex
               - *pi-hole
+              - *image-cache
               - *network
               - *netalertx

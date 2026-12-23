@@ -1,0 +1,20 @@
+[Unit]
+Description=Pull-through image cache (zot)
+# The firewall limits who can read the private images in the cache.
+Requires=nftables.service
+After=network-online.target nftables.service
+Wants=network-online.target
+
+[Service]
+User=zot
+Group=zot
+ExecStart=/usr/local/bin/zot serve /etc/zot/config.json
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+LimitNOFILE=65536
+# The container has 512 MB. Make Go collect before the kernel kills it.
+Environment=GOMEMLIMIT=400MiB
+
+[Install]
+WantedBy=multi-user.target

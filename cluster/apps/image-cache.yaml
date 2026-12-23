@@ -1,0 +1,98 @@
+# Keeps the LAN image cache (Proxmox LXC 103, network/image-cache/) filled with
+# every image the cluster uses, so a pod can move to a node that never ran it
+# while the internet is down. The cache itself is outside the cluster on purpose.
+# A failed run means at least one image would not survive an outage; the log
+# names it. Run it now:
+#   kubectl -n registry create job --from=cronjob/image-cache-prewarm prewarm-1
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: image-cache-prewarm
+  namespace: registry
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: image-cache-prewarm
+rules:
+  - apiGroups: [""]
+    resources: [pods, nodes]
+    verbs: [list]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [list]
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: image-cache-prewarm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: image-cache-prewarm
+subjects:
+  - kind: ServiceAccount
+    name: image-cache-prewarm
+    namespace: registry
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: image-cache-prewarm
+  namespace: registry
+spec:
+  # By day, on solar, after the 10:00 and 11:00 backups.
+  schedule: "0 13 * * *"
+  timeZone: Africa/Nairobi
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # A failed Job keeps KubeJobFailed firing until deleted. Expire it after a day.
+      ttlSecondsAfterFinished: 86400
+      backoffLimit: 1
+      # The first run downloads everything; later ones only what changed.
+      activeDeadlineSeconds: 28800
+      template:
+        spec:
+          serviceAccountName: image-cache-prewarm
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: prewarm
+              image: python:3.13-alpine
+              command: ["python", "-u", "/scripts/prewarm.py", "--cache", "http://10.10.0.203:5000"]
+              env:
+                # Pulled by Talos outside Kubernetes, so no API object names them.
+                # Versions: `talosctl image default`. Update with Talos.
+                - name: EXTRA_IMAGES
+                  value: >-
+                    registry.k8s.io/etcd:v3.7.5
+                    registry.k8s.io/pause:3.10.2
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+          volumes:
+            - name: scripts
+              configMap:
+                name: image-cache-prewarm

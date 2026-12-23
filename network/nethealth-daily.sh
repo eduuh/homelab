@@ -192,6 +192,15 @@ diskpct=$(df --output=pcent / | tail -1 | tr -dc '0-9')
 [ "${diskpct:-100}" -lt 85 ] && add capacity.pve_disk ok "${diskpct}%" \
   || add capacity.pve_disk fail "Proxmox root disk ${diskpct}% full"
 
+# -- LAN image cache (LXC 103) ----------------------------------------------------
+# While it is down the nodes quietly pull from the internet, so only a check finds
+# out before the outage it exists for. Its 100 GB fill up if retention stops.
+probe "image_cache.ready" "zot not answering on 10.10.0.203:5000" \
+  curl -sf -o /dev/null --max-time 12 http://10.10.0.203:5000/readyz
+cachepct=$(timeout 20 pct exec 103 -- df --output=pcent / 2>/dev/null | tail -1 | tr -dc '0-9')
+[ "${cachepct:-100}" -lt 85 ] && add image_cache.disk ok "${cachepct}%" \
+  || add image_cache.disk fail "image cache disk ${cachepct:-unreadable}% full"
+
 # -- Longhorn backups land here, so judge them here -----------------------------
 # Checked from Proxmox, not from the cluster, on purpose: the cluster sat dead for
 # 80 days (2026-09-10 to 2026-11-30) and its own alerting died with it. The

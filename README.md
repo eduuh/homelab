@@ -32,6 +32,7 @@ network and Home Assistant.
 | OPNsense | VM 100, `10.10.0.1` | routing, segments, DHCP, DNS forwarding. OFFICE is empty and pending removal |
 | Home Assistant | VM 102, `10.10.0.52` | automations, dashboards, the house |
 | Pi-hole | LXC 101, `10.10.0.106` | DNS filtering, the only resolver handed out |
+| Image cache | LXC 103, `10.10.0.203` | pull-through cache of every container image, for internet outages |
 | MikroTik hEX | `10.10.0.100` | LAN/IoT switching, VLAN 30 |
 
 Every app is served as `*.eduuh.com` through the cluster's ingress, including

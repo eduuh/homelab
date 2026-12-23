@@ -193,3 +193,56 @@ ingress:
   - subnet: 10.0.0.0/8
   - subnet: 172.16.0.0/12
   - subnet: 192.168.0.0/16
+---
+# Pull through the LAN image cache (LXC 103, network/image-cache/), so an image can
+# still be pulled with the internet down. Talos falls back to the real registry when
+# the cache is unreachable or lacks the image. Same block in every node patch;
+# network/tests/test_image_cache.py keeps them equal.
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: docker.io
+endpoints:
+  - url: http://10.10.0.203:5000/v2/docker.io
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: ghcr.io
+endpoints:
+  - url: http://10.10.0.203:5000/v2/ghcr.io
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: registry.k8s.io
+endpoints:
+  - url: http://10.10.0.203:5000/v2/registry.k8s.io
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: quay.io
+endpoints:
+  - url: http://10.10.0.203:5000/v2/quay.io
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: lscr.io
+endpoints:
+  - url: http://10.10.0.203:5000/v2/lscr.io
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: factory.talos.dev
+endpoints:
+  - url: http://10.10.0.203:5000/v2/factory.talos.dev
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: registry.eduuh.com
+endpoints:
+  - url: http://10.10.0.203:5000/v2/registry.eduuh.com
+    overridePath: true

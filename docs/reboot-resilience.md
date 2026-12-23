@@ -17,7 +17,7 @@ been run yet):
 
 | Stops | Until then |
 |---|---|
-| A pod moving to a node that has never run its image | Avoid draining nodes or deleting pods. Workstream 3 fixes this |
+| A pod moving to a node that has never run its image, until workstream 3 is rolled out | Avoid draining nodes or deleting pods. After it, only an image that was never pre-warmed fails |
 | Recreating the `blog-web` pod | Its init container clones the posts from GitHub |
 | Forge's Google sign-in | Existing sessions only |
 | Deploys (Flux pulls GitHub) | The cluster keeps running the last applied state |
@@ -53,7 +53,7 @@ repo declares, checked 2026-12-24:
 |---|---|
 | 1. etcd snapshots | CronJob in `cluster/networking/etcd-snapshot.yaml`. It is deployed only if that file is listed, uncommented, in `cluster/networking/kustomization.yaml` |
 | 2. Boot without NTP | `bootTimeout: 2m0s` in all three node patches (`provisioning/nodes/`). Live only after `talosctl apply-config` on each node |
-| 3. Registry mirror | **Not built.** No config in `provisioning/` sets a registry mirror |
+| 3. LAN image cache | Built in the repo; live only once `network/deploy-image-cache.sh` has run and the node patches are applied |
 
 ## Workstream 1 — etcd snapshots
 
@@ -131,105 +131,110 @@ talosctl -e 10.10.0.200 -n 10.10.0.200,10.10.0.201,10.10.0.202 get timestatus
 # Expect SYNCED true on every node
 ```
 
-## Workstream 3 — Local container registry mirror
+## Workstream 3 — LAN image cache
 
-Proposed, not built: a pull-through cache on Proxmox so Talos nodes can pull
-images without WAN. The zot at `registry.eduuh.com` (`cluster/apps/registry.yaml`)
-is not this: it runs inside the cluster and holds our own images.
-`<zot-ip>` below is unassigned: pick a static LAN address outside the DHCP pool (`.100-.199`) and the MetalLB pool (`.53-.60`).
+A pull-through cache, so a pod can move to a node that has never run its image
+while the internet is down. It is zot in LXC 103 on Proxmox, `10.10.0.203:5000`:
+outside the cluster, because it must work when the cluster is what needs starting.
+The zot at `registry.eduuh.com` (`cluster/apps/registry.yaml`) is a different one,
+holds only our own images, and is itself cached here.
 
-### 3a. Provision Zot on Proxmox
+| Piece | Where |
+|---|---|
+| zot config, firewall, systemd unit, pinned version | `network/image-cache/` |
+| creates and updates the container | `network/deploy-image-cache.sh` |
+| mirrors, one `RegistryMirrorConfig` per registry | every patch in `provisioning/nodes/` |
+| daily pre-warm at 13:00 | `cluster/apps/image-cache.yaml` |
+| alerts `ImageCacheDown`, `ImageCacheNotPrewarmed` | `cluster/monitoring/image-cache.yaml` |
+| daily check of zot and its disk | `network/nethealth-daily.sh` |
+| offline test in CI | `network/image-cache/e2e.py` |
 
-Recommended: a small LXC (1 CPU, 512 MB RAM, 50 GB disk) on the always-on
-Proxmox host. LXC (not VM) — faster boot, less overhead.
+### How it behaves
+
+- **One path per registry.** `docker.io/library/busybox` is
+  `10.10.0.203:5000/v2/docker.io/library/busybox`. Upstreams sharing one path would
+  let `quay.io/x/y` be answered with `docker.io/x/y`.
+- **Fallback.** `skipFallback` is not set, so Talos pulls from the real registry
+  when the cache is down or answers with an error.
+- **Tags** are checked upstream at most once a day. With the internet down that
+  check gives up after 10 seconds and the stored image is served.
+- **Digest-pinned images** have no tag, and zot's default is to delete untagged
+  images after a day. `keepUntagged` keeps them.
+- **Retention.** An image goes 90 days after it was last pulled, but the newest two
+  per repository always stay. The daily pre-warm counts as a pull.
+- **Private images.** zot logs in to `ghcr.io` and `registry.eduuh.com` itself. A
+  mirror never receives a pod's pull secret, so the cache serves private images
+  without a login, and its firewall admits only the nodes and Proxmox. Any pod in
+  the cluster can therefore read them.
+- **GHCR token.** If it expires, public `ghcr.io` images stop being refreshed too.
+  Rotate it in 1Password, then re-run `network/deploy-image-cache.sh`.
+
+### Roll out
+
+In this order. Merging first is harmless, but `ImageCacheDown` fires until step 1.
 
 ```bash
-# On Proxmox host
-pct create 900 local:vztmpl/debian-12-standard_*.tar.zst \
-  --hostname zot \
-  --cores 1 --memory 512 \
-  --net0 name=eth0,bridge=vmbr0,ip=<zot-ip>/24,gw=10.10.0.1 \
-  --rootfs local-lvm:50 \
-  --onboot 1 --start 1
+source scripts/homelab-env.sh
 
-pct exec 900 -- bash -c 'apt-get update && apt-get install -y ca-certificates curl'
-pct exec 900 -- bash -c '
-  curl -L -o /usr/local/bin/zot \
-    https://github.com/project-zot/zot/releases/latest/download/zot-linux-amd64
-  chmod +x /usr/local/bin/zot
-'
+# 1. Create the container. Ends by pulling a public and two private images through it
+./network/deploy-image-cache.sh
+
+# 2. Merge, let Flux sync, then fill it. The first run downloads every image in use
+kubectl -n registry create job --from=cronjob/image-cache-prewarm prewarm-1
+kubectl -n registry logs -f job/prewarm-1
+
+# 3. Point the nodes at it, one at a time, workers first
+for ip in 10.10.0.202 10.10.0.201 10.10.0.200; do
+  case $ip in
+    *.200) base=controlplane node=amd-w-minipc ;;
+    *.201) base=worker node=intel-w-desktop ;;
+    *.202) base=worker node=intel-w-lenovothinkpad ;;
+  esac
+  talosctl -e 10.10.0.200 -n $ip apply-config --mode=no-reboot --dry-run \
+    --file <(sops -d provisioning/$base.yaml) --config-patch @provisioning/nodes/$node.yaml
+done
 ```
 
-**Zot config** (`/etc/zot/config.json` in the LXC):
-```json
-{
-  "storage": { "rootDirectory": "/var/lib/zot" },
-  "http":    { "address": "0.0.0.0", "port": "5000" },
-  "log":     { "level": "info" },
-  "extensions": {
-    "sync": {
-      "enable": true,
-      "registries": [
-        { "urls": ["https://ghcr.io"],           "onDemand": true, "tlsVerify": true, "content": [{"prefix": "**"}] },
-        { "urls": ["https://registry.k8s.io"],   "onDemand": true, "tlsVerify": true, "content": [{"prefix": "**"}] },
-        { "urls": ["https://registry-1.docker.io"], "onDemand": true, "tlsVerify": true, "content": [{"prefix": "**"}] },
-        { "urls": ["https://quay.io"],           "onDemand": true, "tlsVerify": true, "content": [{"prefix": "**"}] }
-      ]
-    }
-  }
-}
-```
+Read the dry-run diff before repeating without `--dry-run`. It should show only
+the `RegistryMirrorConfig` documents (and `machine.time`, if workstream 2 was not
+applied yet); anything else is drift between the node and
+this repo, to settle first.
 
-Install as a systemd service for auto-start on reboot.
+### Test it with the internet blocked
 
-### 3b. Talos registry mirrors
+Blocks only the cache's own way out, so the house stays online:
 
-**Files:** `provisioning/nodes/amd-w-minipc.yaml`,
-`provisioning/nodes/intel-w-desktop.yaml`
-
-```yaml
-machine:
-  registries:
-    mirrors:
-      ghcr.io:
-        endpoints:
-          - http://<zot-ip>:5000
-      registry.k8s.io:
-        endpoints:
-          - http://<zot-ip>:5000
-      docker.io:
-        endpoints:
-          - http://<zot-ip>:5000
-      quay.io:
-        endpoints:
-          - http://<zot-ip>:5000
-    config:
-      <zot-ip>:5000:
-        tls:
-          insecureSkipVerify: true   # plain HTTP on LAN
-```
-
-**Pre-warm cache** after Zot is up (triggers on-demand mirror):
 ```bash
-# Shell out to a node and pull each image through the mirror.
-# Easier: restart workloads one-at-a-time and let them pull.
-kubectl get pods -A -o jsonpath='{.items[*].spec.containers[*].image}' \
-  | tr ' ' '\n' | sort -u
+# On Proxmox: drop everything the container sends beyond the LAN, and restart zot
+pct exec 103 -- nft add table inet outage
+pct exec 103 -- nft add chain inet outage out '{ type filter hook output priority 0; }'
+pct exec 103 -- nft add rule inet outage out ip daddr != 10.10.0.0/24 oifname eth0 drop
+pct exec 103 -- systemctl restart zot
 
-# Talos installer image must also be cached before any upgrade
-# (the installer image is set per node in provisioning/nodes/*.yaml)
-crane pull --insecure <zot-ip>:5000/siderolabs/installer:<talos-version> /tmp/installer.tar
+# From the workstation: pull through the cache onto a node
+talosctl -e 10.10.0.200 -n 10.10.0.202 image pull docker.io/jgraph/drawio:31.3.2
+# Proof it came from the cache: the request is in its log
+ssh root@10.10.0.2 "pct exec 103 -- journalctl -u zot --since -5min" | grep jgraph/drawio
+
+# On Proxmox: undo
+pct exec 103 -- nft delete table inet outage
 ```
 
-**Verify:**
-```bash
-# On Proxmox LXC
-curl http://localhost:5000/v2/_catalog
-# Expect: list of repositories that have been mirrored
+A pull that succeeds without a line in that log came from the internet through the
+fallback.
 
-# Block WAN at gateway, restart a Deployment — pods should come up from cache
-```
+### Adding a registry or a node
 
+- **Registry:** an entry in `network/image-cache/config.json` and a
+  `RegistryMirrorConfig` in every node patch. `network/tests/test_image_cache.py`
+  fails when an image in the repo uses a registry that is missing. Then re-run the
+  deploy script and apply the patches.
+- **Node:** its IP in `network/image-cache/nftables.conf`, and the mirror block in
+  its patch.
+- **Talos upgrade:** update `EXTRA_IMAGES` in `cluster/apps/image-cache.yaml` (etcd
+  and pause, from `talosctl image default`), and pre-warm the new installer:
+  `python3 cluster/apps/image-cache/prewarm.py --cache http://10.10.0.203:5000 <image>`
+  from Proxmox.
 ## Out of scope (explicit)
 
 - **etcd HA** (multi-node control plane) — separate effort; UPS + daily

@@ -1,0 +1,48 @@
+# The LAN image cache, zot in Proxmox LXC 103 (network/image-cache/). While it is
+# down nodes pull from the internet as before, so nothing breaks and nobody would
+# notice until the next outage. These alerts are the notice.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: image-cache
+  namespace: monitoring
+spec:
+  jobName: image-cache
+  metricsPath: /metrics
+  scrapeInterval: 1m
+  staticConfigs:
+    - targets: ["10.10.0.203:5000"]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: image-cache
+  namespace: monitoring
+spec:
+  groups:
+    - name: image-cache
+      interval: 1m
+      rules:
+        # The job label is <kind>/<namespace>/<name> or jobName, depending on the
+        # operator version, so match on the instance.
+        - alert: ImageCacheDown
+          expr: up{instance="10.10.0.203:5000"} == 0 or absent(up{instance="10.10.0.203:5000"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The LAN image cache is down"
+            description: "Nodes still pull from the internet, but a pod cannot start on a new node during an internet outage. Check on Proxmox: pct exec 103 -- journalctl -u zot -n 50"
+        - alert: ImageCacheNotPrewarmed
+          expr: |
+            time() - kube_cronjob_status_last_successful_time{namespace="registry", cronjob="image-cache-prewarm"} > 3 * 86400
+            or (
+              time() - kube_cronjob_created{namespace="registry", cronjob="image-cache-prewarm"} > 3 * 86400
+              unless on (namespace, cronjob) kube_cronjob_status_last_successful_time
+            )
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "The LAN image cache misses images in use"
+            description: "The pre-warm job has not succeeded for 3 days, so some images cannot be pulled during an internet outage. The log names them: kubectl -n registry logs -l job-name --tail=50. If every ghcr.io image fails, the GHCR token has expired."

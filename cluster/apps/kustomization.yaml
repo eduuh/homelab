@@ -15,6 +15,7 @@ resources:
   - wira360-web.yaml
   - it-tools.yaml
   - registry.yaml
+  - image-cache.yaml
   - matrix-secret.yaml
   - matrix.yaml
   - immich-secret.yaml
@@ -72,6 +73,10 @@ configMapGenerator:
     namespace: media
     files:
       - sabnzbd/unpack-nested.py
+  - name: image-cache-prewarm
+    namespace: registry
+    files:
+      - image-cache/prewarm.py
   - name: portable-sync
     namespace: media
     files:
