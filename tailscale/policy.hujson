@@ -2,42 +2,18 @@
   // Tailscale ACL policy for eduuh.me tailnet
   // Managed via GitOps - do not edit in admin console
 
-  // Define tag owners
-  "tagOwners": {
-    // Kubernetes operator tags - autogroup:admin can manage these
-    "tag:k8s-operator": ["autogroup:admin"],
-    "tag:k8s": ["tag:k8s-operator", "autogroup:admin"],
-  },
+  // No tags and no Funnel. The only house machine on the tailnet is OPNsense,
+  // which advertises 10.10.0.0/24; everything else here is a personal device.
+  // What the internet may reach goes out through the Cloudflare Tunnel
+  // (cluster/apps/forge-mcp-tunnel.yaml), not through the tailnet.
 
   // ACL rules
   "acls": [
     // Your own devices reach everything, the LAN subnet route included.
-    // Tagged devices are not members, so they reach nothing: forge-mcp
-    // (tag:k8s) is published to the internet by Funnel and must have no path
-    // into 10.10.0.0/24. Its proxy target is a cluster Service on the pod
-    // network, and Funnel's inbound traffic needs no ACL.
     {
       "action": "accept",
       "src": ["autogroup:member"],
       "dst": ["*:*"],
-    },
-  ],
-
-  // Run by the gitops action on every PR; a failing test blocks the apply.
-  "tests": [
-    {
-      "src": "tag:k8s",
-      "deny": ["10.10.0.1:443", "10.10.0.2:8006", "10.10.0.200:50000", "10.10.0.54:443"],
-    },
-  ],
-
-  // Tailscale Funnel: lets your own devices publish a service to the internet.
-  // The forge-mcp pod (tag:k8s) uses it for the Forge MCP endpoints claude.ai calls
-  // (cluster/apps/forge.yaml, forge-mcp-public).
-  "nodeAttrs": [
-    {
-      "target": ["autogroup:member", "tag:k8s"],
-      "attr": ["funnel"],
     },
   ],
 

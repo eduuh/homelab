@@ -11,7 +11,7 @@ resources:
   - external-hosts.yaml
   - forge-secret.yaml
   - forge.yaml
-  - forge-mcp-funnel.yaml
+  - forge-mcp-tunnel.yaml
   - wira360-web.yaml
   - it-tools.yaml
   - registry.yaml
