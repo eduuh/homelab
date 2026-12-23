@@ -23,6 +23,7 @@
     "writeTimeout": "30m",
     "compat": ["docker2s2"],
     "accessControl": {
+      "metrics": { "anonymousPolicy": ["read"] },
       "repositories": { "**": { "anonymousPolicy": ["read"] } }
     }
   },
