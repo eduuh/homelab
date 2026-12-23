@@ -151,12 +151,6 @@ never exposed on WAN or on an untrusted VLAN.
 Having a shell on the firewall is not a convenience. Every long outage in this
 lab traced back to debugging blind through a console that could not be read.
 
-Pi-hole 1 is reached as `solar-assistant`, which is not root, so `gravity.db`
-is read through passwordless `sudo`. If that sudo rule is ever removed the
-blocklist section says so instead of going quietly blank — it spent a while
-printing an empty heading, which reads as "no blocklists configured" and is the
-opposite of the truth.
-
 ### Keys live in 1Password
 
 Private keys belong in 1Password, not in `~/.ssh/` and never in this repo. The
@@ -477,13 +471,16 @@ lives in `/etc/nethealth/ntfy-topic` (mode 600) and in the 1Password item
 | `deploy-nethealth.sh` | ships it there and installs the cron entry. Idempotent |
 | `ssh root@10.10.0.2 /usr/local/bin/nethealth` | run it now (pushes if anything fails) |
 
-nethealth runs once a day and lives on Proxmox, so it cannot see Proxmox die.
-A second watchdog, Gatus on the Solar Assistant Pi (`network/pi/`, deployed by
-`deploy-pi.sh`, UI `http://10.10.0.105:8090`), checks the firewall, Proxmox,
-DNS, the cluster and station every minute and pushes to the same ntfy topic.
-nethealth in turn checks that Gatus is alive (`watchdog.gatus`).
+nethealth runs once a day and lives on Proxmox, so it cannot see Proxmox die,
+and nothing else does since the Solar Assistant Pi was removed (2026-12-24).
+Three things ran on that Pi or read from it, and need a new home:
 
-`network/health-report.sh` reads the firewall, Proxmox and the Pi with the
+- Gatus, the every-minute outside watchdog (`network/pi/`, `deploy-pi.sh`).
+- The MQTT broker `net-mqtt.sh` publishes to and Home Assistant reads.
+- The battery level `power_guard.py` acts on. Without it the guard takes no
+  action, so a long outage ends in a hard power-off.
+
+`network/health-report.sh` reads the firewall and Proxmox with the
 `homelab-health` key (`~/.ssh/homelab-health`, deliberately not in 1Password),
 so status is readable when 1Password is locked. That key can run only
 `network/health/homelab-health` (forced command, `restrict`, LAN/tailnet
@@ -495,7 +492,7 @@ machine output would bury real config diffs in noise. Proxmox keeps 90 days.
 
 ### What it checks
 
-Reachability of all five devices and the internet; that every resolver
+Reachability of the firewall, the hEX, Pi-hole and the internet; that every resolver
 *actually answers* (including the IOT one); that a real DHCP lease can be taken
 on VLAN 30; that no cleartext DNS leaves the WAN and DoT is still configured;
 that nothing answers on the WAN address; that every MikroTik IoT port still has

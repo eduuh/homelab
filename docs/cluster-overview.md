@@ -74,4 +74,4 @@ unless noted.
 | Media | `jellyfin`, `seerr`, `sonarr`, `radarr`, `prowlarr`, `bazarr`, `sabnzbd`, `metube` |
 | Monitoring | `grafana`, `prometheus`, `alertmanager`, `speedtest`, `netalertx`, `network` (network view) |
 | Infrastructure | `auth` (Authentik), `longhorn`, `registry` (zot) |
-| Devices outside the cluster | `firewall` (OPNsense), `proxmox`, `mikrotik`, `pihole2` (the only Pi-hole), `hass` (Home Assistant), `solar` (Solar Assistant) |
+| Devices outside the cluster | `firewall` (OPNsense), `proxmox`, `mikrotik`, `pihole2` (the only Pi-hole), `hass` (Home Assistant) |

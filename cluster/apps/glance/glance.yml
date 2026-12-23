@@ -519,11 +519,6 @@ pages:
             cache: 1m
             sites:
               - *home-assistant
-              - &solar-assistant
-                title: Solar Assistant
-                url: https://solar.eduuh.com
-                check-url: http://10.10.0.105
-                icon: mdi:solar-power
               - &proxmox
                 title: Proxmox
                 url: https://proxmox.eduuh.com
@@ -775,7 +770,6 @@ pages:
               - *longhorn
               - *registry
               - *speedtest-tracker
-              - *solar-assistant
               - *proxmox
               - *opnsense
               - *mikrotik-hex

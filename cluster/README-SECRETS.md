@@ -79,7 +79,7 @@ never prompts. `gh-ssh-eduuh` creates the account on a new machine. Revoke the t
 | `sops-age-key` | the age key (`private-key` field) - reads every SOPS file above |
 | `connect.homelab-k8s` | Connect credentials JSON + ESO token |
 | `talos.*` | `controlplane.yaml`, `worker.yaml`, `talosconfig`, `kubeconfig` (documents) |
-| `* SSH (homelab)` | device root keys (OPNsense, Proxmox, MikroTik, Solar Pi); loaded into a tmpfs ssh-agent by `homelab-env.sh` |
+| `* SSH (homelab)` | device root keys (OPNsense, Proxmox, MikroTik); loaded into a tmpfs ssh-agent by `homelab-env.sh` |
 
 `forge.forge-secret` stays in `homelab` - `forge` is applied by hand, outside this repo.
 The `talos.*` documents are copies; `provisioning/` stays the source.
