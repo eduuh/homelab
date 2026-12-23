@@ -4,7 +4,7 @@
 #
 #   talosctl apply-config --insecure --nodes <dhcp-ip> \
 #     --file <(sops -d provisioning/worker.yaml) \
-#     --config-patch @provisioning/nodes/intel-w-portable.yaml
+#     --config-patch @provisioning/nodes/intel-w-lenovo.yaml
 #
 # Away from home it has no route to the control plane, so nothing scheduled
 # through the API can (re)start on it. Jellyfin is therefore a STATIC pod
@@ -22,7 +22,7 @@ machine:
     image: factory.talos.dev/installer/249d9135de54962744e917cfe654117000cba369f9152fbab9d055a00aa3664f:v1.14.8
     disk: /dev/nvme0n1
   network:
-    hostname: intel-w-portable
+    hostname: intel-w-lenovo
     # DHCP, not static: away it must take whatever the travel router hands out.
     # At home Kea reserves 10.10.0.202 for its MAC, so the kubelet's node IP is
     # stable on the LAN.
