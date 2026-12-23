@@ -7,7 +7,7 @@
 | [cluster-overview.md](cluster-overview.md) | how the cluster is laid out |
 | [operational-gotchas.md](operational-gotchas.md) | non-obvious failure modes and their fixes |
 | [RECOVER-AMD-NODE.md](RECOVER-AMD-NODE.md) | runbook: repairing or rebuilding the control-plane node |
-| [reboot-resilience.md](reboot-resilience.md) | surviving restarts |
+| [reboot-resilience.md](reboot-resilience.md) | what works when the internet is down, and surviving restarts |
 | [storage.md](storage.md) | Longhorn, replication, volumes |
 | [MONITORING.md](MONITORING.md) | Prometheus, Grafana, Alertmanager |
 | [monitoring-implementation.md](monitoring-implementation.md) | what was built, task by task |
