@@ -23,15 +23,15 @@ Control plane endpoint: `https://10.10.0.200:6443`
 |---|---|---|---|
 | `amd-w-minipc` | Control plane, schedulable | `10.10.0.200` | AMD mini PC, LAN |
 | `intel-w-desktop` | Worker | `10.10.0.201` | libvirt VM on station (the Omarchy desktop), LAN |
-| `intel-w-lenovo` | Worker | `10.10.0.202` (DHCP, Kea-reserved) | ThinkPad, ethernet only, LAN |
+| `intel-w-lenovothinkpad` | Worker | `10.10.0.202` (DHCP, Kea-reserved) | ThinkPad, ethernet only, LAN |
 
-All three stay in the house and take ordinary workloads. `intel-w-lenovo` holds no
+All three stay in the house and take ordinary workloads. `intel-w-lenovothinkpad` holds no
 Longhorn replicas: it has no node config in `cluster/storage/`. It also runs a
-second Jellyfin as a Talos static pod (`provisioning/nodes/intel-w-lenovo.yaml`).
+second Jellyfin as a Talos static pod (`provisioning/nodes/intel-w-lenovothinkpad.yaml`).
 
 ## Resource Capacity
 
-Measured 2026-12-13, before `intel-w-lenovo` (8 CPU, ~30 GiB) was added:
+Measured 2026-12-13, before `intel-w-lenovothinkpad` (8 CPU, ~30 GiB) was added:
 
 | Node | CPU | Memory | Longhorn disk (`/var/lib/longhorn`) |
 |---|---|---|---|

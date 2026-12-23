@@ -7,7 +7,7 @@ answering: only this node announces the MetalLB addresses
 Proxmox at `https://10.10.0.2:8006`.
 
 The worker `intel-w-desktop` (`10.10.0.201`) should hold the second replica of
-every 2-replica Longhorn volume, since replicas must land on separate nodes. The other worker, `intel-w-lenovo` (`10.10.0.202`), holds none.
+every 2-replica Longhorn volume, since replicas must land on separate nodes. The other worker, `intel-w-lenovothinkpad` (`10.10.0.202`), holds none.
 
 This file covers repairing or rebuilding the node. Related:
 

@@ -13,7 +13,7 @@ Use these tags in StorageClasses or volume selectors for workload placement:
 
 The cluster has **three** nodes, all permanent (see Network Layout):
 `amd-w-minipc` (control plane), the worker `intel-w-desktop`, a libvirt VM on the
-Omarchy desktop at `10.10.0.201`, and the worker `intel-w-lenovo`, a ThinkPad at
+Omarchy desktop at `10.10.0.201`, and the worker `intel-w-lenovothinkpad`, a ThinkPad at
 `10.10.0.202`. The first two hold the Longhorn replicas; the ThinkPad has no
 Longhorn node config in `cluster/storage/` and holds none. The old worker `intel-w-acemagic` (ACEMAGIC
 hardware until 2026-09-10, then a Dell laptop) went down on 2026-12-02 and is
@@ -186,11 +186,11 @@ no further setup.
   Built by `provisioning/desktop-vm.sh`; patch `provisioning/nodes/intel-w-desktop.yaml`.
   Static in Talos, and Kea-reserved on the LAN subnet for MAC
   `52:54:00:10:20:50` (set in `desktop-vm.sh`) so nothing else is handed `.201`
-- Second worker: `10.10.0.202` (`intel-w-lenovo`) - the ThinkPad, ethernet
+- Second worker: `10.10.0.202` (`intel-w-lenovothinkpad`) - the ThinkPad, ethernet
   only (Talos has no Wi-Fi), DHCP with a Kea reservation for MAC `00:2b:67:30:46:b5`.
   An ordinary worker that stays in the house: no taint, and it alerts like any
   other node when it is down. Away from home, reach it like the rest of the LAN,
-  through OPNsense's Tailscale subnet route. Patch `provisioning/nodes/intel-w-lenovo.yaml`.
+  through OPNsense's Tailscale subnet route. Patch `provisioning/nodes/intel-w-lenovothinkpad.yaml`.
   It also runs a second Jellyfin as a Talos static pod, on a 500GiB local copy of
   titles picked in `cluster/apps/media-portable.yaml`; that job selects the node by
   its `homelab/portable` label. The Jellyfin on amd stays the main one

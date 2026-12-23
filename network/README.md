@@ -402,7 +402,7 @@ and the disk was wiped (`wipefs`) to move to another node.
 
 ### ThinkPad worker address
 
-`10.10.0.202` belongs to `intel-w-lenovo`, the ThinkPad that was `homenode`.
+`10.10.0.202` belongs to `intel-w-lenovothinkpad`, the ThinkPad that was `homenode`.
 Talos has no Wi-Fi, so Kea must reserve it for the **wired** MAC
 (`00:2b:67:30:46:b5`). `.202` was first reserved for the laptop's Wi-Fi MAC: if
 that entry is still there, edit it rather than adding a second one for the same

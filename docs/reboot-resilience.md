@@ -17,7 +17,7 @@ UPS + graceful shutdown prevents hard-kill corruption. This doc covers the
 remaining software resilience.
 
 The cluster is `amd-w-minipc` (control plane, `10.10.0.200`) and the workers
-`intel-w-desktop` (`10.10.0.201`) and `intel-w-lenovo` (`10.10.0.202`). What the
+`intel-w-desktop` (`10.10.0.201`) and `intel-w-lenovothinkpad` (`10.10.0.202`). What the
 repo declares, checked 2026-12-23:
 
 | Workstream | Status |
@@ -78,7 +78,7 @@ correct time even when WAN is down. Before applying, confirm OPNsense
 
 **Files:** `provisioning/nodes/amd-w-minipc.yaml`,
 `provisioning/nodes/intel-w-desktop.yaml`,
-`provisioning/nodes/intel-w-lenovo.yaml` (the worker patches already set
+`provisioning/nodes/intel-w-lenovothinkpad.yaml` (the worker patches already set
 `machine.time`)
 
 **Patch:**
