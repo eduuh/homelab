@@ -55,7 +55,7 @@ wan_in=$1; wan_out=$2; wg_in=${3:-0}; wg_out=${4:-0}
 # current value as the delta rather than emitting a nonsense negative.
 d_in=0; d_out=0; d_wg_in=0; d_wg_out=0
 if [ -f "$STATE" ]; then
-  read -r p_ts p_wi p_wo p_gi p_go < "$STATE"
+  read -r _ p_wi p_wo p_gi p_go < "$STATE"
   delta() { if [ "$1" -ge "$2" ]; then echo $(( $1 - $2 )); else echo "$1"; fi; }
   d_in=$(delta "$wan_in" "${p_wi:-0}")
   d_out=$(delta "$wan_out" "${p_wo:-0}")

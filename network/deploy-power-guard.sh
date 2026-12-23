@@ -30,6 +30,9 @@ printf '%s' "$MQTT_PASS" | ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" \
 echo "==> installing cron entry (every minute)"
 ssh "${SSH_OPTS[@]}" "$PVE_USER@$PVE_HOST" 'bash -s' <<'REMOTE'
 apt-get install -y bc mosquitto-clients >/dev/null 2>&1 || true
+for c in bc mosquitto_pub mosquitto_sub; do
+  command -v "$c" >/dev/null || { echo "$c is missing and could not be installed - power-guard cannot work" >&2; exit 1; }
+done
 
 cat > /etc/cron.d/power-guard <<'CRON'
 # Graceful shutdown when the battery is nearly flat during a grid outage.
