@@ -9,9 +9,8 @@ resources:
   - network-policies-apps.yaml
   - kube-network-policies.yaml
 
-  # Prometheus Rules for Security and Network Monitoring
+  # Prometheus Rules for Security Monitoring
   - prometheus-rules-security.yaml
-  - prometheus-rules-network.yaml
 
   # Pod Disruption Budgets for critical workloads
   - pod-disruption-budgets.yaml

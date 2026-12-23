@@ -30,58 +30,27 @@ spec:
             summary: "High CPU usage on {{ $labels.instance }}"
             description: "CPU usage is above 80% on {{ $labels.instance }} (current: {{ $value }}%)."
 
-        - alert: NodeHighMemory
-          expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
-          for: 10m
-          labels:
-            severity: warning
-          annotations:
-            summary: "High memory usage on {{ $labels.instance }}"
-            description: "Memory usage is above 85% on {{ $labels.instance }} (current: {{ $value }}%)."
-
-        - alert: NodeDiskSpaceLow
-          expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"}) * 100 < 15
-          for: 5m
-          labels:
-            severity: warning
-          annotations:
-            summary: "Low disk space on {{ $labels.instance }}"
-            description: "Root filesystem has less than 15% free space on {{ $labels.instance }} (current: {{ $value }}%)."
-
-        - alert: NodeDiskSpaceCritical
-          expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"}) * 100 < 5
-          for: 5m
-          labels:
-            severity: critical
-          annotations:
-            summary: "Critical disk space on {{ $labels.instance }}"
-            description: "Root filesystem has less than 5% free space on {{ $labels.instance }} (current: {{ $value }}%)."
+        # Memory and disk space are covered by kube-prometheus-stack's own rules
+        # (NodeMemoryHighUtilization, NodeFilesystemAlmostOutOfSpace,
+        # NodeFilesystemSpaceFillingUp), and the Longhorn disk, which shares /var,
+        # by cluster/storage/longhorn-prometheus-rules.yaml.
 
     - name: pods
       interval: 30s
       rules:
-        - alert: PodCrashLooping
-          expr: rate(kube_pod_container_status_restarts_total[15m]) > 0
-          for: 5m
-          labels:
-            severity: warning
-          annotations:
-            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} is crash looping"
-            description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} has restarted {{ $value }} times in the last 15 minutes."
-
-        # Pending/Unknown only. A node shutdown leaves its pods in phase
-        # Failed after their replacements are already running elsewhere;
-        # matching Failed kept those leftovers alerting until someone deleted
-        # them by hand (22 of them, some months old, on 2026-12-01). Failed Job
-        # pods are still covered by KubeJobFailed.
-        - alert: PodNotReady
-          expr: kube_pod_status_phase{phase=~"Pending|Unknown"} > 0
+        # KubePodCrashLooping and KubePodNotReady from kube-prometheus-stack cover
+        # every other pod; KubePodNotReady leaves out pods owned by a Job.
+        # Pending/Unknown only: failed Job pods are covered by KubeJobFailed.
+        - alert: JobPodNotReady
+          expr: |
+            kube_pod_status_phase{phase=~"Pending|Unknown"} > 0
+            and on (namespace, pod) kube_pod_owner{owner_kind="Job"}
           for: 15m
           labels:
             severity: warning
           annotations:
-            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} not ready"
-            description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} has been in {{ $labels.phase }} state for more than 15 minutes."
+            summary: "Job pod {{ $labels.namespace }}/{{ $labels.pod }} not ready"
+            description: "Job pod {{ $labels.namespace }}/{{ $labels.pod }} has been in {{ $labels.phase }} state for more than 15 minutes."
 
     - name: certificates
       interval: 30s
@@ -113,44 +82,24 @@ spec:
             summary: "Certificate {{ $labels.name }} renewal failed"
             description: "Certificate {{ $labels.name }} in namespace {{ $labels.namespace }} is not ready."
 
-    - name: longhorn
-      interval: 30s
-      rules:
-        - alert: LonghornVolumeStatusCritical
-          expr: longhorn_volume_robustness == 3
-          for: 5m
-          labels:
-            severity: critical
-          annotations:
-            summary: "Longhorn volume {{ $labels.volume }} is faulted"
-            description: "Longhorn volume {{ $labels.volume }} has been in faulted state for more than 5 minutes."
-
-        - alert: LonghornVolumeStatusWarning
-          expr: longhorn_volume_robustness == 2
-          for: 5m
+        # The certificate ingress-nginx serves, when it is about to expire but
+        # the Certificate behind it is not: cert-manager renewed it and reflector
+        # did not mirror it. Relies on a Certificate `x` writing Secret `x-tls`.
+        # If the Certificate itself is expiring, the rules above fire instead.
+        - alert: IngressServesStaleCertificate
+          expr: |
+            min by (secret_name) (nginx_ingress_controller_ssl_expire_time_seconds) - time() < (7 * 24 * 3600)
+            unless on (secret_name)
+            label_replace(
+              certmanager_certificate_expiration_timestamp_seconds - time() < (7 * 24 * 3600),
+              "secret_name", "$1-tls", "name", "(.*)"
+            )
+          for: 1h
           labels:
             severity: warning
           annotations:
-            summary: "Longhorn volume {{ $labels.volume }} is degraded"
-            description: "Longhorn volume {{ $labels.volume }} has been in degraded state for more than 5 minutes."
-
-        - alert: LonghornNodeDown
-          expr: longhorn_node_status{condition="ready"} == 0
-          for: 5m
-          labels:
-            severity: critical
-          annotations:
-            summary: "Longhorn node {{ $labels.node }} is down"
-            description: "Longhorn node {{ $labels.node }} has been down for more than 5 minutes."
-
-        - alert: LonghornDiskSpaceLow
-          expr: (longhorn_disk_capacity_bytes - longhorn_disk_usage_bytes) / longhorn_disk_capacity_bytes * 100 < 15
-          for: 5m
-          labels:
-            severity: warning
-          annotations:
-            summary: "Longhorn disk {{ $labels.disk }} low space"
-            description: "Longhorn disk {{ $labels.disk }} on node {{ $labels.node }} has less than 15% free space (current: {{ $value }}%)."
+            summary: "Ingress serves an expiring copy of {{ $labels.secret_name }}"
+            description: "ingress-nginx serves a copy of {{ $labels.secret_name }} that expires in less than 7 days, while cert-manager's Certificate is fine. Check that reflector mirrors the Secret into every ingress namespace."
 
     - name: ingress
       interval: 30s
@@ -165,7 +114,9 @@ spec:
             description: "Ingress {{ $labels.ingress }} has more than 5% error rate (current: {{ $value | humanizePercentage }})."
 
         - alert: NginxIngressDown
-          expr: up{job="ingress-nginx-controller-metrics"} == 0
+          # The job is the metrics Service, named after the Helm release, which
+          # Flux calls <targetNamespace>-<name>: ingress-nginx-ingress-nginx.
+          expr: up{job="ingress-nginx-ingress-nginx-controller-metrics"} == 0
           for: 5m
           labels:
             severity: critical
