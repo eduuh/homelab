@@ -16,8 +16,8 @@ network, and a solar system that Home Assistant can see and act on.
  TRUSTED         IOT            OFFICE
  10.10.0.0/24    10.30.0.0/24   10.20.0.0/24
     │
-    ├── Kubernetes: amd-w-minipc 10.10.0.200 + worker intel-w-laptopvm 10.10.0.201
-    │               + portable worker intel-w-portable 10.10.0.202 (when home)
+    ├── Kubernetes: amd-w-minipc 10.10.0.200
+    │               + workers intel-w-laptopvm 10.10.0.201, intel-w-lenovo 10.10.0.202
     ├── station 10.10.0.204: hosts the worker VM, serves NFS
     └── Proxmox 10.10.0.2: OPNsense, Pi-hole, Home Assistant
 ```
@@ -26,7 +26,7 @@ network, and a solar system that Home Assistant can see and act on.
 |---|---|---|
 | `amd-w-minipc` | `10.10.0.200` | Talos control plane, schedulable |
 | `intel-w-laptopvm` | `10.10.0.201` | Talos worker, a libvirt VM on station |
-| `intel-w-portable` | `10.10.0.202` at home | Talos worker on a ThinkPad that travels; serves Jellyfin offline |
+| `intel-w-lenovo` | `10.10.0.202` | Talos worker on a ThinkPad; also runs a second Jellyfin on its own disk |
 | Station | `10.10.0.204` | the Omarchy desktop: runs the worker VM, serves bulk storage and backups over NFS |
 | Proxmox | `10.10.0.2` | hypervisor for the network VMs |
 | OPNsense | VM 100, `10.10.0.1` | routing, segments, DHCP, DNS forwarding. OFFICE is empty and pending removal |

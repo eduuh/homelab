@@ -16,10 +16,9 @@ boot:
 UPS + graceful shutdown prevents hard-kill corruption. This doc covers the
 remaining software resilience.
 
-The cluster is `amd-w-minipc` (control plane, `10.10.0.200`),
-`intel-w-laptopvm` (worker, `10.10.0.201`) and `intel-w-portable`, a laptop that
-travels and serves Jellyfin without the control plane by design. This doc is
-about the first two. What the repo declares, checked 2026-12-23:
+The cluster is `amd-w-minipc` (control plane, `10.10.0.200`) and the workers
+`intel-w-laptopvm` (`10.10.0.201`) and `intel-w-lenovo` (`10.10.0.202`). What the
+repo declares, checked 2026-12-23:
 
 | Workstream | Status |
 |---|---|
@@ -75,11 +74,11 @@ replicas on the node survive.
 
 Proposed: point Talos at a LAN NTP server so the cluster can boot with
 correct time even when WAN is down. Before applying, confirm OPNsense
-(`10.10.0.1`) serves NTP to the LAN. Leave `intel-w-portable` on its public
-server: away from home it cannot reach `10.10.0.1`.
+(`10.10.0.1`) serves NTP to the LAN.
 
 **Files:** `provisioning/nodes/amd-w-minipc.yaml`,
-`provisioning/nodes/intel-w-laptopvm.yaml` (the worker patch already sets
+`provisioning/nodes/intel-w-laptopvm.yaml`,
+`provisioning/nodes/intel-w-lenovo.yaml` (the worker patches already set
 `machine.time`)
 
 **Patch:**

@@ -400,7 +400,7 @@ data. The share, the `family` user, Samba (`smbd`/`nmbd` disabled), the
 `/srv/shared` fstab line and the Pi-hole `files.eduuh.com` override are gone,
 and the disk was wiped (`wipefs`) to move to another node.
 
-### Portable worker address
+### ThinkPad worker address
 
 `10.10.0.202` belongs to `intel-w-lenovo`, the ThinkPad that was `homenode`.
 Talos has no Wi-Fi, so Kea must reserve it for the **wired** MAC

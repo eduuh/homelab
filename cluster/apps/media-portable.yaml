@@ -1,12 +1,11 @@
-# Fills the portable worker (intel-w-lenovo) with a travel copy of chosen
-# titles, for its offline Jellyfin static pod (provisioning/nodes/intel-w-lenovo.yaml).
+# Fills the ThinkPad worker (intel-w-lenovo) with a local copy of chosen
+# titles, for its own Jellyfin static pod (provisioning/nodes/intel-w-lenovo.yaml).
 # The home pool stays the only real library; this is a deliberate copy.
 #
 # The pools (media-storage on amd, media-vm on the VM, media-bulk on station's
 # HDD) are mounted on amd-w-minipc, where the media pods use them: a small rsync
 # daemon there serves all three read-only under /nvme, /vm and /hdd, and an
-# hourly CronJob on the laptop pulls into its user volume. While the laptop is away its job just sits
-# Pending until activeDeadlineSeconds and the next one tries again.
+# hourly CronJob on the ThinkPad pulls into its user volume.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -133,17 +132,13 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 0
-      # Also bounds a job stuck Pending while the laptop is away.
+      # Also bounds a job stuck Pending while the node is down.
       activeDeadlineSeconds: 21600
       template:
         spec:
           restartPolicy: Never
           nodeSelector:
             homelab/portable: "true"
-          tolerations:
-            - key: homelab/portable
-              operator: Exists
-              effect: NoSchedule
           containers:
             - name: sync
               image: instrumentisto/rsync-ssh:alpine3.23
