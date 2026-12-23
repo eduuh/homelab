@@ -1,8 +1,8 @@
 # Security
 
-Alertmanager configuration, baseline network policies, Prometheus alert rules
-and PodDisruptionBudgets for the cluster. Everything here is applied by Flux
-through `kustomization.yaml`.
+Alertmanager configuration, network policies and the agent that enforces them,
+and the pod-security alert rule. Everything here is applied by Flux through
+`kustomization.yaml`.
 
 ## Components
 
@@ -33,27 +33,56 @@ Secret within an hour.
 - `default/allow-from-ingress` - ingress-nginx may reach `default`
 - `default/allow-prometheus-scraping` - Prometheus may scrape `default`
 
-The CNI is Flannel, which does not enforce NetworkPolicy, so these objects are
-declarative only today: nothing is actually blocked.
+`network-policies-apps.yaml` limits who may reach these pods, mostly apps with
+no login of their own that sit behind Authentik at the ingress. Without it, any
+pod could go around Authentik through the Service.
+
+| Policy (`namespace/name`) | Allowed in |
+|---------------------------|------------|
+| `paperless/paperless-gpt` | ingress-nginx, glance |
+| `longhorn-system/longhorn-ui` | ingress-nginx, glance |
+| `longhorn-system/longhorn-manager-metrics` | `monitoring`, port 9500 only |
+| `monitoring/prometheus` | `monitoring`, ingress-nginx, glance, netalertx |
+| `monitoring/alertmanager` | `monitoring`, ingress-nginx, glance |
+| `media/sonarr` | pods in `media` labelled `sonarr-client: "true"`, the ingress-nginx controller, glance |
+| `forge/trading-web`, `forge/docs-web` | ingress-nginx, glance |
+
+`kube-network-policies.yaml` enforces them. The CNI is Flannel, which ignores
+NetworkPolicy, so the `kube-network-policies` DaemonSet in `kube-system` does it
+on each node:
+
+- Only pods selected by a policy are affected.
+- It fails open: if the agent is not running on a node, packets pass.
+- Peers are pods. Traffic from node addresses (kube-apiserver, `hostNetwork`
+  pods) is denied unless a rule has no `from`, as in `allow-dns`. Kubelet probes
+  run as root and are exempt.
 
 ### 3. Prometheus Rules
 
-- `prometheus-rules-security.yaml` (`security-alerts`): `PodSecurityViolation`.
-- `prometheus-rules-network.yaml` (`network-alerts`): ingress-nginx request rate,
-  5xx rate and certificate expiry.
+`prometheus-rules-security.yaml` (`security-alerts`) holds `PodSecurityViolation`.
+The other alert rules live elsewhere. Define each condition once, in one of:
+
+| Where | Conditions |
+|-------|------------|
+| `cluster/monitoring/cluster-alerts.yaml` | node down and CPU, Job pods, certificates, ingress error ratio and controller down, essential-app capacity, Flux |
+| `cluster/storage/longhorn-prometheus-rules.yaml` | Longhorn volumes, disks, nodes, backups |
+| `cluster/networking/ingress-nginx.yaml` (HelmRelease values) | ingress request rate, absolute 5xx rate |
+| kube-prometheus-stack default rules | generic Kubernetes and node checks: memory, filesystems, crash loops, pods not ready |
 
 ### 4. Pod Disruption Budgets
 
-`pod-disruption-budgets.yaml` keeps one pod of `immich-postgres` and
-`immich-valkey` available during voluntary disruptions (node drains).
+None here. `minAvailable: 1` on a single-replica workload protects nothing and
+blocks `kubectl drain` forever. Apps that run two replicas define their own next
+to the Deployment in `cluster/apps/`.
 
 ## Checking
 
 ```bash
 kubectl -n monitoring get externalsecret alertmanager-config
 kubectl get networkpolicies -A
-kubectl -n monitoring get prometheusrule security-alerts network-alerts
-kubectl -n immich get pdb
+kubectl -n monitoring get prometheusrule security-alerts
+kubectl -n kube-system get daemonset kube-network-policies
+kubectl get pdb -A
 
 # Alertmanager UI: https://alertmanager.eduuh.com
 ```
