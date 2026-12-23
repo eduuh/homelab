@@ -68,6 +68,10 @@ configMapGenerator:
     namespace: media
     files:
       - sabnzbd/unpack-nested.py
+  - name: portable-sync
+    namespace: media
+    files:
+      - portable/sync.sh
   - name: glance-config
     namespace: glance
     files:
