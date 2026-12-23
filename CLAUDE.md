@@ -8,11 +8,11 @@ Use these tags in StorageClasses or volume selectors for workload placement:
 
 | Tag | Disks | Use Case |
 |-----|-------|----------|
-| `nvme` | `/var/lib/longhorn` on `amd-w-minipc` and `intel-w-laptopvm` | Fast storage |
+| `nvme` | `/var/lib/longhorn` on `amd-w-minipc` and `intel-w-desktop` | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 
 The cluster has **three** nodes, all permanent (see Network Layout):
-`amd-w-minipc` (control plane), the worker `intel-w-laptopvm`, a libvirt VM on the
+`amd-w-minipc` (control plane), the worker `intel-w-desktop`, a libvirt VM on the
 Omarchy desktop at `10.10.0.201`, and the worker `intel-w-lenovo`, a ThinkPad at
 `10.10.0.202`. The first two hold the Longhorn replicas; the ThinkPad has no
 Longhorn node config in `cluster/storage/` and holds none. The old worker `intel-w-acemagic` (ACEMAGIC
@@ -34,7 +34,7 @@ for data that is re-downloadable.
 Media is never replicated. The pool is three single-copy roots, each a
 Sonarr/Radarr root folder and a Jellyfin library path: `/media` (`media-storage`,
 400Gi on `amd-w-minipc`), `/media-vm` (`media-vm`, 300Gi pinned to
-`intel-w-laptopvm` by `longhorn-media-vm` and its `media-vm` node tag, used
+`intel-w-desktop` by `longhorn-media-vm` and its `media-vm` node tag, used
 remotely from amd) and `/archive` (station's 2TB HDD over NFS, imported onto
 directly; `media-archiver` is suspended).
 
@@ -178,14 +178,14 @@ no further setup.
   port, joined the LAN bridge `vmbr0` on 2026-12-18; station's cable is on it.
   OFFICE (`10.20.0.0/24`, OPNsense opt4 on `vmbr1`) is empty and pending removal
 - Control plane: `10.10.0.200` (`amd-w-minipc`, schedulable)
-- Worker: `10.10.0.201` (`intel-w-laptopvm`) - a libvirt VM on station (the Omarchy
+- Worker: `10.10.0.201` (`intel-w-desktop`) - a libvirt VM on station (the Omarchy
   desktop), bridged (`br0`) onto the LAN. Moved off OFFICE (`10.20.0.50`) on
   2026-12-14 when OFFICE lost link after a power cut. Labelled out of MetalLB.
   If station's `br0` is re-created after libvirt starts the VM, `vnet0` drops
   out of the bridge and the node goes `NotReady`: `sudo ip link set vnet0 master br0`.
-  Built by `provisioning/laptop-vm.sh`; patch `provisioning/nodes/intel-w-laptopvm.yaml`.
+  Built by `provisioning/desktop-vm.sh`; patch `provisioning/nodes/intel-w-desktop.yaml`.
   Static in Talos, and Kea-reserved on the LAN subnet for MAC
-  `52:54:00:10:20:50` (set in `laptop-vm.sh`) so nothing else is handed `.201`
+  `52:54:00:10:20:50` (set in `desktop-vm.sh`) so nothing else is handed `.201`
 - Second worker: `10.10.0.202` (`intel-w-lenovo`) - the ThinkPad, ethernet
   only (Talos has no Wi-Fi), DHCP with a Kea reservation for MAC `00:2b:67:30:46:b5`.
   An ordinary worker that stays in the house: no taint, and it alerts like any
@@ -198,7 +198,7 @@ no further setup.
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
 - Station (the Omarchy desktop): `10.10.0.204`, static on `br0`
-  (`provisioning/laptop-vm.sh`) and Kea-reserved. Its 2TB HDD
+  (`provisioning/desktop-vm.sh`) and Kea-reserved. Its 2TB HDD
   serves `nfs-bulk`, the Longhorn backup target and Proxmox's second vzdump
   copy over NFS (`network/station-nfs.sh`). Moved from Proxmox 2026-12-14
 - DNS: one Pi-hole, `10.10.0.106` (Proxmox LXC 101), outside the cluster. The Pi

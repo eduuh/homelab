@@ -177,7 +177,7 @@ spec:
                 matchExpressions:
                   - key: kubernetes.io/hostname
                     operator: In
-                    values: [intel-w-laptopvm]
+                    values: [intel-w-desktop]
       containers:
         - name: postgres
           image: postgres:18-alpine
@@ -265,7 +265,7 @@ spec:
                           matchExpressions:
                             - key: kubernetes.io/hostname
                               operator: In
-                              values: [intel-w-laptopvm]
+                              values: [intel-w-desktop]
   values:
     authentik:
       existingSecret:

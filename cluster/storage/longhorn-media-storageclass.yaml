@@ -26,7 +26,7 @@ parameters:
   fromBackup: ""
   fsType: ext4
 ---
-# Single-replica media volume pinned to intel-w-laptopvm (node tag media-vm):
+# Single-replica media volume pinned to intel-w-desktop (node tag media-vm):
 # that node's share of the media pool, used by the media pods on amd-w-minipc
 # over the network. dataLocality is disabled so Longhorn never moves the one
 # replica to the consumer's node - media is never replicated or relocated.

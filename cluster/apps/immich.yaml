@@ -49,7 +49,7 @@ spec:
                 matchExpressions:
                   - key: kubernetes.io/hostname
                     operator: In
-                    values: [intel-w-laptopvm]
+                    values: [intel-w-desktop]
       containers:
         - name: valkey
           image: docker.io/valkey/valkey:9.0-alpine
@@ -139,7 +139,7 @@ spec:
                           matchExpressions:
                             - key: kubernetes.io/hostname
                               operator: In
-                              values: [intel-w-laptopvm]
+                              values: [intel-w-desktop]
   values:
     controllers:
       main:

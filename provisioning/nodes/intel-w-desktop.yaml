@@ -5,9 +5,9 @@
 #
 #   talosctl apply-config --insecure --nodes <dhcp-ip> \
 #     --file <(sops -d provisioning/worker.yaml) \
-#     --config-patch @provisioning/nodes/intel-w-laptopvm.yaml
+#     --config-patch @provisioning/nodes/intel-w-desktop.yaml
 #
-# The VM is created by provisioning/laptop-vm.sh. It sits on the LAN since
+# The VM is created by provisioning/desktop-vm.sh. It sits on the LAN since
 # 2026-12-14 (the OFFICE segment, 10.20.0.50, lost its link after a power cut).
 machine:
   # Image Factory schematic: qemu-guest-agent, iscsi-tools, util-linux-tools.
@@ -15,10 +15,10 @@ machine:
     image: factory.talos.dev/installer/53513e54bb39202f35694412577a6bc53d484744d35a126e5d42ef34785c0d83:v1.14.8
     disk: /dev/vda
   network:
-    hostname: intel-w-laptopvm
+    hostname: intel-w-desktop
     # Static, above the LAN DHCP pool (.100-.199) and clear of the VPN-routed
     # .208-.223, and also reserved in Kea (LAN subnet) for the MAC that
-    # laptop-vm.sh fixes.
+    # desktop-vm.sh fixes.
     #
     # The merge APPENDS to worker.yaml's list, which holds the control plane's
     # static 10.10.0.200 on enp1s0 - and virtio's NIC here is also enp1s0.

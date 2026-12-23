@@ -12,7 +12,7 @@ to NFS on the Proxmox host, plus an NFS-backed `nfs-bulk` class for large data.
 | Node | Role | IP | Longhorn disk | Reserved |
 |------|------|----|---------------|----------|
 | amd-w-minipc | control-plane (schedulable) | 10.10.0.200 | `/var/lib/longhorn`, ~1TB NVMe | 100 GiB |
-| intel-w-laptopvm | worker (libvirt VM, LAN) | 10.10.0.201 | `/var/lib/longhorn` | 30 GiB |
+| intel-w-desktop | worker (libvirt VM, LAN) | 10.10.0.201 | `/var/lib/longhorn` | 30 GiB |
 
 Per-node disk config: `cluster/storage/node-<name>.yaml`.
 

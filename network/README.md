@@ -371,7 +371,7 @@ station: sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
 
 Set up on station by `station-nfs.sh` (fstab, exports, ufw 2049 from the
 nodes and Proxmox); `proxmox-hdd-move.sh` is the Proxmox half of the move.
-Station is static at `10.10.0.204` on `br0` (set by `provisioning/laptop-vm.sh`)
+Station is static at `10.10.0.204` on `br0` (set by `provisioning/desktop-vm.sh`)
 because every client names it by IP; the Kea reservation stays so nothing else
 is handed the address. It was DHCP until 2026-12-23: the night before, the ISP
 router's DHCP leaked onto the LAN, station renewed onto `192.168.100.22`, and

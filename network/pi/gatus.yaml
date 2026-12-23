@@ -70,7 +70,7 @@ endpoints:
     interval: 60s
     conditions: ["[CONNECTED] == true"]
     alerts: [{ type: ntfy }]
-  - name: intel-w-laptopvm
+  - name: intel-w-desktop
     group: cluster
     url: "icmp://10.10.0.201"
     interval: 60s
