@@ -263,13 +263,16 @@ spec:
               port: web
             periodSeconds: 10
             failureThreshold: 60
+          # Generous: moving a movie to /archive (NFS on an HDD) stalls /ping, and a
+          # restart abandons the move halfway, as on 2026-12-23.
           livenessProbe:
             httpGet:
               path: /ping
               port: web
             initialDelaySeconds: 60
             periodSeconds: 20
-            failureThreshold: 5
+            timeoutSeconds: 10
+            failureThreshold: 15
           resources:
             requests:
               cpu: 100m
@@ -458,13 +461,16 @@ spec:
               port: web
             periodSeconds: 10
             failureThreshold: 60
+          # Generous: moving a movie to /archive (NFS on an HDD) stalls /ping, and a
+          # restart abandons the move halfway, as on 2026-12-23.
           livenessProbe:
             httpGet:
               path: /ping
               port: web
             initialDelaySeconds: 60
             periodSeconds: 20
-            failureThreshold: 5
+            timeoutSeconds: 10
+            failureThreshold: 15
           resources:
             requests:
               cpu: 100m
