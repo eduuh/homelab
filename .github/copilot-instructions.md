@@ -1,50 +1,36 @@
 # GitHub Copilot Instructions
 
-This repository manages a high-availability Kubernetes cluster running on Talos Linux, managed via GitOps with Flux.
+This repository is a GitOps-managed Kubernetes home lab on Talos Linux: one
+control-plane node and its workers, reconciled by Flux v2 from `cluster/` on
+`main`. It is not highly available.
 
-## Project Structure & Conventions
+**Read [`CLAUDE.md`](../CLAUDE.md) first.** It is the maintained description of
+the nodes, storage, network and commands, and it wins if this file disagrees.
 
-*   **`provisioning/`**: Contains Talos machine configurations (`controlplane.yaml`, `worker.yaml`) and the initial `kubeconfig`.
-    *   **Rule**: These files are for bootstrapping nodes. Do not place standard Kubernetes manifests here.
-    *   **Rule**: Sensitive values in these files are encrypted with SOPS.
+## Rules that matter most
 
-*   **`cluster/`**: Contains Kubernetes manifests managed by Flux.
-    *   **Rule**: This is the source of truth for the cluster state.
-    *   **Rule**: All Secrets must be encrypted with SOPS before committing.
-    *   **Rule**: Flux Kustomizations are defined here.
+1. **Never commit plaintext secrets.** App and cluster Secrets live in the
+   1Password vault `homelab` (item `<namespace>.<name>`) and are declared as an
+   `ExternalSecret`; see `cluster/README-SECRETS.md`. SOPS is only for the
+   1Password Connect bootstrap Secrets, `provisioning/` and `network/`.
+2. **Change git, not the cluster.** A merge to `main` deploys everything under
+   `cluster/`. Do not `kubectl apply` production changes.
+3. **Talos has no SSH.** Use `talosctl`. Files in `provisioning/` are machine
+   configs, not Kubernetes manifests. Apply them together with the matching
+   patch in `provisioning/nodes/`, and check the install disk first.
+4. **Storage.** Use the `longhorn` StorageClass for PVCs, never `local-path`.
+   CLAUDE.md lists the exceptions for media.
+5. **New apps** go in `cluster/apps/` and are listed in
+   `cluster/apps/kustomization.yaml`. Add a `monitor` site to
+   `cluster/apps/glance/glance.yml` (Glance is the only dashboard) and the
+   namespace to both reflector lists in
+   `cluster/cert-manager/wildcard-certificate.yaml`.
+6. **Ingress TLS** uses `secretName: eduuh-wildcard-tls`, with no
+   `cert-manager.io/cluster-issuer` annotation.
+7. **Devices outside the cluster** are proxied from
+   `cluster/apps/external-hosts.yaml` with a Service and EndpointSlice, never
+   `type: ExternalName` with an IP.
 
-*   **`export-kubeconfig.sh`**: Helper script to decrypt and load the kubeconfig.
-    *   **Usage**: Always source this script before running `kubectl` or `flux` commands against the cluster.
-    *   **Example**: `source ./export-kubeconfig.sh && kubectl get nodes`
+## Access
 
-## Technology Stack
-
-*   **OS**: Talos Linux (Immutable, API-managed).
-*   **GitOps**: Flux v2.
-*   **Secret Management**: SOPS (Mozilla) with Age encryption.
-
-## Development Guidelines
-
-1.  **Secret Management**:
-    *   Never commit plaintext secrets.
-    *   Use `sops --encrypt --in-place <file>` to encrypt new secrets.
-    *   Ensure `.sops.yaml` is configured correctly for new paths if necessary.
-
-2.  **Flux Workflows**:
-    *   When adding new resources, place them in `cluster/`.
-    *   Changes are applied automatically after a commit.
-    *   Trigger a reconciliation with `flux reconcile source git flux-system` after pushing changes to speed up sync.
-
-3.  **Talos Operations**:
-    *   Use `talosctl` for node-level operations (upgrades, config patches).
-    *   Do not SSH into nodes (Talos is immutable and has no shell).
-
-4.  **Application Dashboard**:
-    *   When adding new applications, update `cluster/apps/glance.yaml` to include the new service in the dashboard.
-
-5.  **Storage Guidelines**:
-    *   **`longhorn` Storage Class**: This is the default distributed block storage, replicated across worker nodes. Use this for all persistent volumes.
-    *   **`local-path` Storage Class**: (Deprecated/Removed) Previously mapped to specific node storage. Do not use.
-
-6.  **Node Installation**:
-    *   **Rule**: When adding a new node, always verify the installation disk (e.g., `/dev/nvme0n1` vs `/dev/sda`) in the machine configuration before applying.
+`source scripts/homelab-env.sh` before `kubectl`, `flux`, `talosctl` or `sops`.
