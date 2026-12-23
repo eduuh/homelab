@@ -59,3 +59,24 @@ spec:
   concurrency: 3
   labels:
     snapshot-policy: frequent
+---
+# Reclaims space held by Longhorn's own leftover snapshots on the volumes that
+# get no scheduled snapshots or backups. Deleting such a snapshot does nothing
+# while it sits directly under the live data; this task prunes the blocks that
+# newer data has replaced, which needs no extra space. Found 2026-12-23: a
+# 253 GiB leftover had the 400Gi media volume using 568 GiB on amd-w-minipc.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: snapshot-cleanup
+  namespace: longhorn-system
+spec:
+  name: snapshot-cleanup
+  task: snapshot-cleanup
+  groups:
+    - no-backup
+  cron: "0 10 * * 0" # 13:00 EAT Sunday, after the weekly backup
+  retain: 0 # this task keeps no snapshots of its own
+  concurrency: 1
+  labels:
+    snapshot-policy: cleanup

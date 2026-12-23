@@ -97,8 +97,9 @@ kubectl get pvc -n media -o jsonpath='{range .items[*]}{.spec.volumeName}{"\n"}{
 | `daily-backup` | 2 AM daily | 7 | Backup to NFS |
 | `weekly-backup` | 4 AM Sunday | 4 | Weekly backup |
 | `frequent-snapshot` | Every 6 hours | 8 | Local snapshots |
+| `snapshot-cleanup` | 10:00 UTC Sunday | - | Frees space held by leftover system snapshots (`no-backup` group only) |
 
-All three jobs are in the `default` group, so every volume gets them
+The first three jobs are in the `default` group, so every volume gets them
 (`recurring-job-group.longhorn.io/default=enabled`) unless it is moved to
 another group. The media library volume is in `no-backup`.
 
