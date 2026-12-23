@@ -192,6 +192,31 @@ Its MAC is `b0:41:6f:0f:31:ae`, so a magic packet to the LAN broadcast can
 start it if Wake-on-LAN is enabled in its BIOS. Its own clock came back right
 (Talos syncs `time.cloudflare.com`).
 
+## After a power cut: a device leased an address from the ISP router
+
+2026-12-23: the hEX timed out in Glance but still switched traffic. While OPNsense
+was down, the ISP router's DHCP had reached the LAN and leased it `192.168.100.12`.
+That server was gone once OPNsense was back, but the hEX kept the lease and sent
+its replies to the dead gateway `192.168.100.1`.
+
+Find such a device by ARP-probing `192.168.100.0/24` from Proxmox, or for the hEX
+by its MNDP broadcast (`tcpdump -ni vmbr0 -vv -X udp port 5678`), which carries its
+address. Its link-local address answers ping but not logins: its services only
+accept `10.10.0.0/24`. To get in, have Proxmox stand in for the dead gateway, so
+the replies come back:
+
+```bash
+ip addr add 192.168.100.1/32 dev vmbr0
+ip route add 192.168.100.12/32 dev vmbr0 src 10.10.0.2
+# from a machine with the hEX key: ssh -J root@10.10.0.2 admin@192.168.100.12
+#   /ip dhcp-client release [find]
+ip route del 192.168.100.12/32 dev vmbr0
+ip addr del 192.168.100.1/32 dev vmbr0
+```
+
+The hEX is static since 2026-12-24, so it cannot recur there. Any other DHCP device
+can still be caught; power-cycle it once OPNsense is up.
+
 ## OPNsense shaper: reload dnctl before ipfw
 
 2026-12-19: enabling the traffic shaper from a script cut the internet. On
