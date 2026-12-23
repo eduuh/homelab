@@ -88,7 +88,7 @@ spec:
         # If the Certificate itself is expiring, the rules above fire instead.
         - alert: IngressServesStaleCertificate
           expr: |
-            min by (secret_name) (nginx_ingress_controller_ssl_expire_time_seconds) - time() < (7 * 24 * 3600)
+            min by (secret_name) (nginx_ingress_controller_ssl_expire_time_seconds{secret_name!=""}) - time() < (7 * 24 * 3600)
             unless on (secret_name)
             label_replace(
               certmanager_certificate_expiration_timestamp_seconds - time() < (7 * 24 * 3600),

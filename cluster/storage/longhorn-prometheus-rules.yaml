@@ -120,7 +120,7 @@ spec:
             description: "Backup {{ $labels.backup }} of volume {{ $labels.volume }} is in the Error state. Check the Longhorn UI for details."
 
         # Silence is the failure mode that cost us: backups simply stopped and
-        # nothing errored. The daily job runs at 02:00 UTC, so 26h without a
+        # nothing errored. The daily job runs at 07:00 UTC, so 26h without a
         # successful run means it is not running. (A dead cluster cannot fire
         # this - nethealth on Proxmox checks the backupstore for that case.)
         - alert: LonghornDailyBackupStale
