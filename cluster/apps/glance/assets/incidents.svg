@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 200" preserveAspectRatio="xMidYMax slice">
+  <!-- Incidents: a lighthouse keeping watch. Calm, no red: the page's own
+       colours say whether anything is wrong. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15242f"/>
+      <stop offset=".7" stop-color="#2f5563"/>
+      <stop offset="1" stop-color="#6d9691"/>
+    </linearGradient>
+    <linearGradient id="left" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffe9ae" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#ffe9ae" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffe9ae" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#ffe9ae" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#ffe9ae" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#ffe9ae" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tower"><path d="M1156 62h28l9 104h-46Z"/></clipPath>
+  </defs>
+  <rect width="1600" height="200" fill="url(#sky)"/>
+  <path d="M60 30h0M168 58h0M260 18h0M352 44h0M470 26h0M566 62h0M662 16h0M770 40h0M874 22h0M968 14h0M1056 24h0M1270 20h0M1372 36h0M1450 14h0M1546 40h0" stroke="#fff" stroke-opacity=".65" stroke-width="2" stroke-linecap="round"/>
+  <path d="M0 96q70-20 150-6t170-4 150 8q-90 14-190 8T0 108ZM1290 104q60-16 130-6t180-6v16q-120 12-190 4t-120-8Z" fill="#a9c6c2" fill-opacity=".16"/>
+  <path d="M1168 50 300 10V104Z" fill="url(#left)"/>
+  <path d="M1172 50 1600 28V78Z" fill="url(#right)"/>
+  <path d="M0 140H1600V200H0Z" fill="#27505c"/>
+  <path d="M60 150h90M230 158h60M420 148h110M640 156h80M800 148h70M930 160h60M1390 150h90M1510 160h60" stroke="#8fb8b4" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
+  <g transform="translate(560 142)">
+    <path d="M-34 0H34L24 14H-24Z" fill="#132029"/>
+    <path d="M-2-52V-2H-30Z" fill="#f1ead8"/>
+    <path d="M3-44V-2H26Z" fill="#d9cdb4"/>
+    <path d="M0-56V0" stroke="#132029" stroke-width="2"/>
+  </g>
+  <path d="M1010 200C1040 170 1090 176 1112 162S1220 158 1240 168 1310 176 1340 200Z" fill="#14222b"/>
+  <path d="M1204 144h40v24h-40Z" fill="#dfe5df"/>
+  <path d="M1198 146 1212 130h24l14 16Z" fill="#8f4b43"/>
+  <path d="M1218 151h11v9h-11Z" fill="#ffd98a"/>
+  <g clip-path="url(#tower)">
+    <path d="M1140 60h60v110h-60Z" fill="#eef0e8"/>
+    <path d="M1140 82h60v20h-60ZM1140 124h60v20h-60Z" fill="#c4675a"/>
+    <path d="M1176 60h30v110h-30Z" fill="#14222b" fill-opacity=".16"/>
+  </g>
+  <path d="M1165 108h10v11h-10ZM1164 152h12v15h-12Z" fill="#2a3d47"/>
+  <path d="M1150 59h40v6h-40Z" fill="#14222b"/>
+  <circle cx="1170" cy="50" r="40" fill="url(#glow)"/>
+  <path d="M1160 41h20v18h-20Z" fill="#fff3cc"/>
+  <path d="M1160 41v18M1170 41v18M1180 41v18" stroke="#14222b" stroke-width="1.500"/>
+  <path d="M1156 41 1170 27 1184 41Z" fill="#8f4b43"/>
+  <path d="M0 176q50-10 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0V200H0Z" fill="#1a3a45"/>
+  <path d="M0 188q40-8 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0V200H0Z" fill="#122a33"/>
+</svg>
