@@ -230,6 +230,11 @@ encrypts the Secrets inside the snapshot.
 ```bash
 talosctl -e 10.10.0.200 -n 10.10.0.200 bootstrap --recover-from=./etcd-<timestamp>.db
 ```
+
+Do not run this on its own: the steps before it decide whether the Longhorn
+replicas on the node survive. Follow [RECOVER-AMD-NODE.md](RECOVER-AMD-NODE.md),
+case B.
+
 ## Monitoring
 
 ### Check Backup Status

@@ -53,8 +53,10 @@ talosctl -n 10.10.0.200 config new "$XDG_RUNTIME_DIR/homelab/etcd-snapshot.talos
 Store it the way every other cluster Secret is stored
 (`cluster/README-SECRETS.md`): a 1Password item
 `kube-system.etcd-snapshot-talosconfig` in the `homelab` vault, with the file's
-contents in a field named `config`, and an `ExternalSecret` of the same name in
-`kube-system`. Then delete the file. Repeat before the certificate expires, or
+contents **base64-encoded** in a field named `config`. The `ExternalSecret` that
+decodes it is already in `cluster/networking/etcd-snapshot.yaml`; the exact
+`op item create` command and the line to uncomment are in
+`cluster/networking/kustomization.yaml`. Then delete the file. Repeat before the certificate expires, or
 the snapshots stop.
 
 **Verify:**
