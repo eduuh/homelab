@@ -671,6 +671,8 @@ pages:
           # sampling its ALERTS series every minute. One row per alert, listing
           # the namespaces: an outage clears over a hundred at once. round()
           # because glance cannot parse a fractional unix time.
+          # The > number hides what fired before the 2026-12-23 cleanup; Prometheus
+          # still has it. Raise it to clear the list again.
           - type: custom-api
             title: Cleared in the last 7 days
             title-url: https://prometheus.eduuh.com/alerts
@@ -680,7 +682,7 @@ pages:
               query: >-
                 sort_desc(round(max by (alertname, severity) (
                 max by (alertname, severity, namespace) (
-                max_over_time(timestamp(ALERTS{alertstate="firing", alertname!~"Watchdog|InfoInhibitor"})[7d:1m]))
+                max_over_time(timestamp(ALERTS{alertstate="firing", alertname!~"Watchdog|InfoInhibitor"})[7d:1m]) > 1798057627)
                 unless on (alertname, severity, namespace) ALERTS{alertstate="firing"}
                 )))
             subrequests:
@@ -689,7 +691,7 @@ pages:
                 parameters:
                   query: >-
                     max by (alertname, severity, namespace) (
-                    max_over_time(timestamp(ALERTS{alertstate="firing", alertname!~"Watchdog|InfoInhibitor"})[7d:1m]))
+                    max_over_time(timestamp(ALERTS{alertstate="firing", alertname!~"Watchdog|InfoInhibitor"})[7d:1m]) > 1798057627)
                     unless on (alertname, severity, namespace) ALERTS{alertstate="firing"}
             template: |
               <ul class="list list-gap-10 collapsible-container" data-collapse-after="10">
