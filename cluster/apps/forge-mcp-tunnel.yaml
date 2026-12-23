@@ -1,0 +1,121 @@
+# Cloudflare Tunnel for the Forge MCP endpoints: the one thing in this cluster
+# the internet can reach. claude.ai's servers call https://forge-mcp.eduuh.com;
+# cloudflared dials out to Cloudflare, so nothing listens on the WAN.
+#
+# The tunnel is locally managed, so the rules below are the whole of what is
+# published - there is no second copy in the Cloudflare dashboard. Only the MCP
+# paths go to the forge-api Service; anything else 404s inside cloudflared.
+# Never point it at ingress-nginx: it would hand the internet every *.eduuh.com
+# ingress. The path is a whitelist of plain segments on purpose: cloudflared
+# forwards the path as it came, so "/mcp/../api/..." must not match.
+#
+# One-time setup, from a workstation:
+#   cloudflared tunnel login
+#   cloudflared tunnel create forge-mcp
+#   cloudflared tunnel route dns forge-mcp forge-mcp.eduuh.com
+# then store in 1Password, vault homelab, item forge.cloudflared:
+#   TUNNEL_ID          the UUID `tunnel create` printed
+#   credentials.json   the contents of ~/.cloudflared/<UUID>.json
+# The route is a proxied CNAME for this one name; the *.eduuh.com wildcard
+# stays DNS-only (see cluster/README-DNS.md).
+#
+# Editing the ConfigMap does not restart the pod:
+#   kubectl -n forge rollout restart deploy/forge-mcp-tunnel
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forge-mcp-tunnel
+  namespace: forge
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: forge-mcp-tunnel
+  data:
+    - secretKey: TUNNEL_ID
+      remoteRef:
+        key: forge.cloudflared
+        property: TUNNEL_ID
+    - secretKey: credentials.json
+      remoteRef:
+        key: forge.cloudflared
+        property: credentials.json
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forge-mcp-tunnel
+  namespace: forge
+data:
+  config.yaml: |
+    credentials-file: /etc/cloudflared/creds/credentials.json
+    ingress:
+      - hostname: forge-mcp.eduuh.com
+        path: ^/(mcp(/[A-Za-z0-9_-]+)*/?|\.well-known/oauth-(protected-resource|authorization-server)(/[A-Za-z0-9_-]+)*|oauth/(token|revoke))$
+        service: http://forge-api.forge.svc.cluster.local:80
+      - service: http_status:404
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forge-mcp-tunnel
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: forge-mcp-tunnel }
+  template:
+    metadata:
+      labels: { app: forge-mcp-tunnel }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:2026.12.2
+          command:
+            - cloudflared
+            - tunnel
+            - --no-autoupdate
+            - --metrics
+            - 0.0.0.0:2000
+            - --config
+            - /etc/cloudflared/config/config.yaml
+            - run
+            - $(TUNNEL_ID)
+          env:
+            - name: TUNNEL_ID
+              valueFrom:
+                secretKeyRef:
+                  name: forge-mcp-tunnel
+                  key: TUNNEL_ID
+          # /ready is 200 only while a connection to Cloudflare is up.
+          livenessProbe:
+            httpGet: { path: /ready, port: 2000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/cloudflared/config, readOnly: true }
+            - { name: creds, mountPath: /etc/cloudflared/creds, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: forge-mcp-tunnel }
+        - name: creds
+          secret:
+            secretName: forge-mcp-tunnel
+            items:
+              - { key: credentials.json, path: credentials.json }

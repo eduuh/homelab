@@ -18,7 +18,7 @@ Pi-hole  10.10.0.106 (Proxmox LXC 101) - the only resolver
 
 Remote (off-LAN)
     │
-    └── Tailscale ──► tailscale-class ingress ──► app
+    └── Tailscale ──► OPNsense subnet route ──► 10.10.0.54 ──► ingress-nginx ──► app
 ```
 
 There is **no in-cluster DNS stack**. Every `*.eduuh.com` hostname is served by
@@ -131,11 +131,15 @@ The cluster is **not** internet-facing. Cloudflare should hold `*.eduuh.com` as
 (orange cloud) record makes Cloudflare try to reach a non-existent origin and
 return `522`.
 
-Remote access is via Tailscale. Note that **no app currently declares a
-`tailscale`-class ingress** — all ingresses are `nginx`, and `kubectl get
-ingressclass` returns only `nginx`. The Tailscale operator is not running; its
-secret is still `REPLACE_ME` (`cluster/apps/ntfy.yaml`). The diagram above is the
-intended design, not today's state.
+The one exception is `forge-mcp.eduuh.com`, a proxied CNAME to a Cloudflare
+Tunnel (`cluster/apps/forge-mcp-tunnel.yaml`) that publishes only Forge's MCP
+paths for the claude.ai connector. On the LAN the Pi-hole wildcard still sends
+that name to the ingress, which has no such host and answers `404`.
+
+Remote access is via Tailscale, and OPNsense is the only house machine on the
+tailnet: it advertises `10.10.0.0/24`, so a remote device reaches
+`10.10.0.54` and every `nginx` ingress through it. Nothing in the cluster
+joins the tailnet and there is no `tailscale` ingress class.
 
 ## Adding a service
 
