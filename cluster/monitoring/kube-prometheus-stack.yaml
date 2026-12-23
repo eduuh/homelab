@@ -36,17 +36,29 @@ spec:
   chart:
     spec:
       chart: kube-prometheus-stack
-      version: "88.x.x"
+      # Exact: a range upgrades unreviewed. Renovate proposes upgrades for review.
+      version: "88.6.5"
       sourceRef:
         kind: HelmRepository
         name: prometheus-community
         namespace: flux-system
   targetNamespace: monitoring
+  timeout: 15m
   install:
     createNamespace: false
     crds: CreateReplace
+    # Retry in place: install remediation is an uninstall.
+    strategy:
+      name: RetryOnFailure
+  # Retry, never roll back. A rollback would leave the new CRDs (they come from
+  # crds/, which Helm does not track) under the old operator, and an older
+  # Grafana on a database the new one migrated. node-exporter also runs on
+  # intel-w-portable, so an upgrade can time out only because that is away.
   upgrade:
     crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 15m
   # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
   postRenderers:
     - kustomize:

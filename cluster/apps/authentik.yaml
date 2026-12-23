@@ -225,6 +225,17 @@ spec:
   targetNamespace: authentik
   interval: 1h
   timeout: 15m
+  install:
+    # Retry in place: install remediation is an uninstall.
+    strategy:
+      name: RetryOnFailure
+  # Retry, never roll back: the new version migrates the database at startup,
+  # and the old one may not run on the new schema. If retries do not help, fix
+  # forward or restore the database before going back.
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 10m
   chart:
     spec:
       chart: authentik

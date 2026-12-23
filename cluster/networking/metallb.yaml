@@ -23,11 +23,22 @@ spec:
         name: metallb
         namespace: flux-system
   targetNamespace: metallb-system
+  timeout: 10m
   install:
     createNamespace: false
     crds: CreateReplace
+    # Retry in place: install remediation is an uninstall.
+    strategy:
+      name: RetryOnFailure
+  # Roll back: a dead speaker takes every VIP down, and a dead webhook rejects
+  # metallb-config.yaml, failing the whole Flux apply. The chart templates its
+  # CRDs, so they roll back too, despite `crds` (which covers crds/ only).
+  # One retry, because every attempt restarts the speakers.
   upgrade:
     crds: CreateReplace
+    remediation:
+      retries: 1
+      remediateLastFailure: true
   # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
   postRenderers:
     - kustomize:

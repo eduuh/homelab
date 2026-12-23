@@ -102,10 +102,21 @@ spec:
         name: immich
         namespace: flux-system
   targetNamespace: immich
+  # The startup probes alone allow 5 minutes (Immich) and 10 (Syncthing).
+  timeout: 15m
   install:
     createNamespace: false
+    # Retry in place: install remediation is an uninstall.
+    strategy:
+      name: RetryOnFailure
+  # Retry, never roll back: the new server migrates the database at startup,
+  # and the old one may not run on the new schema. If retries do not help, fix
+  # forward or restore the database before going back.
   upgrade:
     crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 10m
   # Survives losing the worker node - see cluster/scheduling/priority-class.yaml.
   postRenderers:
     - kustomize:
