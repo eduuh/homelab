@@ -27,6 +27,11 @@ machine:
     # At home Kea reserves 10.10.0.202 for its MAC, so the kubelet's node IP is
     # stable on the LAN.
     #
+    # If it ever boots onto a different address first (it took 10.10.0.110 from
+    # the pool on 2026-12-23), flannel keeps advertising that one in the node's
+    # `flannel.alpha.coreos.com/public-ip` annotation and pods here cannot reach
+    # the rest of the cluster. Delete the node's kube-flannel pod to re-register.
+    #
     # worker.yaml's list holds the control plane's static 10.10.0.200 on
     # enp1s0; delete it or this node claims that address if its NIC has the
     # same name.
@@ -39,10 +44,11 @@ machine:
   nodeLabels:
     node.kubernetes.io/exclude-from-external-load-balancers: ""
     homelab/portable: "true"
-  # Keep every ordinary workload (and Longhorn replicas, whose manager does not
-  # tolerate this) off a node that regularly disappears.
-  nodeTaints:
-    homelab/portable: "true:NoSchedule"
+  # No taint since 2026-12-23: no travel is planned, so it is an ordinary
+  # worker and a Longhorn node. If it ever does leave, drain it first
+  # (`kubectl drain intel-w-portable --ignore-daemonsets --delete-emptydir-data`)
+  # or its pods and replicas go down with it; to keep workloads off for good,
+  # restore `nodeTaints: {homelab/portable: "true:NoSchedule"}`.
   time:
     disabled: false
     servers:

@@ -186,8 +186,8 @@ no further setup.
   `52:54:00:10:20:50` (set in `laptop-vm.sh`) so nothing else is handed `.201`
 - Portable worker: `10.10.0.202` (`intel-w-portable`) - the ThinkPad, ethernet
   only (Talos has no Wi-Fi), DHCP with a Kea reservation for MAC `00:2b:67:30:46:b5`.
-  It travels and is regularly `NotReady`; tainted `homelab/portable` so nothing
-  else lands there. Offline Jellyfin is a Talos static pod in its machine config
+  An ordinary worker since 2026-12-23 (the `homelab/portable` taint was removed;
+  the label stays): no travel is planned; drain it first if it ever leaves. Offline Jellyfin is a Talos static pod in its machine config
   serving a 500GiB travel copy of titles picked in `cluster/apps/media-portable.yaml`.
   The home Jellyfin on amd stays the main one. Patch `provisioning/nodes/intel-w-portable.yaml`
 - Pod CIDR: `10.244.0.0/16`
