@@ -47,7 +47,9 @@ else
   template=$(pveam list local | awk '/debian-12-standard/ {print $1}' | sort -V | tail -1)
   [ -n "$template" ] || { echo "no debian-12-standard template in local" >&2; exit 1; }
   # Not in the vzdump jobs: everything in it can be downloaded again.
+  # nesting: without it systemd cannot sandbox nftables.service, which then fails.
   pct create "$ctid" "$template" --hostname image-cache --unprivileged 1 \
+    --features nesting=1 \
     --cores 1 --memory 512 --swap 512 --rootfs local-lvm:100 \
     --net0 "name=eth0,bridge=vmbr0,ip=$ip/24,gw=10.10.0.1" --nameserver 10.10.0.106 \
     --onboot 1 --startup order=3 --start 1
@@ -68,7 +70,7 @@ pve "pct exec $IMAGE_CACHE_CTID -- bash -s -- $ZOT_VERSION $ZOT_SHA256" <<'REMOT
 set -euo pipefail
 version=$1 sum=$2
 export DEBIAN_FRONTEND=noninteractive
-if ! command -v curl nft >/dev/null; then
+if ! { command -v curl && command -v nft; } >/dev/null; then
   apt-get update -q
   apt-get install -yq --no-install-recommends ca-certificates curl nftables
 fi
