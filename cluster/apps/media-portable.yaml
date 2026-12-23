@@ -16,8 +16,13 @@ metadata:
 data:
   # What goes on the laptop: rsync filter rules, first match wins. Add a
   # `+ /*/movies/<folder>/**` or `+ /*/tv/<folder>/**` line per title, above
-  # the last two lines; the leading /* matches whichever pool holds it. Whatever is not listed is DELETED from the
-  # laptop on the next sync - with no titles listed, the laptop is emptied.
+  # the last two lines; the leading /* matches whichever pool holds it. Whatever
+  # is not listed is DELETED from the laptop on the next sync.
+  #
+  # cluster/apps/portable/sync.sh refuses the whole run, changing nothing, when
+  # no title is listed, a listed title matches nothing at home, the titles do
+  # not fit, or more than max-delete files would go.
+  max-delete: "50"
   portable.rules: |
     # + /*/movies/Example Movie (2020)/**
     # + /*/tv/Example Show/**
@@ -142,21 +147,29 @@ spec:
           containers:
             - name: sync
               image: instrumentisto/rsync-ssh:alpine3.23
-              command:
-                - rsync
-                - -a
-                - --prune-empty-dirs
-                - --delete
-                - --delete-excluded
-                - --partial
-                - --filter=merge /rules/portable.rules
-                - rsync://portable-rsyncd.media.svc.cluster.local/media/
-                - /dst/
+              command: ["sh", "/scripts/sync.sh"]
+              env:
+                - name: MAX_DELETE
+                  valueFrom:
+                    configMapKeyRef:
+                      name: portable-rules
+                      key: max-delete
+                # Optional: without it the job syncs and only logs.
+                - name: NTFY_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: portable-sync
+                      key: NTFY_TOKEN
+                      optional: true
               volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
                 - name: rules
                   mountPath: /rules
                 - name: dst
                   mountPath: /dst
+                - name: state
+                  mountPath: /state
               resources:
                 requests:
                   cpu: 100m
@@ -164,6 +177,9 @@ spec:
                 limits:
                   memory: 512Mi
           volumes:
+            - name: scripts
+              configMap:
+                name: portable-sync
             - name: rules
               configMap:
                 name: portable-rules
@@ -172,3 +188,32 @@ spec:
               hostPath:
                 path: /var/mnt/portable/media
                 type: DirectoryOrCreate
+            # Remembers the last message sent. Outside /dst, which the sync prunes.
+            - name: state
+              hostPath:
+                path: /var/mnt/portable/sync-state
+                type: DirectoryOrCreate
+---
+# "Ready to travel" and refused runs go to ntfy topic `travel`, on a token of
+# their own. In 1Password item ntfy.ntfy-secret add to NTFY_AUTH_USERS
+# `portable-sync:<bcrypt>:user`, to NTFY_AUTH_ACCESS `portable-sync:travel:wo`
+# (and read on `travel` for your own user), to NTFY_AUTH_TOKENS
+# `portable-sync:<tk_...>`; then store the same token here:
+#   op item create --vault homelab --category login --title media.portable-sync NTFY_TOKEN=<tk_...>
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: portable-sync
+  namespace: media
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: portable-sync
+  data:
+    - secretKey: NTFY_TOKEN
+      remoteRef:
+        key: media.portable-sync
+        property: NTFY_TOKEN
