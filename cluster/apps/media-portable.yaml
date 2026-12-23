@@ -1,5 +1,5 @@
-# Fills the ThinkPad worker (intel-w-lenovo) with a local copy of chosen
-# titles, for its own Jellyfin static pod (provisioning/nodes/intel-w-lenovo.yaml).
+# Fills the ThinkPad worker (intel-w-lenovothinkpad) with a local copy of chosen
+# titles, for its own Jellyfin static pod (provisioning/nodes/intel-w-lenovothinkpad.yaml).
 # The home pool stays the only real library; this is a deliberate copy.
 #
 # The pools (media-storage on amd, media-vm on the VM, media-bulk on station's
@@ -124,7 +124,7 @@ metadata:
   name: portable-sync
   namespace: media
 spec:
-  # Until intel-w-lenovo joins: with no node to run on, every run would sit
+  # Until intel-w-lenovothinkpad joins: with no node to run on, every run would sit
   # Pending. Set false once it is Ready.
   suspend: true
   schedule: "15 * * * *"

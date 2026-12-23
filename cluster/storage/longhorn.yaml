@@ -50,7 +50,7 @@ spec:
       # 2, not 3. replica-soft-anti-affinity is false, so replicas must sit on
       # separate nodes - a 3-replica volume can never be healthy on a cluster
       # with fewer than 3 nodes. This one has 2: amd-w-minipc and
-      # intel-w-laptopvm (since 2026-12-12; the intel-w-acemagic worker is gone
+      # intel-w-desktop (since 2026-12-12; the intel-w-acemagic worker is gone
       # for good).
       defaultClassReplicaCount: 2
       # Retain: deleting a PVC must not delete the data (immich-library was on
@@ -85,7 +85,7 @@ spec:
       #
       # 10.10.0.204 is station, on the 2TB HDD (moved from the Proxmox host on
       # 2026-12-14). Exported over NFS to the two node addresses only. Station
-      # also hosts intel-w-laptopvm, so losing station takes one replica and
+      # also hosts intel-w-desktop, so losing station takes one replica and
       # the backups; amd-w-minipc still holds the other replica.
       backupTarget: "nfs://10.10.0.204:/srv/longhorn-backup"
     # Memory requests sized to the 7-day peak (2026-12-21). Without any request a

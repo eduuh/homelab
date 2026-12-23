@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Create the intel-w-laptopvm Talos worker on the Omarchy desktop (Arch).
-# Idempotent; run as root: sudo ./provisioning/laptop-vm.sh
-# Then apply provisioning/nodes/intel-w-laptopvm.yaml as that file describes.
+# Create the intel-w-desktop Talos worker on the Omarchy desktop (Arch).
+# Idempotent; run as root: sudo ./provisioning/desktop-vm.sh
+# Then apply provisioning/nodes/intel-w-desktop.yaml as that file describes.
 set -euo pipefail
 
 NIC=eno1
@@ -9,7 +9,7 @@ STATION_IP=10.10.0.204/24
 GATEWAY=10.10.0.1
 DNS=10.10.0.106,10.10.0.1
 MAC=52:54:00:10:20:50
-NAME=intel-w-laptopvm
+NAME=intel-w-desktop
 # CPU: enough to hold every pod's CPU request on its own, so the cluster
 # survives losing amd-w-minipc and KubeCPUOvercommit stays quiet (8.2 cores
 # requested on 2026-12-16). Station has 12 threads; 10 leaves it two.
@@ -56,6 +56,13 @@ fi
 
 [ -f "$ISO" ] || curl -fL -o "$ISO" \
   "https://factory.talos.dev/image/$SCHEMATIC/$TALOS/metal-amd64.iso"
+
+# The VM was called intel-w-laptopvm until the rename. Creating $NAME beside it
+# would put two VMs on one MAC and node address, so rename the old one first.
+if virsh dominfo intel-w-laptopvm >/dev/null 2>&1; then
+  echo "intel-w-laptopvm still exists: shut it down, then virsh domrename intel-w-laptopvm $NAME" >&2
+  exit 1
+fi
 
 if ! virsh dominfo $NAME >/dev/null 2>&1; then
   virt-install --name $NAME --osinfo linux2024 \

@@ -150,7 +150,7 @@ spec:
             severity: warning
           annotations:
             summary: "Essential apps no longer fit on amd-w-minipc"
-            description: "Essential pods request {{ $value | humanize1024 }}B of memory, more than amd-w-minipc can hold alone. If intel-w-laptopvm goes down, some of them will not reschedule. Trim requests or move an app out of homelab-essential (cluster/scheduling/priority-class.yaml)."
+            description: "Essential pods request {{ $value | humanize1024 }}B of memory, more than amd-w-minipc can hold alone. If intel-w-desktop goes down, some of them will not reschedule. Trim requests or move an app out of homelab-essential (cluster/scheduling/priority-class.yaml)."
         # The CPU twin of the rule above; it replaces KubeCPUOvercommit.
         - alert: EssentialAppsCPUDontFitOnMinipc
           expr: |
@@ -171,7 +171,7 @@ spec:
             severity: warning
           annotations:
             summary: "Essential apps' CPU requests no longer fit on amd-w-minipc"
-            description: "Essential pods request {{ $value | humanize }} CPU cores, more than amd-w-minipc can hold alone. If intel-w-laptopvm goes down, some of them will not reschedule. Trim requests or move an app out of homelab-essential (cluster/scheduling/priority-class.yaml)."
+            description: "Essential pods request {{ $value | humanize }} CPU cores, more than amd-w-minipc can hold alone. If intel-w-desktop goes down, some of them will not reschedule. Trim requests or move an app out of homelab-essential (cluster/scheduling/priority-class.yaml)."
 
     - name: flux
       interval: 1m

@@ -1,10 +1,10 @@
-# Longhorn node for intel-w-laptopvm, the libvirt VM on the Omarchy desktop
+# Longhorn node for intel-w-desktop, the libvirt VM on the Omarchy desktop
 # (400 GB qcow2). Disk key matches what Longhorn registered on first join.
 ---
 apiVersion: longhorn.io/v1beta2
 kind: Node
 metadata:
-  name: intel-w-laptopvm
+  name: intel-w-desktop
   namespace: longhorn-system
 spec:
   allowScheduling: true
@@ -21,7 +21,7 @@ spec:
         - nvme
         - fast
   evictionRequested: false
-  name: intel-w-laptopvm
+  name: intel-w-desktop
   # Selected by the longhorn-media-vm StorageClass: the VM's media share.
   tags:
     - media-vm

@@ -116,7 +116,7 @@ spec:
                 matchExpressions:
                   - key: kubernetes.io/hostname
                     operator: In
-                    values: [intel-w-laptopvm]
+                    values: [intel-w-desktop]
       # Measured 764Mi at peak (2026-12-16); without a request it is invisible
       # to the scheduler when it has to pre-empt for room on one node.
       resources:

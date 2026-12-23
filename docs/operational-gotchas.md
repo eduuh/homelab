@@ -99,7 +99,7 @@ Measured by connecting from each controller pod to a listener:
 | -------------- | ---- | ------------------------- |
 | `10.244.0.108` | `amd-w-minipc` | `10.10.0.200` |
 | `10.244.1.243` | `intel-w-acemagic` (removed 2026-12-12) | `10.10.0.201` |
-| - | `intel-w-laptopvm` | `10.10.0.201` (on the LAN since 2026-12-14; was `10.20.0.50` on OFFICE) |
+| - | `intel-w-desktop` | `10.10.0.201` (on the LAN since 2026-12-14; was `10.20.0.50` on OFFICE) |
 
 ingress-nginx is a **DaemonSet**, so either node can originate the request.
 Trusting only one produces the worst kind of bug: it works, then fails on
@@ -151,7 +151,7 @@ http:
   use_x_forwarded_for: true
   trusted_proxies:
     - 10.10.0.200   # amd-w-minipc
-    - 10.10.0.201   # intel-w-laptopvm
+    - 10.10.0.201   # intel-w-desktop
 ```
 
 Verified against Home Assistant 2026.9.0 in a throwaway container, testing each

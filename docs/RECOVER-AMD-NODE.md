@@ -6,8 +6,8 @@ answering: only this node announces the MetalLB addresses
 (`cluster/networking/metallb-config.yaml`). Reach the other boxes by IP, e.g.
 Proxmox at `https://10.10.0.2:8006`.
 
-The worker `intel-w-laptopvm` (`10.10.0.201`) should hold the second replica of
-every 2-replica Longhorn volume, since replicas must land on separate nodes. The other worker, `intel-w-lenovo` (`10.10.0.202`), holds none.
+The worker `intel-w-desktop` (`10.10.0.201`) should hold the second replica of
+every 2-replica Longhorn volume, since replicas must land on separate nodes. The other worker, `intel-w-lenovothinkpad` (`10.10.0.202`), holds none.
 
 This file covers repairing or rebuilding the node. Related:
 
@@ -97,7 +97,7 @@ The node is running a plain Talos image. Put the factory image back.
 ## Case B: rebuild the node from an etcd snapshot
 
 This loses every Longhorn replica on the node. Volumes with a replica on
-`intel-w-laptopvm` can rebuild from it; single-replica volumes on this node come
+`intel-w-desktop` can rebuild from it; single-replica volumes on this node come
 back from backup, or are re-downloaded in the case of media.
 
 1. **Get the snapshot in hand first.** [storage.md](storage.md) says where the
@@ -106,7 +106,7 @@ back from backup, or are re-downloaded in the case of media.
 
 2. If the disk is new or unbootable, boot the node from an ISO built from the
    **same schematic** as its installer image, not a stock Talos ISO. The URL has
-   the form `provisioning/laptop-vm.sh` uses:
+   the form `provisioning/desktop-vm.sh` uses:
 
    ```
    https://factory.talos.dev/image/<schematic>/<version>/metal-amd64.iso
@@ -230,4 +230,4 @@ recovery plan for that outage; the original is in git (`1e16e44`).
 **2026-12, worker lost.** The worker of that time, `intel-w-acemagic`, went down
 on 2026-12-02 and was removed on 2026-12-12. Replicas on `amd-w-minipc` were
 mid-rebuild and never became healthy, so the faulted volumes were restored from
-the nightly backups. `intel-w-laptopvm` replaced it.
+the nightly backups. `intel-w-desktop` replaced it.

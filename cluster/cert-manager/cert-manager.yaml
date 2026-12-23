@@ -64,7 +64,7 @@ spec:
         labels:
           release: kube-prometheus-stack
     # The controller's DNS-01 self-check queries 10.10.0.1:53 (below). OFFICE
-    # may not reach the firewall, so on intel-w-laptopvm every renewal hangs.
+    # may not reach the firewall, so on intel-w-desktop every renewal hangs.
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
@@ -73,7 +73,7 @@ spec:
                 - key: kubernetes.io/hostname
                   operator: NotIn
                   values:
-                    - intel-w-laptopvm
+                    - intel-w-desktop
     # Memory requests sized to the 7-day peak (2026-12-21). Without any request a
     # pod is BestEffort, the first thing Talos's OOM controller kills: on 2026-12-20
     # that took out cert-manager on amd-w-minipc.

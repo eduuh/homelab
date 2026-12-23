@@ -16,7 +16,7 @@ metadata:
 spec:
   ipAddressPools:
   - first-pool
-  # Never announce from intel-w-laptopvm: it is on the OFFICE subnet, so an
+  # Never announce from intel-w-desktop: it is on the OFFICE subnet, so an
   # ARP reply from it for 10.10.0.5x reaches no LAN client and every VIP goes
   # dark. The node's exclude-from-external-load-balancers label does not help:
   # the speaker runs with ignoreExcludeLB (see metallb.yaml).
@@ -25,7 +25,7 @@ spec:
     - key: kubernetes.io/hostname
       operator: NotIn
       values:
-      - intel-w-laptopvm
+      - intel-w-desktop
   # No interfaces list on purpose. It used to pin announcement to
   # enp1s0/enp2s0/enp4s0/ens18/bond0, names carried over from the multi-node
   # cluster. amd-w-minipc has only enp1s0 up (bond0 exists but is down, the

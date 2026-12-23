@@ -55,7 +55,7 @@ metadata:
     recurring-job-source.longhorn.io: enabled
     recurring-job-group.longhorn.io/no-backup: enabled
 spec:
-  # intel-w-laptopvm's 300Gi share of the media pool, single replica pinned
+  # intel-w-desktop's 300Gi share of the media pool, single replica pinned
   # there (longhorn-media-vm). Mounted at /media-vm next to /media (amd's share)
   # and /archive (station's HDD); each is a root folder in Sonarr/Radarr.
   storageClassName: longhorn-media-vm

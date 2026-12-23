@@ -371,7 +371,7 @@ station: sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
 
 Set up on station by `station-nfs.sh` (fstab, exports, ufw 2049 from the
 nodes and Proxmox); `proxmox-hdd-move.sh` is the Proxmox half of the move.
-Station is static at `10.10.0.204` on `br0` (set by `provisioning/laptop-vm.sh`)
+Station is static at `10.10.0.204` on `br0` (set by `provisioning/desktop-vm.sh`)
 because every client names it by IP; the Kea reservation stays so nothing else
 is handed the address. It was DHCP until 2026-12-23: the night before, the ISP
 router's DHCP leaked onto the LAN, station renewed onto `192.168.100.22`, and
@@ -402,7 +402,7 @@ and the disk was wiped (`wipefs`) to move to another node.
 
 ### ThinkPad worker address
 
-`10.10.0.202` belongs to `intel-w-lenovo`, the ThinkPad that was `homenode`.
+`10.10.0.202` belongs to `intel-w-lenovothinkpad`, the ThinkPad that was `homenode`.
 Talos has no Wi-Fi, so Kea must reserve it for the **wired** MAC
 (`00:2b:67:30:46:b5`). `.202` was first reserved for the laptop's Wi-Fi MAC: if
 that entry is still there, edit it rather than adding a second one for the same

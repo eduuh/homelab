@@ -38,7 +38,7 @@ spec:
       labels:
         app: glance
     spec:
-      # One replica per node. intel-w-laptopvm is on the LAN since 2026-12-14
+      # One replica per node. intel-w-desktop is on the LAN since 2026-12-14
       # and reaches every box the Home network monitors probe.
       topologySpreadConstraints:
         - maxSkew: 1
