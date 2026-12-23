@@ -21,8 +21,9 @@ the nodes, storage, network and commands, and it wins if this file disagrees.
 4. **Storage.** Use the `longhorn` StorageClass for PVCs, never `local-path`.
    CLAUDE.md lists the exceptions for media.
 5. **New apps** go in `cluster/apps/` and are listed in
-   `cluster/apps/kustomization.yaml`. Add a `monitor` site to
-   `cluster/apps/glance/glance.yml` (Glance is the only dashboard) and the
+   `cluster/apps/kustomization.yaml`. Add a `monitor` site to the
+   matching group in `cluster/apps/glance/glance.yml` (Glance is the only
+   dashboard) and its alias to "Failing checks" there, and the
    namespace to both reflector lists in
    `cluster/cert-manager/wildcard-certificate.yaml`.
 6. **Ingress TLS** uses `secretName: eduuh-wildcard-tls`, with no
