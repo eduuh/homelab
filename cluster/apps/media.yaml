@@ -1080,6 +1080,11 @@ spec:
               config = ConfigObj("/config/sabnzbd.ini")
               config["misc"]["script_dir"] = "/scripts"
               config["misc"]["script_can_fail"] = "1"
+              # Every download lands on /media first, whatever its library, so
+              # a full disk stops them all (2026-12-23). Pause with 50 GiB left,
+              # room to unpack the largest release, and resume once it is freed.
+              config["misc"]["download_free"] = "50G"
+              config["misc"]["fulldisk_autoresume"] = "1"
               categories = config.setdefault("categories", {})
               for name in ("tv", "movies"):
                   category = categories.setdefault(name, {})

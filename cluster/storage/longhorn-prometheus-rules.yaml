@@ -107,6 +107,20 @@ spec:
             description: "Node {{ $labels.node }} is not schedulable for Longhorn volumes."
 
         # Backup alerts
+        # The target is NFS on station. On 2026-12-23 it was gone from 02:47,
+        # the 10:00 backup failed, and LonghornDailyBackupStale only fired at
+        # 12:46. This one fires while there is still time to fix it. max by
+        # drops the pod label, so a manager restart does not reset the `for`.
+        - alert: LonghornBackupTargetUnavailable
+          expr: max by (backup_target) (longhorn_backup_target_status{condition="unavailable"}) == 1
+          for: 30m
+          labels:
+            severity: critical
+            category: storage
+          annotations:
+            summary: "Longhorn backup target {{ $labels.backup_target }} is unavailable"
+            description: "Longhorn has not reached the backup target for 30 minutes, so no volume backup can run. It is NFS on station (10.10.0.204:/srv/longhorn-backup): check that station is up and has that address."
+
         # 4 = Error. Longhorn deletes a failed backup after a day (its
         # failed-backup-ttl default), which clears this.
         - alert: LonghornBackupFailed
