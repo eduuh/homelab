@@ -46,7 +46,7 @@ machine:
     homelab/portable: "true"
   # No taint since 2026-12-23: no travel is planned, so it is an ordinary
   # worker and a Longhorn node. If it ever does leave, drain it first
-  # (`kubectl drain intel-w-portable --ignore-daemonsets --delete-emptydir-data`)
+  # (`kubectl drain intel-w-lenovo --ignore-daemonsets --delete-emptydir-data`)
   # or its pods and replicas go down with it; to keep workloads off for good,
   # restore `nodeTaints: {homelab/portable: "true:NoSchedule"}`.
   time:
