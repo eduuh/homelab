@@ -65,9 +65,6 @@ Chrome follows it to a 522 while curl still works (2026-12-16).
 Apply it over the v6 API (no drop-in file, no UI):
 
 ```bash
-# .105 (Solar Assistant appliance, Pi-hole API on :8080) needs its admin
-# password; edit /etc/pihole/pihole.toml over SSH and `systemctl restart
-# pihole-FTL`, or authenticate to the API first.
 # .106 (Proxmox LXC 101) has an admin password too (API answers 401 without
 # it): authenticate first, then send the session id.
 sid=$(curl -s -X POST http://10.10.0.106/api/auth -d '{"password":"<admin password>"}' | jq -r .session.sid)

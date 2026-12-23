@@ -43,7 +43,7 @@ check() { # check <label> <command...>  — passes on exit 0
 # ------------------------------------------------------------- reachability --
 sec "1. Reachability"
 for entry in "10.10.0.1:OPNsense" "10.10.0.2:Proxmox" "10.10.0.100:MikroTik hEX" \
-             "10.10.0.105:Solar Pi" "10.10.0.106:Pi-hole 2"; do
+             "10.10.0.106:Pi-hole 2"; do
   check "${entry##*:} (${entry%%:*})" ping -c1 -W2 "${entry%%:*}"
 done
 check "internet (HTTPS egress)" curl -sf -o /dev/null --max-time 10 https://example.com

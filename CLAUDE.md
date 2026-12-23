@@ -208,7 +208,7 @@ no further setup.
   (`provisioning/desktop-vm.sh`) and Kea-reserved. Its 2TB HDD
   serves `nfs-bulk`, the Longhorn backup target and Proxmox's second vzdump
   copy over NFS (`network/station-nfs.sh`). Moved from Proxmox 2026-12-14
-- DNS: one Pi-hole, `10.10.0.106` (Proxmox LXC 101), outside the cluster. The Pi
-  at `10.10.0.105` stopped serving DNS on 2026-12-16 and runs Solar Assistant only
+- DNS: one Pi-hole, `10.10.0.106` (Proxmox LXC 101), outside the cluster. The
+  Solar Assistant Pi (`10.10.0.105`) was removed for good on 2026-12-24
 - DHCP pool: `10.10.0.100-10.10.0.199` - static assignments live above `.200`
 - Domain: `*.eduuh.com` (wildcard DNS -> ingress; not internet-facing)

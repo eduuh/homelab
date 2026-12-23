@@ -1,7 +1,7 @@
 # Home Lab
 
-A Talos Kubernetes cluster managed by Flux, a Proxmox box that runs the
-network, and a solar system that Home Assistant can see and act on.
+A Talos Kubernetes cluster managed by Flux, and a Proxmox box that runs the
+network and Home Assistant.
 
 ---
 
@@ -31,7 +31,6 @@ network, and a solar system that Home Assistant can see and act on.
 | Proxmox | `10.10.0.2` | hypervisor for the network VMs |
 | OPNsense | VM 100, `10.10.0.1` | routing, segments, DHCP, DNS forwarding. OFFICE is empty and pending removal |
 | Home Assistant | VM 102, `10.10.0.52` | automations, dashboards, the house |
-| Solar Assistant | Raspberry Pi, `10.10.0.105` | Growatt inverter over USB, MQTT out |
 | Pi-hole | LXC 101, `10.10.0.106` | DNS filtering, the only resolver handed out |
 | MikroTik hEX | `10.10.0.100` | LAN/IoT switching, VLAN 30 |
 

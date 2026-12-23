@@ -112,7 +112,6 @@ echo "-- the segment must reach nothing else --"
 want "ping TRUSTED gw 10.10.0.1"  blocked ping -c2 -W2 10.10.0.1
 want "ping Proxmox 10.10.0.2"     blocked ping -c2 -W2 10.10.0.2
 want "ping hEX 10.10.0.100"       blocked ping -c2 -W2 10.10.0.100
-want "ping Solar Pi 10.10.0.105"  blocked ping -c2 -W2 10.10.0.105
 want "ping Pi-hole 2 10.10.0.106" blocked ping -c2 -W2 10.10.0.106
 want "ping ISP rtr 192.168.100.1" blocked ping -c2 -W2 192.168.100.1
 want "Proxmox GUI 10.10.0.2:8006" blocked timeout 4 bash -c 'echo > /dev/tcp/10.10.0.2/8006'

@@ -67,9 +67,6 @@ is fine; this only bites an empty cluster.
 
 ## Access notes
 
-- **`10.10.0.105`** is a Solar Assistant appliance. Its web UI is on `:80`. It
-  ran a Pi-hole on `:8080` until 2026-12-16; that is switched off now.
-  SSH user is `solar-assistant` (sudo-capable).
 - **`10.10.0.106`** is Proxmox LXC 101, reachable via the Proxmox console at
   `https://10.10.0.2:8006`. Its Pi-hole admin API is password-protected
   (reset with `pihole setpassword` inside the container).
