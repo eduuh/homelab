@@ -137,8 +137,9 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
 4. **Storage.** Use `longhorn` storage class for all PVCs. Do not use `local-path`.
 
 5. **New applications.** Add to `cluster/apps/`, list the file in
-   `cluster/apps/kustomization.yaml`, add a `monitor` site to
-   `cluster/apps/glance/glance.yml`, and add the namespace to both reflector
+   `cluster/apps/kustomization.yaml`, add a `monitor` site to the matching group in
+   `cluster/apps/glance/glance.yml` (with a `&name` anchor) and `- *name` to
+   "Failing checks" on its Incidents tab, and add the namespace to both reflector
    annotation lists in `cluster/cert-manager/wildcard-certificate.yaml`.
    Glance is the only dashboard. Its config is assembled into a hashed ConfigMap
    by the `configMapGenerator` in the same kustomization - editing it rolls the

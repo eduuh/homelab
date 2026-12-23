@@ -1,6 +1,13 @@
 # Glance - the cluster's only dashboard: uptime checks with response times,
-# links to every app and box on the LAN, upstream releases to upgrade to,
-# search, clock, calendar.
+# links to every app and box on the LAN, firing and past alerts, backup and
+# Flux state, upstream releases to upgrade to, search, clock, calendar.
+#
+# Tabs: Home, Apps, Media, Infra, Incidents. A site is written out once, where
+# it first appears, under a YAML anchor (`- &immich`) and repeated elsewhere as
+# `- *immich`. An alias must come after its anchor, which is why Incidents,
+# whose "Failing checks" repeats every site, is the last tab.
+# New app: add it to a monitor on Apps, Media or Infra, and its alias to
+# "Failing checks".
 #
 # This file is assembled into the hashed `glance-config` ConfigMap by the
 # configMapGenerator in ../kustomization.yaml - editing it rolls the pod.
@@ -23,65 +30,69 @@ pages:
     columns:
       - size: small
         widgets:
-          - type: calendar
-
           - type: clock
             hour-format: 24h
 
-          # Where MeTube's downloads land: the metube-videos PVC on nfs-bulk
-          # (cluster/apps/metube.yaml), i.e. station's 2TB HDD.
-          - type: html
-            source: |
-              <div class="widget-header" style="margin-top:20px"><h2 class="uppercase">YouTube downloads</h2></div>
-              <div class="widget-content">
-              <p class="size-h4 color-highlight"><a href="https://metube.eduuh.com" target="_blank">metube.eduuh.com</a></p>
-              <p class="size-h6 color-subdue">Paste a link, pick a quality, Add. Videos save to station's 2TB HDD:</p>
-              <p class="size-h6" style="margin-top:6px"><code>/srv/k8s-bulk/metube-metube-videos</code></p>
-              <p class="size-h6 color-subdue" style="margin-top:6px">Owned by <b>dush</b>, ready to edit. Choose MP4 in the format list for editors that dislike WebM.</p>
-              </div>
+          - type: calendar
 
       - size: full
         widgets:
-          # Incidents: what Alertmanager currently considers firing, which is
-          # the same set that reaches the Home Assistant receiver. Asking
-          # Alertmanager rather than Prometheus means silenced and inhibited
-          # alerts stay out of the list, so silencing something here makes it
-          # disappear from the dashboard too.
-          #
-          # Watchdog is filtered out server-side: it is the always-firing
-          # alert that proves the pipeline works, so it is noise here. The
-          # filter is a matcher in Alertmanager's v2 API syntax.
+          # The one-line answer to "is anything wrong?", so an alert is not
+          # hidden behind the Incidents tab. The Prometheus queries return
+          # nothing when their metric is missing, which shows as "unknown"
+          # rather than as healthy. Details: Incidents and Infra.
           - type: custom-api
-            title: Incidents
-            title-url: https://alertmanager.eduuh.com
+            title: Status
+            title-url: /incidents
             cache: 30s
             url: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093/api/v2/alerts
             parameters:
               active: "true"
               silenced: "false"
               inhibited: "false"
-              filter: alertname!="Watchdog"
+              filter: alertname!~"Watchdog|InfoInhibitor"
+            subrequests:
+              nodes:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: count(kube_node_status_condition{condition="Ready",status="true"} == 0) or count(kube_node_status_condition{condition="Ready",status="true"}) * 0
+              flux:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: count(gotk_resource_info{ready!="True"}) or count(gotk_resource_info) * 0
+              # Same limits as the Backups widget on Infra.
+              backups:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: >-
+                    count(
+                    (time() - kube_cronjob_status_last_successful_time{cronjob=~"postgres-backup|etcd-snapshot|daily-backup"} > 26 * 3600)
+                    or (time() - kube_cronjob_status_last_successful_time{cronjob="weekly-backup"} > 194 * 3600)
+                    or ((time() - kube_cronjob_created{cronjob=~"postgres-backup|etcd-snapshot|daily-backup"} > 26 * 3600)
+                    unless on (namespace, cronjob) kube_cronjob_status_last_successful_time)
+                    or ((time() - kube_cronjob_created{cronjob="weekly-backup"} > 194 * 3600)
+                    unless on (namespace, cronjob) kube_cronjob_status_last_successful_time)
+                    ) or count(kube_cronjob_created{cronjob=~"postgres-backup|etcd-snapshot|daily-backup|weekly-backup"}) * 0
+              cert:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: floor((min(certmanager_certificate_expiration_timestamp_seconds) - time()) / 86400)
             template: |
-              {{ $alerts := sortByTime "startsAt" "RFC3339" "desc" (.JSON.Array "") }}
-              {{ if eq (len $alerts) 0 }}
-                <p class="color-positive size-h4">No active incidents</p>
-              {{ else }}
-                <ul class="list list-gap-10 collapsible-container" data-collapse-after="5">
-                  {{ range $alerts }}
-                    {{ $severity := .String "labels.severity" }}
-                    <li>
-                      <a class="size-h4 block text-truncate {{ if eq $severity "critical" }}color-negative{{ else }}color-highlight{{ end }}" href="{{ .String "generatorURL" }}" target="_blank" rel="noreferrer">{{ .String "labels.alertname" }}</a>
-                      <p class="size-h5 color-paragraph text-truncate">{{ .String "annotations.summary" }}</p>
-                      <ul class="list-horizontal-text">
-                        <li {{ .String "startsAt" | parseTime "RFC3339" | toRelativeTime }}></li>
-                        <li>{{ $severity }}</li>
-                        {{ $namespace := .String "labels.namespace" }}
-                        {{ if ne $namespace "" }}<li>{{ $namespace }}</li>{{ end }}
-                      </ul>
-                    </li>
-                  {{ end }}
-                </ul>
-              {{ end }}
+              {{ $active := len (.JSON.Array "") }}
+              {{ $critical := len (.JSON.Array `#(labels.severity=="critical")#`) }}
+              {{ $nodes := (.Subrequest "nodes").JSON.String "data.result.0.value.1" }}
+              {{ $flux := (.Subrequest "flux").JSON.String "data.result.0.value.1" }}
+              {{ $backups := (.Subrequest "backups").JSON.String "data.result.0.value.1" }}
+              {{ $cert := (.Subrequest "cert").JSON.String "data.result.0.value.1" }}
+              <a class="size-h3 {{ if eq $active 0 }}color-positive{{ else if gt $critical 0 }}color-negative{{ else }}color-highlight{{ end }}" href="/incidents">
+                {{ if eq $active 0 }}No active incidents{{ else }}{{ $active }} active, {{ $critical }} critical{{ end }}
+              </a>
+              <ul class="list-horizontal-text margin-top-5">
+                <li {{ if ne $nodes "0" }}class="color-negative"{{ end }}>{{ if eq $nodes "" }}Nodes unknown{{ else if eq $nodes "0" }}All nodes ready{{ else }}Nodes: {{ $nodes }} not ready{{ end }}</li>
+                <li {{ if ne $flux "0" }}class="color-negative"{{ end }}>{{ if eq $flux "" }}Flux unknown{{ else if eq $flux "0" }}Flux in sync{{ else }}Flux: {{ $flux }} not ready{{ end }}</li>
+                <li {{ if ne $backups "0" }}class="color-negative"{{ end }}>{{ if eq $backups "" }}Backups unknown{{ else if eq $backups "0" }}Backups current{{ else }}{{ $backups }} backups overdue{{ end }}</li>
+                <li {{ if or (eq $cert "") (lt ((.Subrequest "cert").JSON.Float "data.result.0.value.1") 14.0) }}class="color-negative"{{ end }}>{{ if eq $cert "" }}Certificates unknown{{ else }}Certificates {{ $cert }}d left{{ end }}</li>
+              </ul>
 
           - type: search
             search-engine: google
@@ -92,158 +103,217 @@ pages:
           # DNS and TLS, so a red light here means the app is down rather
           # than the path to it.
           - type: monitor
-            title: My applications
+            title: Most used
             cache: 1m
             sites:
-              - title: Forge
+              - &forge
+                title: Forge
                 url: https://forge.eduuh.com
                 check-url: http://forge-web.forge.svc.cluster.local:80
                 icon: mdi:clipboard-check-outline
-              - title: Forge API
+              - &immich
+                title: Immich
+                url: https://images.eduuh.com
+                check-url: http://immich-immich-server.immich.svc.cluster.local:2283
+                icon: di:immich
+              - &jellyfin
+                title: Jellyfin
+                url: https://jellyfin.eduuh.com
+                check-url: http://jellyfin.media.svc.cluster.local:8096
+                icon: di:jellyfin
+              - &seerr
+                title: Seerr
+                url: https://seerr.eduuh.com
+                check-url: http://seerr.media.svc.cluster.local/api/v1/settings/public
+                icon: mdi:movie-search-outline
+              - &memos
+                title: Memos
+                url: https://memos.eduuh.com
+                check-url: http://memos.memos.svc.cluster.local:80
+                icon: di:memos
+              - &paperless
+                title: Paperless
+                url: https://paperless.eduuh.com
+                check-url: http://paperless.paperless.svc.cluster.local:80/accounts/login/
+                icon: di:paperless-ngx
+              - &home-assistant
+                title: Home Assistant
+                url: https://hass.eduuh.com
+                check-url: http://10.10.0.52
+                icon: di:home-assistant
+              - &grafana
+                title: Grafana
+                url: https://grafana.eduuh.com
+                check-url: http://monitoring-kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80
+                icon: di:grafana
+
+  - name: Apps
+    columns:
+      - size: full
+        widgets:
+          - type: monitor
+            title: My products
+            cache: 1m
+            sites:
+              - *forge
+              - &forge-api
+                title: Forge API
                 url: https://forge-api.eduuh.com/api/health
                 check-url: http://forge-api.forge.svc.cluster.local:80/api/health
                 # Needs sign-in, so a healthy API answers 401.
                 alt-status-codes: [401]
                 icon: mdi:api
-              - title: Sokoni
+              - &sokoni
+                title: Sokoni
                 url: https://sokoni.eduuh.com
                 check-url: http://sokoni-web.forge.svc.cluster.local:80
                 icon: mdi:storefront-outline
-              - title: Admin
+              - &admin
+                title: Admin
                 url: https://admin.eduuh.com
                 check-url: http://admin-web.forge.svc.cluster.local:80
                 icon: mdi:shield-account-outline
-              - title: Typing
-                url: https://typing.eduuh.com
-                check-url: http://typing-web.forge.svc.cluster.local:80
-                icon: mdi:keyboard-outline
-              - title: Hotspot
+              - &hotspot
+                title: Hotspot
                 url: https://hotspot.eduuh.com
                 check-url: http://hotspot-web.forge.svc.cluster.local:80
                 icon: mdi:wifi
-              - title: Portfolio
-                url: https://portfolio.eduuh.com
-                check-url: http://portfolio-web.forge.svc.cluster.local:80
-                icon: mdi:briefcase-outline
-              - title: Work
-                url: https://work.eduuh.com
-                check-url: http://personal-web.forge.svc.cluster.local:80
-                icon: mdi:account-outline
-              - title: DSA
-                url: https://dsa.eduuh.com
-                check-url: http://dsa-web.forge.svc.cluster.local:80
-                icon: mdi:graph-outline
-              - title: Money
+              - &typing
+                title: Typing
+                url: https://typing.eduuh.com
+                check-url: http://typing-web.forge.svc.cluster.local:80
+                icon: mdi:keyboard-outline
+              - &money
+                title: Money
                 url: https://money.eduuh.com
                 check-url: http://trading-web.forge.svc.cluster.local:80
                 icon: mdi:chart-line
-              - title: Docs
-                url: https://docs.eduuh.com
-                check-url: http://docs-web.forge.svc.cluster.local:80
-                icon: mdi:book-open-outline
-              - title: Blog
+
+          - type: monitor
+            title: My sites
+            cache: 1m
+            sites:
+              - &portfolio
+                title: Portfolio
+                url: https://portfolio.eduuh.com
+                check-url: http://portfolio-web.forge.svc.cluster.local:80
+                icon: mdi:briefcase-outline
+              - &work
+                title: Work
+                url: https://work.eduuh.com
+                check-url: http://personal-web.forge.svc.cluster.local:80
+                icon: mdi:account-outline
+              - &blog
+                title: Blog
                 url: https://blog.eduuh.com
                 check-url: http://blog-web.blog.svc.cluster.local:80
                 icon: mdi:post-outline
+              - &docs
+                title: Docs
+                url: https://docs.eduuh.com
+                check-url: http://docs-web.forge.svc.cluster.local:80
+                icon: mdi:book-open-outline
+              - &dsa
+                title: DSA
+                url: https://dsa.eduuh.com
+                check-url: http://dsa-web.forge.svc.cluster.local:80
+                icon: mdi:graph-outline
 
           - type: monitor
-            title: Open-source
+            title: Documents and photos
             cache: 1m
             sites:
-              - title: Immich
-                url: https://images.eduuh.com
-                check-url: http://immich-immich-server.immich.svc.cluster.local:2283
-                icon: di:immich
-              - title: Memos
-                url: https://memos.eduuh.com
-                check-url: http://memos.memos.svc.cluster.local:80
-                icon: di:memos
-              - title: Paperless
-                url: https://paperless.eduuh.com
-                check-url: http://paperless.paperless.svc.cluster.local:80/accounts/login/
-                icon: di:paperless-ngx
-              - title: Paperless-GPT
+              - *immich
+              - *paperless
+              - &paperless-gpt
+                title: Paperless-GPT
                 url: https://paperless-gpt.eduuh.com
                 check-url: http://paperless-gpt.paperless.svc.cluster.local:80
                 icon: mdi:robot-outline
-              - title: Karakeep
+              - *memos
+              - &karakeep
+                title: Karakeep
                 url: https://karakeep.eduuh.com
                 check-url: http://karakeep.karakeep.svc.cluster.local:80/api/health
                 icon: di:karakeep
-              - title: n8n
-                url: https://n8n.eduuh.com
-                check-url: http://n8n.n8n.svc.cluster.local:80
-                icon: di:n8n
-              - title: NetAlertX
-                url: https://netalertx.eduuh.com
-                check-url: http://netalertx.netalertx.svc.cluster.local:80
-                icon: di:netalertx
-              - title: Network
-                url: https://network.eduuh.com
-                check-url: http://network-view.netalertx.svc.cluster.local:80/healthz
-                icon: mdi:lan
-              - title: OpenSEO
-                url: https://seo.eduuh.com
-                check-url: http://open-seo.open-seo.svc.cluster.local:80/api/health
-                icon: mdi:magnify
-              - title: Postiz
-                url: https://postiz.eduuh.com
-                check-url: http://postiz.postiz.svc.cluster.local:80
-                icon: di:postiz
-              - title: Scriberr
-                url: https://scriberr.eduuh.com
-                check-url: http://scriberr.scriberr.svc.cluster.local:80
-                icon: mdi:subtitles-outline
-              - title: Element
-                url: https://element.eduuh.com
-                check-url: http://element.matrix.svc.cluster.local:80
-                icon: di:element
-              - title: Matrix
-                url: https://matrix.eduuh.com/_matrix/client/versions
-                check-url: http://continuwuity.matrix.svc.cluster.local:80/_matrix/client/versions
-                icon: di:matrix
-              - title: ntfy
-                url: https://ntfy.eduuh.com
-                check-url: http://ntfy.ntfy.svc.cluster.local:80
-                icon: di:ntfy
-              - title: Syncthing
+              - &syncthing
+                title: Syncthing
                 url: https://sync.eduuh.com
                 check-url: http://syncthing.immich.svc.cluster.local:8384
                 icon: di:syncthing
-              - title: Excalidraw
+
+          - type: monitor
+            title: Messaging and publishing
+            cache: 1m
+            sites:
+              - &element
+                title: Element
+                url: https://element.eduuh.com
+                check-url: http://element.matrix.svc.cluster.local:80
+                icon: di:element
+              - &matrix
+                title: Matrix
+                url: https://matrix.eduuh.com/_matrix/client/versions
+                check-url: http://continuwuity.matrix.svc.cluster.local:80/_matrix/client/versions
+                icon: di:matrix
+              - &ntfy
+                title: ntfy
+                url: https://ntfy.eduuh.com
+                check-url: http://ntfy.ntfy.svc.cluster.local:80
+                icon: di:ntfy
+              - &postiz
+                title: Postiz
+                url: https://postiz.eduuh.com
+                check-url: http://postiz.postiz.svc.cluster.local:80
+                icon: di:postiz
+              - &openseo
+                title: OpenSEO
+                url: https://seo.eduuh.com
+                check-url: http://open-seo.open-seo.svc.cluster.local:80/api/health
+                icon: mdi:magnify
+
+          - type: monitor
+            title: Tools
+            cache: 1m
+            sites:
+              - &n8n
+                title: n8n
+                url: https://n8n.eduuh.com
+                check-url: http://n8n.n8n.svc.cluster.local:80
+                icon: di:n8n
+              - &excalidraw
+                title: Excalidraw
                 url: https://draw.eduuh.com
                 check-url: http://excalidraw.excalidraw.svc.cluster.local:80
                 icon: di:excalidraw
-              - title: IT Tools
-                url: https://tools.eduuh.com
-                check-url: http://it-tools.it-tools.svc.cluster.local:80
-                icon: di:it-tools
-              - title: Registry
-                url: https://registry.eduuh.com/readyz
-                check-url: http://zot.registry.svc.cluster.local:5000/readyz
-                icon: di:docker
-              - title: draw.io
+              - &draw-io
+                title: draw.io
                 url: https://diagrams.eduuh.com
                 check-url: http://drawio.drawio.svc.cluster.local:80
                 icon: di:draw-io
-              - title: MeTube
-                url: https://metube.eduuh.com
-                check-url: http://metube.metube.svc.cluster.local:80
-                icon: di:metube
+              - &it-tools
+                title: IT Tools
+                url: https://tools.eduuh.com
+                check-url: http://it-tools.it-tools.svc.cluster.local:80
+                icon: di:it-tools
+              - &scriberr
+                title: Scriberr
+                url: https://scriberr.eduuh.com
+                check-url: http://scriberr.scriberr.svc.cluster.local:80
+                icon: mdi:subtitles-outline
 
+  - name: Media
+    columns:
+      - size: full
+        widgets:
           - type: monitor
             title: Media
             cache: 1m
             sites:
-              - title: Jellyfin
-                url: https://jellyfin.eduuh.com
-                check-url: http://jellyfin.media.svc.cluster.local:8096
-                icon: di:jellyfin
-              - title: Seerr
-                url: https://seerr.eduuh.com
-                check-url: http://seerr.media.svc.cluster.local/api/v1/settings/public
-                icon: mdi:movie-search-outline
-              - title: Sonarr
+              - *jellyfin
+              - *seerr
+              - &sonarr
+                title: Sonarr
                 url: https://sonarr.eduuh.com
                 check-url: http://sonarr.media.svc.cluster.local:8989
                 icon: di:sonarr
@@ -251,24 +321,48 @@ pages:
                 # counts only 200 as OK - a 401 still proves it is serving.
                 # The other *arrs return their login page as 200.
                 alt-status-codes:
-                  - 401
-              - title: Radarr
+              - &radarr
+                title: Radarr
                 url: https://radarr.eduuh.com
                 check-url: http://radarr.media.svc.cluster.local:7878
                 icon: di:radarr
-              - title: Bazarr
+              - &bazarr
+                title: Bazarr
                 url: https://bazarr.eduuh.com
                 check-url: http://bazarr.media.svc.cluster.local:6767/api/system/ping
                 icon: di:bazarr
-              - title: Prowlarr
+              - &prowlarr
+                title: Prowlarr
                 url: https://prowlarr.eduuh.com
                 check-url: http://prowlarr.media.svc.cluster.local:9696
                 icon: di:prowlarr
-              - title: SABnzbd
+              - &sabnzbd
+                title: SABnzbd
                 url: https://sabnzbd.eduuh.com
                 check-url: http://sabnzbd.media.svc.cluster.local:8080
                 icon: di:sabnzbd
+              - &metube
+                title: MeTube
+                url: https://metube.eduuh.com
+                check-url: http://metube.metube.svc.cluster.local:80
+                icon: di:metube
 
+      - size: small
+        widgets:
+          # Where MeTube's downloads land: the metube-videos PVC on nfs-bulk
+          # (cluster/apps/metube.yaml), i.e. station's 2TB HDD.
+          - type: html
+            source: |
+              <div class="widget-header"><h2 class="uppercase">YouTube downloads</h2></div>
+              <div class="widget-content">
+              <p class="size-h4 color-highlight"><a href="https://metube.eduuh.com" target="_blank">metube.eduuh.com</a></p>
+              <p class="size-h6 color-subdue">Paste a link, pick a quality, Add. Videos save to station's 2TB HDD:</p>
+              <p class="size-h6" style="margin-top:6px"><code>/srv/k8s-bulk/metube-metube-videos</code></p>
+              <p class="size-h6 color-subdue" style="margin-top:6px">Owned by <b>dush</b>, ready to edit. Choose MP4 in the format list for editors that dislike WebM.</p>
+              </div>
+
+  - name: Infra
+    columns:
       - size: small
         widgets:
           # Node readiness and load, and Longhorn volume health, from
@@ -326,6 +420,182 @@ pages:
                 {{ end }}
               </ul>
 
+          # Last successful run of every backup job. Red past 26h (the weekly
+          # one past 194h), the limit LonghornDailyBackupStale alerts on. The
+          # value is the age in seconds; for a job that has never succeeded it
+          # is minus the job's own age, so a new job is not red before it is due.
+          - type: custom-api
+            title: Backups
+            cache: 5m
+            url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+            parameters:
+              query: >-
+                sort_desc(
+                round(time() - max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{cronjob=~"postgres-backup|etcd-snapshot|daily-backup|weekly-backup"}))
+                or round(max by (namespace, cronjob) (kube_cronjob_created{cronjob=~"postgres-backup|etcd-snapshot|daily-backup|weekly-backup"}) - time())
+                )
+            template: |
+              <ul class="list list-gap-10">
+                {{ range .JSON.Array "data.result" }}
+                  {{ $job := .String "metric.cronjob" }}
+                  {{ $age := .Float "value.1" }}
+                  {{ $limit := 93600.0 }}
+                  {{ if eq $job "weekly-backup" }}{{ $limit = 698400.0 }}{{ end }}
+                  {{ $bad := or (gt $age $limit) (gt (mul $age -1.0) $limit) }}
+                  <li class="flex justify-between gap-10">
+                    <span class="text-truncate {{ if $bad }}color-negative{{ else }}color-highlight{{ end }}">
+                      {{- if eq $job "postgres-backup" }}{{ .String "metric.namespace" }} database
+                      {{- else if eq $job "daily-backup" }}Volumes, daily
+                      {{- else if eq $job "weekly-backup" }}Volumes, weekly
+                      {{- else }}etcd snapshot{{ end -}}
+                    </span>
+                    {{ if lt $age 0.0 }}
+                      <span class="shrink-0 {{ if $bad }}color-negative{{ end }}">{{ if $bad }}never{{ else }}not run yet{{ end }}</span>
+                    {{ else }}
+                      <span class="shrink-0" {{ offsetNow (concat "-" (.String "value.1") "s") | toRelativeTime }}></span>
+                    {{ end }}
+                  </li>
+                {{ else }}
+                  <li class="color-negative">No backup job metrics</li>
+                {{ end }}
+              </ul>
+
+      - size: full
+        widgets:
+          - type: monitor
+            title: Platform
+            cache: 1m
+            sites:
+              - &authentik
+                title: Authentik
+                url: https://auth.eduuh.com
+                check-url: http://authentik-server.authentik.svc.cluster.local/-/health/ready/
+                icon: di:authentik
+              - *grafana
+              - &prometheus
+                title: Prometheus
+                url: https://prometheus.eduuh.com
+                check-url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+                icon: di:prometheus
+              - &alertmanager
+                title: Alertmanager
+                url: https://alertmanager.eduuh.com
+                check-url: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
+                icon: di:alertmanager
+              - &longhorn
+                title: Longhorn
+                url: https://longhorn.eduuh.com
+                check-url: http://longhorn-frontend.longhorn-system.svc.cluster.local:80
+                icon: di:longhorn
+              - &registry
+                title: Registry
+                url: https://registry.eduuh.com/readyz
+                check-url: http://zot.registry.svc.cluster.local:5000/readyz
+                icon: di:docker
+              - &speedtest-tracker
+                title: Speedtest Tracker
+                url: https://speedtest.eduuh.com
+                check-url: http://speedtest-tracker.speedtest-tracker.svc.cluster.local:80
+                icon: di:speedtest-tracker.png
+
+          # Boxes outside the cluster. The tile links to the *.eduuh.com
+          # proxy (cluster/apps/external-hosts.yaml); the check goes straight
+          # to the device IP, so it tests the box rather than the proxy, and
+          # skips Home Assistant's 400 for unknown X-Forwarded-For.
+          # allow-insecure: Proxmox and OPNsense serve self-signed certs.
+          # Network and NetAlertX are the in-cluster views of the same LAN.
+          - type: monitor
+            title: Home network
+            cache: 1m
+            sites:
+              - *home-assistant
+              - &solar-assistant
+                title: Solar Assistant
+                url: https://solar.eduuh.com
+                check-url: http://10.10.0.105
+                icon: mdi:solar-power
+              - &proxmox
+                title: Proxmox
+                url: https://proxmox.eduuh.com
+                check-url: https://10.10.0.2:8006
+                allow-insecure: true
+                icon: di:proxmox
+              - &opnsense
+                title: OPNsense
+                url: https://firewall.eduuh.com
+                check-url: https://10.10.0.1
+                allow-insecure: true
+                icon: di:opnsense
+              - &mikrotik-hex
+                title: MikroTik hEX
+                url: https://mikrotik.eduuh.com
+                check-url: http://10.10.0.100
+                icon: di:mikrotik
+              - &pi-hole
+                title: Pi-hole
+                url: https://pihole2.eduuh.com
+                check-url: http://10.10.0.106/admin/
+                icon: di:pi-hole
+              - &network
+                title: Network
+                url: https://network.eduuh.com
+                check-url: http://network-view.netalertx.svc.cluster.local:80/healthz
+                icon: mdi:lan
+              - &netalertx
+                title: NetAlertX
+                url: https://netalertx.eduuh.com
+                check-url: http://netalertx.netalertx.svc.cluster.local:80
+                icon: di:netalertx
+
+      - size: small
+        widgets:
+          # Anything Flux has not reconciled: changes merged to main may not
+          # be live. Same metric as the FluxNotReady alert, without its 15m wait.
+          - type: custom-api
+            title: Flux
+            cache: 1m
+            url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+            parameters:
+              query: max by (customresource_kind, name) (gotk_resource_info{ready!="True"})
+            subrequests:
+              total:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: count(gotk_resource_info)
+            template: |
+              {{ $total := (.Subrequest "total").JSON.String "data.result.0.value.1" }}
+              {{ if eq $total "" }}
+                <p class="color-negative">No Flux metrics</p>
+              {{ else }}
+                <ul class="list list-gap-10">
+                  {{ range .JSON.Array "data.result" }}
+                    <li class="color-negative text-truncate">{{ .String "metric.customresource_kind" }} {{ .String "metric.name" }}</li>
+                  {{ else }}
+                    <li class="color-positive">All {{ $total }} resources ready</li>
+                  {{ end }}
+                </ul>
+              {{ end }}
+
+          # Days left. cert-manager renews well before the 14 days where this
+          # goes red, so red means renewal is not working.
+          - type: custom-api
+            title: Certificates
+            cache: 1h
+            url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+            parameters:
+              query: sort(floor((min by (name) (certmanager_certificate_expiration_timestamp_seconds) - time()) / 86400))
+            template: |
+              <ul class="list list-gap-10">
+                {{ range .JSON.Array "data.result" }}
+                  <li class="flex justify-between gap-10 {{ if lt (.Float "value.1") 14.0 }}color-negative{{ end }}">
+                    <span class="text-truncate">{{ .String "metric.name" }}</span>
+                    <span class="shrink-0">{{ .String "value.1" }}d left</span>
+                  </li>
+                {{ else }}
+                  <li class="color-negative">No certificate metrics</li>
+                {{ end }}
+              </ul>
+
           # What this lab is running, and what upstream has shipped since.
           # Authenticated with a token from 1Password (homelab-glance-releases):
           # unauthenticated, every pod start spent 13 of the home IP's 60
@@ -351,71 +621,150 @@ pages:
               - external-secrets/external-secrets
               - goauthentik/authentik
 
-  - name: Infra
+  - name: Incidents
     columns:
       - size: full
         widgets:
-          - type: monitor
-            title: Platform
-            cache: 1m
-            sites:
-              - title: Authentik
-                url: https://auth.eduuh.com
-                check-url: http://authentik-server.authentik.svc.cluster.local/-/health/ready/
-                icon: di:authentik
-              - title: Grafana
-                url: https://grafana.eduuh.com
-                check-url: http://monitoring-kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80
-                icon: di:grafana
-              - title: Prometheus
-                url: https://prometheus.eduuh.com
-                check-url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
-                icon: di:prometheus
-              - title: Alertmanager
-                url: https://alertmanager.eduuh.com
-                check-url: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
-                icon: di:alertmanager
-              - title: Longhorn
-                url: https://longhorn.eduuh.com
-                check-url: http://longhorn-frontend.longhorn-system.svc.cluster.local:80
-                icon: di:longhorn
-              - title: Speedtest Tracker
-                url: https://speedtest.eduuh.com
-                check-url: http://speedtest-tracker.speedtest-tracker.svc.cluster.local:80
-                icon: di:speedtest-tracker.png
+          # What Alertmanager currently considers firing, which is the same
+          # set that reaches the Home Assistant receiver. Asking Alertmanager
+          # rather than Prometheus means silenced and inhibited alerts stay
+          # out of the list, so silencing something there makes it disappear
+          # from the dashboard too.
+          #
+          # Two alerts are filtered out server-side, with a matcher in
+          # Alertmanager's v2 API syntax: Watchdog always fires, to prove the
+          # pipeline works, and InfoInhibitor only exists to mute others.
+          - type: custom-api
+            title: Firing now
+            title-url: https://alertmanager.eduuh.com
+            cache: 30s
+            url: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093/api/v2/alerts
+            parameters:
+              active: "true"
+              silenced: "false"
+              inhibited: "false"
+              filter: alertname!~"Watchdog|InfoInhibitor"
+            template: |
+              {{ $alerts := sortByTime "startsAt" "RFC3339" "desc" (.JSON.Array "") }}
+              {{ if eq (len $alerts) 0 }}
+                <p class="color-positive size-h4">No active incidents</p>
+              {{ else }}
+                <ul class="list list-gap-10 collapsible-container" data-collapse-after="5">
+                  {{ range $alerts }}
+                    {{ $severity := .String "labels.severity" }}
+                    <li>
+                      <a class="size-h4 block text-truncate {{ if eq $severity "critical" }}color-negative{{ else }}color-highlight{{ end }}" href="{{ .String "generatorURL" }}" target="_blank" rel="noreferrer">{{ .String "labels.alertname" }}</a>
+                      <p class="size-h5 color-paragraph text-truncate">{{ .String "annotations.summary" }}</p>
+                      <ul class="list-horizontal-text">
+                        <li {{ .String "startsAt" | parseTime "RFC3339" | toRelativeTime }}></li>
+                        <li>{{ $severity }}</li>
+                        {{ $namespace := .String "labels.namespace" }}
+                        {{ if ne $namespace "" }}<li>{{ $namespace }}</li>{{ end }}
+                      </ul>
+                    </li>
+                  {{ end }}
+                </ul>
+              {{ end }}
 
-          # Boxes outside the cluster. The tile links to the *.eduuh.com
-          # proxy (cluster/apps/external-hosts.yaml); the check goes straight
-          # to the device IP, so it tests the box rather than the proxy, and
-          # skips Home Assistant's 400 for unknown X-Forwarded-For.
-          # allow-insecure: Proxmox and OPNsense serve self-signed certs.
+          # Alerts that fired and cleared, by when they were last firing.
+          # Alertmanager forgets resolved alerts, so this asks Prometheus,
+          # sampling its ALERTS series every minute. One row per alert, listing
+          # the namespaces: an outage clears over a hundred at once. round()
+          # because glance cannot parse a fractional unix time.
+          - type: custom-api
+            title: Cleared in the last 7 days
+            title-url: https://prometheus.eduuh.com/alerts
+            cache: 5m
+            url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+            parameters:
+              query: >-
+                sort_desc(round(max by (alertname, severity) (
+                max by (alertname, severity, namespace) (
+                max_over_time(timestamp(ALERTS{alertstate="firing", alertname!~"Watchdog|InfoInhibitor"})[7d:1m]))
+                unless on (alertname, severity, namespace) ALERTS{alertstate="firing"}
+                )))
+            subrequests:
+              namespaces:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: >-
+                    max by (alertname, severity, namespace) (
+                    max_over_time(timestamp(ALERTS{alertstate="firing", alertname!~"Watchdog|InfoInhibitor"})[7d:1m]))
+                    unless on (alertname, severity, namespace) ALERTS{alertstate="firing"}
+            template: |
+              <ul class="list list-gap-10 collapsible-container" data-collapse-after="10">
+                {{ range .JSON.Array "data.result" }}
+                  {{ $severity := .String "metric.severity" }}
+                  {{ $alert := .String "metric.alertname" }}
+                  <li>
+                    <p class="size-h4 text-truncate {{ if eq $severity "critical" }}color-negative{{ else }}color-highlight{{ end }}">{{ .String "metric.alertname" }}</p>
+                    <ul class="list-horizontal-text">
+                      <li {{ .String "value.1" | parseTime "unix" | toRelativeTime }}></li>
+                      <li>{{ $severity }}</li>
+                      {{ range ($.Subrequest "namespaces").JSON.Array "data.result" }}{{ if and (eq (.String "metric.alertname") $alert) (eq (.String "metric.severity") $severity) (ne (.String "metric.namespace") "") }}<li>{{ .String "metric.namespace" }}</li>{{ end }}{{ end }}
+                    </ul>
+                  </li>
+                {{ else }}
+                  <li class="color-positive">Nothing fired and cleared</li>
+                {{ end }}
+              </ul>
+
+      - size: small
+        widgets:
+          # Every site on the other tabs, shown only while its check fails.
           - type: monitor
-            title: Home network
+            title: Failing checks
             cache: 1m
+            show-failing-only: true
             sites:
-              - title: Home Assistant
-                url: https://hass.eduuh.com
-                check-url: http://10.10.0.52
-                icon: di:home-assistant
-              - title: Solar Assistant
-                url: https://solar.eduuh.com
-                check-url: http://10.10.0.105
-                icon: mdi:solar-power
-              - title: Proxmox
-                url: https://proxmox.eduuh.com
-                check-url: https://10.10.0.2:8006
-                allow-insecure: true
-                icon: di:proxmox
-              - title: OPNsense
-                url: https://firewall.eduuh.com
-                check-url: https://10.10.0.1
-                allow-insecure: true
-                icon: di:opnsense
-              - title: MikroTik hEX
-                url: https://mikrotik.eduuh.com
-                check-url: http://10.10.0.100
-                icon: di:mikrotik
-              - title: Pi-hole
-                url: https://pihole2.eduuh.com
-                check-url: http://10.10.0.106/admin/
-                icon: di:pi-hole
+              - *forge
+              - *immich
+              - *jellyfin
+              - *seerr
+              - *memos
+              - *paperless
+              - *home-assistant
+              - *grafana
+              - *forge-api
+              - *sokoni
+              - *admin
+              - *hotspot
+              - *typing
+              - *money
+              - *portfolio
+              - *work
+              - *blog
+              - *docs
+              - *dsa
+              - *paperless-gpt
+              - *karakeep
+              - *syncthing
+              - *element
+              - *matrix
+              - *ntfy
+              - *postiz
+              - *openseo
+              - *n8n
+              - *excalidraw
+              - *draw-io
+              - *it-tools
+              - *scriberr
+              - *sonarr
+              - *radarr
+              - *bazarr
+              - *prowlarr
+              - *sabnzbd
+              - *metube
+              - *authentik
+              - *prometheus
+              - *alertmanager
+              - *longhorn
+              - *registry
+              - *speedtest-tracker
+              - *solar-assistant
+              - *proxmox
+              - *opnsense
+              - *mikrotik-hex
+              - *pi-hole
+              - *network
+              - *netalertx
