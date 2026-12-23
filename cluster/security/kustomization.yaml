@@ -11,6 +11,3 @@ resources:
 
   # Prometheus Rules for Security Monitoring
   - prometheus-rules-security.yaml
-
-  # Pod Disruption Budgets for critical workloads
-  - pod-disruption-budgets.yaml
