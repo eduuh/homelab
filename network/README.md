@@ -209,7 +209,10 @@ on a headless host has no agent and nobody to approve a prompt.
 
 The hEX (RB750Gr3) is the LAN/IoT switch behind OPNsense. One cable from
 OPNsense carries both networks; the hEX splits them onto ports with VLAN
-filtering on `bridgeLocal`. It takes `10.10.0.100` from Kea on the LAN.
+filtering on `bridgeLocal`. Its address, `10.10.0.100`, is static on the hEX since
+2026-12-24 (gateway `10.10.0.1`, DNS `10.10.0.106`; its DHCP client is disabled).
+Keep the Kea reservation: `.100` is inside the DHCP pool, and the reservation
+stops Kea giving it to something else.
 
 ```
 Huawei ONT ── OPNsense WAN (Proxmox nic1, passed through)
