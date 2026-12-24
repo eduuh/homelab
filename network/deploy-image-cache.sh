@@ -98,7 +98,8 @@ printf '{"ghcr.io":{"username":"eduuh","password":"%s"},"registry.eduuh.com":{"u
 echo "==> (re)starting"
 pve "pct exec $IMAGE_CACHE_CTID -- bash -s" <<'REMOTE'
 set -euo pipefail
-zot verify /etc/zot/config.json.new
+# Full path: pct exec's PATH has no /usr/local/bin.
+/usr/local/bin/zot verify /etc/zot/config.json.new
 mv /etc/zot/config.json.new /etc/zot/config.json
 chown root:zot /etc/zot/config.json
 chmod 640 /etc/zot/config.json
