@@ -299,10 +299,22 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [forge-api.eduuh.com]
+    - hosts: [forge-api.eduuh.com, forge-mcp.eduuh.com]
       secretName: eduuh-wildcard-tls
   rules:
     - host: forge-api.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: forge-api
+                port: { name: http }
+    # Public DNS sends this name to the Cloudflare Tunnel (forge-mcp-tunnel.yaml),
+    # but the LAN wildcard sends it here, and it is the OAuth issuer that LAN
+    # clients such as workspan exchange tokens with.
+    - host: forge-mcp.eduuh.com
       http:
         paths:
           - path: /
