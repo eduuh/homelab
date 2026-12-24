@@ -601,6 +601,47 @@ pages:
                 </ul>
               {{ end }}
 
+          # Volumes short of a healthy copy, busiest first. The value is the
+          # rebuild percentage, -1 for a volume still waiting its turn, and 101
+          # for a faulted one, which has no good copy left and so sorts on top.
+          - type: custom-api
+            title: Longhorn
+            title-url: https://longhorn.eduuh.com
+            cache: 1m
+            url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+            parameters:
+              query: >-
+                sort_desc(
+                max by (pvc) (longhorn_volume_robustness{state="faulted"} == 1) * 0 + 101
+                or max by (pvc) (longhorn_engine_rebuild_progress)
+                or max by (pvc) (longhorn_volume_robustness{state="degraded"} == 1) * 0 - 1)
+            subrequests:
+              healthy:
+                url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+                parameters:
+                  query: count(longhorn_volume_robustness{state="healthy"} == 1)
+            template: |
+              {{ $healthy := (.Subrequest "healthy").JSON.String "data.result.0.value.1" }}
+              {{ $rebuilding := .JSON.Array "data.result" }}
+              {{ if and (eq $healthy "") (eq (len $rebuilding) 0) }}
+                <p class="color-negative">No Longhorn metrics</p>
+              {{ else }}
+                <ul class="list list-gap-10 collapsible-container" data-collapse-after="5">
+                  {{ range $rebuilding }}
+                    {{ $progress := .Int "value.1" }}
+                    {{ if eq $progress 101 }}
+                      <li class="color-negative text-truncate">Faulted · {{ .String "metric.pvc" }}</li>
+                    {{ else if eq $progress -1 }}
+                      <li class="text-truncate">Waiting · {{ .String "metric.pvc" }}</li>
+                    {{ else }}
+                      <li class="color-highlight text-truncate">Rebuilding {{ $progress }}% · {{ .String "metric.pvc" }}</li>
+                    {{ end }}
+                  {{ else }}
+                    <li class="color-positive">All {{ $healthy }} volumes healthy</li>
+                  {{ end }}
+                </ul>
+              {{ end }}
+
           # Days left. cert-manager renews well before the 14 days where this
           # goes red, so red means renewal is not working.
           - type: custom-api
