@@ -44,6 +44,11 @@ pages:
           - type: clock
             hour-format: 24h
 
+          # From open-meteo.com, which needs no key.
+          - type: weather
+            location: Nairobi, Kenya
+            hour-format: 24h
+
           - type: calendar
 
       - size: full
@@ -492,7 +497,7 @@ pages:
           # Monitored episodes and films due in the next 30 days that are not
           # downloaded yet, one poster per show, merged day by day because a
           # template cannot join two lists. Posters come from TVDB and TMDB.
-          # The image has no time zone data, so $zone is Nairobi's offset
+          # The pod runs in UTC, so $zone adds Nairobi's offset
           # (no daylight saving): US evening episodes air the next day here.
           - type: custom-api
             title: Upcoming
