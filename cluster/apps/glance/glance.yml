@@ -375,8 +375,7 @@ pages:
                 icon: di:metube
 
           # Who is watching what, from Jellyfin's session list. Refreshes on
-          # page load, like every widget here. No posters: their URLs would
-          # put the API key, which has admin rights, in the page.
+          # page load, like every widget here.
           - type: custom-api
             title: Now playing
             title-url: https://jellyfin.eduuh.com/web/#/dashboard
@@ -440,6 +439,54 @@ pages:
                 {{ end }}{{ end }}
                 </tbody>
               </table>
+              {{ end }}
+
+          # Newest films and episodes, one poster per show. The browser loads
+          # posters straight from Jellyfin, which serves images without a
+          # login, so the API key (it has admin rights) stays out of the page.
+          # 100 items, so a whole season landing at once does not fill the row.
+          - type: custom-api
+            title: Recently added
+            title-url: https://jellyfin.eduuh.com
+            cache: 5m
+            url: http://jellyfin.media.svc.cluster.local:8096/Items
+            headers:
+              Authorization: MediaBrowser Token="${JELLYFIN_API_KEY}"
+            parameters:
+              recursive: "true"
+              includeItemTypes: Movie,Episode
+              isMissing: "false"
+              sortBy: DateCreated
+              sortOrder: Descending
+              fields: DateCreated
+              enableTotalRecordCount: "false"
+              limit: 100
+            template: |
+              {{ $items := .JSON.Array "Items" }}
+              {{ $seen := "" }}
+              {{ $shown := 0 }}
+              {{ if ne .Response.StatusCode 200 }}
+                <p class="color-negative">Jellyfin answered {{ .Response.StatusCode }}</p>
+              {{ else if eq (len $items) 0 }}
+                <p>Nothing added yet</p>
+              {{ else }}
+              <div class="posters">
+                {{ range $items }}
+                  {{ $id := .String "Id" }}
+                  {{ $tag := .String "ImageTags.Primary" }}
+                  {{ $name := .String "Name" }}
+                  {{ if .Exists "SeriesId" }}{{ $id = .String "SeriesId" }}{{ $tag = .String "SeriesPrimaryImageTag" }}{{ $name = .String "SeriesName" }}{{ end }}
+                  {{ if and (lt $shown 15) (eq (findMatch $id $seen) "") }}
+                    {{ $seen = concat $seen " " $id }}
+                    {{ $shown = add $shown 1 }}
+                    <a class="poster" href="https://jellyfin.eduuh.com/web/#/details?id={{ $id }}" target="_blank" rel="noreferrer" title="{{ $name }}">
+                      <div class="poster-image">{{ if $tag }}<img loading="lazy" alt="" src="https://jellyfin.eduuh.com/Items/{{ $id }}/Images/Primary?maxWidth=300&amp;quality=85&amp;tag={{ $tag }}">{{ else }}{{ $name }}{{ end }}</div>
+                      <p class="color-highlight text-truncate">{{ $name }}</p>
+                      <p class="size-h6 text-truncate">{{ if .Exists "SeriesId" }}{{ printf "S%02d E%02d" (.Int "ParentIndexNumber") (.Int "IndexNumber") }}{{ else if .Exists "ProductionYear" }}{{ .Int "ProductionYear" }}{{ else }}Film{{ end }} · <span {{ .String "DateCreated" | parseRelativeTime "rfc3339" }}></span></p>
+                    </a>
+                  {{ end }}
+                {{ end }}
+              </div>
               {{ end }}
 
           # SABnzbd's queue, then its last few finished jobs. The key goes in
