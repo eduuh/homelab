@@ -9,6 +9,7 @@
     { "ip": "10.10.0.201", "name": "intel-w-desktop", "kind": "vm", "parent": "10.10.0.204", "role": "Kubernetes worker", "k8s": "intel-w-desktop" },
     { "ip": "10.10.0.202", "name": "intel-w-lenovothinkpad", "kind": "laptop", "parent": "10.10.0.100", "role": "Kubernetes worker", "k8s": "intel-w-lenovothinkpad" },
     { "ip": "10.10.0.52", "name": "Home Assistant", "kind": "vm", "parent": "10.10.0.2", "role": "Home automation" },
-    { "ip": "10.10.0.106", "name": "Pi-hole", "kind": "vm", "parent": "10.10.0.2", "role": "DNS" }
+    { "ip": "10.10.0.106", "name": "Pi-hole", "kind": "vm", "parent": "10.10.0.2", "role": "DNS" },
+    { "ip": "10.10.0.203", "name": "Image cache", "kind": "vm", "parent": "10.10.0.2", "role": "Container image cache" }
   ]
 }

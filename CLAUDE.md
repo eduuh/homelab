@@ -210,5 +210,10 @@ no further setup.
   copy over NFS (`network/station-nfs.sh`). Moved from Proxmox 2026-12-14
 - DNS: one Pi-hole, `10.10.0.106` (Proxmox LXC 101), outside the cluster. The
   Solar Assistant Pi (`10.10.0.105`) was removed for good on 2026-12-24
+- Image cache: `10.10.0.203`, zot in Proxmox LXC 103 (`network/image-cache/`,
+  deployed by `network/deploy-image-cache.sh`). Every node pulls through it and
+  falls back to the internet. An image from a **new registry** needs an entry in
+  its `config.json` and in all three node patches (CI checks). It is not the zot
+  at `registry.eduuh.com`, which holds our own images
 - DHCP pool: `10.10.0.100-10.10.0.199` - static assignments live above `.200`
 - Domain: `*.eduuh.com` (wildcard DNS -> ingress; not internet-facing)

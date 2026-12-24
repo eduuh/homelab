@@ -1,0 +1,96 @@
+{
+  "distSpecVersion": "1.1.1",
+  "storage": {
+    "rootDirectory": "/var/lib/zot",
+    "gc": true,
+    "gcDelay": "2h",
+    "gcInterval": "24h",
+    "retention": {
+      "delay": "24h",
+      "policies": [
+        {
+          "repositories": ["**"],
+          "deleteUntagged": true,
+          "keepTags": [{ "mostRecentlyPushedCount": 2, "pulledWithin": "2160h", "pushedWithin": "2160h" }],
+          "keepUntagged": { "mostRecentlyPushedCount": 2, "pulledWithin": "2160h", "pushedWithin": "2160h" }
+        }
+      ]
+    }
+  },
+  "http": {
+    "address": "0.0.0.0",
+    "port": "5000",
+    "writeTimeout": "30m",
+    "compat": ["docker2s2"],
+    "accessControl": {
+      "metrics": { "anonymousPolicy": ["read"] },
+      "repositories": { "**": { "anonymousPolicy": ["read"] } }
+    }
+  },
+  "log": { "level": "info" },
+  "extensions": {
+    "metrics": { "enable": true, "prometheus": { "path": "/metrics" } },
+    "sync": {
+      "enable": true,
+      "credentialsFile": "/etc/zot/credentials.json",
+      "registries": [
+        {
+          "urls": ["https://registry-1.docker.io"],
+          "onDemand": true,
+          "stream": true,
+          "manifestCheckInterval": "24h",
+          "manifestCheckTimeout": "10s",
+          "content": [{ "prefix": "**", "destination": "/docker.io" }]
+        },
+        {
+          "urls": ["https://ghcr.io"],
+          "onDemand": true,
+          "stream": true,
+          "manifestCheckInterval": "24h",
+          "manifestCheckTimeout": "10s",
+          "content": [{ "prefix": "**", "destination": "/ghcr.io" }]
+        },
+        {
+          "urls": ["https://registry.k8s.io"],
+          "onDemand": true,
+          "stream": true,
+          "manifestCheckInterval": "24h",
+          "manifestCheckTimeout": "10s",
+          "content": [{ "prefix": "**", "destination": "/registry.k8s.io" }]
+        },
+        {
+          "urls": ["https://quay.io"],
+          "onDemand": true,
+          "stream": true,
+          "manifestCheckInterval": "24h",
+          "manifestCheckTimeout": "10s",
+          "content": [{ "prefix": "**", "destination": "/quay.io" }]
+        },
+        {
+          "urls": ["https://lscr.io"],
+          "onDemand": true,
+          "stream": true,
+          "manifestCheckInterval": "24h",
+          "manifestCheckTimeout": "10s",
+          "content": [{ "prefix": "**", "destination": "/lscr.io" }]
+        },
+        {
+          "urls": ["https://factory.talos.dev"],
+          "onDemand": true,
+          "stream": true,
+          "manifestCheckInterval": "24h",
+          "manifestCheckTimeout": "10s",
+          "content": [{ "prefix": "**", "destination": "/factory.talos.dev" }]
+        },
+        {
+          "urls": ["https://registry.eduuh.com"],
+          "onDemand": true,
+          "stream": true,
+          "manifestCheckInterval": "24h",
+          "manifestCheckTimeout": "10s",
+          "content": [{ "prefix": "**", "destination": "/registry.eduuh.com" }]
+        }
+      ]
+    }
+  }
+}

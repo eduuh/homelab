@@ -288,6 +288,17 @@ A reset also regenerates the router's host key, so ssh refuses with
 `REMOTE HOST IDENTIFICATION HAS CHANGED`. That is expected after a reset - clear
 it with `ssh-keygen -R <ip>`. At any other time, stop and find out why.
 
+### Image cache
+
+Proxmox LXC 103 (`10.10.0.203`) runs zot as a pull-through cache for the cluster's
+nodes. `deploy-image-cache.sh` creates and updates it from `image-cache/`; nothing
+in it is backed up, because all of it can be downloaded again. Why, how to test it
+and how to roll it out: `docs/reboot-resilience.md`, workstream 3.
+
+Its nftables rules let in only the nodes and Proxmox. It serves private
+`ghcr.io/eduuh` images without a login, so a new node must be added to
+`image-cache/nftables.conf`, and nothing else should be.
+
 ### Known gaps
 
 Every device in `hosts.env` is now collected. What is still *not* in here:
