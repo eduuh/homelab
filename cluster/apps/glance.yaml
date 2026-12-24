@@ -68,6 +68,17 @@ spec:
               secretKeyRef:
                 name: glance-github-token
                 key: GITHUB_TOKEN
+          # Now playing and Downloads on the Media tab.
+          - name: JELLYFIN_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: glance-media-keys
+                key: JELLYFIN_API_KEY
+          - name: SABNZBD_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: glance-media-keys
+                key: SABNZBD_API_KEY
         ports:
           - containerPort: 8080
         volumeMounts:
@@ -175,3 +186,27 @@ spec:
       remoteRef:
         key: homelab-glance-releases
         property: credential
+---
+# The media stack's own keys, read from the 1Password items it already uses
+# (media-archiver.yaml, media-secret.yaml), so a rotated key is changed once.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: glance-media-keys
+  namespace: glance
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: glance-media-keys
+  data:
+    - secretKey: JELLYFIN_API_KEY
+      remoteRef:
+        key: media.media-archiver
+        property: JELLYFIN_API_KEY
+    - secretKey: SABNZBD_API_KEY
+      remoteRef:
+        key: media.recyclarr-secrets
+        property: SABNZBD_API_KEY
