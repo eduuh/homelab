@@ -373,7 +373,7 @@ correctly and failed anyway, and the only notification target is mail to root.
 
 ```
 station: sda  2TB SATA HDD (ata-ST2000DM008-2FR102_WFL3CRMW)
-       /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to 10.10.0.200 and 10.10.0.201
+       /srv/k8s-bulk   <- ext4, label k8s-bulk, NFS-exported to the nodes, 10.10.0.200-202
          longhorn-backup/  <- the backup store above (not an nfs-bulk PVC)
 ```
 

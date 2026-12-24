@@ -85,6 +85,16 @@ configMapGenerator:
     namespace: glance
     files:
       - glance/glance.yml
+  - name: glance-assets
+    namespace: glance
+    files:
+      - glance/assets/glance.css
+      - glance/assets/logo.svg
+      - glance/assets/home.svg
+      - glance/assets/apps.svg
+      - glance/assets/media.svg
+      - glance/assets/infra.svg
+      - glance/assets/incidents.svg
   - name: nextcloud-hooks
     namespace: nextcloud
     files:

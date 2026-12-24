@@ -20,13 +20,24 @@ theme:
   primary-color: 210 55 72
   negative-color: 0 70 70
   contrast-multiplier: 1.1
+  custom-css-file: /assets/glance.css
 
 server:
   # Behind ingress-nginx, so read the client address from X-Forwarded-For.
   proxied: true
+  # The drawings and stylesheet in assets/, from the glance-assets ConfigMap.
+  # Browsers cache them for 2h, so an edited drawing shows late without a hard refresh.
+  assets-path: /app/assets
+
+branding:
+  logo-url: /assets/logo.svg
+  favicon-url: /assets/logo.svg
 
 pages:
   - name: Home
+    head-widgets:
+      - type: html
+        source: <img class="banner" src="/assets/home.svg" alt="">
     columns:
       - size: small
         widgets:
@@ -148,6 +159,9 @@ pages:
                 icon: di:grafana
 
   - name: Apps
+    head-widgets:
+      - type: html
+        source: <img class="banner" src="/assets/apps.svg" alt="">
     columns:
       - size: full
         widgets:
@@ -313,6 +327,9 @@ pages:
                 icon: mdi:subtitles-outline
 
   - name: Media
+    head-widgets:
+      - type: html
+        source: <img class="banner" src="/assets/media.svg" alt="">
     columns:
       - size: full
         widgets:
@@ -372,6 +389,9 @@ pages:
               </div>
 
   - name: Infra
+    head-widgets:
+      - type: html
+        source: <img class="banner" src="/assets/infra.svg" alt="">
     columns:
       - size: small
         widgets:
@@ -633,6 +653,9 @@ pages:
               - goauthentik/authentik
 
   - name: Incidents
+    head-widgets:
+      - type: html
+        source: <img class="banner" src="/assets/incidents.svg" alt="">
     columns:
       - size: full
         widgets:
