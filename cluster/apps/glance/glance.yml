@@ -374,6 +374,146 @@ pages:
                 check-url: http://metube.metube.svc.cluster.local:80
                 icon: di:metube
 
+          # Who is watching what, from Jellyfin's session list. Refreshes on
+          # page load, like every widget here. No posters: their URLs would
+          # put the API key, which has admin rights, in the page.
+          - type: custom-api
+            title: Now playing
+            title-url: https://jellyfin.eduuh.com/web/#/dashboard
+            cache: 10s
+            url: http://jellyfin.media.svc.cluster.local:8096/Sessions
+            headers:
+              Authorization: MediaBrowser Token="${JELLYFIN_API_KEY}"
+            template: |
+              {{ $playing := false }}
+              {{ range .JSON.Array "" }}{{ if .Exists "NowPlayingItem.Name" }}{{ $playing = true }}{{ end }}{{ end }}
+              {{ if ne .Response.StatusCode 200 }}
+                <p class="color-negative">Jellyfin answered {{ .Response.StatusCode }}</p>
+              {{ else if not $playing }}
+                <p>Nothing is playing</p>
+              {{ else }}
+              <table class="activity activity-playing">
+                <thead><tr><th>User</th><th>Currently playing</th><th>Status</th></tr></thead>
+                <tbody>
+                {{ range .JSON.Array "" }}{{ if .Exists "NowPlayingItem.Name" }}
+                  {{ $type := .String "NowPlayingItem.Type" }}
+                  {{ $paused := .Bool "PlayState.IsPaused" }}
+                  {{ $length := .Float "NowPlayingItem.RunTimeTicks" }}
+                  {{ $position := .Float "PlayState.PositionTicks" }}
+                  {{ $transcoding := eq (.String "PlayState.PlayMethod") "Transcode" }}
+                  {{ $videoDirect := .Bool "TranscodingInfo.IsVideoDirect" }}
+                  {{ $audioDirect := .Bool "TranscodingInfo.IsAudioDirect" }}
+                  {{ $width := .Int "NowPlayingItem.Width" }}
+                  {{ if and $transcoding (not $videoDirect) (gt (.Int "TranscodingInfo.Width") 0) }}{{ $width = .Int "TranscodingInfo.Width" }}{{ end }}
+                  <tr>
+                    <td>
+                      <div class="activity-user">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.8a4 4 0 0 1 3.8-2.8h4a4 4 0 0 1 3.8 2.8"/></svg>
+                        <div class="min-width-0">
+                          <p class="color-highlight text-truncate">{{ .String "UserName" }}</p>
+                          <p class="text-truncate">{{ .String "DeviceName" }}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="activity-title">
+                        {{ if $paused }}<svg class="activity-orange" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+                        {{ else if eq $type "Audio" }}<svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="4" y="13" width="4" height="7" rx="2"/><rect x="16" y="13" width="4" height="7" rx="2"/></svg>
+                        {{ else if eq $type "Episode" }}<svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/></svg>
+                        {{ else }}<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v16M16 4v16M4 8h4M4 12h16M4 16h4M16 8h4M16 16h4"/></svg>{{ end }}
+                        <span class="color-highlight text-truncate">{{ if .Exists "NowPlayingItem.SeriesName" }}{{ .String "NowPlayingItem.SeriesName" }}{{ else }}{{ .String "NowPlayingItem.Name" }}{{ end }}</span>
+                        {{ if .Exists "NowPlayingItem.IndexNumber" }}{{ if eq $type "Episode" }}<span class="shrink-0" title="{{ .String "NowPlayingItem.Name" }}">{{ printf "S%02d E%02d" (.Int "NowPlayingItem.ParentIndexNumber") (.Int "NowPlayingItem.IndexNumber") }}</span>{{ end }}{{ end }}
+                        {{ if $paused }}<span class="shrink-0 activity-orange">Paused</span>
+                        {{ else if gt $length 0.0 }}<span class="shrink-0">{{ printf "%.0f" (div (sub $length $position) 600000000.0) }} min left</span>{{ end }}
+                      </div>
+                      {{ if gt $length 0.0 }}<div class="activity-bar {{ if $paused }}activity-orange{{ else }}activity-green{{ end }}"><div style="width: {{ printf "%.1f" (mul (div $position $length) 100.0) }}%"></div></div>{{ end }}
+                    </td>
+                    <td>
+                      {{ if not $transcoding }}<span class="activity-badge activity-green">Direct play</span>
+                      {{ else if and $videoDirect $audioDirect }}<span class="activity-badge activity-green">Remuxing</span>
+                      {{ else if or $videoDirect (eq $type "Audio") }}<span class="activity-badge activity-orange">Transcoding audio</span>
+                      {{ else }}<span class="activity-badge activity-orange">Transcoding video</span>{{ end }}
+                      {{/* By width: a widescreen film is 1920x800, still 1080p. */}}
+                      {{ if gt $width 0 }}<p>{{ if ge $width 3200 }}2160p{{ else if ge $width 2200 }}1440p{{ else if ge $width 1600 }}1080p{{ else if ge $width 1100 }}720p{{ else }}SD{{ end }}</p>{{ end }}
+                    </td>
+                  </tr>
+                {{ end }}{{ end }}
+                </tbody>
+              </table>
+              {{ end }}
+
+          # SABnzbd's queue, then its last few finished jobs. The key goes in
+          # a POST body: Glance prints a failed request's URL on the page.
+          # SABnzbd calls every unpaused job "Downloading" and only knows one
+          # overall speed, so the first such job gets the speed and the rest
+          # show as queued.
+          - type: custom-api
+            title: Downloads
+            title-url: https://sabnzbd.eduuh.com
+            cache: 10s
+            url: http://sabnzbd.media.svc.cluster.local:8080/api
+            headers:
+              Content-Type: application/x-www-form-urlencoded
+            body-type: string
+            body: mode=queue&limit=10&output=json&apikey=${SABNZBD_API_KEY}
+            subrequests:
+              history:
+                url: http://sabnzbd.media.svc.cluster.local:8080/api
+                headers:
+                  Content-Type: application/x-www-form-urlencoded
+                body-type: string
+                body: mode=history&limit=5&output=json&apikey=${SABNZBD_API_KEY}
+            template: |
+              {{ $queue := .JSON.Array "queue.slots" }}
+              {{ $history := (.Subrequest "history").JSON.Array "history.slots" }}
+              {{ $speed := concat (.JSON.String "queue.speed") "B/s" }}
+              {{ $moving := eq (.JSON.String "queue.status") "Downloading" }}
+              {{ $more := sub (.JSON.Int "queue.noofslots") (len $queue) }}
+              {{ $first := true }}
+              {{ if not (.JSON.Exists "queue") }}
+                <p class="color-negative">SABnzbd did not return its queue: {{ .JSON.String "error" }}</p>
+              {{ else if and (eq (len $queue) 0) (eq (len $history) 0) }}
+                <p>Nothing is downloading</p>
+              {{ else }}
+              <table class="activity activity-downloads">
+                <thead><tr><th>Name</th><th>Progress</th><th>Down</th><th>State</th></tr></thead>
+                <tbody>
+                {{ range $queue }}
+                  {{ $state := .String "status" }}
+                  {{ $color := "activity-blue" }}
+                  {{ $active := false }}
+                  {{ if eq $state "Downloading" }}
+                    {{ if not $first }}{{ $state = "Queued" }}{{ $color = "activity-grey" }}
+                    {{ else if $moving }}{{ $active = true }}
+                    {{ else }}{{ $state = "Stalled" }}{{ $color = "activity-red" }}{{ end }}
+                    {{ $first = false }}
+                  {{ else if eq $state "Paused" }}{{ $color = "activity-orange" }}{{ end }}
+                  <tr>
+                    <td><div class="activity-name {{ $color }}"><span class="color-highlight text-truncate" title="{{ .String "filename" }}">{{ .String "filename" }}</span></div></td>
+                    <td><div class="activity-progress"><span>{{ .String "percentage" }}%</span><div class="activity-bar {{ $color }}"><div style="width: {{ .Int "percentage" }}%"></div></div></div></td>
+                    <td>
+                      {{ if $active }}<p class="color-primary">{{ $speed }}</p>{{ end }}
+                      {{ if and $moving (ne (.String "timeleft") "0:00:00") }}<p>{{ .String "timeleft" }} left</p>{{ end }}
+                    </td>
+                    <td><span class="activity-badge activity-dot {{ $color }}">{{ $state }}</span></td>
+                  </tr>
+                {{ end }}
+                {{ if gt $more 0 }}<tr><td colspan="4">{{ $more }} more in the queue</td></tr>{{ end }}
+                {{ range $history }}
+                  {{ $state := .String "status" }}
+                  {{ $color := "activity-blue" }}
+                  {{ if eq $state "Completed" }}{{ $color = "activity-green" }}{{ else if eq $state "Failed" }}{{ $color = "activity-red" }}{{ end }}
+                  <tr>
+                    <td><div class="activity-name {{ $color }}"><span class="color-highlight text-truncate" title="{{ .String "name" }}">{{ .String "name" }}</span></div></td>
+                    <td>{{ if ne $state "Failed" }}<div class="activity-progress"><span>100%</span><div class="activity-bar {{ $color }}"><div style="width: 100%"></div></div></div>{{ end }}</td>
+                    <td>{{ if or (eq $state "Completed") (eq $state "Failed") }}<p><span {{ .String "completed" | parseRelativeTime "unix" }}></span> ago</p>{{ end }}</td>
+                    <td><span class="activity-badge activity-dot {{ $color }}" title="{{ .String "fail_message" }}">{{ $state }}</span></td>
+                  </tr>
+                {{ end }}
+                </tbody>
+              </table>
+              {{ end }}
+
       - size: small
         widgets:
           # Where MeTube's downloads land: the metube-videos PVC on nfs-bulk
