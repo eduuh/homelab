@@ -489,6 +489,80 @@ pages:
               </div>
               {{ end }}
 
+          # Monitored episodes and films due in the next 30 days that are not
+          # downloaded yet, one poster per show, merged day by day because a
+          # template cannot join two lists. Posters come from TVDB and TMDB.
+          # The image has no time zone data, so $zone is Nairobi's offset
+          # (no daylight saving): US evening episodes air the next day here.
+          - type: custom-api
+            title: Upcoming
+            title-url: https://sonarr.eduuh.com/calendar
+            cache: 15m
+            template: |
+              {{ $zone := duration "3h" }}
+              {{ $today := (now).UTC.Add $zone }}
+              {{ $start := ($today.AddDate 0 0 -1).Format "2006-01-02" }}
+              {{ $end := ($today.AddDate 0 0 31).Format "2006-01-02" }}
+              {{ $sonarr := newRequest "http://sonarr.media.svc.cluster.local:8989/api/v3/calendar"
+                | withHeader "X-Api-Key" "${SONARR_API_KEY}"
+                | withParameter "start" $start | withParameter "end" $end
+                | withParameter "includeSeries" "true" | getResponse }}
+              {{ $radarr := newRequest "http://radarr.media.svc.cluster.local:7878/api/v3/calendar"
+                | withHeader "X-Api-Key" "${RADARR_API_KEY}"
+                | withParameter "start" $start | withParameter "end" $end | getResponse }}
+              {{ $sonarrOK := eq $sonarr.Response.StatusCode 200 }}
+              {{ $radarrOK := eq $radarr.Response.StatusCode 200 }}
+              {{ $episodes := $sonarr.JSON.Array "" }}
+              {{ $films := $radarr.JSON.Array "" }}
+              {{ $seen := "" }}
+              {{ $shown := 0 }}
+              {{ if not $sonarrOK }}<p class="color-negative">Sonarr did not answer, so episodes are missing</p>{{ end }}
+              {{ if not $radarrOK }}<p class="color-negative">Radarr did not answer, so films are missing</p>{{ end }}
+              <div class="posters">
+              {{ range $offset := 30 }}
+                {{ $date := $today.AddDate 0 0 $offset }}
+                {{ $day := $date.Format "2006-01-02" }}
+                {{ $when := $date.Format "Mon 2 Jan" }}
+                {{ if eq $offset 0 }}{{ $when = "Today" }}{{ else if eq $offset 1 }}{{ $when = "Tomorrow" }}{{ end }}
+                {{ if $sonarrOK }}{{ range $episodes }}
+                  {{ $series := .Int "seriesId" }}
+                  {{ $key := printf ",s%d," $series }}
+                  {{ if and (lt $shown 15) (not (.Bool "hasFile")) (eq $day (((.String "airDateUtc" | parseTime "rfc3339").Add $zone).Format "2006-01-02")) (eq (findMatch $key $seen) "") }}
+                    {{ $seen = concat $seen $key }}
+                    {{ $shown = add $shown 1 }}
+                    {{ $more := -1 }}
+                    {{ range $episodes }}{{ if and (eq (.Int "seriesId") $series) (not (.Bool "hasFile")) (eq $day (((.String "airDateUtc" | parseTime "rfc3339").Add $zone).Format "2006-01-02")) }}{{ $more = add $more 1 }}{{ end }}{{ end }}
+                    {{ $poster := .String `series.images.#(coverType=="poster").remoteUrl` }}
+                    <a class="poster" href="https://sonarr.eduuh.com/series/{{ .String "series.titleSlug" }}" target="_blank" rel="noreferrer" title="{{ .String "series.title" }}: {{ .String "title" }}">
+                      <div class="poster-image">{{ if $poster }}<img loading="lazy" alt="" referrerpolicy="no-referrer" src="{{ $poster }}">{{ else }}{{ .String "series.title" }}{{ end }}</div>
+                      <p class="color-highlight text-truncate">{{ .String "series.title" }}</p>
+                      <p class="size-h6 color-primary">{{ $when }}</p>
+                      <p class="size-h6 text-truncate">{{ printf "S%02d E%02d" (.Int "seasonNumber") (.Int "episodeNumber") }}{{ if gt $more 0 }} +{{ $more }} more{{ end }}</p>
+                    </a>
+                  {{ end }}
+                {{ end }}{{ end }}
+                {{ if $radarrOK }}{{ range $films }}
+                  {{ $key := printf ",f%d," (.Int "id") }}
+                  {{ $kind := "" }}
+                  {{ if eq $day (.String "digitalRelease" | findMatch "^.{10}") }}{{ $kind = "Digital" }}
+                  {{ else if eq $day (.String "physicalRelease" | findMatch "^.{10}") }}{{ $kind = "Disc" }}
+                  {{ else if eq $day (.String "inCinemas" | findMatch "^.{10}") }}{{ $kind = "Cinema" }}{{ end }}
+                  {{ if and (lt $shown 15) $kind (not (.Bool "hasFile")) (eq (findMatch $key $seen) "") }}
+                    {{ $seen = concat $seen $key }}
+                    {{ $shown = add $shown 1 }}
+                    {{ $poster := .String `images.#(coverType=="poster").remoteUrl` | replaceAll "/t/p/original/" "/t/p/w342/" }}
+                    <a class="poster" href="https://radarr.eduuh.com/movie/{{ .String "titleSlug" }}" target="_blank" rel="noreferrer" title="{{ .String "title" }}">
+                      <div class="poster-image">{{ if $poster }}<img loading="lazy" alt="" referrerpolicy="no-referrer" src="{{ $poster }}">{{ else }}{{ .String "title" }}{{ end }}</div>
+                      <p class="color-highlight text-truncate">{{ .String "title" }}</p>
+                      <p class="size-h6 color-primary">{{ $when }}</p>
+                      <p class="size-h6 text-truncate">{{ $kind }}</p>
+                    </a>
+                  {{ end }}
+                {{ end }}{{ end }}
+              {{ end }}
+              </div>
+              {{ if and $sonarrOK $radarrOK (eq $shown 0) }}<p>Nothing due in the next 30 days</p>{{ end }}
+
           # SABnzbd's queue, then its last few finished jobs. The key goes in
           # a POST body: Glance prints a failed request's URL on the page.
           # SABnzbd calls every unpaused job "Downloading" and only knows one
