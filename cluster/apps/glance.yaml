@@ -68,7 +68,7 @@ spec:
               secretKeyRef:
                 name: glance-github-token
                 key: GITHUB_TOKEN
-          # Now playing and Downloads on the Media tab.
+          # The Jellyfin, Upcoming and Downloads widgets on the Media tab.
           - name: JELLYFIN_API_KEY
             valueFrom:
               secretKeyRef:
@@ -79,6 +79,16 @@ spec:
               secretKeyRef:
                 name: glance-media-keys
                 key: SABNZBD_API_KEY
+          - name: SONARR_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: glance-media-keys
+                key: SONARR_API_KEY
+          - name: RADARR_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: glance-media-keys
+                key: RADARR_API_KEY
         ports:
           - containerPort: 8080
         volumeMounts:
@@ -210,3 +220,11 @@ spec:
       remoteRef:
         key: media.recyclarr-secrets
         property: SABNZBD_API_KEY
+    - secretKey: SONARR_API_KEY
+      remoteRef:
+        key: media.recyclarr-secrets
+        property: SONARR_API_KEY
+    - secretKey: RADARR_API_KEY
+      remoteRef:
+        key: media.recyclarr-secrets
+        property: RADARR_API_KEY
