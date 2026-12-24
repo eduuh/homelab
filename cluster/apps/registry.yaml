@@ -75,7 +75,11 @@ data:
           "htpasswd": { "path": "/etc/zot/auth/htpasswd" }
         }
       },
-      "log": { "level": "info" }
+      "log": { "level": "info" },
+      "extensions": {
+        "search": { "enable": true },
+        "ui": { "enable": true }
+      }
     }
 ---
 apiVersion: v1
@@ -109,6 +113,10 @@ spec:
     metadata:
       labels:
         app: zot
+      annotations:
+        # config.json is a subPath mount, which never updates in a running pod.
+        # Bump this when changing it, so the merge restarts zot.
+        homelab/config-rev: "1"
     spec:
       securityContext:
         runAsNonRoot: true
