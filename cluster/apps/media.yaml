@@ -273,12 +273,16 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 10
             failureThreshold: 15
+          # The app needs ~200Mi. The rest is for imports onto /archive: unwritten
+          # NFS pages count against this limit and cannot be reclaimed, so at 1Gi
+          # Radarr was OOMKilled mid-import on 2026-12-24, over and over: each restart
+          # retried the import from zero. An 11GB copy held 3.7Gi unwritten.
           resources:
             requests:
               cpu: 100m
               memory: 256Mi
             limits:
-              memory: 1Gi
+              memory: 6Gi
       volumes:
         - name: config
           persistentVolumeClaim:
@@ -471,12 +475,16 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 10
             failureThreshold: 15
+          # The app needs ~200Mi. The rest is for imports onto /archive: unwritten
+          # NFS pages count against this limit and cannot be reclaimed, so at 1Gi
+          # Radarr was OOMKilled mid-import on 2026-12-24, over and over: each restart
+          # retried the import from zero. An 11GB copy held 3.7Gi unwritten.
           resources:
             requests:
               cpu: 100m
               memory: 256Mi
             limits:
-              memory: 1Gi
+              memory: 6Gi
       volumes:
         - name: config
           persistentVolumeClaim:
