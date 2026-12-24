@@ -1,11 +1,13 @@
 """The LAN image cache only helps for registries that both the nodes and zot know
 about. Run from the repo root: python3 -m unittest discover -s network/tests"""
 
+import http.client
 import json
 import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "cluster/apps/image-cache"))
@@ -79,6 +81,17 @@ class Prewarm(unittest.TestCase):
         self.assertEqual(prewarm.cluster_images(lambda path: {"items": answers.get(path, [])}), {
             "a:1", "b:1", "c:1", "ghcr.io/siderolabs/kubelet:v1.37.4",
             "factory.talos.dev/installer/f00:v1.14.8"})
+
+    def test_retries_a_transfer_that_was_cut_off(self):
+        cut = http.client.IncompleteRead(b"", 1)
+        with mock.patch.object(prewarm, "warm", side_effect=[cut, 5]):
+            self.assertEqual(prewarm.warm_with_retry("http://cache", "a:1", pause=0), 5)
+        # An image that keeps failing is reported, and the rest still get cached.
+        with mock.patch.object(prewarm, "warm_with_retry", side_effect=[cut, 5]) as warm, \
+                mock.patch.object(sys, "argv", ["prewarm.py", "--cache", "http://cache", "a:1", "b:1"]):
+            with self.assertRaisesRegex(SystemExit, "not cached: a:1$"):
+                prewarm.main()
+            self.assertEqual(warm.call_count, 2)
 
 
 if __name__ == "__main__":
