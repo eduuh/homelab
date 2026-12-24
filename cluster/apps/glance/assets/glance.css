@@ -65,3 +65,19 @@
   .activity-playing td:nth-child(2) { order: 3; }
   .activity-downloads td:nth-child(2) { flex: 1; }
 }
+
+/* The Recently added row on the Media tab, scrolled sideways. */
+.posters { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: var(--color-text-subdue) transparent; }
+.poster { flex: 0 0 13rem; min-width: 0; }
+.poster-image {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-align: center;
+  border-radius: var(--border-radius);
+  background: var(--color-separator);
+}
+.poster-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
+.poster:hover img { transform: scale(1.04); }
