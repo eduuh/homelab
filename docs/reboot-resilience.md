@@ -14,10 +14,11 @@ been run yet):
 | HTTPS | The certificate is already in the cluster. Renewal waits for the internet |
 | Authentik sign-in, Jellyfin, Immich, Nextcloud, Paperless, Home Assistant | All local |
 | Restarting a pod on the same node | Images are pinned and `IfNotPresent`, so the node's copy is used |
+| A pod moving to a node that has never run its image | The LAN image cache (workstream 3) has it. A tag takes about 20 seconds longer to start pulling |
 
 | Stops | Until then |
 |---|---|
-| A pod moving to a node that has never run its image, until workstream 3 is rolled out | Avoid draining nodes or deleting pods. After it, only an image that was never pre-warmed fails |
+| A pod moving to a node, if its image was added since the last daily pre-warm and no node has pulled it | Leave the pod where it is |
 | Recreating the `blog-web` pod | Its init container clones the posts from GitHub |
 | Forge's Google sign-in | Existing sessions only |
 | Deploys (Flux pulls GitHub) | The cluster keeps running the last applied state |
@@ -52,8 +53,8 @@ repo declares, checked 2026-12-24:
 | Workstream | Status |
 |---|---|
 | 1. etcd snapshots | CronJob in `cluster/networking/etcd-snapshot.yaml`. It is deployed only if that file is listed, uncommented, in `cluster/networking/kustomization.yaml` |
-| 2. Boot without NTP | `bootTimeout: 2m0s` in all three node patches (`provisioning/nodes/`). Live only after `talosctl apply-config` on each node |
-| 3. LAN image cache | Built in the repo; live only once `network/deploy-image-cache.sh` has run and the node patches are applied |
+| 2. Boot without NTP | `bootTimeout: 2m0s` in all three node patches (`provisioning/nodes/`). Live on all three since 2026-12-24 |
+| 3. LAN image cache | Live on all three nodes since 2026-12-24, and tested that day with the cache's internet blocked |
 
 ## Workstream 1 — etcd snapshots
 
@@ -157,7 +158,8 @@ holds only our own images, and is itself cached here.
 - **Fallback.** `skipFallback` is not set, so Talos pulls from the real registry
   when the cache is down or answers with an error.
 - **Tags** are checked upstream at most once a day. With the internet down that
-  check gives up after 10 seconds and the stored image is served.
+  check gives up and the stored image is served, after about 20 seconds (it is
+  tried twice).
 - **Digest-pinned images** have no tag, and zot's default is to delete untagged
   images after a day. `keepUntagged` keeps them.
 - **Retention.** An image goes 90 days after it was last pulled, but the newest two
@@ -211,10 +213,10 @@ pct exec 103 -- nft add chain inet outage out '{ type filter hook output priorit
 pct exec 103 -- nft add rule inet outage out ip daddr != 10.10.0.0/24 oifname eth0 drop
 pct exec 103 -- systemctl restart zot
 
-# From the workstation: pull through the cache onto a node
-talosctl -e 10.10.0.200 -n 10.10.0.202 image pull docker.io/jgraph/drawio:31.3.2
+# From the workstation: pull an image the node does not have (see `image list`)
+talosctl -e 10.10.0.200 -n 10.10.0.202 image pull docker.io/longhornio/csi-resizer:v2.2.1
 # Proof it came from the cache: the request is in its log
-ssh root@10.10.0.2 "pct exec 103 -- journalctl -u zot --since -5min" | grep jgraph/drawio
+ssh root@10.10.0.2 "pct exec 103 -- journalctl -u zot --since -5min" | grep csi-resizer
 
 # On Proxmox: undo
 pct exec 103 -- nft delete table inet outage

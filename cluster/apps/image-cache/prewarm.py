@@ -12,6 +12,7 @@ Exits 1 if any image could not be cached. Standard library only.
 """
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -30,6 +31,8 @@ ACCEPT = ", ".join([
 # The cache answers a blob request only once the blob has arrived from upstream,
 # and its own writeTimeout is 30m.
 TIMEOUT = 1800
+# URLError is an OSError. A transfer cut off halfway is an HTTPException, which is not.
+FAILURES = (OSError, http.client.HTTPException, ValueError, KeyError)
 SERVICE_ACCOUNT = "/var/run/secrets/kubernetes.io/serviceaccount"
 WORKLOADS = {
     "/api/v1/pods": ("spec",),
@@ -135,7 +138,7 @@ def warm_with_retry(cache, image, attempts=3, pause=10):
     for attempt in range(1, attempts + 1):
         try:
             return warm(cache, image)
-        except (OSError, ValueError, KeyError) as error:  # URLError is an OSError
+        except FAILURES as error:
             if attempt == attempts:
                 raise
             print(f"retry {image}: {error}", flush=True)
@@ -156,7 +159,7 @@ def main():
         started = time.monotonic()
         try:
             size = warm_with_retry(args.cache.rstrip("/"), image)
-        except (OSError, ValueError, KeyError) as error:
+        except FAILURES as error:
             failed.append(image)
             print(f"FAILED {image}: {error}", flush=True)
         else:
