@@ -19,7 +19,10 @@
 # The route is a proxied CNAME for this one name; the *.eduuh.com wildcard
 # stays DNS-only (see cluster/README-DNS.md).
 #
-# Editing the ConfigMap does not restart the pod:
+# Two replicas on different nodes hold the same tunnel, so a node, a pod or a
+# rollout can go without dropping it. Both share the house's one internet line.
+#
+# Editing the ConfigMap does not restart the pods:
 #   kubectl -n forge rollout restart deploy/forge-mcp-tunnel
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -63,7 +66,7 @@ metadata:
   name: forge-mcp-tunnel
   namespace: forge
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels: { app: forge-mcp-tunnel }
   template:
@@ -71,6 +74,12 @@ spec:
       labels: { app: forge-mcp-tunnel }
     spec:
       automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: { app: forge-mcp-tunnel }
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -95,9 +104,15 @@ spec:
                 secretKeyRef:
                   name: forge-mcp-tunnel
                   key: TUNNEL_ID
-          # /ready is 200 only while a connection to Cloudflare is up.
-          livenessProbe:
+          # /ready is 200 only while a connection to Cloudflare is up. It gates
+          # rollouts, not liveness: restarting on it during an internet outage
+          # puts the pod in crash-loop backoff, which outlasts the outage by up
+          # to five minutes. cloudflared reconnects by itself.
+          readinessProbe:
             httpGet: { path: /ready, port: 2000 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthcheck, port: 2000 }
             initialDelaySeconds: 10
             periodSeconds: 10
             failureThreshold: 3
@@ -119,3 +134,14 @@ spec:
             secretName: forge-mcp-tunnel
             items:
               - { key: credentials.json, path: credentials.json }
+---
+# A node drain or a Talos upgrade may take one replica at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: forge-mcp-tunnel
+  namespace: forge
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: forge-mcp-tunnel }

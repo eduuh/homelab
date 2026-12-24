@@ -85,6 +85,7 @@ This document describes the comprehensive monitoring setup for the Kubernetes cl
 #### Ingress Alerts
 - **NginxIngressHighErrorRate**: >5% 5xx error rate for >5 minutes (warning)
 - **NginxIngressDown**: Controller down for >5 minutes (critical)
+- **ForgeMcpUnreachable**: the Forge MCP tunnel or forge-api has no available replica for >5 minutes (critical)
 
 ## Accessing Dashboards
 
