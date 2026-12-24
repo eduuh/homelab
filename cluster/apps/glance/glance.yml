@@ -519,7 +519,7 @@ pages:
                 icon: di:longhorn
               - &registry
                 title: Registry
-                url: https://registry.eduuh.com/readyz
+                url: https://registry.eduuh.com
                 check-url: http://zot.registry.svc.cluster.local:5000/readyz
                 icon: di:docker
               - &speedtest-tracker
