@@ -84,9 +84,7 @@ power_notify:
           tag: "{{ tag | default('power') }}"
           channel: "{{ 'Power critical' if severity == 'critical' else 'Power' }}"
           importance: "{{ 'high' if severity in ['critical', 'warning'] else 'default' }}"
-          # ttl 0 means "deliver now or drop". At normal priority a dozing phone
-          # is not woken, so a warning could be dropped; hence high for both.
-          priority: "{{ 'high' if severity in ['critical', 'warning'] else 'normal' }}"
+          priority: "{{ 'high' if severity == 'critical' else 'normal' }}"
           ttl: 0
           # Android: keep a critical alert on screen until acknowledged.
           persistent: "{{ severity == 'critical' }}"

@@ -6,7 +6,7 @@
 .EXAMPLE
   scripts\phone.ps1 status                 # device, battery, lock state
   scripts\phone.ps1 health                 # can alerts reach it? exit 1 if not
-  scripts\phone.ps1 notifications ntfy     # titles; -Full adds the text
+  scripts\phone.ps1 notifications ntfy     # titles only
   scripts\phone.ps1 screenshot             # saved to TEMP, prints the path
   scripts\phone.ps1 ui                     # what is on screen, with positions
   scripts\phone.ps1 tap "Send test notification"
@@ -26,9 +26,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('status', 'health', 'notifications', 'screenshot', 'ui', 'tap', 'type', 'key', 'swipe', 'open', 'stayawake')]
     [string]$Command = 'status',
-    [Parameter(Position = 1)][string]$Value,
-    [string]$Serial,
-    [switch]$Full
+    [Parameter(Position = 1)][string]$Value
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -40,10 +38,14 @@ if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
 if (-not (Get-Command adb -ErrorAction SilentlyContinue)) { throw 'adb not found: winget install --id Google.PlatformTools -e' }
 
 function Select-Phone {
-    $rows = @(adb devices | Select-Object -Skip 1 | Where-Object { $_ -match "\t" })
-    if ($Serial) { $rows = @($rows | Where-Object { $_.StartsWith("$Serial`t") }) }
+    # Twice: just after adb starts, the first listing can miss the phone.
+    foreach ($try in 1, 2) {
+        $rows = @(adb devices | Where-Object { $_ -match "\t" })
+        if ($rows.Count) { break }
+        Start-Sleep 2
+    }
     if ($rows.Count -eq 0) { throw 'No phone found. Check the cable and that USB debugging is on.' }
-    if ($rows.Count -gt 1) { throw 'More than one device is connected: pass -Serial.' }
+    if ($rows.Count -gt 1) { throw 'More than one device is connected: unplug the others.' }
     $id, $state = $rows[0] -split "\t"
     if ($state -ne 'device') { throw "Phone is '$state'. Unlock it and accept the USB debugging prompt." }
     $env:ANDROID_SERIAL = $id
@@ -78,14 +80,13 @@ function Get-Ui {
 }
 
 function Get-PhoneNotification {
-    $pkg = $null; $title = ''; $text = ''
+    $pkg = $null; $title = ''
     foreach ($l in (Invoke-Phone 'dumpsys notification --noredact') + 'NotificationRecord(end') {
         if ($l -match 'NotificationRecord\(') {
-            if ($pkg -and ($title -or $text)) { [pscustomobject]@{ App = $pkg; Title = $title; Text = $text } }
-            $pkg = if ($l -match 'pkg=(\S+)') { $Matches[1] } else { $null }; $title = ''; $text = ''
+            if ($pkg -and $title) { [pscustomobject]@{ App = $pkg; Title = $title } }
+            $pkg = if ($l -match 'pkg=(\S+)') { $Matches[1] } else { $null }; $title = ''
         }
         elseif ($l -match 'android\.title=\w+ \((.*)\)\s*$') { $title = Hide-Secret $Matches[1] }
-        elseif ($l -match 'android\.text=\w+ \((.*)\)\s*$') { $text = Hide-Secret $Matches[1] }
     }
 }
 
@@ -120,8 +121,8 @@ switch ($Command) {
         if ($r | Where-Object { -not $_.OK }) { exit 1 }
     }
     'notifications' {
-        $n = Get-PhoneNotification | Where-Object { -not $Value -or $_.App -like "*$Value*" }
-        if ($Full) { $n | Format-List } else { $n | Select-Object App, Title | Format-Table -AutoSize }
+        Get-PhoneNotification | Where-Object { -not $Value -or $_.App -like "*$Value*" } |
+            Select-Object App, Title | Format-Table -AutoSize
     }
     'screenshot' {
         Assert-Usable
@@ -163,13 +164,11 @@ switch ($Command) {
         Assert-Usable
         $size = [regex]::Match(((Invoke-Phone 'wm size') -join ' '), '(\d+)x(\d+)\s*$')
         $w = [int]$size.Groups[1].Value; $h = [int]$size.Groups[2].Value
-        $m = [int]($w / 2); $c = [int]($h / 2)
+        $m = [int]($w / 2)
         $path = switch ($Value) {
             'up' { "$m $([int]($h * .75)) $m $([int]($h * .35))" }
             'down' { "$m $([int]($h * .35)) $m $([int]($h * .75))" }
-            'left' { "$([int]($w * .8)) $c $([int]($w * .2)) $c" }
-            'right' { "$([int]($w * .2)) $c $([int]($w * .8)) $c" }
-            default { throw 'swipe takes up, down, left or right.' }
+            default { throw 'swipe takes up or down.' }
         }
         Invoke-Phone "input swipe $path 300"
     }
