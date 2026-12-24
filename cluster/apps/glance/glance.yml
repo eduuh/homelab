@@ -228,7 +228,7 @@ pages:
                 check-url: http://docs-web.forge.svc.cluster.local:80
                 icon: mdi:book-open-outline
               - &dsa
-                title: DSA
+                title: Byte Safari
                 url: https://dsa.eduuh.com
                 check-url: http://dsa-web.forge.svc.cluster.local:80
                 icon: mdi:graph-outline
