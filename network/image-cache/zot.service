@@ -8,6 +8,11 @@ Wants=network-online.target
 [Service]
 User=zot
 Group=zot
+# When the internet link drops for a moment, zot's open connections go dead and it
+# keeps using them until the kernel gives up: 15 minutes by default, during which
+# nothing new can be cached. With 5 retries it takes under a minute. "+" runs it as
+# root; the setting is the container's own.
+ExecStartPre=+/sbin/sysctl -qw net.ipv4.tcp_retries2=5
 ExecStart=/usr/local/bin/zot serve /etc/zot/config.json
 Restart=always
 RestartSec=5
