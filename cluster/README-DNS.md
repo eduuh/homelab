@@ -129,7 +129,7 @@ return `522`.
 The one exception is `forge-mcp.eduuh.com`, a proxied CNAME to a Cloudflare
 Tunnel (`cluster/apps/forge-mcp-tunnel.yaml`) that publishes only Forge's MCP
 paths for the claude.ai connector. On the LAN the Pi-hole wildcard still sends
-that name to the ingress, which has no such host and answers `404`.
+that name to the ingress, where the `forge-api` Ingress serves it.
 
 Remote access is via Tailscale, and OPNsense is the only house machine on the
 tailnet: it advertises `10.10.0.0/24`, so a remote device reaches
