@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Serve the 2TB HDD (ext4, label k8s-bulk) from station over NFS: nfs-bulk and
-# the Longhorn backup store to the two nodes and Proxmox (its second vzdump copy
+# the Longhorn backup store to every node and Proxmox (its second vzdump copy
 # lives there, and nethealth checks the backups through that mount).
 # Idempotent; run as root on station: sudo ./network/station-nfs.sh
 # Safe before the disk is in: nofail boots without it, mountpoint= exports nothing.
 set -euo pipefail
 
 UUID=23f4370c-ee1b-4642-aae5-0ba94e0cb4e5
-NODES=(10.10.0.200 10.10.0.201)
+# Every node that can run a pod: one missing here fails each nfs-bulk mount on it,
+# as the database backups did on the ThinkPad (.202) on 2026-12-24.
+NODES=(10.10.0.200 10.10.0.201 10.10.0.202)
 PVE=10.10.0.2
 
 pacman -S --needed --noconfirm nfs-utils
