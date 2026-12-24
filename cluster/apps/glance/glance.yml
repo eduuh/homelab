@@ -44,6 +44,11 @@ pages:
           - type: clock
             hour-format: 24h
 
+          # From open-meteo.com, which needs no key.
+          - type: weather
+            location: Nairobi, Kenya
+            hour-format: 24h
+
           - type: calendar
 
       - size: full
