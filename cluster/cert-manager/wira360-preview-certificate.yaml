@@ -1,0 +1,25 @@
+# *.preview.wira360.com, for wira360's branch previews (its scripts/preview.sh).
+# They stay off eduuh.com because live sessions are cookies on .eduuh.com.
+# Mirrored into every preview-<name> namespace; reflector reads the names as
+# regular expressions.
+#
+# DNS: one Cloudflare record, *.preview.wira360.com A 10.10.0.54, DNS only
+# (grey cloud). The address is private, so it works on the LAN and the tailnet.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wira360-preview
+  namespace: cert-manager
+spec:
+  secretName: wira360-preview-tls
+  secretTemplate:
+    annotations:
+      reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+      reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
+      reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "preview-.*"
+      reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "preview-.*"
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - "*.preview.wira360.com"
