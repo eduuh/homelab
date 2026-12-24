@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 200" preserveAspectRatio="xMidYMax slice">
+  <!-- Home: a lit house among pines, dusk over the mountains. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e2740"/>
+      <stop offset=".45" stop-color="#46507f"/>
+      <stop offset=".72" stop-color="#9a7ba0"/>
+      <stop offset="1" stop-color="#eeb093"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#ffd58a" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffd58a" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="crescent"><path d="M1360 14h60v60h-60Z" fill="#fff"/><circle cx="1398" cy="38" r="17"/></mask>
+    <path id="pine" d="M0-46 9-28H5L13-14H7L17 2H-17L-7-14H-13L-5-28H-9ZM-2 2H2V8H-2Z"/>
+  </defs>
+  <rect width="1600" height="200" fill="url(#sky)"/>
+  <path d="M70 34h0M150 18h0M232 52h0M318 24h0M402 44h0M478 14h0M560 36h0M655 20h0M738 48h0M812 16h0M905 34h0M990 14h0M1062 40h0M1228 18h0M1302 46h0M1475 22h0M1552 42h0" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/>
+  <path d="M112 58h0M275 12h0M440 64h0M612 56h0M862 58h0M1140 14h0M1265 62h0M1520 12h0" stroke="#fff" stroke-opacity=".9" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="1390" cy="44" r="19" fill="#fdeccb" mask="url(#crescent)"/>
+  <path d="M0 138 120 88 190 118 330 62 450 120 540 92 690 136 830 74 950 122 1070 84 1190 126 1330 78 1460 122 1600 86V200H0Z" fill="#6d6796"/>
+  <path d="M330 62 364 78 344 84 330 76 314 86 298 75ZM830 74 864 88 842 92 828 86 812 94 800 87ZM1330 78 1360 88 1340 95 1326 88 1312 95 1304 87Z" fill="#f3d3cf" fill-opacity=".7"/>
+  <path d="M0 154C140 122 260 142 400 150S680 122 840 144 1120 158 1270 138 1500 134 1600 150V200H0Z" fill="#454a74"/>
+  <path d="M0 178C200 154 420 176 640 172S980 160 1160 164 1440 176 1600 162V200H0Z" fill="#262c47"/>
+  <g fill="#1d2239">
+    <use href="#pine" x="60" y="170"/><use href="#pine" x="98" y="172"/><use href="#pine" transform="translate(134 170) scale(.75)"/>
+    <use href="#pine" transform="translate(330 170) scale(.7)"/><use href="#pine" x="362" y="172"/>
+    <use href="#pine" transform="translate(610 174) scale(.8)"/><use href="#pine" x="640" y="175"/><use href="#pine" transform="translate(674 173) scale(.65)"/>
+    <use href="#pine" x="1010" y="164"/><use href="#pine" transform="translate(1046 163) scale(1.25)"/>
+    <use href="#pine" transform="translate(1262 168) scale(1.2)"/><use href="#pine" x="1300" y="170"/><use href="#pine" transform="translate(1334 171) scale(.75)"/>
+    <use href="#pine" x="1520" y="169"/><use href="#pine" transform="translate(1556 168) scale(1.2)"/>
+  </g>
+  <ellipse cx="1150" cy="146" rx="120" ry="56" fill="url(#glow)"/>
+  <path d="M1178 88q-7-9 1-17t0-17 3-15" fill="none" stroke="#e9dbe6" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>
+  <path d="M1172 92h12v22h-12Z" fill="#161a2c"/>
+  <path d="M1108 130h84v36h-84Z" fill="#30365a"/>
+  <path d="M1098 132 1126 100h48l28 32Z" fill="#161a2c"/>
+  <path d="M1118 139h17v14h-17ZM1165 139h17v14h-17Z" fill="#ffd58a"/>
+  <path d="M1126.500 139v14M1118 146h17M1173.500 139v14M1165 146h17" stroke="#30365a" stroke-width="1.500"/>
+  <path d="M1143 141h14v25h-14Z" fill="#e79a63"/>
+  <path d="M1143 166h14l22 34h-46Z" fill="#ffd58a" fill-opacity=".22"/>
+</svg>

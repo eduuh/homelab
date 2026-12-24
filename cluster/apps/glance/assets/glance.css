@@ -1,0 +1,10 @@
+/* The illustration across the top of each tab. The drawings are 1600x200 with
+   their subject around x=1170, so a narrow screen crops towards it. */
+.banner {
+  display: block;
+  width: 100%;
+  height: clamp(110px, 12.5vw, 200px);
+  object-fit: cover;
+  object-position: 87% 100%;
+  border-radius: var(--border-radius);
+}

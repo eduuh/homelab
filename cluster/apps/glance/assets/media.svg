@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 200" preserveAspectRatio="xMidYMax slice">
+  <!-- Media: a drive-in cinema on a clear night. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1833"/>
+      <stop offset=".6" stop-color="#3f2f63"/>
+      <stop offset="1" stop-color="#8a4f7d"/>
+    </linearGradient>
+    <linearGradient id="film" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7a072"/>
+      <stop offset="1" stop-color="#fde3a7"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff1cf" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#fff1cf" stop-opacity=".08"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#fbc48a" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#fbc48a" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="screen"><path d="M1080 34h200v104h-200Z"/></clipPath>
+    <!-- A parked car seen from behind. -->
+    <g id="car">
+      <path d="M-27 0V-13Q-27-18-21-19L-15-30Q-13-33-9-33H9Q13-33 15-30L21-19Q27-18 27-13V0Z"/>
+      <path d="M-22 0h9v6h-9ZM13 0h9v6h-9Z"/>
+      <path d="M-15-20-11-29H11L15-20Z" fill="#f7b98a" fill-opacity=".45"/>
+      <path d="M-24-13h8v4h-8ZM16-13h8v4h-8Z" fill="#ef5f62"/>
+    </g>
+  </defs>
+  <rect width="1600" height="200" fill="url(#sky)"/>
+  <path d="M48 28h0M134 62h0M212 20h0M296 48h0M372 16h0M452 70h0M534 30h0M604 58h0M690 18h0M764 44h0M838 74h0M912 22h0M986 52h0M1040 16h0M1330 30h0M1404 62h0M1470 18h0M1556 48h0" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/>
+  <path d="M92 44h0M254 74h0M414 40h0M568 12h0M728 70h0M880 46h0M1366 14h0M1512 74h0" stroke="#ffe9c9" stroke-width="3" stroke-linecap="round"/>
+  <path d="M640 26 706 48" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>
+  <path d="M0 150C180 116 340 150 520 136S860 112 1040 138 1420 118 1600 142V200H0Z" fill="#34264f"/>
+  <ellipse cx="1180" cy="92" rx="250" ry="110" fill="url(#glow)"/>
+  <path d="M1112 138h9v34h-9ZM1239 138h9v34h-9Z" fill="#17132a"/>
+  <path d="M1073 27h214v118h-214Z" fill="#17132a"/>
+  <g clip-path="url(#screen)">
+    <path d="M1080 34h200v104h-200Z" fill="url(#film)"/>
+    <circle cx="1206" cy="84" r="23" fill="#fff4d6"/>
+    <path d="M1080 106 1120 78 1150 100 1184 72 1222 108 1250 90 1280 108V138H1080Z" fill="#b65c6d"/>
+    <path d="M1080 122q50-20 100-4t100-6v26h-200Z" fill="#6d3a61"/>
+  </g>
+  <path d="M520 128 1080 34V138L520 134Z" fill="url(#beam)"/>
+  <path d="M452 118h66v54h-66Z" fill="#17132a"/>
+  <path d="M444 112h82v9h-82Z" fill="#4b3a6d"/>
+  <path d="M506 126h12v10h-12Z" fill="#fff1cf"/>
+  <path d="M464 130h24v16h-24Z" fill="#f7b98a"/>
+  <path d="M0 172C240 158 520 172 800 168S1340 164 1600 172V200H0Z" fill="#211a37"/>
+  <g fill="#120f22">
+    <use href="#car" transform="translate(700 180) scale(.95)"/>
+    <use href="#car" transform="translate(806 182) scale(.95)"/>
+    <use href="#car" transform="translate(960 180)"/>
+    <use href="#car" transform="translate(1064 184) scale(1.050)"/>
+    <use href="#car" transform="translate(1180 185) scale(1.100)"/>
+    <use href="#car" transform="translate(1300 183) scale(1.050)"/>
+    <use href="#car" transform="translate(1432 181)"/>
+  </g>
+  <g stroke="#17132a" stroke-width="3">
+    <path d="M60 176V96M390 176V96"/>
+  </g>
+  <path d="M60 98Q225 142 390 98" fill="none" stroke="#17132a" stroke-width="2"/>
+  <path d="M96 107h0M138 114h0M182 119h0M225 120h0M268 119h0M312 114h0M354 107h0" stroke="#ffd58a" stroke-width="8" stroke-linecap="round"/>
+</svg>
