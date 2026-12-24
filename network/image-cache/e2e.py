@@ -91,9 +91,12 @@ def write_hosts(directory, fallback):
 def pull(image, hosts, check=True):
     # A fresh containerd namespace is a node that has never run the image.
     # `images rm --sync` drops the content too, so nothing is reused.
+    # --skip-metadata: ctr otherwise also fetches the manifests of every other
+    # platform. The nodes do not (Talos sets use_local_image_pull), and the
+    # cache only holds linux/amd64.
     started = time.monotonic()
     result = run("ctr", "-n", "e2e", "images", "pull", "--platform", "linux/amd64",
-                 "--hosts-dir", str(hosts), image, check=False)
+                 "--skip-metadata", "--hosts-dir", str(hosts), image, check=False)
     seconds = time.monotonic() - started
     run("ctr", "-n", "e2e", "images", "rm", "--sync", image, check=False)
     if check and result.returncode:
