@@ -128,7 +128,7 @@ spec:
       rules:
         # The path claude.ai takes: Cloudflare Tunnel, then forge-api. A tunnel
         # replica is available only while it is connected to Cloudflare. Five
-        # minutes rides out a forge-api deploy, which takes about one.
+        # minutes rides out a pod restart.
         - alert: ForgeMcpUnreachable
           expr: max by (deployment) (kube_deployment_status_replicas_available{namespace="forge", deployment=~"forge-mcp-tunnel|forge-api"}) == 0
           for: 5m

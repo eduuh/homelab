@@ -96,8 +96,12 @@ metadata:
   namespace: forge
 spec:
   replicas: 1
+  # The new pod serves before the old one stops, so for a few seconds the old
+  # code runs on the new schema: drop or rename a column in a later deploy than
+  # the one that stops using it.
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
   selector:
     matchLabels:
       app: forge-api
@@ -106,6 +110,17 @@ spec:
       labels:
         app: forge-api
     spec:
+      # Both pods mount forge-images during a rollout, and a ReadWriteOnce
+      # volume attaches to one node. Preferred, not required, so a lost node
+      # does not hold back its replacement.
+      affinity:
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels: { app: forge-api }
       imagePullSecrets:
         - name: forge-registry-secret
       securityContext:
@@ -193,6 +208,10 @@ spec:
           resources:
             requests: { cpu: 150m, memory: 256Mi }
             limits: { memory: 768Mi }
+          # Keeps serving until the Service has stopped sending traffic here.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 10 }
           # /api/health requires authentication; HTTP probes would reject its 401.
           startupProbe:
             tcpSocket: { port: http }
