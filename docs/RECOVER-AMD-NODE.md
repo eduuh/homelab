@@ -213,8 +213,8 @@ Finish by checking that every volume meant to be replicated has
 - `LonghornVolumeFaulted` and `LonghornDailyBackupStale`
   (`cluster/storage/longhorn-prometheus-rules.yaml`). The second watches the
   backup job as a whole, not each volume.
-- With the whole cluster down none of these can fire. `nethealth` on Proxmox and
-  Gatus on the Solar Assistant Pi watch from outside; see `network/README.md`.
+- With the whole cluster down none of these can fire. `nethealth` on Proxmox
+  watches from outside, once a day; see `network/README.md`.
 
 ## History
 

@@ -238,6 +238,16 @@ pages:
             cache: 1m
             sites:
               - *immich
+              - &nextcloud
+                title: Nextcloud
+                url: https://nextcloud.eduuh.com
+                check-url: http://nextcloud.nextcloud.svc.cluster.local:80/status.php
+                icon: di:nextcloud
+              - &nextcloud-office
+                title: Nextcloud Office
+                url: https://office.eduuh.com/healthcheck
+                check-url: http://nextcloud-office.nextcloud.svc.cluster.local:80/healthcheck
+                icon: mdi:file-document-edit-outline
               - *paperless
               - &paperless-gpt
                 title: Paperless-GPT
@@ -529,11 +539,6 @@ pages:
             cache: 1m
             sites:
               - *home-assistant
-              - &solar-assistant
-                title: Solar Assistant
-                url: https://solar.eduuh.com
-                check-url: http://10.10.0.105
-                icon: mdi:solar-power
               - &proxmox
                 title: Proxmox
                 url: https://proxmox.eduuh.com
@@ -761,6 +766,8 @@ pages:
               - *blog
               - *docs
               - *dsa
+              - *nextcloud
+              - *nextcloud-office
               - *paperless-gpt
               - *karakeep
               - *syncthing
@@ -786,7 +793,6 @@ pages:
               - *longhorn
               - *registry
               - *speedtest-tracker
-              - *solar-assistant
               - *proxmox
               - *opnsense
               - *mikrotik-hex

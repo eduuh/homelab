@@ -5,3 +5,13 @@ machine:
     image: factory.talos.dev/installer/65cf8364cd0de4cf7b851dc7067a2db83d0ba04f11d8635c6cd3334be6ffb825:v1.14.8
   network:
     hostname: amd-w-minipc
+  # Without bootTimeout Talos waits forever for NTP, so a power cut during an
+  # internet outage would leave the cluster down. After 2m it boots on its own
+  # clock and keeps retrying. The IP works when DNS does not. OPNsense is left
+  # out on purpose: see docs/reboot-resilience.md, workstream 2.
+  time:
+    disabled: false
+    servers:
+      - time.cloudflare.com
+      - 162.159.200.1
+    bootTimeout: 2m0s

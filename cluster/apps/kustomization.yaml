@@ -26,6 +26,8 @@ resources:
   - karakeep-secret.yaml
   - karakeep.yaml
   - n8n.yaml
+  - nextcloud-secret.yaml
+  - nextcloud.yaml
   - netalertx-secret.yaml
   - netalertx.yaml
   - network-view.yaml
@@ -88,6 +90,10 @@ configMapGenerator:
       - glance/assets/media.svg
       - glance/assets/infra.svg
       - glance/assets/incidents.svg
+  - name: nextcloud-hooks
+    namespace: nextcloud
+    files:
+      - nextcloud/before-starting.sh
   - name: network-view-web
     namespace: netalertx
     files:
@@ -111,5 +117,9 @@ configMapGenerator:
       - postgres-backup/dump.sh
   - name: postgres-backup-script
     namespace: immich
+    files:
+      - postgres-backup/dump.sh
+  - name: postgres-backup-script
+    namespace: nextcloud
     files:
       - postgres-backup/dump.sh

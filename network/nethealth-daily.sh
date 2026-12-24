@@ -48,13 +48,10 @@ probe() { # probe <id> <detail-on-fail> <command...>
 }
 
 # -- reachability -------------------------------------------------------------
-for e in "10.10.0.1:opnsense" "10.10.0.100:mikrotik" "10.10.0.105:solarpi" "10.10.0.106:pihole2"; do
+for e in "10.10.0.1:opnsense" "10.10.0.100:mikrotik" "10.10.0.106:pihole2"; do
   probe "reach.${e##*:}" "${e%%:*} not responding" ping -c2 -W2 "${e%%:*}"
 done
 probe "reach.internet" "no HTTPS egress" curl -sf -o /dev/null --max-time 12 https://example.com
-# The Pi's Gatus watches Proxmox; this watches Gatus, so neither can die quietly.
-probe "watchdog.gatus" "Gatus on the Solar Pi is not answering (network/deploy-pi.sh)" \
-  curl -sf -o /dev/null --max-time 8 http://10.10.0.105:8090/health
 
 # -- DNS: every resolver must actually answer, not merely be running ----------
 for s in 10.10.0.1 10.10.0.106; do
