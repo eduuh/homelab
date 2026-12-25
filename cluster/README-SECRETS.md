@@ -38,6 +38,17 @@ the old value until they restart.
 2. Copy any file in this tree with `kind: ExternalSecret` and list one `data`
    entry per key.
 
+## Kept in n8n, not here
+
+n8n encrypts its credentials in its own database (`n8n-data`). Its two GitHub
+tokens expire, and are separate on purpose: `main` deploys to the cluster, so
+the token that can write code must not reach this repo.
+
+| n8n credential | GitHub token | Access | Expires |
+|---|---|---|---|
+| GitHub account | Nightly backup | `eduuh/n8n-workflows`: contents, write | 2027-01-24 |
+| GitHub webhooks | n8n-homelab-webhooks | `eduuh/homelab`: webhooks, write | 2027-12-25 |
+
 ## What is still SOPS
 
 SOPS (age recipient in `.sops.yaml`) stays for what cannot come from Connect:

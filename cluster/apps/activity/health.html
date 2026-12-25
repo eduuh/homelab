@@ -3,12 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Already dark: without this, Dark Reader inverts the drawings and charts. -->
+<meta name="darkreader-lock">
 <title>Health</title>
 <link rel="stylesheet" href="/site.css">
 <style>
-header{padding-bottom:26px;min-height:150px;align-content:flex-start}
-.hills{height:90px}
-.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.lab{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:2px;padding:0 14px}
+.desk{top:108px}
+.lamp{color:var(--text);text-align:center;min-width:0;position:relative;--c:#7d8590}
+.lamp.good{--c:#3ecf6e}.lamp.warn{--c:#f5b041}.lamp.bad{--c:#ff5c5c}
+.lamp svg{height:110px;width:100%;display:block}
+.lamp .glow{fill:var(--c);opacity:.16}.lamp .face{fill:#101a2c;stroke:var(--c);stroke-width:5;transition:stroke .6s}
+.lamp .pic{fill:none;stroke:#f3f5f7;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lamp.bad .cap span,.lamp.warn .cap span{color:var(--c);font-weight:600}
+.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.grid{display:flex;flex-wrap:wrap;gap:6px}
+.sq{width:30px;height:30px;border-radius:7px;background:var(--green);opacity:.85}
+.sq.warn{background:var(--amber);border-radius:50%;opacity:1}.sq.bad{background:var(--red);border-radius:50%;opacity:1;outline:2px solid var(--text);outline-offset:1px}.sq.off{background:#565d68}
+.sq:hover,.sq:focus-visible{opacity:1;outline:2px solid var(--text);outline-offset:1px}
+.grid+.list,.grid+p{margin-top:12px}
+.dials{display:flex;justify-content:space-between;gap:10px;max-width:340px}
+.dials>div{text-align:center;font-size:14.5px}.dials .full{color:#ff8a8a;font-weight:600}.dials .full .v{stroke:var(--red)}
+.line{display:grid;grid-template-columns:270px minmax(0,1fr) 150px;gap:0 16px;align-items:center;grid-auto-flow:dense}
+.line .n{grid-column:1}.line .r{grid-column:3}.line .span{grid-column:2}
+.line .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.line .r{text-align:right}
+.line .axis{grid-column:2}
+.span{position:relative;height:32px;border-bottom:1px solid var(--line)}
+.span i{position:absolute;top:10px;height:12px;min-width:5px;border-radius:3px;background:var(--amber)}
+.span i.critical{top:5px;height:22px;background:var(--red)}
+.chart{color:inherit;text-decoration:none}a.chart:hover{background:#2d3138}.chart.old{border-color:#565d68}.chart.new{border-color:var(--blue)}
 .list>div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
 .list>div:last-child{border:0}
 .list span:first-child{overflow-wrap:anywhere;min-width:0}
@@ -24,7 +47,8 @@ header{padding-bottom:26px;min-height:150px;align-content:flex-start}
 summary{cursor:pointer;font-weight:600;padding:12px 0 6px;color:#7fb9f5}
 .mach{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 30px}
 .mach .row+.bar{margin-bottom:12px}
-@media (max-width:860px){.three{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.half{grid-template-columns:minmax(0,1fr)}.lab{grid-template-columns:repeat(4,minmax(0,1fr));padding:0 6px}.desk{display:none}.lamp svg{height:78px}.lamp .post{display:none}.lamp .cap{padding:0 2px 14px}.cap i{font-size:22px}.cap span{font-size:13px}
+  .line{grid-template-columns:minmax(0,1fr) auto}.line .r{grid-column:2}.line .span,.line .axis{grid-column:1/-1}.line .n{margin-top:8px}}
 </style>
 </head>
 <body>
@@ -37,42 +61,41 @@ summary{cursor:pointer;font-weight:600;padding:12px 0 6px;color:#7fb9f5}
       <path d="M0 116C260 100 520 122 780 110S1100 104 1200 112V190H0Z" fill="#111c30"/>
     </svg>
     <header><h1 id="state-t">Loading…</h1><span id="why"></span><span id="updated"></span></header>
+    <div class="lab"><div class="desk"></div><div id="lamps" style="display:contents"></div></div>
   </section>
   <div class="top">
+    <section class="card" data-from="Prometheus"><h2>Apps</h2><div id="apps"><p class="empty wait">Waiting for data</p></div></section>
     <section class="card" data-from="Alertmanager"><h2>Alerts now</h2><div id="alerts"><p class="empty wait">Waiting for data</p></div></section>
-    <section class="card" data-from="Prometheus"><h2>Apps that are down</h2><div class="list" id="down"><p class="empty wait">Waiting for data</p></div></section>
   </div>
   <section class="card gap"><h2>Machines</h2><div class="mach" id="mach"></div></section>
-  <div class="three">
-    <section class="card"><h2>Backups</h2><div class="list" id="backups"></div></section>
-    <section class="card"><h2>Storage volumes</h2><div class="list" id="volumes"></div><h2 style="margin-top:26px">Certificates</h2><div class="list" id="certs"></div></section>
-    <section class="card"><h2>Changes from git (Flux)</h2><div class="list" id="flux"></div></section>
+  <div class="half">
+    <section class="card"><h2>Time since each backup</h2><div id="backups"></div><p class="sub" style="margin:0">A full bar means the backup is overdue.</p></section>
+    <section class="card"><h2>Storage volumes</h2><div id="volumes"></div><h2 style="margin-top:26px">Changes from git (Flux)</h2><div id="flux"></div><h2 style="margin-top:26px">Certificate time left</h2><div id="certs"></div></section>
   </div>
-  <div class="top">
-    <section class="card"><h2>Cleared in the last 7 days</h2><div id="past"></div></section>
-    <section class="card"><h2>Latest releases of what we run</h2><div class="list" id="rel"><p class="empty">Waiting for data</p></div></section>
-  </div>
+  <section class="card gap" data-from="past alerts"><h2 id="past-h">Alerts in the last 7 days</h2><div id="past"><p class="empty wait">Waiting for data</p></div></section>
+  <section class="card" data-from="releases"><h2>Latest releases of what we run</h2><div class="charts" id="rel"><p class="empty wait">Waiting for data</p></div></section>
 </main>
 <script src="/site.js"></script>
 <script>
 "use strict";
 const REPOS = ["siderolabs/talos","fluxcd/flux2","longhorn/longhorn","kubernetes/kubernetes","immich-app/immich","jellyfin/jellyfin","seerr-team/seerr","cert-manager/cert-manager","metallb/metallb","kubernetes/ingress-nginx","external-secrets/external-secrets","goauthentik/authentik"];
-const FULL = 90, CERT_DAYS = 14;   // cert-manager renews well before 14 days, so less means renewal is broken
+const CERT_DAYS = 14;   // cert-manager renews well before 14 days, so less means renewal is broken
 const LATE = {"weekly-backup":194*3600}, late = job => LATE[job] || 26*3600;   // the limits LonghornDailyBackupStale alerts on
 const JOBS = 'cronjob=~"postgres-backup|etcd-snapshot|daily-backup|weekly-backup"';
-// The > number hides what fired before the 2026-12-23 cleanup. Raise it to clear the list again.
-const FIRED = 'max by (alertname, severity, namespace)(max_over_time(timestamp(ALERTS{alertstate="firing", alertname!~"Watchdog|InfoInhibitor"})[7d:1m]) > 1798057627) unless on (alertname, severity, namespace) ALERTS{alertstate="firing"}';
+const CLEARED = 1798057627;   // hides what fired before the 2026-12-23 cleanup; raise it to clear the list again
+const REAL = 'alertstate="firing", alertname!~"Watchdog|InfoInhibitor"', SLOT = 1800;
+const FIRED = `max by (alertname, severity, namespace)(max_over_time(timestamp(ALERTS{${REAL}})[7d:1m]) > ${CLEARED})`;
 let d = null, alerts = null, past = null;
 
 async function load(){
-  const [ready, cpu, mem, disk, ran, made, vols, rebuild, bad, total, certs, checks, apps] = await Promise.all([
+  const [ready, cpu, mem, disk, ran, made, vols, rebuild, parts, certs, checks, apps] = await Promise.all([
     prom('max by (node)(kube_node_status_condition{condition="Ready",status="true"})'),
     prom('100 * (1 - avg by (nodename)(rate(node_cpu_seconds_total{mode="idle"}[5m]) * on(instance) group_left(nodename) node_uname_info))'),
     prom('max by (nodename)(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info)'),
     prom('max by (nodename)(100 * (1 - node_filesystem_avail_bytes{mountpoint="/var"} / node_filesystem_size_bytes{mountpoint="/var"}) * on(instance) group_left(nodename) node_uname_info)'),
     prom(`max by (namespace, cronjob)(kube_cronjob_status_last_successful_time{${JOBS}})`), prom(`max by (namespace, cronjob)(kube_cronjob_created{${JOBS}})`),
     prom('max by (pvc, state)(longhorn_volume_robustness{state=~"healthy|degraded|faulted"} == 1)'), prom("max by (pvc)(longhorn_engine_rebuild_progress)"),
-    prom('max by (customresource_kind, name, ready)(gotk_resource_info{ready!="True"})'), prom("count(gotk_resource_info)"),
+    prom("max by (customresource_kind, name, ready)(gotk_resource_info)"),
     prom("min by (name)(certmanager_certificate_expiration_timestamp_seconds)"), prom("min by (app)(probe_success)"), getJSON("/apps.json")
   ]);
   if (!ready.length) throw new Error("no node metrics");
@@ -81,22 +104,31 @@ async function load(){
   d = {
     nodes:ready.map(r => { const n = r.metric.node; return {name:n, ready:r.value[1] === "1", CPU:at(cpu, n), Memory:at(mem, n), Disk:at(disk, n)}; }).sort((a,b) => a.name.localeCompare(b.name)),
     backups:made.map(r => { const t = last[id(r.metric)], job = r.metric.cronjob; return {job, ns:r.metric.namespace, last:t, late:now() - (t || +r.value[1]) > late(job)}; }).sort((a,b) => b.late - a.late || (a.last || 0) - (b.last || 0)),
-    healthy:vols.filter(r => r.metric.state === "healthy").length,
+    healthy:vols.filter(r => r.metric.state === "healthy").map(r => r.metric.pvc).sort(),
     sick:vols.filter(r => r.metric.state !== "healthy").map(r => ({pvc:r.metric.pvc, lost:r.metric.state === "faulted", pct:rebuild.find(x => x.metric.pvc === r.metric.pvc)?.value[1]})).sort((a,b) => b.lost - a.lost || (+b.pct || -1) - (+a.pct || -1)),
     // "Unknown" is a change being applied right now, which is not a problem.
-    flux:bad.map(r => ({name:`${r.metric.customresource_kind} ${r.metric.name}`, busy:r.metric.ready === "Unknown"})), fluxTotal:+(total[0]?.value[1] || 0),
+    flux:parts.map(r => ({name:`${r.metric.customresource_kind} ${r.metric.name}`, ok:r.metric.ready === "True", busy:r.metric.ready === "Unknown"})).sort((a,b) => a.ok - b.ok || a.busy - b.busy || a.name.localeCompare(b.name)),
     certs:certs.map(r => ({name:r.metric.name, days:Math.floor((+r.value[1] - now()) / DAY)})).sort((a,b) => a.days - b.days),
-    checked:checks.length, total:apps.length, down:checks.filter(r => r.value[1] === "0").map(r => ({name:r.metric.app, url:link[r.metric.app] || "/apps"}))
+    checked:checks.length, total:apps.length, apps:apps.map(a => ({name:a.labels.app, url:a.labels.__link, up:checks.find(c => c.metric.app === a.labels.app)?.value[1]})), down:checks.filter(r => r.value[1] === "0").map(r => ({name:r.metric.app, url:link[r.metric.app] || "/apps"}))
   };
 }
 async function loadAlerts(){ alerts = (await getJSON("/api/alerts")).sort((a,b) => b.startsAt.localeCompare(a.startsAt)); }
 async function loadPast(){
-  const groups = {};
-  for (const r of await prom(FIRED)){
-    const m = r.metric, g = groups[m.alertname + "/" + m.severity] ||= {name:m.alertname, severity:m.severity, at:0, ns:[]};
+  const end = Math.floor(now() / SLOT) * SLOT + SLOT, t0 = Math.max(end - 7*DAY, CLEARED), groups = {};
+  const [last, runs] = await Promise.all([prom(FIRED),
+    getJSON(`/api/prom/query_range?query=${encodeURIComponent(`max by (alertname, severity)(max_over_time(ALERTS{${REAL}}[30m]))`)}&start=${Math.ceil(t0 / SLOT) * SLOT + SLOT}&end=${end}&step=${SLOT}`)]);
+  for (const r of last){
+    const m = r.metric, g = groups[m.alertname + "/" + m.severity] ||= {name:m.alertname, severity:m.severity, at:0, ns:[], spans:[]};
     g.at = Math.max(g.at, +r.value[1]); if (m.namespace) g.ns.push(m.namespace);
   }
-  past = Object.values(groups).sort((a,b) => b.at - a.at);
+  // Each sample says whether it fired in the half hour before it; neighbours join into one bar.
+  for (const {metric:m, values} of runs.data.result){
+    const g = groups[m.alertname + "/" + m.severity]; if (!g) continue;
+    for (const [t] of values){ const s = g.spans.at(-1); if (s && t - SLOT <= s[1]) s[1] = t; else g.spans.push([t - SLOT, t]); }
+    const s = g.spans.at(-1); if (s) s[1] = Math.max(s[0], Math.min(s[1], g.at));
+  }
+  for (const g of Object.values(groups)) if (!g.spans.length) g.spans.push([g.at, g.at]);   // fired only outside the sampled slots
+  past = {t0, list:Object.values(groups).sort((a,b) => b.at - a.at)};
 }
 
 const good = t => `<p class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.500 12.500 3 3 6-6.500"/></svg>${t}</p>`;
@@ -106,21 +138,68 @@ const tag = s => `<span class="tag ${s === "critical" ? "critical" : ""}">${esc(
 const safe = u => /^https?:/.test(u) ? u : "https://alertmanager.eduuh.com";
 const JOB = b => b.job === "postgres-backup" ? `${b.ns[0].toUpperCase()}${b.ns.slice(1)} database` : {"daily-backup":"Volumes, daily", "weekly-backup":"Volumes, weekly", "etcd-snapshot":"Cluster state (etcd)"}[b.job] || b.job;
 
+const PIC = {
+  Alerts:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  Apps:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+  Machines:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500v.01M7 16.500v.01"/>',
+  Backups:'<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2"/>',
+  Volumes:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/>',
+  "Git changes":'<circle cx="6" cy="5" r="2.500"/><circle cx="6" cy="19" r="2.500"/><circle cx="18" cy="8" r="2.500"/><path d="M6 7.500v9M18 10.500c0 4-6 3-11 6.500"/>',
+  Certificates:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>'
+};
+function lamps(){
+  // name, big number, words, state. No answer is grey, never green.
+  const one = (name, n, bad, badText, okText, grave) => n ? [name, bad || n, bad ? badText : okText, bad ? grave ? "bad" : "warn" : "good"] : [name, "–", "No data", ""];
+  const lost = d?.sick.filter(v => v.lost).length, stuck = d?.flux.filter(f => !f.ok && !f.busy).length, off = d?.nodes.filter(n => !n.ready).length, late = d?.backups.filter(b => b.late).length, cert = d?.certs[0]?.days;
+  const list = [
+    !alerts ? ["Alerts", "–", "No data", ""] : ["Alerts", alerts.length, "firing", !alerts.length ? "good" : alerts.some(a => a.labels.severity === "critical") ? "bad" : "warn"],
+    d && d.checked < d.total && !d.down.length ? ["Apps", d.total - d.checked, "not checked", "warn"] : one("Apps", d?.checked, d?.down.length, "down", "all up"),
+    one("Machines", d?.nodes.length, off, "not ready", "all ready", true),
+    one("Backups", d?.backups.length, late, "overdue", "all current"),
+    one("Volumes", d && d.healthy.length + d.sick.length, d?.sick.length, lost ? "missing copies" : "short of a copy", "all healthy", lost),
+    one("Git changes", d?.flux.length, stuck, "not applied", "all applied"),
+    cert == null ? ["Certificates", "–", "No data", ""] : ["Certificates", `${cert} d`, "until the first expires", cert < CERT_DAYS ? "warn" : "good"]
+  ];
+  put("#lamps", list.map(([name, n, words, cls]) => `<div class="lamp ${cls}"><svg viewBox="0 0 120 110" aria-hidden="true"><path class="post" d="M60 80v26M44 108h32" stroke="#0c1422" stroke-width="6" stroke-linecap="round"/><circle class="glow" cx="60" cy="46" r="45"/><circle class="face" cx="60" cy="46" r="34"/><svg class="pic" x="42" y="28" width="36" height="36" viewBox="0 0 24 24">${PIC[name]}</svg></svg>
+    <div class="cap"><b>${name}</b><i>${n}</i><span>${words}</span></div></div>`).join(""));
+}
+const put = (sel, html) => { const el = $(sel); if (el.dataset.html !== html){ el.dataset.html = html; el.innerHTML = html; } };   // unchanged parts keep their focus
+const sq = (cls, tip, url) => url ? `<a class="sq ${cls}" href="${esc(url)}" target="_blank" rel="noreferrer" data-tip="${esc(tip)}" aria-label="${esc(tip)}"></a>` : `<span class="sq ${cls}" data-tip="${esc(tip)}"></span>`;
+const key = (color, text) => `<span><i class="key" style="background:${color}"></i>${text}</span>`;
+const dial = (name, v) => `<div class="${v >= FULL ? "full" : ""}"><svg class="ring" viewBox="0 0 88 88" role="img" aria-label="${name} ${v == null ? "no data" : Math.round(v) + " percent"}"><circle cx="44" cy="44" r="38"/>${v == null ? "" : `<circle class="v" cx="44" cy="44" r="38" pathLength="100" stroke-dasharray="${Math.max(1, v)} 100" transform="rotate(-90 44 44)"/>`}<text x="44" y="51">${v == null ? "–" : Math.round(v) + "%"}</text></svg>${name}</div>`;
+const fresh = (name, part, text, bad) => `<div class="fresh ${bad ? "bad" : ""}"><div class="row"><span>${esc(name)}</span><span class="num ${bad ? "" : "sub"}">${text}</span></div><div class="bar"><i style="width:${Math.max(1, Math.min(100, 100 * part))}%"></i></div></div>`;
+function drawPast(){
+  if (!past) return;
+  const {t0, list} = past, len = now() - t0, x = t => Math.max(0, Math.min(100, (t - t0) / len * 100)), at = t => new Date(t*1000).toLocaleString("en-GB", {weekday:"short", hour:"2-digit", minute:"2-digit"});
+  const firing = g => alerts?.some(a => a.labels.alertname === g.name && a.labels.severity === g.severity);
+  const day = new Date(t0*1000); day.setHours(24,0,0,0); const days = [];
+  for (; day / 1000 < now(); day.setDate(day.getDate() + 1)) days.push(day / 1000);
+  const ticks = days.filter(t => x(t) > 14 && x(t) < 90).map(t => `<span style="left:${x(t)}%;transform:translateX(-50%)">${new Date(t*1000).toLocaleDateString("en-GB", {weekday:"short", day:"numeric"})}</span>`).join("");
+  if (t0 === CLEARED) $("#past-h").textContent = `Alerts since ${new Date(t0*1000).toLocaleDateString("en-GB", {day:"numeric", month:"long"})}`;
+  put("#past", list.length ? `<div class="keys">${key("var(--red)", "Critical, tall")}${key("var(--amber)", "Warning")}</div><div class="line">` + list.map(g => { const ns = [...new Set(g.ns)].sort().join(", ");
+    return `<span class="n" title="${esc(g.name)}">${esc(g.name)}</span><span class="r num ${firing(g) ? "bad" : "sub"}">${firing(g) ? "Firing now" : `Cleared ${ago(g.at)}`}</span>
+    <div class="span">${g.spans.map(([a,b]) => `<i class="${g.severity === "critical" ? "critical" : ""}" style="left:min(${x(a).toFixed(2)}%, 100% - 5px);width:${(x(b) - x(a)).toFixed(2)}%" data-tip="${esc(`${g.name}, ${g.severity}. About ${at(a)} to ${at(b)}${ns ? `. In ${ns}` : ""}`)}"></i>`).join("")}</div>`; }).join("") +
+    `<div class="axis"><span style="left:0">${at(t0)}</span>${ticks}<span style="left:100%">Now</span></div></div>` : good("Nothing fired"));
+}
+
 function render(){
-  if (alerts) $("#alerts").innerHTML = alerts.map(a => `<div class="al"><a href="${esc(safe(a.generatorURL))}" target="_blank" rel="noreferrer">${esc(a.labels.alertname)}</a>
-    <p>${esc(a.annotations.summary || a.annotations.description || "")}</p><span class="sub">${tag(a.labels.severity)}Started ${ago(Date.parse(a.startsAt) / 1000)}${a.labels.namespace ? `, ${esc(a.labels.namespace)}` : ""}</span></div>`).join("") || good("No alerts");
-  const old = (past || []).map(a => `<div class="al"><b>${esc(a.name)}</b><br><span class="sub">${tag(a.severity)}Cleared ${ago(a.at)}${a.ns.length ? `, ${esc(a.ns.sort().slice(0, 6).join(", "))}${a.ns.length > 6 ? ` and ${a.ns.length - 6} more` : ""}` : ""}</span></div>`);
-  if (past && $("#past").dataset.html !== old.join()){   // redrawn only on change, so an opened list stays open
-    $("#past").dataset.html = old.join();
-    $("#past").innerHTML = old.slice(0, 8).join("") + (old.length > 8 ? `<details><summary>${old.length - 8} more</summary>${old.slice(8).join("")}</details>` : "") || good("Nothing fired and cleared");
-  }
+  lamps();
+  if (alerts) put("#alerts", alerts.map(a => `<div class="al"><a href="${esc(safe(a.generatorURL))}" target="_blank" rel="noreferrer">${esc(a.labels.alertname)}</a>
+    <p>${esc(a.annotations.summary || a.annotations.description || "")}</p><span class="sub">${tag(a.labels.severity)}Started ${ago(Date.parse(a.startsAt) / 1000)}${a.labels.namespace ? `, ${esc(a.labels.namespace)}` : ""}</span></div>`).join("") || good("No alerts"));
+  drawPast();
   if (d){
-    $("#down").innerHTML = d.down.map(a => line(`<a href="${esc(a.url)}" target="_blank" rel="noreferrer">${esc(a.name)}</a>`, "Down", true)).join("") || (d.checked === d.total ? good(`All ${d.total} apps are up`) : none(`${d.total - d.checked} of ${d.total} apps are not being checked`));
-    $("#mach").innerHTML = d.nodes.map(n => `<div><h3 class="${n.ready ? "" : "bad"}">${esc(machine(n.name))}${n.ready ? "" : ", not ready"}</h3>${["CPU","Memory","Disk"].map(k => `<div class="row"><span>${k}</span><span class="num ${n[k] >= FULL ? "bad" : ""}">${n[k] == null ? "No data" : Math.round(n[k]) + "%"}</span></div><div class="bar"><i style="width:${n[k] || 0}%${n[k] >= FULL ? ";background:var(--red)" : ""}"></i></div>`).join("")}</div>`).join("");
-    $("#backups").innerHTML = d.backups.map(b => line(esc(JOB(b)), b.last ? ago(b.last) : b.late ? "Never" : "Not run yet", b.late)).join("") || none("No backup job metrics");
-    $("#volumes").innerHTML = d.sick.map(v => line(esc(v.pvc), v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild" : `Rebuilding ${Math.round(v.pct)}%`, v.lost)).join("") + (d.healthy || d.sick.length ? d.sick.length ? line("Healthy", d.healthy) : good(`All ${d.healthy} volumes healthy`) : none("No Longhorn metrics"));
-    $("#flux").innerHTML = d.flux.map(f => line(esc(f.name), f.busy ? "Being applied" : "Not ready", !f.busy)).join("") || (d.fluxTotal ? good(`All ${d.fluxTotal} parts up to date`) : none("No Flux metrics"));
-    $("#certs").innerHTML = d.certs.map(c => line(esc(c.name), `${c.days} days left`, c.days < CERT_DAYS)).join("") || none("No certificate metrics");
+    put("#apps", `<div class="grid">${d.apps.map(a => sq(a.up === "1" ? "" : a.up === "0" ? "bad" : "off", `${a.name}: ${a.up === "1" ? "up" : a.up === "0" ? "down" : "not checked"}`, a.url)).join("")}</div>` +
+      (d.down.length ? `<div class="list">${d.down.map(a => line(`<a href="${esc(a.url)}" target="_blank" rel="noreferrer">${esc(a.name)}</a>`, "Down", true)).join("")}</div>` : "") +
+      (d.checked < d.total ? `<p class="bad">${d.total - d.checked} of ${d.total} apps are not being checked</p>` : d.down.length ? "" : `<p class="sub" style="margin-bottom:0">All ${d.total} apps are up</p>`));
+    put("#mach", d.nodes.map(n => `<a class="open" href="#${esc(n.name)}"><h3 class="${n.ready ? "" : "bad"}">${esc(machine(n.name))}${n.ready ? "" : ", not ready"}</h3><div class="dials">${["CPU","Memory","Disk"].map(k => dial(k, n[k])).join("")}</div></a>`).join(""));
+    put("#backups", d.backups.map(b => fresh(JOB(b), b.last ? (now() - b.last) / late(b.job) : b.late ? 1 : 0, b.last ? ago(b.last) : b.late ? "Never" : "Not run yet", b.late)).join("") || none("No backup job metrics"));
+    const state = v => v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild" : `Rebuilding ${Math.round(v.pct)}%`;
+    put("#volumes", d.healthy.length || d.sick.length ? `<div class="grid">${d.sick.map(v => sq(v.lost ? "bad" : "warn", `${v.pvc}: ${state(v)}`)).join("")}${d.healthy.map(p => sq("", `${p}: healthy`)).join("")}</div>` +
+      (d.sick.length ? `<div class="list">${d.sick.map(v => line(esc(v.pvc), state(v), v.lost)).join("")}</div>` : `<p class="sub" style="margin-bottom:0">All ${d.healthy.length} volumes healthy</p>`) : none("No Longhorn metrics"));
+    const wait = d.flux.filter(f => !f.ok);
+    put("#flux", d.flux.length ? `<div class="grid">${d.flux.map(f => sq(f.ok ? "" : f.busy ? "warn" : "bad", `${f.name}: ${f.ok ? "up to date" : f.busy ? "being applied" : "not ready"}`)).join("")}</div>` +
+      (wait.length ? `<div class="list">${wait.map(f => line(esc(f.name), f.busy ? "Being applied" : "Not ready", !f.busy)).join("")}</div>` : `<p class="sub" style="margin-bottom:0">All ${d.flux.length} parts up to date</p>`) : none("No Flux metrics"));
+    put("#certs", d.certs.map(c => fresh(c.name, c.days / 90, `${c.days} days`, c.days < CERT_DAYS)).join("") || none("No certificate metrics"));   // Let's Encrypt issues for 90 days
   }
   // The headline: only "All good" when every answer is in and none is bad.
   let cls = "lost", title = "Loading…", why = "";
@@ -128,9 +207,9 @@ function render(){
   else if (d && alerts){
     const n = (c, one, many) => c ? [`${c} ${c === 1 ? one : many}`] : [];
     const wrong = [...n(alerts.length, "alert", "alerts"), ...n(d.down.length, "app down", "apps down"), ...n(d.nodes.filter(n => !n.ready).length, "machine not ready", "machines not ready"),
-      ...n(d.backups.filter(b => b.late).length, "backup overdue", "backups overdue"), ...n(d.sick.length, "volume missing a copy", "volumes missing a copy"), ...n(d.flux.filter(f => !f.busy).length, "change not applied", "changes not applied"),
+      ...n(d.backups.filter(b => b.late).length, "backup overdue", "backups overdue"), ...n(d.sick.length, "volume missing a copy", "volumes missing a copy"), ...n(d.flux.filter(f => !f.ok && !f.busy).length, "change not applied", "changes not applied"),
       ...n(d.certs.filter(c => c.days < CERT_DAYS).length, "certificate expiring", "certificates expiring")];
-    const missing = [["backups", d.backups.length], ["volumes", d.healthy + d.sick.length], ["Flux", d.fluxTotal], ["certificates", d.certs.length], ["app checks", d.checked === d.total]].filter(x => !x[1]).map(x => x[0]);
+    const missing = [["backups", d.backups.length], ["volumes", d.healthy.length + d.sick.length], ["Flux", d.flux.length], ["certificates", d.certs.length], ["app checks", d.checked === d.total]].filter(x => !x[1]).map(x => x[0]);
     const grave = alerts.some(a => a.labels.severity === "critical") || d.nodes.some(n => !n.ready) || d.sick.some(v => v.lost);
     if (missing.length) wrong.push(`no full data for ${missing.join(", ")}`);
     [cls, title] = grave ? ["very", "Needs attention"] : wrong.length ? ["busy", "Worth a look"] : ["quiet", "All good"];
@@ -143,7 +222,8 @@ function render(){
 async function loadReleases(){
   const got = await Promise.allSettled(REPOS.map(r => getJSON("/api/release/" + r)));
   const ok = got.flatMap((g,i) => g.status === "fulfilled" ? [{repo:REPOS[i], tag:g.value.tag_name, at:Date.parse(g.value.published_at) / 1000}] : []).sort((a,b) => b.at - a.at);
-  if (ok.length) $("#rel").innerHTML = ok.map(r => line(`<a href="https://github.com/${r.repo}/releases" target="_blank" rel="noreferrer">${esc(r.repo.split("/")[1])}</a> <b>${esc(r.tag.replace(/^(version\/|controller-)/, ""))}</b>`, ago(r.at))).join("");
+  const color = t => now() - t < 7*DAY ? "new" : "old";
+  if (ok.length) put("#rel", ok.map(r => `<a class="chart ${color(r.at)}" href="https://github.com/${r.repo}/releases" target="_blank" rel="noreferrer"><b>${esc(r.repo.split("/")[1])}</b><span>${esc(r.tag.replace(/^(version\/|controller-|helm-chart-)/, ""))}</span><span class="sub">${color(r.at) === "new" ? "New, " : ""}${ago(r.at)}</span></a>`).join(""));
   if (ok.length < REPOS.length) throw new Error(`${REPOS.length - ok.length} of ${REPOS.length} missing`);
 }
 poll("Prometheus", load, 30000, render);
@@ -151,5 +231,6 @@ poll("Alertmanager", loadAlerts, 30000, render);
 poll("past alerts", loadPast, 300000, render);
 poll("releases", loadReleases, 3600000, () => {});
 </script>
+<script src="/machine.js"></script>
 </body>
 </html>
