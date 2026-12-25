@@ -1,10 +1,10 @@
-# Cloudflare Tunnel for the Forge MCP endpoints: the one thing in this cluster
-# the internet can reach. claude.ai's servers call https://forge-mcp.eduuh.com;
+# Cloudflare Tunnel for the Forge MCP endpoints and n8n's webhooks: the only things
+# in this cluster the internet can reach. claude.ai's servers call https://forge-mcp.eduuh.com;
 # cloudflared dials out to Cloudflare, so nothing listens on the WAN.
 #
 # The tunnel is locally managed, so the rules below are the whole of what is
-# published - there is no second copy in the Cloudflare dashboard. Only the MCP
-# paths go to the forge-api Service; anything else 404s inside cloudflared.
+# published - there is no second copy in the Cloudflare dashboard. Only the paths
+# listed there go to a Service; anything else 404s inside cloudflared.
 # Never point it at ingress-nginx: it would hand the internet every *.eduuh.com
 # ingress. The path is a whitelist of plain segments on purpose: cloudflared
 # forwards the path as it came, so "/mcp/../api/..." must not match.
@@ -21,6 +21,12 @@
 #
 # Two replicas on different nodes hold the same tunnel, so a node, a pod or a
 # rollout can go without dropping it. Both share the house's one internet line.
+#
+# It also carries n8n-hooks.eduuh.com, so Telegram and GitHub can call n8n
+# webhooks. Only /webhook/ is published, never the editor or /webhook-test/, and
+# the Alertmanager hooks, called from inside the cluster, are refused. Anyone can
+# call the rest: give every new Webhook node header auth or a signature check.
+#   cloudflared tunnel route dns forge-mcp n8n-hooks.eduuh.com
 #
 # Editing the ConfigMap does not restart the pods:
 #   kubectl -n forge rollout restart deploy/forge-mcp-tunnel
@@ -58,6 +64,12 @@ data:
       - hostname: forge-mcp.eduuh.com
         path: ^/(mcp(/[A-Za-z0-9_-]+)*/?|\.well-known/oauth-(protected-resource|authorization-server)(/[A-Za-z0-9_-]+)*|oauth/(token|revoke))$
         service: http://forge-api.forge.svc.cluster.local:80
+      - hostname: n8n-hooks.eduuh.com
+        path: ^/webhook/(alertmanager|watchdog)-
+        service: http_status:404
+      - hostname: n8n-hooks.eduuh.com
+        path: ^/webhook(/[A-Za-z0-9_-]+)+/?$
+        service: http://n8n.n8n.svc.cluster.local:80
       - service: http_status:404
 ---
 apiVersion: apps/v1
