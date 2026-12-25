@@ -8,6 +8,14 @@
 # `coder` has passwordless sudo. hostUsers: false makes root in here an
 # unprivileged user on the node; only the workers allow it (ci-runner.yaml).
 # There is no Docker.
+#
+# T3 Code runs here too, so agents can work on the laptop. T3 Connect reaches it
+# through a tunnel the laptop opens itself; T3 listens on localhost only. Add it to
+# your T3 account once, in a terminal on the laptop, and approve the code it prints
+# in a T3 app that is already signed in:
+#   t3 connect --for <the email of your T3 account>
+# Then sign in to Claude on the laptop with `claude auth login`. Every agent here
+# can read every login on this volume, so give GitHub a token for a few repos only.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -74,8 +82,41 @@ data:
     cp -r --update=none /etc/skel/. "$HOME/"
     mkdir -p "$HOME/projects"
 
-    exec /usr/bin/entrypoint.sh --bind-addr 0.0.0.0:8080 --auth none \
-      --disable-telemetry --disable-update-check "$HOME/projects"
+    # Both live on the volume and update themselves, so only a new one needs them.
+    export PATH="$HOME/.local/bin:$PATH"
+    if [ ! -x "$HOME/.local/bin/t3" ]; then
+      { curl -fsSLo /tmp/t3.sh "https://raw.githubusercontent.com/pingdotgg/t3code/v$T3_VERSION/scripts/install.sh" &&
+        echo "$T3_INSTALLER_SHA256  /tmp/t3.sh" | sha256sum -c - &&
+        T3CODE_VERSION=$T3_VERSION sh /tmp/t3.sh; } || echo "Could not install T3 Code" >&2
+    fi
+    if [ ! -x "$HOME/.local/bin/claude" ]; then
+      { curl -fsSLo /tmp/claude.sh https://claude.ai/install.sh && bash /tmp/claude.sh; } ||
+        echo "Could not install Claude Code" >&2
+    fi
+
+    # T3 stopping, or restarting for an update, leaves the editor open. Its stdout
+    # is a pairing code, which must not reach the logs; its own log is in ~/.t3.
+    (
+      trap 'exit 0' TERM
+      while [ -x "$HOME/.local/bin/t3" ]; do
+        t3 serve "$HOME/projects" >/dev/null || echo "T3 Code stopped with status $?" >&2
+        sleep 5
+      done
+    ) &
+    t3=$!
+
+    # dumb-init signals the whole group, so both get SIGTERM; wait for both, or T3
+    # is killed before it closes its database and tunnel.
+    trap 'true' TERM
+    /usr/bin/entrypoint.sh --bind-addr 0.0.0.0:8080 --auth none \
+      --disable-telemetry --disable-update-check "$HOME/projects" &
+    editor=$!
+    code=0
+    wait "$editor" || code=$?
+    trap '' TERM
+    kill -TERM 0
+    wait "$t3" "$editor" || true
+    exit "$code"
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -109,6 +150,8 @@ spec:
       labels:
         app: laptop
     spec:
+      # T3 shows it as the machine's name.
+      hostname: laptop
       hostUsers: false
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -130,10 +173,13 @@ spec:
       containers:
         - name: laptop
           image: codercom/code-server:4.151.0-noble@sha256:506d084fb5cc177a0908280308272b0fe504e62194492c2e55a4afc34fccf235
-          command: [/scripts/start.sh]
+          command: [dumb-init, --, /scripts/start.sh]
           env:
             - {name: SHELL, value: /bin/bash}
             - {name: TZ, value: Africa/Nairobi}
+            # For a new volume; `t3 update` moves it on from there.
+            - {name: T3_VERSION, value: 0.1.17}
+            - {name: T3_INSTALLER_SHA256, value: 75c20796ae20c569d5b33c9b28a06b7051db98092ca7d19d665384b04b7f8d33}
             # The image means this path, but builds it with HOME unset.
             - {name: ENTRYPOINTD, value: /home/coder/entrypoint.d}
           ports:
