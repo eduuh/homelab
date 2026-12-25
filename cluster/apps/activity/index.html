@@ -82,6 +82,10 @@ td:first-child{overflow-wrap:anywhere}
 .dep a,.dep .n{color:inherit;text-decoration:none;overflow-wrap:anywhere;min-width:0}.dep a:hover{text-decoration:underline}
 .tag{display:inline-block;margin-left:8px;padding:0 8px;border:1px solid #b57bee;border-radius:999px;font-size:13px;white-space:nowrap}
 .dep .r{text-align:right;flex:none;max-width:45%}
+#dots-k{gap:8px}
+#dots-k button{display:flex;align-items:center;gap:8px;font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+#dots-k button:hover{background:var(--panel2)}
+#dots-k button[aria-pressed=true]{background:var(--panel2);border-color:var(--text)}
 #dots{position:relative;height:132px;border-bottom:1px solid #4a4f58}
 .dot{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%}
 .dot.local{border-radius:3px}
@@ -138,7 +142,7 @@ td:first-child{overflow-wrap:anywhere}
   <section class="card gap" data-from="Flux">
     <h2>Deployments</h2>
     <h3 id="dots-h">Changes from git</h3>
-    <div class="keys" id="dots-k"></div>
+    <div class="keys" id="dots-k" role="group" aria-label="Show only these changes"></div>
     <div id="dots"><p class="empty wait">Waiting for data</p></div><div class="axis" id="dots-x"></div>
     <h3 id="charts-h" style="margin-top:22px">Helm charts</h3><div class="charts" id="charts"></div>
     <details><summary>List the changes</summary><div id="deploys"></div></details>
@@ -380,17 +384,33 @@ function renderDeploys(){
 // One dot per change at the time it was merged; dots that would overlap stack up.
 // The axis starts at the oldest change loaded when that is under 24 hours ago, so missing data is not shown as quiet.
 const KINDS = [[BY_HAND, "#b57bee", c => c.local], ["New", "#338ced", c => /^feat/.test(c.title)], ["Fix", "#e76624", c => /^fix/.test(c.title)], ["Upkeep", "#00a888", () => true]];
+// Names picked in the legend; none picked shows every dot. A dot shows when it matches any of them.
+const LIVE = "Live now", picked = new Set();
+function drawKeys(count){
+  const box = $("#dots-k");
+  // Built once, then only updated, so a refresh does not swallow a click or drop the focus.
+  if (!box.children.length) box.innerHTML = [...KINDS.map(([name, color]) => [name, `background:${color};border-radius:${name === BY_HAND ? "3px" : "50%"}`]), [LIVE, "background:none;border-radius:50%;border:2px solid var(--text)"]]
+    .map(([name, style]) => `<button type="button" data-kind="${name}"><i class="sw" style="${style}"></i>${name}${name === LIVE ? "" : `<b class="num"></b>`}</button>`).join("");
+  [...box.children].forEach((b, i) => { b.setAttribute("aria-pressed", picked.has(b.dataset.kind)); if (i < count.length) b.querySelector("b").textContent = count[i]; });
+}
+$("#dots-k").addEventListener("click", e => {
+  const name = e.target.closest("button")?.dataset.kind; if (!name) return;
+  if (!picked.delete(name)) picked.add(name);
+  renderDeploys();
+});
 function drawDots(list){
   const box = $("#dots"), W = box.clientWidth, len = Math.min(DAY, now() - list.at(-1).at), t0 = now() - len, slots = Math.floor(W / 18), high = {}, count = KINDS.map(() => 0);
-  const marks = list.filter(c => c.at >= t0).reverse().map(c => {
-    const k = KINDS.findIndex(k => k[2](c)), s = Math.min(slots - 1, Math.floor((c.at - t0) / len * slots)), n = high[s] = (high[s] || 0) + 1; count[k]++;
-    return {c, k, s, n};
+  const marks = list.filter(c => c.at >= t0).reverse().flatMap(c => {
+    const k = KINDS.findIndex(k => k[2](c)); count[k]++;
+    if (picked.size && !picked.has(KINDS[k][0]) && !(c.live && picked.has(LIVE))) return [];
+    const s = Math.min(slots - 1, Math.floor((c.at - t0) / len * slots)), n = high[s] = (high[s] || 0) + 1;
+    return [{c, k, s, n}];
   });
   const step = Math.min(18, 112 / Math.max(1, ...Object.values(high)));
   const html = marks.map(({c, k, s, n}) => { const text = `${c.title}. ${c.local ? `${BY_HAND}. ` : ""}${c.note}. ${c.local ? "Pushed" : "Merged"} ${clock(c.at)}`;
-    return `<a class="dot ${c.live ? "live" : ""} ${c.local ? "local" : ""}" href="${esc(c.url)}" target="_blank" rel="noreferrer" style="left:${(s + .5) / slots * 100}%;bottom:${(n - 1) * step + 5}px;background:${KINDS[k][1]}" data-tip="${esc(text)}" aria-label="${esc(text)}"></a>`; }).join("") || `<p class="empty">No changes</p>`;
+    return `<a class="dot ${c.live ? "live" : ""} ${c.local ? "local" : ""}" href="${esc(c.url)}" target="_blank" rel="noreferrer" style="left:${(s + .5) / slots * 100}%;bottom:${(n - 1) * step + 5}px;background:${KINDS[k][1]}" data-tip="${esc(text)}" aria-label="${esc(text)}"></a>`; }).join("") || `<p class="empty">${picked.size ? "No changes match the filter" : "No changes"}</p>`;
   if (!box.contains(document.activeElement)) box.innerHTML = html;
-  $("#dots-k").innerHTML = KINDS.map(([name, color], i) => `<span><i class="sw" style="background:${color};border-radius:${name === BY_HAND ? "3px" : "50%"}"></i>${name}<b class="num">${count[i]}</b></span>`).join("") + `<span><i class="sw" style="background:none;border-radius:50%;border:2px solid var(--text)"></i>Live now</span>`;
+  drawKeys(count);
   $("#dots-x").innerHTML = dayAxis(t0, len);
 }
 

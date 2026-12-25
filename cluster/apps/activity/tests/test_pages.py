@@ -116,6 +116,18 @@ class Pages(unittest.TestCase):
         self.assertEqual(["Deployed by hand" in r for r in rows], [True, True, False, False])
         self.assertEqual(len(re.findall(r'<a class="dot [^"]*\blocal\b', dom)), 2)
 
+    def test_the_legend_filters_the_dots(self):
+        # Of MESSAGES two are by hand, one is upkeep and one is new; the newest, by hand, is live.
+        for clicks, dots in [(["New"], 1), (["New", "Upkeep"], 2), (["Live now"], 1), (["Fix"], 0), (["New", "New"], 4)]:
+            with self.subTest(clicks=clicks):
+                click = f"""<script>setTimeout(() => {json.dumps(clicks)}.forEach(k =>
+                  document.querySelector(`#dots-k [data-kind="${{k}}"]`).click()), 3000);</script></body>"""
+                dom = run(with_commits(standalone("index.html")).replace("</body>", click))
+                self.assertEqual(problems(dom), [])
+                dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
+                self.assertEqual(len(re.findall(r'<a class="dot ', dom)), dots)
+                self.assertEqual(re.findall(r'<b class="num">(\d+)</b></button>', dom), ["2", "1", "0", "1"])
+
     def test_ci_jobs_show_while_the_machine_is_not_busy(self):
         dom = run(with_ci(standalone("index.html")))
         self.assertEqual(problems(dom), [])
