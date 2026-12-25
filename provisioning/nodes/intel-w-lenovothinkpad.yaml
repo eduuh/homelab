@@ -1,21 +1,15 @@
 # Config patch for the second worker: the ThinkPad (was `homenode`, Omarchy)
-# with a 1TB NVMe. It stays in the house and takes ordinary workloads; it also
-# serves a subset of the media library from its own disk. Away from home, reach
-# it through OPNsense's Tailscale subnet route. Apply ON TOP of worker.yaml:
+# with a 1TB NVMe. It stays in the house, takes ordinary workloads and gives most
+# of its disk to Longhorn. Away from home, reach it through OPNsense's Tailscale
+# subnet route. Apply ON TOP of worker.yaml:
 #
 #   talosctl apply-config --insecure --nodes <dhcp-ip> \
 #     --file <(sops -d provisioning/worker.yaml) \
 #     --config-patch @provisioning/nodes/intel-w-lenovothinkpad.yaml
 #
-# Its Jellyfin is a STATIC pod (machine.pods): the kubelet runs it from this
-# config with no API server, so it keeps serving when the control plane is down.
-# Changing it is `talosctl apply-config`, not a git push. Nothing
-# fills its media folder; open http://10.10.0.202:8096.
-#
 # Talos has no Wi-Fi: the node needs ethernet.
 machine:
   # Image Factory schematic: i915, intel-ucode, iscsi-tools, util-linux-tools.
-  # i915 exposes /dev/dri (UHD 620) for Jellyfin's Quick Sync transcoding.
   install:
     image: factory.talos.dev/installer/249d9135de54962744e917cfe654117000cba369f9152fbab9d055a00aa3664f:v1.14.8
     disk: /dev/nvme0n1
@@ -40,8 +34,6 @@ machine:
         dhcp: true
   nodeLabels:
     node.kubernetes.io/exclude-from-external-load-balancers: ""
-    # Unused since the portable media sync was removed.
-    homelab/portable: "true"
   time:
     disabled: false
     servers:
@@ -49,71 +41,16 @@ machine:
       - 162.159.200.1
     # Boot without internet: see amd-w-minipc.yaml.
     bootTimeout: 2m0s
-  pods:
-    - apiVersion: v1
-      kind: Pod
-      metadata:
-        name: jellyfin-portable
-        namespace: media
-        labels:
-          app: jellyfin-portable
-      spec:
-        # On the node's own IP, so it needs neither a Service nor the pod
-        # network. The NetworkRuleConfig below limits who can reach it.
-        hostNetwork: true
-        dnsPolicy: ClusterFirstWithHostNet
-        tolerations:
-          - operator: Exists
-        containers:
-          - name: jellyfin
-            image: jellyfin/jellyfin:10.11.11
-            imagePullPolicy: IfNotPresent
-            ports:
-              - name: web
-                containerPort: 8096
-            volumeMounts:
-              - name: config
-                mountPath: /config
-              - name: cache
-                mountPath: /cache
-              - name: media
-                mountPath: /media
-                readOnly: true
-              - name: dri
-                mountPath: /dev/dri
-            resources:
-              requests:
-                cpu: 500m
-                memory: 512Mi
-              limits:
-                memory: 4Gi
-            # Privileged for /dev/dri: a static pod cannot use the device
-            # plugin (it needs the API), and without privileged the device cgroup
-            # denies the mounted node. Accepted risk, bounded by the ingress
-            # firewall below and Jellyfin's admin password.
-            securityContext:
-              privileged: true
-            livenessProbe:
-              httpGet:
-                path: /health
-                port: 8096
-              initialDelaySeconds: 600
-              periodSeconds: 30
-        volumes:
-          - name: config
-            hostPath:
-              path: /var/mnt/portable/jellyfin
-              type: DirectoryOrCreate
-          - name: cache
-            emptyDir: {}
-          - name: media
-            hostPath:
-              path: /var/mnt/portable/media
-              type: DirectoryOrCreate
-          - name: dri
-            hostPath:
-              path: /dev/dri
-              type: Directory
+  kubelet:
+    # Longhorn's disk on this node, next to worker.yaml's /var/lib/longhorn.
+    extraMounts:
+      - destination: /var/mnt/portable
+        type: bind
+        source: /var/mnt/portable
+        options:
+          - bind
+          - rshared
+          - rw
 ---
 # worker.yaml also carries HostnameConfig (auto: stable), which Talos rejects
 # alongside a static hostname. Drop it.
@@ -129,8 +66,9 @@ name: EPHEMERAL
 provisioning:
   maxSize: 100GiB
 ---
-# The ThinkPad's 500GiB media share, mounted at /var/mnt/portable: jellyfin/
-# (config) and media/ (the local copy). The rest of the 1TB stays unallocated.
+# Longhorn's disk (cluster/storage/node-intel-w-lenovothinkpad.yaml): the rest of
+# the 1TB. Called portable from when it held a portable media copy; a new name
+# would mean a new partition.
 apiVersion: v1alpha1
 kind: UserVolumeConfig
 name: portable
@@ -138,11 +76,11 @@ provisioning:
   diskSelector:
     match: system_disk
   minSize: 500GiB
-  maxSize: 500GiB
+  grow: true
 ---
 # Ingress firewall. Block by default; the home LAN and pod CIDR keep full access
-# (kubelet, apid, flannel VXLAN, metrics), and Jellyfin is open to private
-# ranges. Tailscale clients arrive as 10.10.0.1, so they count as the LAN.
+# (kubelet, apid, flannel VXLAN, metrics). Tailscale clients arrive as 10.10.0.1,
+# so they count as the LAN.
 apiVersion: v1alpha1
 kind: NetworkDefaultActionConfig
 ingress: block
@@ -168,31 +106,6 @@ portSelector:
 ingress:
   - subnet: 10.10.0.0/24
   - subnet: 10.244.0.0/16
----
-apiVersion: v1alpha1
-kind: NetworkRuleConfig
-name: jellyfin
-portSelector:
-  ports:
-    - 8096
-  protocol: tcp
-ingress:
-  - subnet: 10.0.0.0/8
-  - subnet: 172.16.0.0/12
-  - subnet: 192.168.0.0/16
----
-# Lets TV and phone apps find the server without typing its IP.
-apiVersion: v1alpha1
-kind: NetworkRuleConfig
-name: jellyfin-discovery
-portSelector:
-  ports:
-    - 7359
-  protocol: udp
-ingress:
-  - subnet: 10.0.0.0/8
-  - subnet: 172.16.0.0/12
-  - subnet: 192.168.0.0/16
 ---
 # Pull through the LAN image cache (LXC 103, network/image-cache/), so an image can
 # still be pulled with the internet down. Talos falls back to the real registry when

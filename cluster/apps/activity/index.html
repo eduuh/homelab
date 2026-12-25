@@ -302,14 +302,14 @@ async function loadDownloads(){
 // and would report all of that machine's traffic as streaming.
 const net = (dir, app, w) => `sum(rate(container_network_${dir}_bytes_total{namespace="media",pod=~"${app}-.*",interface="eth0"}[${w}])) * 8`;
 const STREAM = net("transmit", "jellyfin", "5m"), FETCH = net("receive", "sabnzbd", "5m");
-const POOLS = {"media-storage":"Mini PC", "media-vm":"Desktop", "media-bulk":"Big hard drive"};
+const POOLS = {"media-storage":"Mini PC", "media-vm":"Desktop", "media-thinkpad":"ThinkPad", "media-bulk":"Big hard drive"};
 async function loadMedia(){
   const end = Math.floor(now()/300)*300, range = async q => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]);
   const vol = m => prom(`max by (persistentvolumeclaim)(kubelet_volume_stats_${m}_bytes{namespace="media",persistentvolumeclaim=~"${Object.keys(POOLS).join("|")}"})`);
   const [out, got, sent, cpu, used, cap, stats] = await Promise.all([
     range(STREAM), range(FETCH),
     prom('sum(increase(container_network_transmit_bytes_total{namespace="media",pod=~"jellyfin-.*",interface="eth0"}[24h]))'),
-    prom('sum(rate(container_cpu_usage_seconds_total{namespace="media",container="jellyfin",pod!~"jellyfin-portable.*"}[5m]))'),
+    prom('sum(rate(container_cpu_usage_seconds_total{namespace="media",container="jellyfin"}[5m]))'),
     vol("used"), vol("capacity"), getJSON("/api/downloaded")
   ]);
   if (stats.day == null) throw new Error(stats.error || "unexpected answer");
