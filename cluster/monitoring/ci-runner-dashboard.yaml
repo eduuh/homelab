@@ -55,7 +55,7 @@ data:
               "refId": "A"
             },
             {
-              "expr": "sum by(container)(kube_pod_container_resource_limits{namespace=\"ci-runner\",resource=\"cpu\"})",
+              "expr": "sum by(container)(kube_pod_container_resource_limits{namespace=\"ci-runner\",resource=\"cpu\"} or kube_pod_init_container_resource_limits{namespace=\"ci-runner\",resource=\"cpu\"})",
               "legendFormat": "{{container}} limit",
               "refId": "B"
             }
@@ -102,7 +102,7 @@ data:
               "refId": "A"
             },
             {
-              "expr": "sum by(container)(kube_pod_container_resource_limits{namespace=\"ci-runner\",resource=\"memory\"})",
+              "expr": "sum by(container)(kube_pod_container_resource_limits{namespace=\"ci-runner\",resource=\"memory\"} or kube_pod_init_container_resource_limits{namespace=\"ci-runner\",resource=\"memory\"})",
               "legendFormat": "{{container}} limit",
               "refId": "B"
             }
