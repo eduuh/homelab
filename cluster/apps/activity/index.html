@@ -220,7 +220,7 @@ td:first-child{overflow-wrap:anywhere}
 <script>
 "use strict";
 const COLORS = ["#338ced", "#e76624", "#00a888"];
-const BUSY = 50, VERY_BUSY = 80, DISK_WAIT = 20;   // percent of one node, over 5 minutes
+const BUSY = 50, VERY_BUSY = 80, STORAGE_WAIT = 20, FULL = 90;   // percent of one node, over 5 minutes
 const ROUTINE = 48;                                // runs a day above which a job is background noise
 const LABELS = {
   "kube-system/etcd-snapshot": "Cluster state backup (etcd)",
@@ -255,11 +255,17 @@ const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON
 const data = { prom:null, cpu:null, downloads:null, cache:null, media:null, watching:null, internet:null, flux:null, commits:null };
 const CPU = '100 * (1 - avg by (instance)(rate(node_cpu_seconds_total{mode="idle"}[5m])))';
 
+const nic = dir => `max by (instance)(rate(node_network_${dir}_bytes_total{device=~"en.*"}[5m]))`;
+// iowait counts any storage, and Longhorn's is often on another machine, so say "disk" only when the drive is busy.
+const stuck = n => n.net >= FULL ? "network" : !(n.wait >= STORAGE_WAIT) ? "" : n.disk >= FULL ? "disk" : "storage";
 async function loadProm(){
   const perJob = m => prom(`max by (namespace, job_name)(last_over_time(${m}[24h]))`);
-  const [info, cpu, wait, top, active, owner, start, done, failed, rebuild, restore, backups, line] = await Promise.all([
+  const [info, cpu, wait, net, disk, top, active, owner, start, done, failed, rebuild, restore, backups, line] = await Promise.all([
     prom("max by (node, internal_ip)(kube_node_info)"), prom(CPU),
     prom('100 * avg by (instance)(rate(node_cpu_seconds_total{mode="iowait"}[5m]))'),
+    // Every node has a gigabit link; the desktop's VM does not report its speed.
+    prom(`100 / 125e6 * (${nic("receive")} > ${nic("transmit")} or ${nic("transmit")})`),
+    prom('100 * max by (instance)(rate(node_disk_io_time_seconds_total{device=~"nvme.*|vd.*"}[5m]))'),
     prom('topk(5, sum by (namespace)(rate(container_cpu_usage_seconds_total{container!=""}[5m])))'),
     prom("max by (namespace, job_name)(kube_job_status_active) > 0"),
     prom("max by (namespace, job_name, owner_name)(last_over_time(kube_job_owner[24h]))"),
@@ -273,7 +279,7 @@ async function loadProm(){
   if (!info.length || !cpu.length) throw new Error("no node metrics");
   const nodes = info.map(r => ({name:r.metric.node, ip:r.metric.internal_ip})).sort((a,b) => a.ip.localeCompare(b.ip));
   const at = (rs, n) => { const r = rs.find(x => ip(x.metric) === n.ip); return r ? +r.value[1] : null; };
-  for (const n of nodes){ n.cpu = at(cpu, n); n.wait = at(wait, n); }
+  for (const n of nodes){ n.cpu = at(cpu, n); n.wait = at(wait, n); n.net = at(net, n); n.disk = at(disk, n); }
 
   const jobs = {}, id = m => `${m.namespace}/${m.job_name}`;
   for (const r of start) jobs[id(r.metric)] = {ns:r.metric.namespace, name:r.metric.job_name, start:+r.value[1]};
@@ -595,7 +601,7 @@ function renderScene(items){
     el.querySelector("svg").setAttribute("aria-label", `${n.name} CPU ${t.textContent}`);
     const led = `${v >= BUSY ? .4 : v >= 25 ? 1 : 2.4}s`, light = el.querySelector(".led");
     if (light.style.animationDuration !== led) light.style.animationDuration = led;
-    el.querySelector(".cap span").textContent = n.cpu == null ? "No data" : n.wait >= DISK_WAIT ? "Waiting on disk" : v >= VERY_BUSY ? "Flat out" : v >= BUSY ? "Working hard" : v >= 25 ? "Working" : "Relaxed";
+    el.querySelector(".cap span").textContent = n.cpu == null ? "No data" : stuck(n) ? {network:"Network is full", disk:"Waiting on disk", storage:"Waiting on storage"}[stuck(n)] : v >= VERY_BUSY ? "Flat out" : v >= BUSY ? "Working hard" : v >= 25 ? "Working" : "Relaxed";
   });
   const line = p.wan, down = line >= 10e6 || items.some(i => i.download), bak = items.find(i => i.backup);
   $("#net").classList.toggle("on", !!down); $("#net-p").classList.toggle("flow", !!down);
@@ -621,13 +627,13 @@ function renderNow(){
   if (p && errors.Prometheus){ title = "Unknown"; why = "Showing the last data received"; }
   else if (p){
     const hot = p.nodes.filter(n => n.cpu != null).sort((a,b) => b.cpu - a.cpu)[0];
-    const slow = p.nodes.filter(n => n.wait >= DISK_WAIT)[0];
+    const slow = p.nodes.find(stuck);
     [cls, title] = hot?.cpu >= VERY_BUSY ? ["very","Very busy"] : hot?.cpu >= BUSY || slow ? ["busy","Busy"] : items.length || active().length ? ["working","Working"] : ["quiet","Quiet"];
     const parts = [];
     if (items.length) parts.push(items.length === 1 ? items[0].name : `${items.length} things running`);
     if (people()) parts.push(people());
     if (hot) parts.push(`${machine(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
-    if (slow) parts.push(`${machine(slow.name)} is waiting on its disk`);
+    if (slow) parts.push(`${machine(slow.name)} ${{network:"is using its whole network link", disk:"is waiting on its disk", storage:"is waiting on storage"}[stuck(slow)]}`);
     why = parts.join(" · ");
   }
   $("#scene").className = "scene " + cls; if (p) renderScene(items); $("#state-t").textContent = title; $("#why").textContent = why;
