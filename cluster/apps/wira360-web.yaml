@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/sokoni-web:sha-0c67883@sha256:b6499ee82e6631ca291c3445dc98b0ec7fb73588ed695d9d10c896674a9ef2f5
+          image: ghcr.io/eduuh/sokoni-web:sha-f65c5ab@sha256:587726f1662d3dbc0e6ea8a2b9820de68051218e69aa4e4751feb47125fe346d
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -99,7 +99,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/admin-web:sha-0c67883@sha256:1b6256278f6f27717c516dd7fb3e7d84a9aef93677d4dcadd02fc05c1bc3cfdc
+          image: ghcr.io/eduuh/admin-web:sha-f65c5ab@sha256:44949a29912a5502418938fcebe097ed4a20b4b07bdbdb79b0915426373cdfea
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -172,7 +172,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/typing-web:sha-0c67883@sha256:025d8e4309bfadf8b3f403836f59d977395a7734fbd8482b98e70c92b10c525a
+          image: ghcr.io/eduuh/typing-web:sha-f65c5ab@sha256:a723604bd8a74e97e75ec5071c08b6fcd18b6c20b19aca2164c1ff87aa496017
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -247,7 +247,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/hotspot-web:sha-0c67883@sha256:d861012ce866828d0ff4fbf752a84da1471eea7a18550b75103fe176f7212894
+          image: ghcr.io/eduuh/hotspot-web:sha-f65c5ab@sha256:10331efec436bb5e139048d441ab00629ceb2e247af6ef1f07d8f67e991602be
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -320,7 +320,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/portfolio-web:sha-0c67883@sha256:07c233f29ccd01b31f2db79239de48c7339056309c13cdb21341479f6c6c567c
+          image: ghcr.io/eduuh/portfolio-web:sha-f65c5ab@sha256:39a2b2f964e188721ec5afc2a52eeba73269bb97fe4395db9594fedb68a60d92
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
