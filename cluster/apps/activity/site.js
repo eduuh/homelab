@@ -63,7 +63,7 @@ async function poll(name, load, every, after){
   setTimeout(poll, document.hidden ? 1000 : next, name, load, every, after);
 }
 
-$("#nav").innerHTML = [["/apps","Apps"],["/","Activity"],["/media","Media"],["/health","Health"]]
+$("#nav").innerHTML = [["/apps","Apps"],["/","Activity"],["/media","Media"],["/firewall","Firewall"],["/health","Health"]]
   .map(([url,name]) => `<a href="${url}" ${location.pathname === url ? 'aria-current="page"' : ""}>${name}</a>`).join("");
 const FULL = 90;   // percent of memory or disk
 const dayAxis = (t0, len = DAY) => [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(t0 + len*i/4)}</span>`).join("");
