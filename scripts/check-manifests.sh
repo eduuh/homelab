@@ -15,6 +15,9 @@ build() { # <repo-dir>
     --kustomization-file "$SYNC" --dry-run)
 }
 
+# Kustomize copies this file as is, so a typo would break /apps and its checks.
+jq -e . cluster/apps/activity/apps.json >/dev/null
+
 build . >"$tmp/head.yaml"
 kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.37.4 \
   -schema-location default \

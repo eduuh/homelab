@@ -1,7 +1,9 @@
 # Activity: what the homelab is doing now (jobs, streaming, downloads, volume
-# rebuilds) and what ran in the last 24 hours. A static page
-# (cluster/apps/activity/) whose nginx proxies Prometheus, SABnzbd and Jellyfin's
-# session list, like network-view.yaml.
+# rebuilds) and what ran in the last 24 hours, plus /apps, /media and /health.
+# Static pages (cluster/apps/activity/) whose nginx proxies a few fixed,
+# read-only requests, like network-view.yaml.
+# apps.json lists every app once: /apps draws it, and Prometheus reads it as its
+# list of checks (ScrapeConfig below), so a new app is one line there.
 # It lives in the glance namespace to share glance-media-keys and the network
 # policies that let that namespace query Prometheus.
 apiVersion: apps/v1
@@ -42,6 +44,23 @@ spec:
                 secretKeyRef:
                   name: glance-media-keys
                   key: JELLYFIN_API_KEY
+            - name: SONARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: glance-media-keys
+                  key: SONARR_API_KEY
+            - name: RADARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: glance-media-keys
+                  key: RADARR_API_KEY
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: glance-github-token
+                  key: GITHUB_TOKEN
+            # Fills NGINX_LOCAL_RESOLVERS in the template from /etc/resolv.conf.
+            - { name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS, value: "1" }
           ports:
             - { containerPort: 8080, name: http }
           readinessProbe:
@@ -134,3 +153,105 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
           podSelector: {matchLabels: {app.kubernetes.io/component: controller}}
         - podSelector: {matchLabels: {app: glance}}
+        # Prometheus reads apps.json.
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+---
+# Runs the up/down checks for Prometheus.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackbox
+  namespace: glance
+  labels:
+    app: blackbox
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blackbox
+  template:
+    metadata:
+      labels:
+        app: blackbox
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: blackbox
+          image: quay.io/prometheus/blackbox-exporter:v0.30.0@sha256:d3ba6493692667093eba46635d7ab4ea31bc462825572990faac0bb824bdbd95
+          args: ["--config.file=/config/blackbox.yml"]
+          ports:
+            - { containerPort: 9115, name: http }
+          readinessProbe:
+            httpGet: { path: /-/healthy, port: 9115 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+      volumes:
+        - name: config
+          configMap: { name: blackbox-config }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackbox
+  namespace: glance
+spec:
+  ports:
+    - port: 9115
+      targetPort: 9115
+  selector:
+    app: blackbox
+---
+# It fetches any URL it is asked to, so only Prometheus may ask.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: blackbox
+  namespace: glance
+spec:
+  podSelector:
+    matchLabels:
+      app: blackbox
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+---
+# Labels starting with __ in apps.json are for the page; Prometheus drops them,
+# except __param_module, which picks a module from blackbox.yml.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: apps
+  namespace: glance
+spec:
+  httpSDConfigs:
+    - url: http://activity.glance.svc.cluster.local/apps.json
+      refreshInterval: 1m
+  metricsPath: /probe
+  params:
+    module: [http]
+  scrapeInterval: 1m
+  scrapeTimeout: 15s
+  relabelings:
+    - { sourceLabels: [__address__], targetLabel: __param_target }
+    - { sourceLabels: [__param_target], targetLabel: instance }
+    - { targetLabel: __address__, replacement: "blackbox.glance.svc.cluster.local:9115" }
+  metricRelabelings:
+    - { sourceLabels: [__name__], regex: probe_success|probe_duration_seconds|probe_http_status_code, action: keep }

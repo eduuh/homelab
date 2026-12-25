@@ -1,12 +1,16 @@
 # Rendered by the nginx image's envsubst step: only defined env vars are replaced.
+proxy_cache_path /var/cache/nginx/api keys_zone=api:1m max_size=20m inactive=7d use_temp_path=off;
+
 server {
   listen 8080;
   root /usr/share/nginx/html;
+  # Looked up when asked for, so the page still starts while the internet is down.
+  resolver ${NGINX_LOCAL_RESOLVERS} valid=5m ipv6=off;
 
   location = /healthz { return 200 "ok\n"; }
 
   location / {
-    try_files $uri /index.html;
+    try_files $uri $uri.html /index.html;
     add_header Cache-Control "no-cache";
   }
 
@@ -51,5 +55,70 @@ server {
   location = /api/prom/query_range {
     limit_except GET { deny all; }
     proxy_pass http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query_range;
+  }
+  # Watchdog always fires, to prove the pipeline works; InfoInhibitor only mutes others.
+  location = /api/alerts {
+    limit_except GET { deny all; }
+    set $args "active=true&silenced=false&inhibited=false&filter=alertname%21~%22Watchdog%7CInfoInhibitor%22";
+    proxy_pass http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093/api/v2/alerts;
+  }
+
+  # 100 items, so a whole season landing at once does not fill the row.
+  location = /api/recent {
+    limit_except GET { deny all; }
+    set $args "recursive=true&includeItemTypes=Movie,Episode&isMissing=false&sortBy=DateCreated&sortOrder=Descending&fields=DateCreated&enableTotalRecordCount=false&limit=100";
+    proxy_set_header Authorization 'MediaBrowser Token="${JELLYFIN_API_KEY}"';
+    proxy_pass http://jellyfin.media.svc.cluster.local:8096/Items;
+  }
+  location = /api/upcoming/shows {
+    limit_except GET { deny all; }
+    set $args "start=$arg_start&end=$arg_end&includeSeries=true";
+    proxy_set_header X-Api-Key "${SONARR_API_KEY}";
+    proxy_pass http://sonarr.media.svc.cluster.local:8989/api/v3/calendar;
+  }
+  location = /api/upcoming/films {
+    limit_except GET { deny all; }
+    set $args "start=$arg_start&end=$arg_end";
+    proxy_set_header X-Api-Key "${RADARR_API_KEY}";
+    proxy_pass http://radarr.media.svc.cluster.local:7878/api/v3/calendar;
+  }
+
+  # The internet: none of the browser's headers (the login cookie) are passed on,
+  # and the last good answer is served when it cannot be reached.
+  proxy_ssl_server_name on;
+  proxy_ssl_verify on;
+  proxy_ssl_verify_depth 4;
+  proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+  proxy_cache_use_stale error timeout updating http_403 http_429 http_500 http_502 http_503 http_504;
+  proxy_cache_lock on;
+
+  # The token has no permissions; it lifts GitHub's limit of 60 requests an hour.
+  location ~ ^/api/release/([\w-]+/[\w.-]+)$ {
+    limit_except GET { deny all; }
+    set $args "";
+    set $github api.github.com;
+    proxy_pass_request_headers off;
+    proxy_set_header Host $github;
+    proxy_set_header User-Agent homelab-dashboard;
+    proxy_set_header Authorization "Bearer ${GITHUB_TOKEN}";
+    proxy_cache api;
+    proxy_cache_key $uri;
+    proxy_cache_valid 200 6h;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_pass https://$github/repos/$1/releases/latest;
+  }
+  # Nairobi. Open-Meteo needs no key.
+  location = /api/weather {
+    limit_except GET { deny all; }
+    set $args "";
+    set $meteo api.open-meteo.com;
+    proxy_pass_request_headers off;
+    proxy_set_header Host $meteo;
+    proxy_set_header User-Agent homelab-dashboard;
+    proxy_cache api;
+    proxy_cache_key $uri;
+    proxy_cache_valid 200 15m;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_pass "https://$meteo/v1/forecast?latitude=-1.286&longitude=36.817&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=Africa%2FNairobi";
   }
 }
