@@ -6,6 +6,7 @@ This runs beside it because the API key is root's: only names leave this pod.
 import base64
 import json
 import os
+import pathlib
 import ssl
 import time
 import urllib.request
@@ -13,13 +14,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 API = "https://10.10.0.1/api/"
 METRIC = "opnsense_device_name_updated_seconds"
+# The web GUI's self-signed certificate, valid to 2027-05-28. When OPNsense gets a new one,
+# export it from System -> Trust -> Certificates; until then every request here fails.
+CERTIFICATE = pathlib.Path(__file__).with_name("opnsense.crt")
+
+
+def pinned():
+    context = ssl.create_default_context(cafile=CERTIFICATE)
+    # It names OPNsense.internal, not the address. Only this one certificate is trusted, so the name adds nothing.
+    context.check_hostname = False
+    return context
 
 
 def rows(path):
     login = f"{os.environ['OPNSENSE_EXPORTER_OPS_API_KEY']}:{os.environ['OPNSENSE_EXPORTER_OPS_API_SECRET']}"
     request = urllib.request.Request(API + path, headers={"Authorization": "Basic " + base64.b64encode(login.encode()).decode()})
-    # The firewall's certificate is self-signed; opnsense-exporter skips the check too.
-    with urllib.request.urlopen(request, timeout=8, context=ssl._create_unverified_context()) as answer:
+    with urllib.request.urlopen(request, timeout=8, context=pinned()) as answer:
         body = json.load(answer)
     return body["rows"] if isinstance(body, dict) else body
 
