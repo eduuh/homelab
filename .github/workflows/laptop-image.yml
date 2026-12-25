@@ -1,0 +1,43 @@
+name: Laptop image
+
+# Builds images/laptop on any branch that changes it and pushes it to
+# ghcr.io/eduuh/laptop. Nothing deploys it: put the tag and digest from the run's
+# summary in cluster/apps/laptop.yaml, in the same pull request.
+on:
+  push:
+    paths:
+      - images/laptop/**
+      - .github/workflows/laptop-image.yml
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    # GitHub's machine, not CI_RUNNER: the image would go up over the home connection.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build --pull -t "ghcr.io/eduuh/laptop:sha-${GITHUB_SHA::7}" images/laptop
+
+      - name: Check the tools
+        run: |
+          docker run --rm --entrypoint bash "ghcr.io/eduuh/laptop:sha-${GITHUB_SHA::7}" -euc '
+            [ "$(id -u)" = 1000 ]
+            sudo -n true
+            node --version; npm --version; gh --version; gcc --version; python3 --version
+            for tool in fzf jq less rg tmux unzip xz zip; do command -v "$tool"; done'
+
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/eduuh/laptop:sha-${GITHUB_SHA::7}"
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          docker push "$image"
+          digest=$(docker inspect -f '{{index .RepoDigests 0}}' "$image")
+          echo "$image@${digest#*@}" | tee -a "$GITHUB_STEP_SUMMARY"

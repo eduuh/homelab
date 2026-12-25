@@ -2,7 +2,7 @@
 # https://laptop.eduuh.com. An experiment, so nothing else depends on it.
 #
 # /home/coder is a volume and survives restarts. Everything outside it is reset,
-# so an `apt install` lasts until the next restart: add the package to start.sh,
+# so an `apt install` lasts until the next restart: add it to images/laptop/Dockerfile,
 # or put an executable script in ~/entrypoint.d, which runs at every start.
 #
 # `coder` has passwordless sudo. hostUsers: false makes root in here an
@@ -71,18 +71,10 @@ data:
   start.sh: |
     #!/bin/bash
     set -euo pipefail
-    # Without the internet the laptop still opens, just without these.
-    if ! { sudo apt-get -qq update &&
-      sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends \
-        build-essential fzf gh jq python3 python3-venv ripgrep tmux unzip xz-utils zip >/dev/null; }; then
-      echo "Could not install the packages; starting without them" >&2
-    fi
-
     # A new volume hides the home directory the image came with.
     cp -r --update=none /etc/skel/. "$HOME/"
     mkdir -p "$HOME/projects"
 
-    export PATH="$HOME/.local/bin:$PATH"
     # In the background, so a slow download never keeps the editor from opening.
     (
       trap 'exit 0' TERM
@@ -118,6 +110,31 @@ data:
     wait "$t3" "$editor" || true
     exit "$code"
 ---
+# The image is in a private GHCR package. Same token as forge-registry-secret,
+# which only covers the forge namespace. The pod itself cannot read it.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: laptop-registry-secret
+  namespace: laptop
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: laptop-registry-secret
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: >-
+          {"auths":{"ghcr.io":{"username":"eduuh","password":"{{ .token }}","auth":"{{ printf "eduuh:%s" .token | b64enc }}"}}}
+  data:
+    - secretKey: token
+      remoteRef:
+        key: forge.forge-registry-secret
+        property: token
+---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -150,6 +167,8 @@ spec:
       labels:
         app: laptop
     spec:
+      imagePullSecrets:
+        - name: laptop-registry-secret
       # T3 shows it as the machine's name.
       hostname: laptop
       hostUsers: false
@@ -172,7 +191,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: laptop
-          image: codercom/code-server:4.151.0-noble@sha256:506d084fb5cc177a0908280308272b0fe504e62194492c2e55a4afc34fccf235
+          image: ghcr.io/eduuh/laptop:sha-0260f90@sha256:0ab17aa2b09b3b89c28c07d3e9bf40aba60f3a9014c1a3c96e72dd9b026c1b70
           command: [dumb-init, --, /scripts/start.sh]
           env:
             - {name: SHELL, value: /bin/bash}
@@ -184,7 +203,6 @@ spec:
             - {name: ENTRYPOINTD, value: /home/coder/entrypoint.d}
           ports:
             - {containerPort: 8080, name: http}
-          # The packages install before it listens.
           startupProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 5
