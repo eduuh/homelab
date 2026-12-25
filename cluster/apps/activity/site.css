@@ -56,10 +56,13 @@ nav a[aria-current]{color:var(--text);background:var(--panel2)}
 .ring circle{fill:none;stroke-width:9;stroke:var(--panel2)}
 .ring .v{stroke:var(--blue);stroke-linecap:round}
 .ring text{font-size:19px;font-weight:700;fill:var(--text);text-anchor:middle;font-variant-numeric:tabular-nums}
-.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.chart{background:var(--panel2);border-radius:10px;padding:9px 12px;border-left:4px solid var(--green);min-width:0}
-.chart b,.chart span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chart.wait{border-color:var(--amber)}.chart.fail{border-color:var(--red);background:rgba(255,92,92,.12)}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 32px}
+.chart{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);min-width:0}
+.chart i{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none}
+.chart b{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.chart .sub{text-align:right;max-width:55%;overflow-wrap:anywhere}
+h3 .sub{font-weight:400;margin-left:6px}
+.chart.wait i{background:var(--amber)}.chart.fail i{background:var(--red)}
 .axis{position:relative;height:24px}
 .axis span{position:absolute;top:6px;transform:translateX(-50%);white-space:nowrap}
 .axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
