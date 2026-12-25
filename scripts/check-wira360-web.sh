@@ -32,9 +32,7 @@ check portfolio.eduuh.com portfolio-web no
 check work.eduuh.com personal-web no
 check dsa.eduuh.com dsa-web no
 check money.eduuh.com trading-web yes
-check money.wira360.com trading-web yes
 check docs.eduuh.com docs-web yes
-check docs.wira360.com docs-web yes
 check eduuh.com blog-web no
 
 drafts=$(yq -r 'select(.kind == "Deployment" and .metadata.name == "blog-web")
