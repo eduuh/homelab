@@ -1,0 +1,64 @@
+# MT5 data plane APIs: https://mt5-<profile>.eduuh.com -> the Windows laptop that
+# runs MetaTrader 5. The pattern is explained in external-hosts.yaml. One profile
+# is one MetaTrader account with its own port; `mt5.ps1 share <profile>` in
+# eduuh/mt5 opens that port to the node IPs only and checks the name below. For
+# another profile, copy the Service, EndpointSlice and Ingress and change the
+# profile and the port, which that command prints.
+#
+# There is no Authentik login here: the callers are the pages at mt5.eduuh.com and
+# MCP clients. /api and /mcp need the profile's API key. /health, /metrics and /docs
+# do not; they show symbols and import state, no account data.
+#
+# The laptop sleeps and leaves the house. The short connect timeout and the
+# single try make that a quick 504, on which the pages use its Tailscale address.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mt5-demo-external
+  namespace: forge
+spec:
+  ports:
+    - { name: http, port: 80, targetPort: 18000, protocol: TCP }
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: mt5-demo-external-ipv4
+  namespace: forge
+  labels:
+    kubernetes.io/service-name: mt5-demo-external
+addressType: IPv4
+ports:
+  - { name: http, port: 18000, protocol: TCP }
+endpoints:
+  - addresses:
+      - 10.10.0.101   # Windows laptop, Wi-Fi; needs a Kea reservation
+    conditions:
+      ready: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mt5-demo
+  namespace: forge
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "2"
+    nginx.ingress.kubernetes.io/proxy-next-upstream-tries: "1"
+    # MCP answers with long event streams.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [mt5-demo.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: mt5-demo.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mt5-demo-external
+                port: { name: http }
