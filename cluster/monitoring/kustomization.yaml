@@ -18,3 +18,8 @@ resources:
   - longhorn-servicemonitor.yaml
   - cluster-alerts.yaml
   - image-cache.yaml
+configMapGenerator:
+  - name: device-names
+    namespace: monitoring
+    files:
+      - device-names/device_names.py

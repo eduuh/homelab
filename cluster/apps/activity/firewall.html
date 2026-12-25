@@ -9,15 +9,15 @@
 <link rel="stylesheet" href="/site.css">
 <style>
 .sw{width:14px;height:14px;border-radius:4px}
-.dev{display:grid;grid-template-columns:10px 118px 84px minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.dev{display:grid;grid-template-columns:10px minmax(0,1.1fr) 104px 72px minmax(0,1.6fr) 306px;gap:2px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .dev:last-child{border:0}
 .dev i{width:10px;height:10px;border-radius:50%;background:#565d68}.dev i.on{background:var(--green)}
-.dev .mac{overflow-wrap:anywhere}
+.dev .mac,.dev b{overflow-wrap:anywhere}
 details{margin-top:14px}summary{cursor:pointer;color:#7fb9f5;font-weight:600}
 .use{display:grid;grid-template-columns:170px minmax(0,1fr);gap:28px;margin-bottom:26px}
 .nums{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
 .nums b{display:block;font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-@media (max-width:860px){.dev{grid-template-columns:10px minmax(0,1fr) auto}.dev .mac,.dev .when{grid-column:2/-1}.use{grid-template-columns:minmax(0,1fr);gap:16px}.nums{flex-direction:row}.nums b{font-size:22px}}
+@media (max-width:860px){.dev{grid-template-columns:10px minmax(0,1fr) auto auto}.dev .mac,.dev .when{grid-column:2/-1}.use{grid-template-columns:minmax(0,1fr);gap:16px}.nums{flex-direction:row}.nums b{font-size:22px}}
 </style>
 </head>
 <body>
@@ -107,19 +107,22 @@ $("#days").addEventListener("pointerleave", () => { hideTip(); $("#days .cross")
 const ARP = 'opnsense_arp_table_entries{permanent="false",interface_description!="WAN"}', NEW = 7 * DAY;
 let devices = null;
 async function loadDevices(){
-  const [first, last, live] = await Promise.all([
+  const [first, last, live, named] = await Promise.all([
     prom(`min by (mac)(min_over_time(timestamp(${ARP})[30d:30m]))`),
-    prom(`max by (mac,ip,interface_description)(max_over_time(timestamp(${ARP})[30d:30m]))`), prom(ARP)]);
+    prom(`max by (mac,ip,interface_description)(max_over_time(timestamp(${ARP})[30d:30m]))`), prom(ARP),
+    prom("max by (mac,name,maker)(max_over_time(opnsense_device_name_updated_seconds[30d]))")]);
   if (!last.length) throw new Error("the firewall is not reporting devices");
   const since = Object.fromEntries(first.map(r => [r.metric.mac, +r.value[1]])), on = new Set(live.map(r => r.metric.mac)), by = {};
-  // One row per device, with the address it had most recently.
-  for (const {metric:m, value} of last) if (!(by[m.mac]?.last >= +value[1])) by[m.mac] = {mac:m.mac, ip:m.ip, net:m.interface_description, last:+value[1], first:since[m.mac], on:on.has(m.mac)};
+  const names = Object.fromEntries(named.sort((a, b) => a.value[1] - b.value[1]).map(r => [r.metric.mac, r.metric]));   // the latest name wins
+  // One row per device, with the address it had most recently. The history is read in
+  // steps of 30 minutes, so a device that has just joined is only in the live list.
+  for (const {metric:m, value} of [...last, ...live.map(r => ({...r, value:[0, now()]}))]) if (!(by[m.mac]?.last >= +value[1])) by[m.mac] = {mac:m.mac, ip:m.ip, net:m.interface_description, last:+value[1], first:since[m.mac] ?? now(), name:names[m.mac]?.name, maker:names[m.mac]?.maker, on:on.has(m.mac)};
   devices = Object.values(by).sort((a, b) => b.first - a.first);
 }
 // Phones and laptops make up an address per network; the second digit gives it away.
 const made = mac => /^.[26ae]/i.test(mac);
-const dev = d => `<div class="dev"><i class="${d.on ? "on" : ""}" title="${d.on ? "On the network now" : "Not on the network now"}"></i><b class="num">${esc(d.ip)}</b><span class="sub">${esc(d.net)}</span>
-  <span class="sub mac">${esc(d.mac)}${made(d.mac) ? ", private address" : ""}</span><span class="sub when">First seen ${ago(d.first)}${d.on ? "" : `, last seen ${ago(d.last)}`}</span></div>`;
+const dev = d => `<div class="dev"><i class="${d.on ? "on" : ""}" title="${d.on ? "On the network now" : "Not on the network now"}"></i><b>${d.name ? esc(d.name) : `<span class="sub">No name</span>`}</b><span class="num">${esc(d.ip)}</span><span class="sub">${esc(d.net)}</span>
+  <span class="sub mac">${esc(d.mac)}${d.maker ? `, ${esc(d.maker)}` : made(d.mac) ? ", private address" : ""}</span><span class="sub when">First seen ${ago(d.first)}${d.on ? "" : `, last seen ${ago(d.last)}`}</span></div>`;
 function renderDevices(){
   if (!devices) return;
   const fresh = devices.filter(d => now() - d.first < NEW);
