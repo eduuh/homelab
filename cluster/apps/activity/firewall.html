@@ -9,10 +9,15 @@
 <link rel="stylesheet" href="/site.css">
 <style>
 .sw{width:14px;height:14px;border-radius:4px}
+.dev{display:grid;grid-template-columns:10px 118px 84px minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.dev:last-child{border:0}
+.dev i{width:10px;height:10px;border-radius:50%;background:#565d68}.dev i.on{background:var(--green)}
+.dev .mac{overflow-wrap:anywhere}
+details{margin-top:14px}summary{cursor:pointer;color:#7fb9f5;font-weight:600}
 .use{display:grid;grid-template-columns:170px minmax(0,1fr);gap:28px;margin-bottom:26px}
 .nums{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
 .nums b{display:block;font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-@media (max-width:860px){.use{grid-template-columns:minmax(0,1fr);gap:16px}.nums{flex-direction:row}.nums b{font-size:22px}}
+@media (max-width:860px){.dev{grid-template-columns:10px minmax(0,1fr) auto}.dev .mac,.dev .when{grid-column:2/-1}.use{grid-template-columns:minmax(0,1fr);gap:16px}.nums{flex-direction:row}.nums b{font-size:22px}}
 </style>
 </head>
 <body>
@@ -28,6 +33,13 @@
     <h3>Speed, last 24 hours</h3>
     <div class="keys" id="wan-k"></div>
     <svg class="plotbox" id="wan-c" role="img" aria-label="Internet speed over the last 24 hours"></svg><div class="axis" id="wan-x"></div>
+  </section>
+  <section class="card" data-from="Devices" style="margin-top:16px">
+    <h2>Devices on the network</h2>
+    <h3 id="new-h">New in the last 7 days</h3>
+    <div id="new"><p class="empty wait">Waiting for data</p></div>
+    <details><summary id="all-h">Every device seen in the last 30 days</summary><div id="all"></div></details>
+    <p class="sub" style="margin:14px 0 0">A green dot is on the network now. A phone that uses a private Wi-Fi address counts as a new device each time that address changes.</p>
   </section>
 </main>
 <script src="/site.js"></script>
@@ -88,7 +100,36 @@ $("#days").addEventListener("pointermove", e => {
   showTip(`<span class="sub">${i === 29 ? "Today so far" : date(d.t)}</span>` + (d.all == null ? "<div>no data</div>" : row(REST, d.all - d.films, "Everything else") + row(FILMS, d.films, "Films and shows")), e.clientX, e.clientY);
 });
 $("#days").addEventListener("pointerleave", () => { hideTip(); $("#days .cross")?.setAttribute("visibility", "hidden"); });
+
+// ---------- devices ----------
+// The firewall's address table, without the firewall itself and the ISP's side. Prometheus
+// keeps 30 days, so a device away for longer than that comes back as new.
+const ARP = 'opnsense_arp_table_entries{permanent="false",interface_description!="WAN"}', NEW = 7 * DAY;
+let devices = null;
+async function loadDevices(){
+  const [first, last, live] = await Promise.all([
+    prom(`min by (mac)(min_over_time(timestamp(${ARP})[30d:30m]))`),
+    prom(`max by (mac,ip,interface_description)(max_over_time(timestamp(${ARP})[30d:30m]))`), prom(ARP)]);
+  if (!last.length) throw new Error("the firewall is not reporting devices");
+  const since = Object.fromEntries(first.map(r => [r.metric.mac, +r.value[1]])), on = new Set(live.map(r => r.metric.mac)), by = {};
+  // One row per device, with the address it had most recently.
+  for (const {metric:m, value} of last) if (!(by[m.mac]?.last >= +value[1])) by[m.mac] = {mac:m.mac, ip:m.ip, net:m.interface_description, last:+value[1], first:since[m.mac], on:on.has(m.mac)};
+  devices = Object.values(by).sort((a, b) => b.first - a.first);
+}
+// Phones and laptops make up an address per network; the second digit gives it away.
+const made = mac => /^.[26ae]/i.test(mac);
+const dev = d => `<div class="dev"><i class="${d.on ? "on" : ""}" title="${d.on ? "On the network now" : "Not on the network now"}"></i><b class="num">${esc(d.ip)}</b><span class="sub">${esc(d.net)}</span>
+  <span class="sub mac">${esc(d.mac)}${made(d.mac) ? ", private address" : ""}</span><span class="sub when">First seen ${ago(d.first)}${d.on ? "" : `, last seen ${ago(d.last)}`}</span></div>`;
+function renderDevices(){
+  if (!devices) return;
+  const fresh = devices.filter(d => now() - d.first < NEW);
+  $("#new-h").innerHTML = `New in the last 7 days${fresh.length ? ` <span class="sub" style="font-weight:400;margin-left:6px">${fresh.length}</span>` : ""}`;
+  $("#new").innerHTML = fresh.map(dev).join("") || `<p class="empty">No new devices</p>`;
+  $("#all-h").textContent = `Every device seen in the last 30 days (${devices.length})`;
+  $("#all").innerHTML = devices.map(dev).join("");
+}
 poll("Internet use", loadInternet, 60000, renderInternet);
+poll("Devices", loadDevices, 60000, renderDevices);
 addEventListener("resize", renderInternet);
 </script>
 </body>
