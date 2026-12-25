@@ -1,0 +1,15 @@
+# One copy, kept on the node the pod runs on: for caches that must be fast and
+# must not depend on another node. The pod can then only run on that node.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-local
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  numberOfReplicas: "1"
+  dataLocality: strict-local
+  staleReplicaTimeout: "2880"
+  fsType: ext4

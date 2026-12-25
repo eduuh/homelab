@@ -32,6 +32,10 @@ machine:
       - deviceSelector:
           physical: true
         dhcp: true
+  sysctls:
+    # Talos sets 0. Lets a pod run in a user namespace (hostUsers: false), which
+    # the CI runner needs: cluster/apps/ci-runner.yaml.
+    user.max_user_namespaces: "11255"
   nodeLabels:
     node.kubernetes.io/exclude-from-external-load-balancers: ""
   time:
