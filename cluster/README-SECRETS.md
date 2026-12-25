@@ -46,7 +46,7 @@ the token that can write code must not reach this repo.
 
 | n8n credential | GitHub token | Access | Expires |
 |---|---|---|---|
-| GitHub account | Nightly backup | `eduuh/n8n-workflows`: contents, write | 2026-12-31 |
+| GitHub account | Nightly backup | `eduuh/n8n-workflows`: contents, write | 2027-01-24 |
 | GitHub webhooks | n8n-homelab-webhooks | `eduuh/homelab`: webhooks, write | 2027-12-25 |
 
 ## What is still SOPS
