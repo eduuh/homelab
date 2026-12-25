@@ -176,7 +176,7 @@ spec:
           # nothing, and so the kubelet evicts it before any app.
           resources:
             requests: { cpu: 50m, memory: 128Mi }
-            limits: { cpu: "2", memory: 2Gi }
+            limits: { cpu: "2", memory: 3Gi }
           volumeMounts:
             - { name: docker-sock, mountPath: /docker }
             - { name: docker-data, mountPath: /home/rootless/.local/share/docker }
@@ -197,7 +197,7 @@ spec:
             - { name: DOTNET_SHA512, value: 04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5 }
           resources:
             requests: { cpu: 200m, memory: 512Mi }
-            limits: { cpu: "5", memory: 7Gi }
+            limits: { cpu: "6", memory: 12Gi }
           volumeMounts:
             - { name: docker-sock, mountPath: /docker }
             - { name: data, mountPath: /data }
