@@ -15,14 +15,17 @@ const ago = t => now() - t < 60 ? "just now" : since(t) + " ago";
 const clock = t => new Date(t*1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
 
 const LOGIN = "Your login has expired";
+// A source that is slow or restarting comes back by itself, so it is a notice, not an error.
+const RESTARTING = "not answering, it may be restarting", SLOW = "slow to answer", UNREACHABLE = "this page cannot reach the homelab", OFFLINE = "this device is offline";
+const WAITING = [RESTARTING, SLOW, UNREACHABLE, OFFLINE];
 async function getJSON(url){
   let r;
   // The login proxy answers an expired session with a redirect; nothing else here redirects.
   try { r = await fetch(url, {credentials:"same-origin", redirect:"manual", signal:AbortSignal.timeout(20000)}); }
-  catch (e){ throw new Error(!navigator.onLine ? "This device is offline" : e.name === "TimeoutError" ? "Too slow to answer" : "Could not reach the homelab"); }
+  catch (e){ throw new Error(!navigator.onLine ? OFFLINE : e.name === "TimeoutError" ? SLOW : UNREACHABLE); }
   if (r.type === "opaqueredirect") throw new Error(LOGIN);
   if (r.status === 401) throw new Error("Refused this page's key");
-  if ([502,503,504].includes(r.status)) throw new Error("Not answering, maybe restarting");
+  if ([502,503,504].includes(r.status)) throw new Error(RESTARTING);
   if (!r.ok) throw new Error(`Answered with error ${r.status}`);
   try { return await r.json(); } catch { throw new Error("Sent an answer this page cannot read"); }
 }
@@ -35,8 +38,10 @@ const GRACE = 45, loaded = {}, failing = {};   // a pod restart takes about 30 s
 function showErrors(){
   const why = {};
   for (const [n,m] of Object.entries(errors)) (why[m] ||= []).push(n);
-  const html = why[LOGIN] ? `${LOGIN}. <a href="">Log in again</a>` : Object.entries(why).map(([m,names]) =>
-    `<div><b>${esc(names.join(", "))}</b>: ${esc(m)}. ${names.some(n => loaded[n]) ? `Showing data from ${ago(Math.min(...names.filter(n => loaded[n]).map(n => loaded[n])))}. ` : ""}Trying again by itself.</div>`).join("");
+  const html = why[LOGIN] ? `<div>${LOGIN}. <a href="">Log in again</a></div>` : Object.entries(why).map(([m,names]) => {
+    const old = names.some(n => loaded[n]) ? ` Showing data from ${ago(Math.min(...names.filter(n => loaded[n]).map(n => loaded[n])))}.` : "";
+    return WAITING.includes(m) ? `<div class="soft"><i></i><span>Waiting for <b>${esc(names.join(", "))}</b>: ${esc(m)}.${old}</span></div>`
+      : `<div><b>${esc(names.join(", "))}</b>: ${esc(m)}.${old} Trying again by itself.</div>`; }).join("");
   $("#err").hidden = !html;
   if ($("#err").dataset.html !== html){ $("#err").dataset.html = html; $("#err").innerHTML = html; }
   // Cards that depend on a failing source are dimmed, or say so when they never had data.
@@ -63,7 +68,7 @@ async function poll(name, load, every, after){
   setTimeout(poll, document.hidden ? 1000 : next, name, load, every, after);
 }
 
-$("#nav").innerHTML = [["/apps","Apps"],["/","Activity"],["/media","Media"],["/health","Health"]]
+$("#nav").innerHTML = [["/apps","Apps"],["/","Activity"],["/media","Media"],["/firewall","Firewall"],["/health","Health"]]
   .map(([url,name]) => `<a href="${url}" ${location.pathname === url ? 'aria-current="page"' : ""}>${name}</a>`).join("");
 const FULL = 90;   // percent of memory or disk
 const dayAxis = (t0, len = DAY) => [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(t0 + len*i/4)}</span>`).join("");

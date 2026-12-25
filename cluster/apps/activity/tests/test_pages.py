@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 SITE = pathlib.Path(__file__).resolve().parent.parent
-PAGES = ["index.html", "apps.html", "media.html", "health.html"]
+PAGES = ["index.html", "apps.html", "media.html", "firewall.html", "health.html"]
 CHROME = next((p for p in map(shutil.which, ["google-chrome", "chromium", "chromium-browser"]) if p), None)
 
 # Runs before the page's own scripts. Every request gets an empty answer of the right
