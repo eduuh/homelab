@@ -78,6 +78,7 @@ class ApiServer:
                    f"--secure-port={port}", f"--cert-dir={self.tmp / 'certs'}",
                    f"--token-auth-file={tokens}", "--authorization-mode=RBAC",
                    "--service-cluster-ip-range=10.96.0.0/12",  # the cluster's own
+                   "--allow-privileged=true",  # as Talos sets it
                    "--service-account-issuer=https://localhost",
                    f"--service-account-key-file={key}",
                    f"--service-account-signing-key-file={key}")
@@ -158,7 +159,9 @@ def check(server, objects):
         print("Skipped, defined by a Helm chart:",
               ", ".join(f"{kind} ({n})" for kind, n in sorted(kinds.items())))
     if result.returncode or accepted != len(rest):
-        return result.stderr or "some objects got no answer"
+        # Pod security only warns about workloads, and Flux applies them anyway.
+        return "\n".join(line for line in result.stderr.splitlines()
+                         if "would violate PodSecurity" not in line) or "some objects got no answer"
     return ""
 
 
