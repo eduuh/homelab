@@ -84,16 +84,12 @@ td:first-child{overflow-wrap:anywhere}
 .dot{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%}
 .dot::after{content:"";position:absolute;inset:-1px -5px}
 .dot:hover,.dot:focus-visible,.dot.live{outline:2px solid var(--text);outline-offset:2px;z-index:1}
-.use{display:grid;grid-template-columns:170px minmax(0,1fr);gap:28px;margin-bottom:26px}
-.nums{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
-.nums b{display:block;font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 @media (max-width:860px){
   .tl{grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
   .tl .track,.tl .axis,.tl .plot,.tl .legend{grid-column:1/-1}
   #jobs .last{grid-column:2}#jobs .track,#jobs .axis{grid-column:1/-1}
   .tl .name,.tl .last{margin-top:10px}.tl .pad{display:none}
   .legend b{margin-left:0}
-  .use{grid-template-columns:minmax(0,1fr);gap:16px}.nums{flex-direction:row}.nums b{font-size:22px}
   .cache{grid-template-columns:minmax(0,1fr)}#map{height:460px}
   .lab{grid-template-columns:repeat(6,minmax(0,1fr));padding:0 8px}.machine{grid-column:span 2}
   .end{grid-column:span 3;padding-bottom:14px}.end svg,.pipe,.cable{display:none}.end .cap{padding:0}
@@ -143,16 +139,6 @@ td:first-child{overflow-wrap:anywhere}
     <div id="dots"><p class="empty wait">Waiting for data</p></div><div class="axis" id="dots-x"></div>
     <h3 id="charts-h" style="margin-top:22px">Helm charts</h3><div class="charts" id="charts"></div>
     <details><summary>List the changes</summary><div id="deploys"></div></details>
-  </section>
-  <section class="card" style="margin-bottom:16px">
-    <h2>Internet use, whole home</h2>
-    <div class="use">
-      <div class="nums" id="wan"></div>
-      <div><h3>Downloaded each day</h3><div class="keys" id="days-k"></div><svg class="plotbox" id="days" role="img" aria-label="Data downloaded each day over the last 30 days"></svg><div class="axis" id="days-x"></div></div>
-    </div>
-    <h3>Speed, last 24 hours</h3>
-    <div class="keys" id="wan-k"></div>
-    <svg class="plotbox" id="wan-c" role="img" aria-label="Internet speed over the last 24 hours"></svg><div class="axis" id="wan-x"></div>
   </section>
   <section class="card">
     <h2>Last 24 hours</h2>
@@ -221,7 +207,7 @@ const kind = n => /snapshot/.test(n) ? "camera" : /postgres/.test(n) ? "db" : /b
 const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
 // ---------- data ----------
-const data = { prom:null, cpu:null, downloads:null, cache:null, watching:null, internet:null, flux:null, commits:null };
+const data = { prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null };
 // Time spent waiting on storage is not work, so it is left out here and shown as its own state.
 const CPU = '100 * avg by (instance)(sum without (mode)(rate(node_cpu_seconds_total{mode!~"idle|iowait"}[5m])))';
 
@@ -298,22 +284,6 @@ async function loadDownloads(){
 
 // The firewall's own counters, so this covers every device at home, not just the lab.
 const wan = dir => `opnsense_interfaces_${dir}_bytes_total{interface="WAN"}`;
-async function loadInternet(){
-  const end = Math.floor(now()/300)*300, range = async q => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]);
-  const sum = async (m, w) => { const x = await prom(`sum(increase(${m}[${w}]))`); return x[0] ? +x[0].value[1] : null; };
-  // Each bar is one local day, read at the midnight that ends it; the last one is today so far.
-  const mid = new Date(); mid.setHours(24,0,0,0); const last = mid / 1000;
-  const daily = async m => Object.fromEntries(((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(`sum(increase(${m}[1d]))`)}&start=${last - 29*DAY}&end=${last}&step=${DAY}`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]));
-  const SAB = 'container_network_receive_bytes_total{namespace="media",pod=~"sabnzbd-.*",interface="eth0"}';
-  const [down, up, day, week, month, sent, all, films] = await Promise.all([
-    range(`sum(rate(${wan("received")}[5m])) * 8`), range(`sum(rate(${wan("transmitted")}[5m])) * 8`),
-    sum(wan("received"), "24h"), sum(wan("received"), "7d"), sum(wan("received"), "30d"), sum(wan("transmitted"), "24h"),
-    daily(wan("received")), daily(SAB)
-  ]);
-  if (day == null) throw new Error("the firewall is not reporting");
-  data.internet = {down, up, day, week, month, sent,
-    days:Array.from({length:30}, (_, i) => { const t = last - (29 - i) * DAY, v = all[t]; return {t:t - DAY, all:v, films:Math.min(films[t] || 0, v || 0)}; })};
-}
 async function loadWatching(){
   data.watching = (await getJSON("/api/watching")).filter(s => s.NowPlayingItem);
 }
@@ -406,33 +376,6 @@ const active = () => (data.watching || []).filter(s => !s.PlayState?.IsPaused);
 function people(){
   const n = new Set(active().map(s => s.UserName || s.DeviceName)).size;
   return n ? `${n} ${n === 1 ? "person" : "people"} watching` : "";
-}
-
-// ---------- internet ----------
-const WAN = () => [{name:"Download", color:"#338ced", pts:data.internet.down}, {name:"Upload", color:"#e24d8b", pts:data.internet.up}];
-const FILMS = "#d28e05", REST = "#338ced", date = t => new Date(t*1000).toLocaleDateString("en-GB", {day:"numeric", month:"short"});
-function drawDays(days){
-  const svg = $("#days"), W = svg.clientWidth, H = 180, max = niceMax(Math.max(1e9, ...days.map(d => d.all || 0))), Y = v => H - v / max * (H - 8), slot = W / days.length, w = Math.min(24, slot - 3);
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const block = (x, lo, hi, color, top) => { const h = Y(lo) - Y(hi), r = top ? Math.min(4, h, w/2) : 0;
-    return h < .5 ? "" : `<path fill="${color}" d="M${x},${Y(lo)}V${Y(hi) + r}q0,${-r} ${r},${-r}h${w - 2*r}q${r},0 ${r},${r}V${Y(lo)}Z"/>`; };
-  svg.innerHTML = [0, max/2, max].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") + days.map((d, i) => {
-    if (d.all == null) return "";
-    const x = i * slot + (slot - w) / 2, gap = d.films > max / 80 ? 2 * max / (H - 8) : 0;   // 2 px between the two parts
-    return block(x, 0, d.films, FILMS, d.all - d.films < gap) + block(x, d.films + gap, d.all, REST, true);
-  }).join("") + [max/2, max].map(v => `<text x="2" y="${Y(v) + (v === max ? 15 : -5)}">${big(v)}</text>`).join("") + `<rect class="cross" y="0" width="${slot}" height="${H}" fill="#fff" opacity=".1" visibility="hidden"/>`;
-  $("#days-x").innerHTML = [0, 7, 14, 21, 29].map(i => `<span style="left:${i === 29 ? 100 : i ? (i + .5) / 30 * 100 : 0}%">${i === 29 ? "Today" : date(days[i].t)}</span>`).join("");
-}
-function renderInternet(){
-  const n = data.internet; if (!n) return;
-  $("#wan").innerHTML = [["down, last 7 days", n.week], ["down, last 30 days", n.month], ["up, last 24 hours", n.sent]]
-    .map(([k,v]) => `<div><b>${v == null ? "–" : big(v)}</b><span class="sub">${k}</span></div>`).join("");
-  const today = n.days.at(-1);
-  $("#days-k").innerHTML = [["Films and shows (SABnzbd)", today.films, FILMS], ["Everything else at home", (today.all || 0) - today.films, REST]]
-    .map(([k,v,c]) => `<span><i class="sw" style="background:${c}"></i>${k}<b class="num">${big(v)} today</b></span>`).join("");
-  drawDays(n.days);
-  $("#wan-k").innerHTML = flowKeys(WAN());
-  drawFlows("#wan-c", "#wan-x", WAN());
 }
 
 // ---------- image cache ----------
@@ -684,15 +627,6 @@ $("#cpu").addEventListener("pointermove", e => {
   showTip(`<span class="sub">${clock(t)}</span>${lines.join("")}${ran.length ? `<span class="sub">Ran then: ${ran.join(", ")}</span>` : ""}`, e.clientX, e.clientY);
 });
 $("#cpu").addEventListener("pointerleave", hideTip);
-flowTips("#wan-c", () => data.internet, WAN);
-$("#days").addEventListener("pointermove", e => {
-  const days = data.internet?.days, c = $("#days .cross"); if (!days || !c) return;
-  const box = $("#days").getBoundingClientRect(), i = Math.max(0, Math.min(29, Math.floor((e.clientX - box.left) / box.width * 30))), d = days[i];
-  c.setAttribute("x", i * box.width / 30); c.setAttribute("visibility", "visible");
-  const row = (color, v, k) => `<div><span class="key" style="background:${color}"></span><b class="num">${big(v)}</b> <span class="sub">${k}</span></div>`;
-  showTip(`<span class="sub">${i === 29 ? "Today so far" : date(d.t)}</span>` + (d.all == null ? "<div>no data</div>" : row(REST, d.all - d.films, "Everything else") + row(FILMS, d.films, "Films and shows")), e.clientX, e.clientY);
-});
-$("#days").addEventListener("pointerleave", () => { hideTip(); $("#days .cross")?.setAttribute("visibility", "hidden"); });
 $("#find").addEventListener("input", renderRows);
 
 // ---------- refresh ----------
@@ -700,12 +634,11 @@ poll("Prometheus", loadProm, 15000, () => { renderNow(); renderDay(); });
 poll("CPU history", loadCpu, 60000, renderDay);
 poll("SABnzbd", loadDownloads, 5000, renderNow);
 poll("Jellyfin", loadWatching, 5000, renderNow);
-poll("Internet use", loadInternet, 60000, renderInternet);
 poll("Flux", loadFlux, 15000, () => { renderNow(); renderDeploys(); });
 poll("GitHub", loadCommits, 60000, () => { renderNow(); renderDeploys(); });
 poll("Image cache", loadCache, 60000, renderCache);
 setInterval(() => { if (!document.hidden && data.prom) renderNow(); }, 1000);
-addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderInternet(); renderDeploys(); });
+addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderDeploys(); });
 </script>
 <script src="/machine.js"></script>
 </body>
