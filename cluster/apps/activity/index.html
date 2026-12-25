@@ -213,7 +213,7 @@ td:first-child{overflow-wrap:anywhere}
 <script>
 "use strict";
 const COLORS = ["#338ced", "#e76624", "#00a888"];
-const BUSY = 50, VERY_BUSY = 80, STORAGE_WAIT = 20, FULL = 90;   // percent of one node, over 5 minutes
+const BUSY = 50, VERY_BUSY = 80, STORAGE_WAIT = 20;   // percent of one node, over 5 minutes
 const ROUTINE = 48;                                // runs a day above which a job is background noise
 const LABELS = {
   "kube-system/etcd-snapshot": "Cluster state backup (etcd)",
@@ -253,7 +253,7 @@ const nic = dir => `max by (instance)(rate(node_network_${dir}_bytes_total{devic
 const stuck = n => n.net >= FULL ? "network" : !(n.wait >= STORAGE_WAIT) ? "" : n.disk >= FULL ? "disk" : "storage";
 async function loadProm(){
   const perJob = m => prom(`max by (namespace, job_name)(last_over_time(${m}[24h]))`);
-  const [info, cpu, wait, net, disk, top, active, owner, start, done, failed, rebuild, restore, backups, line] = await Promise.all([
+  const [info, cpu, wait, net, disk, top, active, owner, start, done, failed, rebuild, restore, rollout, backups, line] = await Promise.all([
     prom("max by (node, internal_ip)(kube_node_info)"), prom(CPU),
     prom('100 * avg by (instance)(rate(node_cpu_seconds_total{mode="iowait"}[5m]))'),
     // Every node has a gigabit link; the desktop's VM does not report its speed.
@@ -266,6 +266,8 @@ async function loadProm(){
     prom('max by (namespace, job_name)(last_over_time(kube_job_failed{condition="true"}[24h])) > 0'),
     prom("max by (pvc)(longhorn_engine_rebuild_progress) < 100"),
     prom('min by (volume)(longhorn_engine_restore_progress{restoring="true"})'),
+    // Kubernetes keeps the reason NewReplicaSetAvailable once an update is done, even if the app crashes later.
+    prom('max by (namespace, deployment, status)(kube_deployment_status_condition{condition="Progressing",reason!~"NewReplicaSetAvailable|DeploymentPaused"}) == 1'),
     prom("max by (volume)(longhorn_volume_last_backup_at) > 0"),
     prom(`sum(rate(${wan("received")}[2m])) * 8`)
   ]);
@@ -293,6 +295,7 @@ async function loadProm(){
     top: top.map(r => ({ns:r.metric.namespace, cores:+r.value[1]})).sort((a,b) => b.cores - a.cores),
     rebuild: rebuild.map(r => ({pvc:r.metric.pvc, pct:+r.value[1]})),
     restore: restore.map(r => ({volume:r.metric.volume, pct:+r.value[1]})),
+    rollout: rollout.map(r => ({name:r.metric.deployment, stuck:r.metric.status === "false"})),
     backups: backups.map(r => +r.value[1])
   };
 }
@@ -582,6 +585,7 @@ function running(){
   for (const r of p?.rebuild || []) out.push({name:`Rebuilding ${r.pvc}`, rebuild:true, pct:r.pct, sub:"Making another copy of this volume"});
   for (const r of p?.restore || []) out.push({name:`Restoring ${r.volume}`, pct:r.pct, sub:"Copying this volume back from its backup"});
   out.push(...deploying());
+  for (const r of p?.rollout || []) out.push({name:`Updating ${r.name}`, icon:"box", bad:r.stuck, sub:r.stuck ? "The new version is not starting" : "Starting the new version"});
   for (const s of d?.unpacking || []) out.push({name:s.name, right:s.status, icon:"box", sub:s.action_line || "Download finished, processing"});
   if (d?.moving){
     const s = d.queue.slots.find(s => s.status === "Downloading");
@@ -653,12 +657,18 @@ function lastDone(){
   const l = done.sort((a,b) => b.end - a.end)[0];
   return l ? `Last to finish: ${esc(l.label)}, ${ago(l.end)}` : "";
 }
+function lastDeploy(){
+  const f = data.flux; if (!f) return "";
+  if (f.git.ready === "False") return `<div class="bad">Next change not applied: ${esc(f.git.reason || "unknown reason")}</div>`;
+  const c = data.commits?.[liveAt()], t = c && f.seen[c.sha];
+  return c ? `<div class="sub">Last deployed: ${esc(c.title)}${t ? `, ${ago(t)}` : ""}</div>` : "";
+}
 function renderNow(){
   const p = data.prom, items = running();
   $("#running").innerHTML = items.map(i => `<div class="item">${ring(i)}
     <div class="txt"><div class="n" title="${esc(i.name)}">${esc(i.name)}</div>
-    ${i.right ? `<div class="num">${esc(i.right)}</div>` : ""}<div class="sub">${esc(i.sub)}</div></div></div>`).join("") ||
-    (p ? `<div class="idle"><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38"/><path d="m27 45 12 12 23-25"/></svg><b>Nothing is running</b><span class="sub">${lastDone()}</span></div>` : `<p class="empty">Waiting for data</p>`);
+    ${i.right ? `<div class="num">${esc(i.right)}</div>` : ""}<div class="${i.bad ? "bad" : "sub"}">${esc(i.sub)}</div></div></div>`).join("") ||
+    (p ? `<div class="idle"><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38"/><path d="m27 45 12 12 23-25"/></svg><b>Nothing is running</b><span class="sub">${lastDone()}</span>${lastDeploy()}</div>` : `<p class="empty">Waiting for data</p>`);
 
   let cls = "lost", title = "Loading…", why = "";
   if (!p && errors.Prometheus) title = "Unknown";
