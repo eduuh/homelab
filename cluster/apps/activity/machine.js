@@ -14,7 +14,7 @@ async function load(name){
   const TEMP = `max by (chip_name)(node_hwmon_temp_celsius{${at}} * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name=~"${Object.keys(CHIPS).join("|")}"})`;
   const NET = `${at},device=~"en.*|eth.*"`, value = async q => { const [r] = await prom(q); return r ? +r.value[1] : null; };
   const [threads, cores, mhz, dmi, ready, total, avail, free, boot, load1, temps, size, left, pods, cap, speed, battery, power, cpuTop, ramTop, cpu, ram, heat, got, sent] = await Promise.all([
-    prom(`100 * (1 - rate(node_cpu_seconds_total{mode="idle",${at}}[5m]))`), value(`count(count by (package, core)(node_cpu_core_throttles_total{${at}}))`),
+    prom(`100 * sum by (cpu)(rate(node_cpu_seconds_total{mode!~"idle|iowait",${at}}[5m]))`), value(`count(count by (package, core)(node_cpu_core_throttles_total{${at}}))`),
     value(`max(node_cpu_scaling_frequency_max_hertz{${at}})`), prom(`node_dmi_info{${at}}`), value(`max(kube_node_status_condition{condition="Ready",status="true",${on}})`),
     value(`node_memory_MemTotal_bytes{${at}}`), value(`node_memory_MemAvailable_bytes{${at}}`), value(`node_memory_MemFree_bytes{${at}}`),
     value(`node_boot_time_seconds{${at}}`), value(`node_load1{${at}}`), prom(TEMP),
@@ -22,7 +22,7 @@ async function load(name){
     value(`count(kube_pod_info{${on}})`), value(`max(kube_node_status_capacity{${on},resource="pods"})`), value(`max(node_network_speed_bytes{${NET}})`),
     value(`max(node_power_supply_capacity{${at}})`), value(`max(node_power_supply_online{${at}})`),
     prom(`topk(5, sum by (namespace)(rate(container_cpu_usage_seconds_total{container!="",${on}}[5m])))`), prom(`topk(5, sum by (namespace)(container_memory_working_set_bytes{container!="",${on}}))`),
-    range(`100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle",${at}}[5m])))`, end), range(`100 * (1 - max(node_memory_MemAvailable_bytes{${at}}) / max(node_memory_MemTotal_bytes{${at}}))`, end),
+    range(`100 * avg(sum by (cpu)(rate(node_cpu_seconds_total{mode!~"idle|iowait",${at}}[5m])))`, end), range(`100 * (1 - max(node_memory_MemAvailable_bytes{${at}}) / max(node_memory_MemTotal_bytes{${at}}))`, end),
     range(TEMP, end), range(`sum(rate(node_network_receive_bytes_total{${NET}}[5m])) * 8`, end), range(`sum(rate(node_network_transmit_bytes_total{${NET}}[5m])) * 8`, end)
   ]);
   const b = dmi[0]?.metric || {}, vm = b.system_vendor === "QEMU", chip = m => CHIPS[m.chip_name];

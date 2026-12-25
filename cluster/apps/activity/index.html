@@ -222,14 +222,17 @@ const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON
 
 // ---------- data ----------
 const data = { prom:null, cpu:null, downloads:null, cache:null, watching:null, internet:null, flux:null, commits:null };
-const CPU = '100 * (1 - avg by (instance)(rate(node_cpu_seconds_total{mode="idle"}[5m])))';
+// Time spent waiting on storage is not work, so it is left out here and shown as its own state.
+const CPU = '100 * avg by (instance)(sum without (mode)(rate(node_cpu_seconds_total{mode!~"idle|iowait"}[5m])))';
 
 const nic = dir => `max by (instance)(rate(node_network_${dir}_bytes_total{device=~"en.*"}[5m]))`;
 // iowait counts any storage, and Longhorn's is often on another machine, so say "disk" only when the drive is busy.
 const stuck = n => n.net >= FULL ? "network" : !(n.wait >= STORAGE_WAIT) ? "" : n.disk >= FULL ? "disk" : "storage";
+// The app doing the most on each machine. Longhorn only moves data for the others.
+const most = (metric, skip = "") => prom(`topk by (node)(1, sum by (node, namespace)(rate(${metric}{container!=""${skip}}[5m])))`);
 async function loadProm(){
   const perJob = m => prom(`max by (namespace, job_name)(last_over_time(${m}[24h]))`);
-  const [info, cpu, wait, net, disk, top, active, owner, start, done, failed, rebuild, restore, rollout, backups, line] = await Promise.all([
+  const [info, cpu, wait, net, disk, top, active, owner, start, done, failed, rebuild, restore, rollout, backups, line, cores, reads, writes] = await Promise.all([
     prom("max by (node, internal_ip)(kube_node_info)"), prom(CPU),
     prom('100 * avg by (instance)(rate(node_cpu_seconds_total{mode="iowait"}[5m]))'),
     // Every node has a gigabit link; the desktop's VM does not report its speed.
@@ -245,12 +248,16 @@ async function loadProm(){
     // Kubernetes keeps the reason NewReplicaSetAvailable once an update is done, even if the app crashes later.
     prom('max by (namespace, deployment, status)(kube_deployment_status_condition{condition="Progressing",reason!~"NewReplicaSetAvailable|DeploymentPaused"}) == 1'),
     prom("max by (volume)(longhorn_volume_last_backup_at) > 0"),
-    prom(`sum(rate(${wan("received")}[2m])) * 8`)
+    prom(`sum(rate(${wan("received")}[2m])) * 8`),
+    most("container_cpu_usage_seconds_total"),
+    most("container_fs_reads_bytes_total", ',namespace!="longhorn-system"'), most("container_fs_writes_bytes_total", ',namespace!="longhorn-system"')
   ]);
   if (!info.length || !cpu.length) throw new Error("no node metrics");
   const nodes = info.map(r => ({name:r.metric.node, ip:r.metric.internal_ip})).sort((a,b) => a.ip.localeCompare(b.ip));
   const at = (rs, n) => { const r = rs.find(x => ip(x.metric) === n.ip); return r ? +r.value[1] : null; };
   for (const n of nodes){ n.cpu = at(cpu, n); n.wait = at(wait, n); n.net = at(net, n); n.disk = at(disk, n); }
+  const lead = (rs, n) => { const r = rs.find(x => x.metric.node === n.name); return r && {ns:r.metric.namespace, v:+r.value[1]}; };
+  for (const n of nodes){ n.cores = lead(cores, n); n.reads = lead(reads, n); n.writes = lead(writes, n); }
 
   const jobs = {}, id = m => `${m.namespace}/${m.job_name}`;
   for (const r of start) jobs[id(r.metric)] = {ns:r.metric.namespace, name:r.metric.job_name, start:+r.value[1]};
@@ -481,6 +488,13 @@ function deploying(){
   for (const c of charts) if (c.ready === "Unknown") out.push({name:`Helm chart ${c.name}`, icon:"box", sub:"Updating now"});
   return out;
 }
+// Names the app behind a busy machine, for work that no job, copy or download above accounts for.
+function busyWith(n){
+  const app = l => l.ns[0].toUpperCase() + l.ns.slice(1);
+  if (!stuck(n)) return n.cpu >= BUSY && n.cores ? `${app(n.cores)} is using ${n.cores.v.toFixed(1)} CPU cores` : "";
+  const [l, verb] = (n.reads?.v || 0) >= (n.writes?.v || 0) ? [n.reads, "reading"] : [n.writes, "writing"];
+  return l?.v >= 10e6 ? `${app(l)} is ${verb} ${big(l.v)} a second` : "";
+}
 function running(){
   const out = [], p = data.prom, d = data.downloads;
   for (const g of p?.groups || []){
@@ -507,6 +521,10 @@ function running(){
     const rest = d.queue.noofslots - 1;
     if (s) out.push({name:s.filename, pct:+s.percentage, download:true,
       sub:`Downloading at ${d.queue.speed}B/s, ${s.timeleft} left${rest > 0 ? `, ${rest} more queued` : ""}`});
+  }
+  for (const n of p?.nodes || []){
+    const sub = busyWith(n) || (!out.length && (stuck(n) || n.cpu >= BUSY) ? "No single app stands out" : "");
+    if (sub) out.push({name:`${machine(n.name)} is busy`, busy:true, icon:"cog", sub});
   }
   return out;
 }
@@ -593,7 +611,8 @@ function renderNow(){
     const slow = p.nodes.find(stuck);
     [cls, title] = hot?.cpu >= VERY_BUSY ? ["very","Very busy"] : hot?.cpu >= BUSY || slow ? ["busy","Busy"] : items.length || active().length ? ["working","Working"] : ["quiet","Quiet"];
     const parts = [];
-    if (items.length) parts.push(items.length === 1 ? items[0].name : `${items.length} things running`);
+    const jobs = items.filter(i => !i.busy);
+    if (jobs.length) parts.push(jobs.length === 1 ? jobs[0].name : `${jobs.length} things running`);
     if (people()) parts.push(people());
     if (hot) parts.push(`${machine(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
     if (slow) parts.push(`${machine(slow.name)} ${{network:"is using its whole network link", disk:"is waiting on its disk", storage:"is waiting on storage"}[stuck(slow)]}`);
