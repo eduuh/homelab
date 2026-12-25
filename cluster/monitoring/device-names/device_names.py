@@ -58,7 +58,7 @@ def metrics(devices, now):
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
-            devices = merge(rows("diagnostics/interface/getArp"), rows("kea/leases4/search"), rows("kea/dhcpv4/searchReservation"))
+            devices = merge(rows("diagnostics/interface/search_arp"), rows("kea/leases4/search"), rows("kea/dhcpv4/searchReservation"))
             status, body = 200, metrics(devices, time.time())
         except (OSError, ValueError, KeyError) as error:
             print(f"OPNsense did not answer: {error!r}", flush=True)
