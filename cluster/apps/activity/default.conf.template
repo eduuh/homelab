@@ -1,0 +1,40 @@
+# Rendered by the nginx image's envsubst step: only defined env vars are replaced.
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+
+  location = /healthz { return 200 "ok\n"; }
+
+  location / {
+    try_files $uri /index.html;
+    add_header Cache-Control "no-cache";
+  }
+
+  # Read-only proxies. SABnzbd has one key for everything, so each request to it
+  # is fixed here: the browser's query string is dropped and its body replaced.
+  # The key goes in a POST body to stay out of the logs.
+  location = /api/downloads {
+    limit_except GET { deny all; }
+    set $args "";
+    proxy_method POST;
+    proxy_set_header Content-Type application/x-www-form-urlencoded;
+    proxy_set_body "mode=queue&limit=10&output=json&apikey=${SABNZBD_API_KEY}";
+    proxy_pass http://sabnzbd.media.svc.cluster.local:8080/api;
+  }
+  location = /api/unpacking {
+    limit_except GET { deny all; }
+    set $args "";
+    proxy_method POST;
+    proxy_set_header Content-Type application/x-www-form-urlencoded;
+    proxy_set_body "mode=history&limit=10&output=json&apikey=${SABNZBD_API_KEY}";
+    proxy_pass http://sabnzbd.media.svc.cluster.local:8080/api;
+  }
+  location = /api/prom/query {
+    limit_except GET { deny all; }
+    proxy_pass http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query;
+  }
+  location = /api/prom/query_range {
+    limit_except GET { deny all; }
+    proxy_pass http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query_range;
+  }
+}

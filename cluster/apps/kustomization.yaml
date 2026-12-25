@@ -7,6 +7,7 @@ resources:
   - excalidraw.yaml
   - firewall.yaml
   - glance.yaml
+  - activity.yaml
   - blog.yaml
   - external-hosts.yaml
   - forge-secret.yaml
@@ -96,6 +97,14 @@ configMapGenerator:
       - glance/assets/media.svg
       - glance/assets/infra.svg
       - glance/assets/incidents.svg
+  - name: activity-web
+    namespace: glance
+    files:
+      - activity/index.html
+  - name: activity-nginx
+    namespace: glance
+    files:
+      - activity/default.conf.template
   - name: nextcloud-hooks
     namespace: nextcloud
     files:
