@@ -68,7 +68,7 @@ unless noted.
 
 | Area | Hosts |
 | ---- | ----- |
-| Apps | `activity` (the dashboard), `images` (Immich), `sync` (Syncthing), `draw` (Excalidraw), `diagrams` (draw.io), `tools` (IT Tools), `memos`, `karakeep`, `paperless`, `paperless-gpt`, `nextcloud`, `office` (its document editor), `scriberr`, `n8n`, `ntfy`, `matrix`, `element`, `postiz`, `seo` (Open SEO), `blog` (also the bare `eduuh.com`) |
+| Apps | `activity` (the dashboard), `images` (Immich), `sync` (Syncthing), `draw` (Excalidraw), `diagrams` (draw.io), `tools` (IT Tools), `laptop` (VS Code in the browser), `memos`, `karakeep`, `paperless`, `paperless-gpt`, `nextcloud`, `office` (its document editor), `scriberr`, `n8n`, `ntfy`, `matrix`, `element`, `postiz`, `seo` (Open SEO), `blog` (also the bare `eduuh.com`) |
 | Forge and wira360 | `forge`, `forge-api`, `sokoni`, `admin`, `typing`, `hotspot`, `portfolio`, `work`, `dsa`, `money`, `docs`, `mt5` |
 | Media | `jellyfin`, `seerr`, `sonarr`, `radarr`, `prowlarr`, `bazarr`, `sabnzbd`, `metube` |
 | Monitoring | `grafana`, `prometheus`, `alertmanager`, `speedtest`, `netalertx`, `network` (network view) |
