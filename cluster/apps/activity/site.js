@@ -21,6 +21,7 @@ async function getJSON(url){
 }
 const prom = async q => (await getJSON("/api/prom/query?query=" + encodeURIComponent(q))).data.result;
 const ip = m => m.instance.split(":")[0];
+const machine = n => /thinkpad/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
 const big = b => b >= 1e12 ? `${(b/1e12).toFixed(2)} TB` : b >= 1e9 ? `${Math.round(b/1e9)} GB` : `${Math.round(b/1e6)} MB`;
 document.addEventListener("error", e => { if (e.target.matches?.(".poster img")) e.target.remove(); }, true);
 async function poll(name, load, every, after){

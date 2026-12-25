@@ -30,6 +30,12 @@ header{align-items:center;padding-bottom:14px}
 .more{position:absolute;z-index:1;top:6px;right:6px;width:34px;height:34px;border:0;border-radius:9px;background:none;color:var(--mute);cursor:pointer;display:grid;place-items:center}
 .more:hover{background:#3a3f47;color:var(--text)}
 .more svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#on{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
+#on b{margin-right:6px}
+#on button{font:inherit;font-weight:600;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 15px;cursor:pointer}
+#on button:hover{background:var(--panel2)}
+#on button[aria-pressed=true]{background:#1f6fc4;border-color:#1f6fc4}
+#on span{font-weight:400;opacity:.85;margin-left:7px}
 dialog{width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 40px);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text)}
 dialog::backdrop{background:rgba(8,9,12,.72)}
 .in{padding:22px 26px 26px}
@@ -60,7 +66,7 @@ dialog::backdrop{background:rgba(8,9,12,.72)}
 .logo img.line{padding:3px;background:none;filter:invert(70%) sepia(38%) saturate(900%) hue-rotate(180deg)}
 .app .txt{min-width:0;flex:1}
 .app .n{display:block;padding-right:24px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.app .sub{display:block;font-size:14px;white-space:nowrap}
+.app .sub{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app.down .sub{color:#ff9d9d}
 .day{display:flex;gap:2px;height:5px;margin-top:6px}
 .day i{flex:1;border-radius:1px;background:#3a3f47}
@@ -70,7 +76,7 @@ dialog::backdrop{background:rgba(8,9,12,.72)}
 .cal td{padding:0;height:34px}
 .cal .now{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700}
 .off{color:#7d8590}
-@media (max-width:860px){#weather{margin-left:0}.tiles{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.app .about{display:none}.app .n{padding-right:22px}.more{top:2px;right:2px}.pair{grid-template-columns:minmax(0,1fr)}.in{padding:16px}.head{flex-wrap:wrap}.head .act{margin-left:0;width:100%}.app{padding:11px;gap:10px}.logo,.logo img{width:32px;height:32px}.ask{padding:14px 18px 0}}
+@media (max-width:860px){#weather{margin-left:0}.tiles{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.app .about{display:none}.app .at{display:block;overflow:hidden;text-overflow:ellipsis}.app .n{padding-right:22px}.more{top:2px;right:2px}.pair{grid-template-columns:minmax(0,1fr)}.in{padding:16px}.head{flex-wrap:wrap}.head .act{margin-left:0;width:100%}.app{padding:11px;gap:10px}.logo,.logo img{width:32px;height:32px}.ask{padding:14px 18px 0}}
 </style>
 </head>
 <body>
@@ -86,6 +92,7 @@ dialog::backdrop{background:rgba(8,9,12,.72)}
     <form class="ask" id="ask"><input id="q" type="search" placeholder="Find an app or search the web" aria-label="Find an app or search the web" autocomplete="off" autofocus><div id="hint" role="status"></div></form>
     <div id="status"></div>
   </section>
+  <div id="on" role="group" aria-label="Show apps by machine" hidden></div>
   <div class="top" id="first">
     <section class="card"><h2>Most used</h2><div class="tiles" id="most"></div></section>
     <section class="card"><h2 id="month"></h2><table class="cal" id="cal"></table></section>
@@ -107,12 +114,12 @@ function logo(a){
 // Icons come from the internet; without it an app shows its first letter.
 document.addEventListener("error", e => { const l = e.target.closest?.(".logo"); if (l) l.textContent = l.dataset.letter; }, true);
 
-const tile = a => `<div class="app" data-app="${esc(a.name)}">${logo(a)}<div class="txt"><a class="n" href="${esc(a.url)}" target="_blank" rel="noreferrer">${esc(a.name)}</a><span class="about">${esc(a.about)}</span><span class="sub">&nbsp;</span><span class="day" aria-hidden="true"></span></div>
+const tile = a => `<div class="app" data-app="${esc(a.name)}">${logo(a)}<div class="txt"><a class="n" href="${esc(a.url)}" target="_blank" rel="noreferrer">${esc(a.name)}</a><span class="about">${esc(a.about)}</span><span class="sub"><span class="st">&nbsp;</span> <span class="at"></span></span><span class="day" aria-hidden="true"></span></div>
   <button class="more" type="button" aria-label="Details for ${esc(a.name)}" title="Details"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.500v.01"/></svg></button></div>`;
 async function loadApps(){
   if (apps.length) return;
   apps = (await getJSON("/apps.json")).map(({labels:l, targets}) => ({name:l.app, group:l.__group, url:l.__link, icon:l.__icon, top:+l.__top || 0,
-    about:l.__about, check:targets[0], pods:l.__pods, container:l.__container}));
+    about:l.__about, check:targets[0], pods:l.__pods, container:l.__container, on:l.__on ? [l.__on] : []}));
   $("#most").innerHTML = apps.filter(a => a.top).sort((a,b) => a.top - b.top).map(tile).join("");
   $("#groups").innerHTML = [...new Set(apps.map(a => a.group))].map(g => `<section class="card gap"><h2>${esc(g)}</h2><div class="tiles">${apps.filter(a => a.group === g).map(tile).join("")}</div></section>`).join("");
   find(); openFromUrl();
@@ -135,11 +142,47 @@ function renderChecks(){
   for (const el of document.querySelectorAll(".app")){
     const n = el.dataset.app, ok = c?.ok[n];
     el.classList.toggle("down", ok === 0);
-    el.querySelector(".sub").textContent = ok == null ? "Not checked" : ok ? `Up, ${Math.max(1, Math.round(c.time[n] * 1000))} ms` : c.down[n] == null ? "Down" : `Down for ${since(now() - c.down[n])}`;
+    el.querySelector(".st").textContent = ok == null ? "Not checked" : ok ? `Up, ${Math.max(1, Math.round(c.time[n] * 1000))} ms` : c.down[n] == null ? "Down" : `Down for ${since(now() - c.down[n])}`;
     el.querySelector(".day").innerHTML = c ? Array.from({length:24}, (_,i) => { const v = c.day[n]?.[c.end - (23 - i)*3600]; return `<i class="${v == null ? "" : v > .99 ? "up" : v > 0 ? "part" : "out"}"></i>`; }).join("") : "";
   }
   renderStatus();
 }
+
+// ---------- which machine ----------
+// An app counts for every machine that runs one of its parts, such as its database:
+// those are the apps that suffer when the machine goes down.
+let on = new URLSearchParams(location.search).get("on") || "";
+async function loadPlaces(){
+  await loadApps();
+  const pods = (await prom('max by (namespace, pod, node)(kube_pod_info{node!=""} and on (namespace, pod) kube_pod_status_phase{phase=~"Running|Pending"} == 1)')).map(r => r.metric);
+  if (!pods.length) throw new Error("no pods listed");
+  for (const a of apps){
+    const at = selector(a); if (!at) continue;
+    const re = new RegExp(`^(${at.pods})$`);
+    a.on = [...new Set(pods.filter(p => p.namespace === at.ns && re.test(p.pod)).map(p => machine(p.node)))].sort();
+  }
+}
+function renderPlaces(){
+  const count = {};
+  for (const a of apps) for (const m of a.on) count[m] = (count[m] || 0) + 1;
+  // Kept when its count drops to none, so the filter in use can always be undone.
+  if (on) count[on] ||= 0;
+  const html = `<b>Machine</b>` + [["", "All", apps.length], ...Object.entries(count).sort((a,b) => b[1] - a[1]).map(([m,n]) => [m, m, n])]
+    .map(([v,t,n]) => `<button type="button" data-on="${esc(v)}" aria-pressed="${v === on}">${esc(t)}<span>${n}</span></button>`).join("");
+  $("#on").hidden = !apps.length;
+  if ($("#on").dataset.html !== html){ $("#on").innerHTML = html; $("#on").dataset.html = html; }
+  for (const el of document.querySelectorAll(".app")){
+    const a = apps.find(a => a.name === el.dataset.app), at = el.querySelector(".at");
+    at.textContent = a.on.length ? `on ${a.on.join(", ")}` : ""; el.querySelector(".sub").title = at.textContent;
+  }
+  find();
+}
+$("#on").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  on = b.dataset.on;
+  history.replaceState(null, "", location.pathname + (on ? "?on=" + encodeURIComponent(on) : ""));
+  renderPlaces(); $("#on [aria-pressed=true]").focus();
+});
 
 // ---------- anything wrong? ----------
 let alerts = null;
@@ -162,11 +205,10 @@ function renderStatus(){
 let pick = null;
 function find(){
   const q = $("#q").value.trim().toLowerCase(), hit = n => n.toLowerCase().includes(q);
-  $("#first").hidden = !!q;
-  $("#first").style.display = q ? "none" : "";
+  $("#first").style.display = q || on ? "none" : "";
   for (const card of $("#groups").children){
     let any = false;
-    for (const el of card.querySelectorAll(".app")){ const ok = hit(el.dataset.app) || hit(card.querySelector("h2").textContent); el.style.display = ok ? "" : "none"; any ||= ok; }
+    for (const el of card.querySelectorAll(".app")){ const ok = (hit(el.dataset.app) || hit(card.querySelector("h2").textContent)) && (!on || apps.find(a => a.name === el.dataset.app).on.includes(on)); el.style.display = ok ? "" : "none"; any ||= ok; }
     card.style.display = any ? "" : "none";
   }
   pick?.classList.remove("pick");
@@ -185,7 +227,6 @@ $("#ask").addEventListener("submit", e => {
 
 // ---------- details ----------
 const box = $("#app");
-const machine = n => /thinkpad/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
 const mem = b => b >= 1e9 ? `${(b/1e9).toFixed(1)} GB` : `${Math.round(b/1e6)} MB`;
 const pct = v => v == null ? "–" : v === 1 ? "100%" : `${(Math.floor(v * 10000) / 100).toFixed(2)}%`;   // never rounds an outage up to 100
 const ms = s => s >= 1 ? `${s.toFixed(1)} s` : `${Math.max(1, Math.round(s * 1000))} ms`;
@@ -258,7 +299,7 @@ function draw(a, d, failed){
     if (d.at && d.first && now() - d.first >= 30*DAY) facts.push(["Up, 30 days", pct(d.month)]);
     if (d.got != null) facts.push(["Traffic, 24 hours", `${big(d.got)} in, ${big(d.sent || 0)} out`]);
     if (d.backup) facts.push(["Database backup", ago(d.backup)]);
-    facts.push(["Runs", d.at ? `In the cluster, namespace ${d.at.ns}` : `Outside the cluster, at ${new URL(a.check).hostname}. Only its checks are measured here.`]);
+    facts.push(["Runs", d.at ? `In the cluster, namespace ${d.at.ns}` : `Outside the cluster, on ${a.on[0]}, at ${new URL(a.check).hostname}. Only its checks are measured here.`]);
     if (d.first && now() - d.first < 30*DAY) facts.push(["Checks began", ago(d.first)]);
     html += `<h3>More</h3><dl class="facts">${facts.map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
   }
@@ -288,7 +329,7 @@ document.addEventListener("click", e => {
   if (more) location.hash = encodeURIComponent(more.closest(".app").dataset.app);
   else if (e.target === box || e.target.closest?.("[data-close]")) box.close();
 });
-box.addEventListener("close", () => { shown = null; clearTimeout(timer); if (location.hash) history.replaceState(null, "", location.pathname); });
+box.addEventListener("close", () => { shown = null; clearTimeout(timer); if (location.hash) history.replaceState(null, "", location.pathname + location.search); });
 
 // ---------- clock, calendar, weather ----------
 let today = "";
@@ -317,7 +358,7 @@ async function loadWeather(){
   $("#weather").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${!w.current.is_day && moon || sun}</svg><div><b>${Math.round(w.current.temperature_2m)}°C</b>${name} in Nairobi<br>${Math.round(w.daily.temperature_2m_min[0])}° to ${Math.round(w.daily.temperature_2m_max[0])}° today</div>`;
 }
 tick(); setInterval(tick, 1000);
-poll("the app list", loadApps, 60000, () => renderChecks());
+poll("the app list", loadApps, 60000, () => renderChecks()).then(() => poll("where apps run", loadPlaces, 60000, renderPlaces));
 poll("Prometheus", loadChecks, 30000, renderChecks);
 poll("Alertmanager", loadAlerts, 30000, renderStatus);
 poll("weather", loadWeather, 900000, () => {});

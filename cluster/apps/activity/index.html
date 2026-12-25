@@ -515,7 +515,6 @@ const SHAPES = {   // body outline, its top and height, and extra parts
   laptop:['<rect x="28" y="30" width="104" height="76" rx="8"/>', 30, 76, '<path d="M8 108H152L144 122H16Z" fill="#e6eef7"/>', 118]
 };
 const shape = n => /thinkpad|laptop/.test(n) ? "laptop" : /minipc/.test(n) ? "mini" : "tower";
-const nice = n => /thinkpad/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
 function renderScene(items){
   const p = data.prom, box = $("#machines"), names = p.nodes.map(n => n.name).join();
   // Built once, then only updated, so the lights and levels animate smoothly.
@@ -526,7 +525,7 @@ function renderScene(items){
       return `<div class="machine"><svg viewBox="0 0 160 128" role="img"><defs><clipPath id="m${i}">${body}</clipPath></defs>
         <g class="body">${body}</g><rect class="lvl" clip-path="url(#m${i})" x="0" width="160" fill="${COLORS[i % 3]}"/>${extra}
         <circle class="led" cx="${lx}" cy="${ly}" r="4"/><text x="80"></text></svg>
-        <div class="cap"><b>${esc(nice(n.name))}</b><span></span></div></div>`;
+        <div class="cap"><b>${esc(machine(n.name))}</b><span></span></div></div>`;
     }).join("");
   }
   p.nodes.forEach((n,i) => {
@@ -567,8 +566,8 @@ function renderNow(){
     const parts = [];
     if (items.length) parts.push(items.length === 1 ? items[0].name : `${items.length} things running`);
     if (people()) parts.push(people());
-    if (hot) parts.push(`${nice(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
-    if (slow) parts.push(`${nice(slow.name)} is waiting on its disk`);
+    if (hot) parts.push(`${machine(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
+    if (slow) parts.push(`${machine(slow.name)} is waiting on its disk`);
     why = parts.join(" · ");
   }
   $("#scene").className = "scene " + cls; if (p) renderScene(items); $("#state-t").textContent = title; $("#why").textContent = why;
@@ -606,7 +605,7 @@ function renderDay(){
   const hidden = data.prom.groups.filter(g => g.routine).map(g => `${g.label} (${g.runs.length} runs)`);
   $("#note").textContent = hidden.length ? `Not shown because it runs all day: ${hidden.join(", ")}.` : "";
   $("#legend").innerHTML = "<h3>CPU by machine</h3>" + data.prom.nodes.map((n,i) =>
-    `<div><span class="key" style="background:${COLORS[i % 3]}"></span>${esc(nice(n.name))}<b class="num">${n.cpu == null ? "–" : Math.round(n.cpu) + "%"}</b></div>`).join("");
+    `<div><span class="key" style="background:${COLORS[i % 3]}"></span>${esc(machine(n.name))}<b class="num">${n.cpu == null ? "–" : Math.round(n.cpu) + "%"}</b></div>`).join("");
   drawCpu();
 }
 function drawCpu(){
@@ -644,7 +643,7 @@ $("#cpu").addEventListener("pointermove", e => {
   c.setAttribute("x1", px); c.setAttribute("x2", px); c.setAttribute("visibility", "visible");
   const lines = data.prom.nodes.map((n,i) => {
     const v = data.cpu[n.ip]?.find(p => p[0] === t)?.[1];
-    return `<div><span class="key" style="background:${COLORS[i % 3]}"></span><b class="num">${v == null ? "no data" : Math.round(v) + "%"}</b> <span class="sub">${esc(nice(n.name))}</span></div>`;
+    return `<div><span class="key" style="background:${COLORS[i % 3]}"></span><b class="num">${v == null ? "no data" : Math.round(v) + "%"}</b> <span class="sub">${esc(machine(n.name))}</span></div>`;
   });
   const ran = visible().filter(g => g.runs.some(r => r.start <= t + 150 && endOf(r) >= t - 150)).map(g => esc(g.label));
   showTip(`<span class="sub">${clock(t)}</span>${lines.join("")}${ran.length ? `<span class="sub">Ran then: ${ran.join(", ")}</span>` : ""}`, e.clientX, e.clientY);

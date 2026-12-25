@@ -139,7 +139,8 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
 5. **New applications.** Add to `cluster/apps/`, list the file in
    `cluster/apps/kustomization.yaml`, add a line to `cluster/apps/activity/apps.json`
    (activity.eduuh.com/apps and its up/down check; add `__pods`, a regex, when the
-   pods are not named after the Service), add a `monitor` site to the matching group in
+   pods are not named after the Service, or `__on`, the machine, for a box outside
+   the cluster), add a `monitor` site to the matching group in
    `cluster/apps/glance/glance.yml` (with a `&name` anchor) and `- *name` to
    "Failing checks" on its Incidents tab, and add the namespace to both reflector
    annotation lists in `cluster/cert-manager/wildcard-certificate.yaml`.

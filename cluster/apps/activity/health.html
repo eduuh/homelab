@@ -59,7 +59,6 @@ summary{cursor:pointer;font-weight:600;padding:12px 0 6px;color:#7fb9f5}
 const REPOS = ["siderolabs/talos","fluxcd/flux2","longhorn/longhorn","kubernetes/kubernetes","immich-app/immich","jellyfin/jellyfin","seerr-team/seerr","cert-manager/cert-manager","metallb/metallb","kubernetes/ingress-nginx","external-secrets/external-secrets","goauthentik/authentik"];
 const FULL = 90, CERT_DAYS = 14;   // cert-manager renews well before 14 days, so less means renewal is broken
 const LATE = {"weekly-backup":194*3600}, late = job => LATE[job] || 26*3600;   // the limits LonghornDailyBackupStale alerts on
-const machine = n => /thinkpad/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
 const JOBS = 'cronjob=~"postgres-backup|etcd-snapshot|daily-backup|weekly-backup"';
 // The > number hides what fired before the 2026-12-23 cleanup. Raise it to clear the list again.
 const FIRED = 'max by (alertname, severity, namespace)(max_over_time(timestamp(ALERTS{alertstate="firing", alertname!~"Watchdog|InfoInhibitor"})[7d:1m]) > 1798057627) unless on (alertname, severity, namespace) ALERTS{alertstate="firing"}';
