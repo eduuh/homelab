@@ -9,19 +9,12 @@
 <link rel="stylesheet" href="/site.css">
 <style>
 .lab{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:6px;padding:0 20px}
-.desk{position:absolute;inset:150px 0 0;background:linear-gradient(#2a2430,#17151d 70%);border-top:5px solid #8b6a52}
 .cable{position:absolute;left:10%;right:10%;top:132px;height:4px;border-radius:2px;background:#0c1422}
 .pipe{position:absolute;top:127px;height:14px;width:20%}
 #net-p{left:10%}#copy-p{left:30%;width:40%}#disk-p{left:70%}
 .machines{display:contents}
 .end,.machine{position:relative;text-align:center;min-width:0}
 .end svg,.machine svg{height:152px;width:100%;display:block}
-.cap{padding:16px 4px 20px}
-.cap b{display:block;font-size:16px;line-height:1.3}
-.cap i{display:block;font-style:normal;font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.cap span{font-size:14.5px;line-height:1.35;color:#d3cdd8;display:block}
-.flow::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 7px 7px,#ffe9a8 5px,transparent 5.6px) 0 0/28px 14px;animation:flow .7s linear infinite}
-@keyframes flow{to{background-position:28px 0}}
 .seg{fill:#0b1220;transition:fill .6s}
 .fan{transform-box:fill-box;transform-origin:center;animation:spin 6s linear infinite}
 .plat{transform-box:fill-box;transform-origin:center}
@@ -36,11 +29,7 @@
 .idle circle{fill:rgba(62,207,110,.12)}
 .idle b{display:block;font-size:22px;font-weight:600}
 #running .empty{grid-column:1/-1;font-size:17px}
-.ring{width:88px;height:88px;flex:none}
-.ring circle{fill:none;stroke-width:9;stroke:var(--panel2)}
-.ring .v{stroke:var(--blue);stroke-linecap:round}
 .ring .guess{stroke:#8fc3fa;stroke-linecap:butt}
-.ring text{font-size:19px;font-weight:700;fill:var(--text);text-anchor:middle;font-variant-numeric:tabular-nums}
 .ring .spin{transform-origin:44px 44px;animation:spin 2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .top5 .item+.item{margin-top:12px}
@@ -56,17 +45,13 @@
 .run.bad{background:var(--red)}
 .run:hover,.run:focus-visible{filter:brightness(1.35);outline:2px solid var(--text);outline-offset:1px;z-index:2}
 #cpu{width:100%;height:200px;display:block;overflow:visible;touch-action:pan-y}
-#cpu text,.axis span{fill:var(--mute);color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+#cpu text{fill:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
 #cpu text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 #cpu .g{stroke:var(--line)}
 .legend{align-self:start}
 .legend h3{font-size:16px;font-weight:600;margin:0 0 8px}
 .legend div{display:flex;align-items:center;gap:8px;font-size:14.5px;margin-bottom:6px}
 .legend b{margin-left:auto;font-weight:600}
-.key{width:18px;height:4px;border-radius:2px;flex:none}
-.axis{position:relative;height:24px}
-.axis span{position:absolute;top:6px;transform:translateX(-50%);white-space:nowrap}
-.axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
 #note{margin:12px 0 0}
 .cache{display:grid;grid-template-columns:190px minmax(0,1fr);gap:28px;align-items:center}
 .drive{text-align:center}
@@ -78,7 +63,6 @@
 .tile.off div,.sw.off{background:#565d68}
 .tile.bare div{padding:0}
 .tile:hover div{filter:brightness(1.3)}
-#tip{overflow-wrap:anywhere}
 .tile b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .facts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:14px 0 0;font-size:14.5px}
 .facts span{display:flex;align-items:center;gap:8px}
@@ -107,26 +91,18 @@ td:first-child{overflow-wrap:anywhere}
 .dot{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%}
 .dot::after{content:"";position:absolute;inset:-1px -5px}
 .dot:hover,.dot:focus-visible,.dot.live{outline:2px solid var(--text);outline-offset:2px;z-index:1}
-.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.chart{background:var(--panel2);border-radius:10px;padding:9px 12px;border-left:4px solid var(--green);min-width:0}
-.chart b,.chart span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chart.wait{border-color:var(--amber)}.chart.fail{border-color:var(--red);background:rgba(255,92,92,.12)}
 .use{display:grid;grid-template-columns:170px minmax(0,1fr);gap:28px;margin-bottom:26px}
 .nums{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
 .nums b{display:block;font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .get{margin-bottom:12px}
 .get .n{font-weight:600}
 .wide{grid-column:1/-1}
-.keys{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:10px;font-size:14.5px}
-.keys span{display:flex;align-items:center;gap:8px}
 .plotbox{width:100%;height:180px;display:block;overflow:visible;touch-action:pan-y}
 .plotbox text{fill:var(--mute);font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-variant-numeric:tabular-nums}
 .plotbox .g{stroke:var(--line)}
 .drives{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 20px}
 .drives>div{display:flex;align-items:center;gap:14px;min-width:0}
 .drives .ring{width:96px;height:96px}.drives .full .v{stroke:var(--red)}
-#tip{position:fixed;pointer-events:none;background:#0f1012;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14.5px;z-index:9;max-width:320px;display:none}
-#tip div{display:flex;align-items:center;gap:8px}
 @media (max-width:860px){
   .tl{grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
   .tl .track,.tl .axis,.tl .plot,.tl .legend{grid-column:1/-1}
@@ -142,7 +118,6 @@ td:first-child{overflow-wrap:anywhere}
   #net,#disk{order:1}
   .end.on b::after{content:" ●";color:#ffe9a8}
   #running{grid-template-columns:minmax(0,1fr)}
-  .axis span:nth-child(even){display:none}
 }
 </style>
 </head>
@@ -237,7 +212,6 @@ td:first-child{overflow-wrap:anywhere}
     </details>
   </section>
 </main>
-<div id="tip"></div>
 <script src="/site.js"></script>
 <script>
 "use strict";
@@ -745,13 +719,6 @@ function drawCpu(){
 }
 
 // ---------- tooltips ----------
-const tip = $("#tip");
-function showTip(html, x, y){
-  tip.innerHTML = html; tip.style.display = "block";
-  tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, x + 14)) + "px";
-  tip.style.top = Math.max(8, Math.min(innerHeight - tip.offsetHeight - 8, y + 16)) + "px";
-}
-const hideTip = () => { tip.style.display = "none"; $("#cross")?.setAttribute("visibility", "hidden"); };
 $("#cpu").addEventListener("pointermove", e => {
   if (!span || !data.cpu) return;
   const box = $("#cpu").getBoundingClientRect();
@@ -766,12 +733,6 @@ $("#cpu").addEventListener("pointermove", e => {
   showTip(`<span class="sub">${clock(t)}</span>${lines.join("")}${ran.length ? `<span class="sub">Ran then: ${ran.join(", ")}</span>` : ""}`, e.clientX, e.clientY);
 });
 $("#cpu").addEventListener("pointerleave", hideTip);
-for (const sel of ["#jobs", "#dots"]) for (const ev of ["pointerover", "focusin"]) $(sel).addEventListener(ev, e => {
-  const r = e.target.closest(".run,.dot"); if (!r) return;
-  const b = r.getBoundingClientRect(); showTip(esc(r.dataset.tip), b.left, b.bottom);
-});
-for (const sel of ["#jobs", "#dots"]) for (const ev of ["pointerout", "focusout"]) $(sel).addEventListener(ev, hideTip);
-
 for (const [sel, ready, flows] of [["#flow", () => data.media, FLOWS], ["#wan-c", () => data.internet, WAN]]){
   const svg = $(sel), cross = () => svg.querySelector(".cross");
   svg.addEventListener("pointermove", e => {
@@ -792,8 +753,6 @@ $("#days").addEventListener("pointermove", e => {
   showTip(`<span class="sub">${i === 29 ? "Today so far" : date(d.t)}</span>` + (d.all == null ? "<div>no data</div>" : row(REST, d.all - d.films, "Everything else") + row(FILMS, d.films, "Films and shows")), e.clientX, e.clientY);
 });
 $("#days").addEventListener("pointerleave", () => { hideTip(); $("#days .cross")?.setAttribute("visibility", "hidden"); });
-$("#map").addEventListener("pointermove", e => { const t = e.target.closest(".tile"); if (t) showTip(esc(t.dataset.tip), e.clientX, e.clientY); });
-$("#map").addEventListener("pointerleave", hideTip);
 $("#find").addEventListener("input", renderRows);
 
 // ---------- refresh ----------
