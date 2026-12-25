@@ -20,7 +20,7 @@ spec:
       # Set here rather than in DNS, so a wrong DNS answer cannot redirect it.
       hostAliases:
         - ip: 10.10.0.1
-          hostnames: [OPNsense.internal]
+          hostnames: [opnsense.internal]
       containers:
         - name: opnsense-exporter
           # Pinned. `:latest` gave no way to tell which build was running,
