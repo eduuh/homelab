@@ -75,12 +75,13 @@ metadata:
     recurring-job-group.longhorn.io/no-backup: enabled
 spec:
   # intel-w-lenovothinkpad's share, mounted at /media-thinkpad. As media-vm.
+  # 250Gi leaves the drive room for local copies of the apps that run there.
   storageClassName: longhorn-media-thinkpad
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 400Gi
+      storage: 250Gi
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

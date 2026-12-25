@@ -84,6 +84,7 @@ configMapGenerator:
       - activity/apps.html
       - activity/media.html
       - activity/health.html
+      - activity/firewall.html
       - activity/site.css
       - activity/site.js
       - activity/machine.js

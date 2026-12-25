@@ -1,5 +1,5 @@
 # Activity: what the homelab is doing now (jobs, streaming, downloads, volume
-# rebuilds) and what ran in the last 24 hours, plus /apps, /media and /health.
+# rebuilds) and what ran in the last 24 hours, plus /apps, /media, /firewall and /health.
 # Static pages (cluster/apps/activity/) whose nginx proxies a few fixed,
 # read-only requests, like network-view.yaml.
 # apps.json lists every app once: /apps draws it, and Prometheus reads it as its

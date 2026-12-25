@@ -21,7 +21,7 @@ gone for good; it was removed on 2026-12-12.
 
 When the ACEMAGIC died, the replicas on `amd-w-minipc` were mid-rebuild and
 never became healthy, so faulted volumes came back from the nightly backups
-(NFS on Proxmox, `nfs://10.10.0.2:/srv/longhorn-backup`), not by salvage.
+(NFS, then on Proxmox, now on station: `nfs://10.10.0.204:/srv/longhorn-backup`), not by salvage.
 `intel-c-firewall` is still absent and its node config stays commented out in
 `cluster/storage/kustomization.yaml`; the `hdd` and `bulk` tags still have no
 backing disks.
@@ -34,7 +34,7 @@ Media is never replicated. The pool is four single-copy roots, each a
 Sonarr/Radarr root folder and a Jellyfin library path: `/media` (`media-storage`,
 400Gi on `amd-w-minipc`), `/media-vm` (`media-vm`, 300Gi pinned to
 `intel-w-desktop` by `longhorn-media-vm` and its `media-vm` node tag, used
-remotely from amd), `/media-thinkpad` (`media-thinkpad`, 400Gi, the same on
+remotely from amd), `/media-thinkpad` (`media-thinkpad`, 250Gi, the same on
 `intel-w-lenovothinkpad`) and `/archive` (station's 2TB HDD over NFS, imported onto
 directly; `media-archiver` is suspended).
 

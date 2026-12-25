@@ -16,3 +16,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s network/tests -v
+      # Runs each activity page in the runner's own Chrome.
+      - run: python3 -m unittest discover -s cluster/apps/activity/tests -v

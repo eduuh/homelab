@@ -48,11 +48,12 @@ spec:
   values:
     persistence:
       # 2, not 3. replica-soft-anti-affinity is false, so replicas must sit on
-      # separate nodes - a 3-replica volume can never be healthy on a cluster
-      # with fewer than 3 nodes. This one has 2: amd-w-minipc and
-      # intel-w-desktop (since 2026-12-12; the intel-w-acemagic worker is gone
-      # for good).
+      # separate nodes. With three nodes, a 3-replica volume would be degraded
+      # whenever any one of them is down.
       defaultClassReplicaCount: 2
+      # Keeps one copy on the node the app runs on, so reads stay off the network.
+      # New volumes only: an existing one needs spec.dataLocality set on it.
+      defaultDataLocality: best-effort
       # Retain: deleting a PVC must not delete the data (immich-library was on
       # Delete). Longhorn's manager recreates the default class from this.
       reclaimPolicy: Retain
