@@ -257,7 +257,7 @@ const CPU = '100 * (1 - avg by (instance)(rate(node_cpu_seconds_total{mode="idle
 
 async function loadProm(){
   const perJob = m => prom(`max by (namespace, job_name)(last_over_time(${m}[24h]))`);
-  const [info, cpu, wait, top, active, owner, start, done, failed, rebuild, backups, line] = await Promise.all([
+  const [info, cpu, wait, top, active, owner, start, done, failed, rebuild, restore, backups, line] = await Promise.all([
     prom("max by (node, internal_ip)(kube_node_info)"), prom(CPU),
     prom('100 * avg by (instance)(rate(node_cpu_seconds_total{mode="iowait"}[5m]))'),
     prom('topk(5, sum by (namespace)(rate(container_cpu_usage_seconds_total{container!=""}[5m])))'),
@@ -266,6 +266,7 @@ async function loadProm(){
     perJob("kube_job_status_start_time"), perJob("kube_job_status_completion_time"),
     prom('max by (namespace, job_name)(last_over_time(kube_job_failed{condition="true"}[24h])) > 0'),
     prom("max by (pvc)(longhorn_engine_rebuild_progress) < 100"),
+    prom('min by (volume)(longhorn_engine_restore_progress{restoring="true"})'),
     prom("max by (volume)(longhorn_volume_last_backup_at) > 0"),
     prom(`sum(rate(${wan("received")}[2m])) * 8`)
   ]);
@@ -292,6 +293,7 @@ async function loadProm(){
     nodes, wan:line[0] ? +line[0].value[1] : null, groups:Object.values(groups),
     top: top.map(r => ({ns:r.metric.namespace, cores:+r.value[1]})).sort((a,b) => b.cores - a.cores),
     rebuild: rebuild.map(r => ({pvc:r.metric.pvc, pct:+r.value[1]})),
+    restore: restore.map(r => ({volume:r.metric.volume, pct:+r.value[1]})),
     backups: backups.map(r => +r.value[1])
   };
 }
@@ -386,9 +388,10 @@ async function loadCommits(){
   }
   data.commits = out;
 }
+const liveAt = () => data.commits ? data.commits.findIndex(c => c.sha === sha(data.flux.git.revision)) : -1;
 function renderDeploys(){
   const f = data.flux; if (!f) return;
-  const {git, seen} = f, live = data.commits ? data.commits.findIndex(c => c.sha === sha(git.revision)) : -1;
+  const {git, seen} = f, live = liveAt();
   const row = (left, right, cls = "sub") => `<div class="dep">${left}<span class="r ${cls}">${right}</span></div>`;
   const state = (c, i) => {
     if (i === live) return [`Live${seen[c.sha] ? `, ${ago(seen[c.sha])}` : ""}`, "good"];
@@ -519,6 +522,15 @@ function renderRows(){
 }
 
 // ---------- running now ----------
+// A failed deployment is not running: the Deployments card and an alert report it.
+function deploying(){
+  const f = data.flux; if (!f) return [];
+  const {git, charts} = f, busy = git.ready === "Unknown", next = git.ready === "False" ? [] : (data.commits || []).slice(0, Math.max(0, liveAt()));
+  const out = next.map(c => ({name:c.title, right:`Merged ${ago(c.at)}`, icon:"cog", sub:busy ? "Deploying now" : "Waiting to deploy"}));
+  if (busy && !out.length) out.push({name:"Changes from git", icon:"cog", sub:"Deploying now"});
+  for (const c of charts) if (c.ready === "Unknown") out.push({name:`Helm chart ${c.name}`, icon:"box", sub:"Updating now"});
+  return out;
+}
 function running(){
   const out = [], p = data.prom, d = data.downloads;
   for (const g of p?.groups || []){
@@ -536,6 +548,8 @@ function running(){
     }
   }
   for (const r of p?.rebuild || []) out.push({name:`Rebuilding ${r.pvc}`, rebuild:true, pct:r.pct, sub:"Making another copy of this volume"});
+  for (const r of p?.restore || []) out.push({name:`Restoring ${r.volume}`, pct:r.pct, sub:"Copying this volume back from its backup"});
+  out.push(...deploying());
   for (const s of d?.unpacking || []) out.push({name:s.name, right:s.status, icon:"box", sub:s.action_line || "Download finished, processing"});
   if (d?.moving){
     const s = d.queue.slots.find(s => s.status === "Downloading");
@@ -724,8 +738,8 @@ poll("SABnzbd", loadDownloads, 5000, () => { renderNow(); renderQueue(); });
 poll("Jellyfin", loadWatching, 5000, () => { renderNow(); renderWatching(); });
 poll("Internet use", loadInternet, 60000, renderInternet);
 poll("Media traffic", loadMedia, 60000, renderMedia);
-poll("Flux", loadFlux, 15000, renderDeploys);
-poll("GitHub", loadCommits, 60000, renderDeploys);
+poll("Flux", loadFlux, 15000, () => { renderNow(); renderDeploys(); });
+poll("GitHub", loadCommits, 60000, () => { renderNow(); renderDeploys(); });
 poll("Image cache", loadCache, 60000, renderCache);
 setInterval(() => { if (!document.hidden && data.prom) renderNow(); }, 1000);
 addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderMedia(); renderInternet(); });
