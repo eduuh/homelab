@@ -79,9 +79,11 @@ td:first-child{overflow-wrap:anywhere}
 .dep{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
 .dep:last-child{border:0}
 .dep a,.dep .n{color:inherit;text-decoration:none;overflow-wrap:anywhere;min-width:0}.dep a:hover{text-decoration:underline}
+.tag{display:inline-block;margin-left:8px;padding:0 8px;border:1px solid #b57bee;border-radius:999px;font-size:13px;white-space:nowrap}
 .dep .r{text-align:right;flex:none;max-width:45%}
 #dots{position:relative;height:132px;border-bottom:1px solid #4a4f58}
 .dot{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%}
+.dot.local{border-radius:3px}
 .dot::after{content:"";position:absolute;inset:-1px -5px}
 .dot:hover,.dot:focus-visible,.dot.live{outline:2px solid var(--text);outline-offset:2px;z-index:1}
 @media (max-width:860px){
@@ -322,13 +324,17 @@ async function loadFlux(){
   data.flux = {git, seen:Object.fromEntries(seen.map(r => [sha(r.metric.revision), +r.value[1]])),
     charts:parts.map(r => r.metric).filter(m => m.customresource_kind === "HelmRelease").sort((a,b) => (a.ready === "True") - (b.ready === "True") || (b.deployed || "").localeCompare(a.deployed || ""))};
 }
+// wira360's scripts/deploy-local.sh skips the pull request and CI, but still commits here and names itself
+// in the message, for a rollback too. A kubectl apply leaves no commit, so it cannot be shown.
+const LOCAL = /\bscripts\/deploy-local\.sh\b/, BY_HAND = "Deployed by hand";
 async function loadCommits(){
   const all = await getJSON("/api/commits"), by = Object.fromEntries(all.map(c => [c.sha, c])), out = [];
   // Follow main itself: the commits inside a merged branch were never deployed one by one.
   for (let c = all[0]; c; c = by[c.parents[0]?.sha]){
     const [first, , body] = c.commit.message.split("\n"), merge = first.match(/^Merge pull request #(\d+)/);
     const [, title, pr] = merge ? [, body || first, merge[1]] : first.match(/^(.*?)(?: \(#(\d+)\))?$/);
-    out.push({sha:c.sha, title, at:Date.parse(c.commit.committer.date) / 1000, url:`https://github.com/eduuh/homelab/${pr ? `pull/${pr}` : `commit/${c.sha}`}`});
+    const local = /^chore\(wira360\): /.test(first) && LOCAL.test(c.commit.message);
+    out.push({sha:c.sha, title:local ? title.replace(/ \(local\)$/, "") : title, local, at:Date.parse(c.commit.committer.date) / 1000, url:`https://github.com/eduuh/homelab/${pr ? `pull/${pr}` : `commit/${c.sha}`}`});
   }
   data.commits = out;
 }
@@ -340,9 +346,9 @@ function renderDeploys(){
   const state = (c, i) => {
     if (i === live) return [`Live${seen[c.sha] ? `, ${ago(seen[c.sha])}` : ""}`, "good"];
     if (i < live) return git.ready === "False" ? [`Not applied: ${esc(git.reason || "unknown reason")}`, "bad"] : git.ready === "Unknown" ? ["Deploying now", "good"] : ["Waiting to deploy"];
-    return seen[c.sha] ? [`Deployed ${ago(seen[c.sha])}`] : live < 0 ? [`Merged ${ago(c.at)}`] : ["Deployed"];
+    return seen[c.sha] ? [`Deployed ${ago(seen[c.sha])}`] : live < 0 ? [`${c.local ? "Pushed" : "Merged"} ${ago(c.at)}`] : ["Deployed"];
   };
-  const list = (data.commits || []).slice(0, Math.max(8, live + 1)).map((c, i) => row(`<a href="${esc(c.url)}" target="_blank" rel="noreferrer">${esc(c.title)}</a>`, ...state(c, i))).join("");
+  const list = (data.commits || []).slice(0, Math.max(8, live + 1)).map((c, i) => row(`<a href="${esc(c.url)}" target="_blank" rel="noreferrer">${esc(c.title)}${c.local ? `<span class="tag">${BY_HAND}</span>` : ""}</a>`, ...state(c, i))).join("");
   // Without the live commit in the list (GitHub down or behind), name it by its id.
   $("#deploys").innerHTML = (live < 0 ? row(`<span class="n">Version ${esc(sha(git.revision).slice(0, 7) || "unknown")}</span>`, git.ready === "False" ? `Next change not applied: ${esc(git.reason || "unknown reason")}` : "Live", git.ready === "False" ? "bad" : "good") : "") + list;
   $("#charts").innerHTML = f.charts.map(c => { const [cls, text] = c.ready === "False" ? ["fail", `Failed: ${c.reason || "unknown reason"}`] : c.ready !== "True" ? ["wait", "Deploying now"] : ["", c.deployed ? `Updated ${ago(Date.parse(c.deployed) / 1000)}` : "Ready"];
@@ -356,18 +362,18 @@ function renderDeploys(){
 }
 // One dot per change at the time it was merged; dots that would overlap stack up.
 // The axis starts at the oldest change loaded when that is under 24 hours ago, so missing data is not shown as quiet.
-const KINDS = [["New", "#338ced", /^feat/], ["Fix", "#e76624", /^fix/], ["Upkeep", "#00a888", /./]];
+const KINDS = [[BY_HAND, "#b57bee", c => c.local], ["New", "#338ced", c => /^feat/.test(c.title)], ["Fix", "#e76624", c => /^fix/.test(c.title)], ["Upkeep", "#00a888", () => true]];
 function drawDots(list){
   const box = $("#dots"), W = box.clientWidth, len = Math.min(DAY, now() - list.at(-1).at), t0 = now() - len, slots = Math.floor(W / 18), high = {}, count = KINDS.map(() => 0);
   const marks = list.filter(c => c.at >= t0).reverse().map(c => {
-    const k = KINDS.findIndex(k => k[2].test(c.title)), s = Math.min(slots - 1, Math.floor((c.at - t0) / len * slots)), n = high[s] = (high[s] || 0) + 1; count[k]++;
+    const k = KINDS.findIndex(k => k[2](c)), s = Math.min(slots - 1, Math.floor((c.at - t0) / len * slots)), n = high[s] = (high[s] || 0) + 1; count[k]++;
     return {c, k, s, n};
   });
   const step = Math.min(18, 112 / Math.max(1, ...Object.values(high)));
-  const html = marks.map(({c, k, s, n}) => { const text = `${c.title}. ${c.note}. Merged ${clock(c.at)}`;
-    return `<a class="dot ${c.live ? "live" : ""}" href="${esc(c.url)}" target="_blank" rel="noreferrer" style="left:${(s + .5) / slots * 100}%;bottom:${(n - 1) * step + 5}px;background:${KINDS[k][1]}" data-tip="${esc(text)}" aria-label="${esc(text)}"></a>`; }).join("") || `<p class="empty">No changes</p>`;
+  const html = marks.map(({c, k, s, n}) => { const text = `${c.title}. ${c.local ? `${BY_HAND}. ` : ""}${c.note}. ${c.local ? "Pushed" : "Merged"} ${clock(c.at)}`;
+    return `<a class="dot ${c.live ? "live" : ""} ${c.local ? "local" : ""}" href="${esc(c.url)}" target="_blank" rel="noreferrer" style="left:${(s + .5) / slots * 100}%;bottom:${(n - 1) * step + 5}px;background:${KINDS[k][1]}" data-tip="${esc(text)}" aria-label="${esc(text)}"></a>`; }).join("") || `<p class="empty">No changes</p>`;
   if (!box.contains(document.activeElement)) box.innerHTML = html;
-  $("#dots-k").innerHTML = KINDS.map(([name, color], i) => `<span><i class="sw" style="background:${color};border-radius:50%"></i>${name}<b class="num">${count[i]}</b></span>`).join("") + `<span><i class="sw" style="background:none;border-radius:50%;border:2px solid var(--text)"></i>Live now</span>`;
+  $("#dots-k").innerHTML = KINDS.map(([name, color], i) => `<span><i class="sw" style="background:${color};border-radius:${name === BY_HAND ? "3px" : "50%"}"></i>${name}<b class="num">${count[i]}</b></span>`).join("") + `<span><i class="sw" style="background:none;border-radius:50%;border:2px solid var(--text)"></i>Live now</span>`;
   $("#dots-x").innerHTML = dayAxis(t0, len);
 }
 
@@ -426,7 +432,7 @@ function renderRows(){
 function deploying(){
   const f = data.flux; if (!f) return [];
   const {git, charts} = f, busy = git.ready === "Unknown", next = git.ready === "False" ? [] : (data.commits || []).slice(0, Math.max(0, liveAt()));
-  const out = next.map(c => ({name:c.title, right:`Merged ${ago(c.at)}`, icon:"cog", sub:busy ? "Deploying now" : "Waiting to deploy"}));
+  const out = next.map(c => ({name:c.title, right:`${c.local ? `${BY_HAND}, pushed` : "Merged"} ${ago(c.at)}`, icon:"cog", sub:busy ? "Deploying now" : "Waiting to deploy"}));
   if (busy && !out.length) out.push({name:"Changes from git", icon:"cog", sub:"Deploying now"});
   for (const c of charts) if (c.ready === "Unknown") out.push({name:`Helm chart ${c.name}`, icon:"box", sub:"Updating now"});
   return out;
@@ -537,7 +543,7 @@ function lastDeploy(){
   const f = data.flux; if (!f) return "";
   if (f.git.ready === "False") return `<div class="bad">Next change not applied: ${esc(f.git.reason || "unknown reason")}</div>`;
   const c = data.commits?.[liveAt()], t = c && f.seen[c.sha];
-  return c ? `<div class="sub">Last deployed: ${esc(c.title)}${t ? `, ${ago(t)}` : ""}</div>` : "";
+  return c ? `<div class="sub">Last deployed${c.local ? " by hand" : ""}: ${esc(c.title)}${t ? `, ${ago(t)}` : ""}</div>` : "";
 }
 function renderNow(){
   const p = data.prom, items = running();
