@@ -137,9 +137,12 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
 .wide{grid-column:1/-1}
 .keys{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:10px;font-size:14.5px}
 .keys span{display:flex;align-items:center;gap:8px}
-#flow{width:100%;height:180px;display:block;overflow:visible;touch-action:pan-y}
-#flow text{fill:var(--mute);font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-variant-numeric:tabular-nums}
-#flow .g{stroke:var(--line)}
+.plotbox{width:100%;height:180px;display:block;overflow:visible;touch-action:pan-y}
+.plotbox text{fill:var(--mute);font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-variant-numeric:tabular-nums}
+.plotbox .g{stroke:var(--line)}
+.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.split{display:flex;gap:2px;height:34px;margin-bottom:10px}
+.split i{border-radius:6px;min-width:4px}
 .drives{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 26px}
 #tip{position:fixed;pointer-events:none;background:#0f1012;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14.5px;z-index:9;max-width:320px;display:none}
 #tip div{display:flex;align-items:center;gap:8px}
@@ -151,6 +154,7 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
   #jobs .last{grid-column:2}#jobs .track,#jobs .axis{grid-column:1/-1}
   .tl .name,.tl .last{margin-top:10px}.tl .pad{display:none}
   .legend b{margin-left:0}
+  .stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}
   .media,.drives{grid-template-columns:minmax(0,1fr)}.stats b{font-size:20px}.stats div{padding:10px}
   .cache{grid-template-columns:minmax(0,1fr)}#map{height:460px}
   header{padding:18px 18px 0}h1{font-size:38px;width:100%}#updated{margin-left:0}
@@ -190,12 +194,22 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
     <section class="card top5"><h2>Using the most CPU</h2><div id="top"></div></section>
   </div>
   <section class="card" style="margin-bottom:16px">
+    <h2>Internet use, whole home</h2>
+    <div class="stats four" id="wan"></div>
+    <h3>What was downloaded in the last 24 hours</h3>
+    <div class="split" id="wan-s" aria-hidden="true"></div>
+    <div class="keys" id="wan-l"></div>
+    <h3 style="margin-top:22px">Speed, last 24 hours</h3>
+    <div class="keys" id="wan-k"></div>
+    <svg class="plotbox" id="wan-c" role="img" aria-label="Internet speed over the last 24 hours"></svg><div class="axis" id="wan-x"></div>
+  </section>
+  <section class="card" style="margin-bottom:16px">
     <h2>Films and shows</h2>
     <div class="media">
       <div><h3 id="watch-h">Watching now</h3><div id="watch"><p class="empty">Waiting for data</p></div></div>
       <div><h3>Downloaded</h3><div class="stats" id="got"></div><div id="queue"></div></div>
       <div class="wide"><h3>Streaming and download traffic, last 24 hours</h3><div class="keys" id="flow-k"></div>
-        <svg id="flow" role="img" aria-label="Streaming and download traffic over the last 24 hours"></svg><div class="axis" id="flow-x"></div></div>
+        <svg class="plotbox" id="flow" role="img" aria-label="Streaming and download traffic over the last 24 hours"></svg><div class="axis" id="flow-x"></div></div>
       <div class="wide"><h3>Room left for media</h3><div class="drives" id="drives"></div></div>
     </div>
   </section>
@@ -278,7 +292,7 @@ const ago = t => { const s = now() - t; return s < 60 ? "just now" : s < 3600 ? 
 const clock = t => new Date(t*1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
 
 // ---------- data ----------
-const data = { prom:null, cpu:null, downloads:null, cache:null, media:null, watching:null, errors:{} };
+const data = { prom:null, cpu:null, downloads:null, cache:null, media:null, watching:null, internet:null, errors:{} };
 async function getJSON(url){
   const r = await fetch(url, {credentials:"same-origin", signal:AbortSignal.timeout(20000)});
   if (!r.ok) throw new Error(`${r.status}`);
@@ -290,7 +304,7 @@ const ip = m => m.instance.split(":")[0];
 
 async function loadProm(){
   const perJob = m => prom(`max by (namespace, job_name)(last_over_time(${m}[24h]))`);
-  const [info, cpu, wait, top, active, owner, start, done, failed, rebuild, backups] = await Promise.all([
+  const [info, cpu, wait, top, active, owner, start, done, failed, rebuild, backups, line] = await Promise.all([
     prom("max by (node, internal_ip)(kube_node_info)"), prom(CPU),
     prom('100 * avg by (instance)(rate(node_cpu_seconds_total{mode="iowait"}[5m]))'),
     prom('topk(5, sum by (namespace)(rate(container_cpu_usage_seconds_total{container!=""}[5m])))'),
@@ -299,7 +313,8 @@ async function loadProm(){
     perJob("kube_job_status_start_time"), perJob("kube_job_status_completion_time"),
     prom('max by (namespace, job_name)(last_over_time(kube_job_failed{condition="true"}[24h])) > 0'),
     prom("max by (pvc)(longhorn_engine_rebuild_progress) < 100"),
-    prom("max by (volume)(longhorn_volume_last_backup_at) > 0")
+    prom("max by (volume)(longhorn_volume_last_backup_at) > 0"),
+    prom(`sum(rate(${wan("received")}[2m])) * 8`)
   ]);
   if (!info.length || !cpu.length) throw new Error("no node metrics");
   const nodes = info.map(r => ({name:r.metric.node, ip:r.metric.internal_ip})).sort((a,b) => a.ip.localeCompare(b.ip));
@@ -321,7 +336,7 @@ async function loadProm(){
     g.usual = g.runs.filter(r => r.end).map(r => r.end - r.start).at(-1);
   }
   data.prom = {
-    nodes, groups:Object.values(groups),
+    nodes, wan:line[0] ? +line[0].value[1] : null, groups:Object.values(groups),
     top: top.map(r => ({ns:r.metric.namespace, cores:+r.value[1]})).sort((a,b) => b.cores - a.cores),
     rebuild: rebuild.map(r => ({pvc:r.metric.pvc, pct:+r.value[1]})),
     backups: backups.map(r => +r.value[1])
@@ -359,6 +374,19 @@ async function loadMedia(){
   const of = (rs, k) => +(rs.find(r => r.metric.persistentvolumeclaim === k)?.value[1] ?? NaN);
   data.media = {out, got, sent:+(sent[0]?.value[1] || 0), cpu:+(cpu[0]?.value[1] || 0), stats,
     pools:Object.entries(POOLS).map(([k,name]) => ({name, used:of(used,k), cap:of(cap,k)})).filter(p => p.cap)};
+}
+// The firewall's own counters, so this covers every device at home, not just the lab.
+const wan = dir => `opnsense_interfaces_${dir}_bytes_total{interface="WAN"}`;
+async function loadInternet(){
+  const end = Math.floor(now()/300)*300, range = async q => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]);
+  const sum = async (m, w) => { const x = await prom(`sum(increase(${m}[${w}]))`); return x[0] ? +x[0].value[1] : null; };
+  const [down, up, day, week, month, sent, sab] = await Promise.all([
+    range(`sum(rate(${wan("received")}[5m])) * 8`), range(`sum(rate(${wan("transmitted")}[5m])) * 8`),
+    sum(wan("received"), "24h"), sum(wan("received"), "7d"), sum(wan("received"), "30d"), sum(wan("transmitted"), "24h"),
+    sum('container_network_receive_bytes_total{namespace="media",pod=~"sabnzbd-.*",interface="eth0"}', "24h")
+  ]);
+  if (day == null) throw new Error("the firewall is not reporting");
+  data.internet = {down, up, day, week, month, sent, sab:Math.min(sab || 0, day)};
 }
 async function loadWatching(){
   data.watching = (await getJSON("/api/watching")).filter(s => s.NowPlayingItem);
@@ -429,18 +457,35 @@ function renderMedia(){
   $("#got").innerHTML = [["Today", m.stats.day], ["This week", m.stats.week], ["This month", m.stats.month]].map(([k,v]) => `<div><b>${big(v)}</b><span class="sub">${k}</span></div>`).join("");
   $("#drives").innerHTML = m.pools.map(p => `<div><div class="row"><b>${p.name}</b><span class="num">${big(p.cap - p.used)} free</span></div>
     <div class="bar"><i style="width:${100 * p.used / p.cap}%${p.used / p.cap > .9 ? ";background:var(--red)" : ""}"></i></div><div class="sub">${big(p.used)} of ${big(p.cap)} used</div></div>`).join("");
-  $("#flow-k").innerHTML = FLOWS().map(f => `<span><i class="key" style="background:${f.color}"></i>${f.name}<b class="num">${mbps(f.pts.at(-1)?.[1] || 0)}</b></span>`).join("") +
+  $("#flow-k").innerHTML = flowKeys(FLOWS()) +
     `<span>Streamed in 24 h<b class="num">${big(m.sent)}</b></span><span>Jellyfin is using<b class="num">${m.cpu.toFixed(2)} cores</b></span>`;
-  const svg = $("#flow"), W = svg.clientWidth, H = 180, t1 = now(), t0 = t1 - DAY;
-  const max = niceMax(Math.max(1e6, ...FLOWS().flatMap(f => f.pts.map(p => p[1])))), X = t => (t - t0) / DAY * W, Y = v => H - 4 - v / max * (H - 10);
+  drawFlows("#flow", "#flow-x", FLOWS());
+}
+function drawFlows(sel, axis, flows){
+  const svg = $(sel), W = svg.clientWidth, H = 180, t1 = now(), t0 = t1 - DAY;
+  const max = niceMax(Math.max(1e6, ...flows.flatMap(f => f.pts.map(p => p[1])))), X = t => (t - t0) / DAY * W, Y = v => H - 4 - v / max * (H - 10);
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.dataset.t0 = t0;
   const ys = [0, max/2, max];
-  svg.innerHTML = ys.map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") + FLOWS().map(f => {
+  svg.innerHTML = ys.map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") + flows.map(f => {
     let prev = 0, d = "";
     for (const [t,v] of f.pts){ if (t < t0) continue; d += `${t - prev > 600 ? "M" : "L"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`; prev = t; }
     return `<path d="${d}" fill="none" stroke="${f.color}" stroke-width="2.5" stroke-linejoin="round"/>`;
-  }).join("") + ys.slice(1).map(v => `<text x="2" y="${Y(v) + (v === max ? 15 : -5)}">${mbps(v)}</text>`).join("") + `<line id="cross2" y1="0" y2="${H}" stroke="#9aa0a9" visibility="hidden"/>`;
-  $("#flow-x").innerHTML = [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(t0 + DAY*i/4)}</span>`).join("");
+  }).join("") + ys.slice(1).map(v => `<text x="2" y="${Y(v) + (v === max ? 15 : -5)}">${mbps(v)}</text>`).join("") + `<line class="cross" y1="0" y2="${H}" stroke="#9aa0a9" visibility="hidden"/>`;
+  $(axis).innerHTML = [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(t0 + DAY*i/4)}</span>`).join("");
+}
+const flowKeys = flows => flows.map(f => `<span><i class="key" style="background:${f.color}"></i>${f.name}<b class="num">${mbps(f.pts.at(-1)?.[1] || 0)}</b></span>`).join("");
+
+// ---------- internet ----------
+const WAN = () => [{name:"Download", color:"#338ced", pts:data.internet.down}, {name:"Upload", color:"#e24d8b", pts:data.internet.up}];
+function renderInternet(){
+  const n = data.internet; if (!n) return;
+  $("#wan").innerHTML = [["Downloaded, 24 hours", n.day], ["Downloaded, 7 days", n.week], ["Downloaded, 30 days", n.month], ["Uploaded, 24 hours", n.sent]]
+    .map(([k,v]) => `<div><b>${v == null ? "–" : big(v)}</b><span class="sub">${k}</span></div>`).join("");
+  const rest = n.day - n.sab, parts = [["Films and shows (SABnzbd)", n.sab, "#d28e05"], ["Everything else at home", rest, "#338ced"]];
+  $("#wan-s").innerHTML = parts.map(([,v,c]) => `<i style="flex:${v / n.day};background:${c}"></i>`).join("");
+  $("#wan-l").innerHTML = parts.map(([k,v,c]) => `<span><i class="sw" style="background:${c}"></i>${k}<b class="num">${big(v)}, ${Math.round(100 * v / n.day)}%</b></span>`).join("");
+  $("#wan-k").innerHTML = flowKeys(WAN());
+  drawFlows("#wan-c", "#wan-x", WAN());
 }
 
 // ---------- image cache ----------
@@ -508,7 +553,7 @@ function running(){
   if (d?.moving){
     const s = d.queue.slots.find(s => s.status === "Downloading");
     const rest = d.queue.noofslots - 1;
-    if (s) out.push({name:s.filename, pct:+s.percentage, download:`${d.queue.speed}B/s`,
+    if (s) out.push({name:s.filename, pct:+s.percentage, download:true,
       sub:`Downloading at ${d.queue.speed}B/s, ${s.timeleft} left${rest > 0 ? `, ${rest} more queued` : ""}`});
   }
   return out;
@@ -531,7 +576,7 @@ const SHAPES = {   // body outline, its top and height, and extra parts
 const shape = n => /thinkpad|laptop/.test(n) ? "laptop" : /minipc/.test(n) ? "mini" : "tower";
 const nice = n => /thinkpad/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
 function renderScene(items){
-  const p = data.prom, d = data.downloads, box = $("#machines"), names = p.nodes.map(n => n.name).join();
+  const p = data.prom, box = $("#machines"), names = p.nodes.map(n => n.name).join();
   // Built once, then only updated, so the lights and levels animate smoothly.
   if (box.dataset.names !== names){
     box.dataset.names = names;
@@ -552,9 +597,9 @@ function renderScene(items){
     if (light.style.animationDuration !== led) light.style.animationDuration = led;
     el.querySelector(".cap span").textContent = n.cpu == null ? "No data" : n.wait >= DISK_WAIT ? "Waiting on disk" : v >= VERY_BUSY ? "Flat out" : v >= BUSY ? "Working hard" : v >= 25 ? "Working" : "Relaxed";
   });
-  const down = items.find(i => i.download), bak = items.find(i => i.backup);
+  const line = p.wan, down = line >= 10e6 || items.some(i => i.download), bak = items.find(i => i.backup);
   $("#net").classList.toggle("on", !!down); $("#net-p").classList.toggle("flow", !!down);
-  $("#net-t").textContent = down ? down.download : !d || data.errors.SABnzbd ? "Unknown" : "No downloads";
+  $("#net-t").textContent = line == null ? "Unknown" : `${mbps(line)} coming in`;
   $("#disk").classList.toggle("on", !!bak); $("#disk-p").classList.toggle("flow", !!bak);
   $("#disk-t").textContent = bak ? bak.backup : p.backups.length ? `Last used ${ago(p.backups.reduce((a,b) => Math.max(a,b)))}` : "No backups";
   box.classList.toggle("copy", items.some(i => i.rebuild));
@@ -670,15 +715,18 @@ for (const ev of ["pointerover", "focusin"]) $("#jobs").addEventListener(ev, e =
 });
 for (const ev of ["pointerout", "focusout"]) $("#jobs").addEventListener(ev, hideTip);
 
-$("#flow").addEventListener("pointermove", e => {
-  if (!data.media) return;
-  const box = $("#flow").getBoundingClientRect(), t0 = +$("#flow").dataset.t0;
-  const t = Math.round((t0 + (e.clientX - box.left) / box.width * DAY) / 300) * 300, px = (t - t0) / DAY * box.width, c = $("#cross2");
-  c.setAttribute("x1", px); c.setAttribute("x2", px); c.setAttribute("visibility", "visible");
-  showTip(`<span class="sub">${clock(t)}</span>` + FLOWS().map(f => { const v = f.pts.find(p => p[0] === t)?.[1];
-    return `<div><span class="key" style="background:${f.color}"></span><b class="num">${v == null ? "no data" : mbps(v)}</b> <span class="sub">${f.name}</span></div>`; }).join(""), e.clientX, e.clientY);
-});
-$("#flow").addEventListener("pointerleave", () => { hideTip(); $("#cross2")?.setAttribute("visibility", "hidden"); });
+for (const [sel, ready, flows] of [["#flow", () => data.media, FLOWS], ["#wan-c", () => data.internet, WAN]]){
+  const svg = $(sel), cross = () => svg.querySelector(".cross");
+  svg.addEventListener("pointermove", e => {
+    if (!ready()) return;
+    const box = svg.getBoundingClientRect(), t0 = +svg.dataset.t0, c = cross();
+    const t = Math.round((t0 + (e.clientX - box.left) / box.width * DAY) / 300) * 300, px = (t - t0) / DAY * box.width;
+    c.setAttribute("x1", px); c.setAttribute("x2", px); c.setAttribute("visibility", "visible");
+    showTip(`<span class="sub">${clock(t)}</span>` + flows().map(f => { const v = f.pts.find(p => p[0] === t)?.[1];
+      return `<div><span class="key" style="background:${f.color}"></span><b class="num">${v == null ? "no data" : mbps(v)}</b> <span class="sub">${f.name}</span></div>`; }).join(""), e.clientX, e.clientY);
+  });
+  svg.addEventListener("pointerleave", () => { hideTip(); cross()?.setAttribute("visibility", "hidden"); });
+}
 $("#map").addEventListener("pointermove", e => { const t = e.target.closest(".tile"); if (t) showTip(esc(t.dataset.tip), e.clientX, e.clientY); });
 $("#map").addEventListener("pointerleave", hideTip);
 $("#find").addEventListener("input", renderRows);
@@ -699,10 +747,11 @@ poll("Prometheus", loadProm, 15000, () => { renderNow(); renderDay(); });
 poll("CPU history", loadCpu, 60000, renderDay);
 poll("SABnzbd", loadDownloads, 5000, () => { renderNow(); renderQueue(); });
 poll("Jellyfin", loadWatching, 5000, () => { renderNow(); renderWatching(); });
+poll("Internet use", loadInternet, 60000, renderInternet);
 poll("Media traffic", loadMedia, 60000, renderMedia);
 poll("Image cache", loadCache, 60000, renderCache);
 setInterval(() => { if (!document.hidden && data.prom) renderNow(); }, 1000);
-addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderMedia(); });
+addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderMedia(); renderInternet(); });
 </script>
 </body>
 </html>
