@@ -21,7 +21,8 @@
 .job .why{grid-column:1/-1;font-size:14.5px}
 .job .num{text-align:right}
 code{overflow-wrap:anywhere;font-size:15px}
-.media{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px 36px}
+.media{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+h3.next{margin-top:20px}
 .show{display:flex;gap:16px;margin-bottom:18px}
 .show .txt{flex:1;min-width:0}
 .show .n{font-size:17px;font-weight:600;overflow-wrap:anywhere}
@@ -30,8 +31,7 @@ code{overflow-wrap:anywhere;font-size:15px}
 .none svg{width:92px;height:76px;flex:none;fill:none;stroke:#6f7884;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .get{margin-bottom:12px}
 .get .n{font-weight:600}
-.wide{grid-column:1/-1}
-.drives{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 20px}
+.drives{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px 20px}
 .drives>div{display:flex;align-items:center;gap:14px;min-width:0}
 .drives .ring{width:96px;height:96px}.drives .full .v{stroke:var(--red)}
 .card a.go{color:#7fb9f5}
@@ -42,20 +42,20 @@ code{overflow-wrap:anywhere;font-size:15px}
 <main>
   <nav id="nav"></nav>
   <div id="err" role="status" hidden></div>
-  <section class="card gap">
-    <h2>Watching and downloading</h2>
-    <div class="media">
-      <div data-from="Jellyfin"><h3 id="watch-h">Watching now</h3><div id="watch"><p class="empty wait">Waiting for data</p></div></div>
-      <div data-from="SABnzbd"><h3>Downloaded</h3><div class="stats" id="got"></div><div id="queue"></div></div>
-      <div class="wide"><h3>Streaming and download traffic, last 24 hours</h3><div class="keys" id="flow-k"></div>
-        <svg class="plotbox" id="flow" role="img" aria-label="Streaming and download traffic over the last 24 hours"></svg><div class="axis" id="flow-x"></div></div>
-      <div class="wide"><h3>Room left for media</h3><div class="drives" id="drives"></div></div>
-    </div>
-  </section>
+  <div class="media">
+    <section class="card" data-from="Jellyfin"><h2>Watching now</h2><div id="watch"><p class="empty wait">Waiting for data</p></div></section>
+    <section class="card" data-from="SABnzbd"><h2>Downloads</h2>
+      <h3>Downloaded</h3><div class="stats" id="got"></div>
+      <h3>In the queue</h3><div id="queue"></div>
+      <h3 class="next">Finished</h3><div id="done"><p class="empty wait">Waiting for data</p></div>
+    </section>
+  </div>
   <section class="card gap" data-from="Jellyfin"><h2>Recently added</h2><div class="wall" id="recent"><p class="empty wait">Waiting for data</p></div></section>
   <section class="card gap" data-from="Sonarr,Radarr"><h2>Coming in the next 30 days</h2><div class="wall" id="soon"><p class="empty wait">Waiting for data</p></div></section>
+  <section class="card gap"><h2>Streaming and download traffic, last 24 hours</h2><div class="keys" id="flow-k"></div>
+    <svg class="plotbox" id="flow" role="img" aria-label="Streaming and download traffic over the last 24 hours"></svg><div class="axis" id="flow-x"></div></section>
   <div class="top">
-    <section class="card" data-from="SABnzbd"><h2>Latest downloads</h2><div id="done"><p class="empty wait">Waiting for data</p></div></section>
+    <section class="card"><h2>Room left for media</h2><div class="drives" id="drives"></div></section>
     <section class="card"><h2>YouTube downloads</h2>
       <p>Paste a link into <a class="go" href="https://metube.eduuh.com" target="_blank" rel="noreferrer">MeTube</a>, pick a quality and press Add. Choose MP4 for editors that dislike WebM.</p>
       <p class="sub">Videos are saved on station's 2TB hard drive, owned by <b>dush</b>:<br><code>/srv/k8s-bulk/metube-metube-videos</code></p>
