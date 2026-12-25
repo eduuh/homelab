@@ -14,3 +14,6 @@ spec:
     - port: metrics
       interval: 30s
       scrapeTimeout: 10s
+    - port: names
+      interval: 1m
+      scrapeTimeout: 30s

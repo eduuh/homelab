@@ -80,6 +80,43 @@ spec:
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 3
+        # Device names from DHCP, which the exporter above cannot read.
+        - name: device-names
+          image: python:3.13-alpine
+          command: [python3, /app/device_names.py]
+          ports:
+            - name: names
+              containerPort: 8081
+              protocol: TCP
+          env:
+            - name: OPNSENSE_EXPORTER_OPS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: opnsense-exporter-secret
+                  key: api-key
+            - name: OPNSENSE_EXPORTER_OPS_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: opnsense-exporter-secret
+                  key: api-secret
+          resources:
+            requests:
+              cpu: 5m
+              memory: 24Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - { name: device-names, mountPath: /app, readOnly: true }
+      volumes:
+        - name: device-names
+          configMap: { name: device-names }
 ---
 apiVersion: v1
 kind: Service
@@ -96,3 +133,7 @@ spec:
       protocol: TCP
       port: 8080
       targetPort: 8080
+    - name: names
+      protocol: TCP
+      port: 8081
+      targetPort: 8081
