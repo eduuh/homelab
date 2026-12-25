@@ -209,3 +209,22 @@ spec:
           annotations:
             summary: "Flux state is not being monitored"
             description: "kube-state-metrics exports no Flux Kustomization, so FluxNotReady cannot fire."
+
+    - name: network
+      interval: 1m
+      rules:
+        # The firewall's address table (opnsense-exporter). New means no entry for
+        # this hardware address in the 30 days Prometheus keeps, so a device away
+        # longer than that alerts again. HOTSPOT is left out: guests are expected
+        # there. The 10m window holds the alert long enough to be delivered when
+        # the device leaves at once.
+        - alert: NewDeviceOnNetwork
+          expr: |
+            max by (mac, ip, interface_description) (max_over_time(opnsense_arp_table_entries{permanent="false",interface_description=~"LAN|IOT"}[10m]))
+            unless on (mac)
+            max by (mac) (max_over_time(opnsense_arp_table_entries{permanent="false",interface_description=~"LAN|IOT"}[30d] offset 1h))
+          labels:
+            severity: warning
+          annotations:
+            summary: "New device on {{ $labels.interface_description }}: {{ $labels.ip }}"
+            description: "A device with hardware address {{ $labels.mac }} joined the {{ $labels.interface_description }} network for the first time in 30 days. If you do not recognise it, see https://activity.eduuh.com/firewall and block it in OPNsense."
