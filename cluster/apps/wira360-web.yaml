@@ -393,7 +393,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/personal-web:sha-061233e@sha256:769dfd119b20be9eacabf0e410fde52f87efee3aed1432816d25d99170730dda
+          image: ghcr.io/eduuh/personal-web:sha-c89fe4a@sha256:89da453934596e8b4ec68cc3afab4263eaa47dfd5d449ea49538af565353d8b7
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -466,7 +466,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/dsa-web:sha-061233e@sha256:908f12e213dc69910a0be9ccee73d32fc098581789dcf4445e19cf7d56838b87
+          image: ghcr.io/eduuh/dsa-web:sha-c89fe4a@sha256:a5b5d99dfccfdbd313af64fa230a0507260b2170c4ae730f71b713d456d0c44f
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -635,7 +635,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/trading-web:sha-061233e@sha256:db2ebb9fe63de97c7651af9f52f019c5bfad7aecda79f0f7881bd3af251847e3
+          image: ghcr.io/eduuh/trading-web:sha-c89fe4a@sha256:259a9f796943bfa01076682e6acc56b9fe47b02305b7b884062b70651cd38039
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -662,8 +662,7 @@ spec:
   ports:
     - { name: http, port: 80, targetPort: http }
 ---
-# The trading journal is private: Authentik guards both hosts, as Cloudflare
-# Access does on Pages.
+# The trading journal is private: Authentik guards it.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -679,19 +678,8 @@ spec:
   tls:
     - hosts: [money.eduuh.com]
       secretName: eduuh-wildcard-tls
-    - hosts: [money.wira360.com]
-      secretName: wira360-web-tls
   rules:
     - host: money.eduuh.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: trading-web
-                port: { name: http }
-    - host: money.wira360.com
       http:
         paths:
           - path: /
@@ -726,7 +714,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/docs-web:sha-7d98c9c@sha256:8882d2eb29045bdf086a4f89a5159fac78965d97c0b342a4a5156de94145dad9
+          image: ghcr.io/eduuh/docs-web:sha-c89fe4a@sha256:7fefad80636128f4a5923f9d89c5d40f0a9f5663125ebcc80bb21dc00fd64944
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -753,8 +741,8 @@ spec:
   ports:
     - { name: http, port: 80, targetPort: http }
 ---
-# The contributor docs are owner-only: Authentik guards both hosts, as
-# Cloudflare Access does on Pages.
+# The contributor docs are owner-only: Authentik guards them. wira360's
+# scripts/release.sh refuses to publish docs-web without this auth-url.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -770,19 +758,8 @@ spec:
   tls:
     - hosts: [docs.eduuh.com]
       secretName: eduuh-wildcard-tls
-    - hosts: [docs.wira360.com]
-      secretName: wira360-web-tls
   rules:
     - host: docs.eduuh.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: docs-web
-                port: { name: http }
-    - host: docs.wira360.com
       http:
         paths:
           - path: /
