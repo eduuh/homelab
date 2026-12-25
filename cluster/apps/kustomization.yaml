@@ -85,6 +85,7 @@ configMapGenerator:
       - activity/health.html
       - activity/site.css
       - activity/site.js
+      - activity/machine.js
       - activity/apps.json
   - name: blackbox-config
     namespace: glance
