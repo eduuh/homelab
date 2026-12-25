@@ -52,7 +52,7 @@ repo declares, checked 2026-12-24:
 
 | Workstream | Status |
 |---|---|
-| 1. etcd snapshots | CronJob in `cluster/networking/etcd-snapshot.yaml`. It is deployed only if that file is listed, uncommented, in `cluster/networking/kustomization.yaml` |
+| 1. etcd snapshots | CronJob in `cluster/networking/etcd-snapshot.yaml`. Its Talos certificate expires after a year |
 | 2. Boot without NTP | `bootTimeout: 2m0s` in all three node patches (`provisioning/nodes/`). Live on all three since 2026-12-24 |
 | 3. LAN image cache | Live on all three nodes since 2026-12-24, and tested that day with the cache's internet blocked |
 
@@ -74,18 +74,21 @@ cannot do anything else via the Talos API.
 source scripts/homelab-env.sh
 
 # Generate a scoped config, on tmpfs. It expires after a year (8760h)
-talosctl -n 10.10.0.200 config new "$XDG_RUNTIME_DIR/homelab/etcd-snapshot.talosconfig" \
+talosctl -e 10.10.0.200 -n 10.10.0.200 config new "$XDG_RUNTIME_DIR/homelab/etcd-snapshot.talosconfig" \
   --roles os:etcd:backup \
   --crt-ttl 8760h
+
+# Store it. To renew, use: op item edit kube-system.etcd-snapshot-talosconfig --vault homelab "config[password]=..."
+op item create --vault homelab --category login \
+  --title kube-system.etcd-snapshot-talosconfig \
+  "config[password]=$(base64 -w0 < "$XDG_RUNTIME_DIR/homelab/etcd-snapshot.talosconfig")"
 ```
 
 Store it the way every other cluster Secret is stored
 (`cluster/README-SECRETS.md`): a 1Password item
 `kube-system.etcd-snapshot-talosconfig` in the `homelab` vault, with the file's
 contents **base64-encoded** in a field named `config`. The `ExternalSecret` that
-decodes it is already in `cluster/networking/etcd-snapshot.yaml`; the exact
-`op item create` command and the line to uncomment are in
-`cluster/networking/kustomization.yaml`. Then delete the file. Repeat before the certificate expires, or
+decodes it is in `cluster/networking/etcd-snapshot.yaml`. Then delete the file. Repeat before the certificate expires, or
 the snapshots stop.
 
 **Verify:**

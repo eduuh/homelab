@@ -5,18 +5,7 @@ resources:
   # DNS: *.eduuh.com is a wildcard record on the Pi-hole (10.10.0.106)
   # pointing at the pinned ingress-nginx address 10.10.0.54. There is no
   # in-cluster DNS stack: no external-dns, no etcd, no CoreDNS LoadBalancer.
-  #
-  # etcd-snapshot.yaml is off until its talosconfig is in 1Password; without it
-  # the Job cannot start. To enable:
-  #   1. source scripts/homelab-env.sh
-  #   2. talosctl -e 10.10.0.200 -n 10.10.0.200 config new "$XDG_RUNTIME_DIR/etcd.talosconfig" \
-  #        --roles os:etcd:backup --crt-ttl 8760h     (expires: repeat yearly)
-  #   3. op item create --vault homelab --category login \
-  #        --title kube-system.etcd-snapshot-talosconfig \
-  #        "config[password]=$(base64 -w0 < "$XDG_RUNTIME_DIR/etcd.talosconfig")"
-  #   4. rm "$XDG_RUNTIME_DIR/etcd.talosconfig", uncomment the line below, and test:
-  #      kubectl -n kube-system create job --from=cronjob/etcd-snapshot etcd-manual
-  # - etcd-snapshot.yaml
+  - etcd-snapshot.yaml
   - ingress-nginx-namespace.yaml
   - ingress-nginx.yaml
   - metallb-namespace.yaml

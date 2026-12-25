@@ -1,9 +1,6 @@
 ---
 # Daily Talos control-plane etcd snapshot -> station's HDD over NFS.
 #
-# NOT ENABLED: ./kustomization.yaml leaves this file out until the 1Password item
-# below exists. The steps are listed there.
-#
 # Storage: nfs-bulk, deliberately not `longhorn` (CLAUDE.md rule 4). There is one
 # control plane, and a Longhorn volume can only be read through a working
 # cluster, so a snapshot there is lost in exactly the outage it is for. On
@@ -17,7 +14,8 @@
 # snapshot fails, the second step never runs and nothing is deleted.
 #
 # The talosconfig is limited to the os:etcd:backup role. Base64 in 1Password,
-# because it is a multi-line file.
+# because it is a multi-line file. The certificate lasts a year; to renew it:
+# docs/reboot-resilience.md, "Workstream 1".
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
