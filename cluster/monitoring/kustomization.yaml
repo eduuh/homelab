@@ -11,6 +11,7 @@ resources:
   - longhorn-dashboard.yaml
   - ingress-nginx-dashboard.yaml
   - cluster-overview-dashboard.yaml
+  - ci-runner-dashboard.yaml
   # The app itself needs no CRDs, and it carries the speedtest-tracker
   # Namespace that speedtest-tracker-secret.yaml applies into.
   - speedtest-tracker.yaml

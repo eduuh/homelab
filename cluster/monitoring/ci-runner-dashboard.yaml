@@ -1,0 +1,307 @@
+# The wira360 runner pods: cluster/apps/ci-runner.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ci-runner-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  ci-runner.json: |
+    {
+      "title": "CI Runners",
+      "uid": "ci-runner",
+      "editable": true,
+      "graphTooltip": 1,
+      "panels": [
+        {
+          "title": "CPU",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 0
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "cores",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum by(pod,container)(rate(container_cpu_usage_seconds_total{namespace=\"ci-runner\",container!=\"\"}[5m]))",
+              "legendFormat": "{{pod}} {{container}}",
+              "refId": "A"
+            },
+            {
+              "expr": "sum by(pod,container)(kube_pod_container_resource_limits{namespace=\"ci-runner\",resource=\"cpu\"} or kube_pod_init_container_resource_limits{namespace=\"ci-runner\",resource=\"cpu\"})",
+              "legendFormat": "{{pod}} {{container}} limit",
+              "refId": "B"
+            }
+          ]
+        },
+        {
+          "title": "Memory",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 0
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum by(pod,container)(container_memory_working_set_bytes{namespace=\"ci-runner\",container!=\"\"})",
+              "legendFormat": "{{pod}} {{container}}",
+              "refId": "A"
+            },
+            {
+              "expr": "sum by(pod,container)(kube_pod_container_resource_limits{namespace=\"ci-runner\",resource=\"memory\"} or kube_pod_init_container_resource_limits{namespace=\"ci-runner\",resource=\"memory\"})",
+              "legendFormat": "{{pod}} {{container}} limit",
+              "refId": "B"
+            }
+          ]
+        },
+        {
+          "title": "Time held back by the CPU limit",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              },
+              "max": 1
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum by(pod,container)(rate(container_cpu_cfs_throttled_periods_total{namespace=\"ci-runner\",container!=\"\"}[5m])) / sum by(pod,container)(rate(container_cpu_cfs_periods_total{namespace=\"ci-runner\",container!=\"\"}[5m]))",
+              "legendFormat": "{{pod}} {{container}}",
+              "refId": "A"
+            }
+          ],
+          "description": "Share of scheduling periods in which the container hit its CPU limit."
+        },
+        {
+          "title": "Cache volume",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum by(persistentvolumeclaim)(kubelet_volume_stats_used_bytes{namespace=\"ci-runner\"})",
+              "legendFormat": "{{persistentvolumeclaim}} used",
+              "refId": "A"
+            },
+            {
+              "expr": "sum by(persistentvolumeclaim)(kubelet_volume_stats_capacity_bytes{namespace=\"ci-runner\"})",
+              "legendFormat": "{{persistentvolumeclaim}} size",
+              "refId": "B"
+            }
+          ]
+        },
+        {
+          "title": "Network",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 16
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum by(pod)(rate(container_network_receive_bytes_total{namespace=\"ci-runner\"}[5m]))",
+              "legendFormat": "{{pod}} in",
+              "refId": "A"
+            },
+            {
+              "expr": "sum by(pod)(rate(container_network_transmit_bytes_total{namespace=\"ci-runner\"}[5m]))",
+              "legendFormat": "{{pod}} out",
+              "refId": "B"
+            }
+          ]
+        },
+        {
+          "title": "Restarts and out-of-memory kills",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 16
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum by(pod,container)(kube_pod_container_status_restarts_total{namespace=\"ci-runner\"}) or sum by(pod,container)(kube_pod_init_container_status_restarts_total{namespace=\"ci-runner\"})",
+              "legendFormat": "{{pod}} {{container}} restarts",
+              "refId": "A"
+            },
+            {
+              "expr": "sum by(pod,container)(container_oom_events_total{namespace=\"ci-runner\",container!=\"\"})",
+              "legendFormat": "{{pod}} {{container}} OOM kills",
+              "refId": "B"
+            }
+          ]
+        }
+      ],
+      "refresh": "30s",
+      "schemaVersion": 39,
+      "tags": [
+        "homelab"
+      ],
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "version": 1
+    }

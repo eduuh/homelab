@@ -16,7 +16,9 @@ NAME=intel-w-desktop
 # survives losing amd-w-minipc and KubeCPUOvercommit stays quiet (8.2 cores
 # requested on 2026-12-16). Station has 12 threads; 10 leaves it two.
 VCPUS=10
-MEM_MIB=16384
+# Memory: the apps, plus the CI runner (cluster/apps/ci-runner.yaml), which peaked at
+# 7 GiB with Docker on a mid-sized change. Leaves station 30 GiB.
+MEM_MIB=32768
 TALOS=v1.14.8
 SCHEMATIC=53513e54bb39202f35694412577a6bc53d484744d35a126e5d42ef34785c0d83
 ISO=/var/lib/libvirt/images/talos-$TALOS-$SCHEMATIC.iso
