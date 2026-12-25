@@ -82,22 +82,22 @@ data:
     cp -r --update=none /etc/skel/. "$HOME/"
     mkdir -p "$HOME/projects"
 
-    # Both live on the volume and update themselves, so only a new one needs them.
     export PATH="$HOME/.local/bin:$PATH"
-    if [ ! -x "$HOME/.local/bin/t3" ]; then
-      { curl -fsSLo /tmp/t3.sh "https://raw.githubusercontent.com/pingdotgg/t3code/v$T3_VERSION/scripts/install.sh" &&
-        echo "$T3_INSTALLER_SHA256  /tmp/t3.sh" | sha256sum -c - &&
-        T3CODE_VERSION=$T3_VERSION sh /tmp/t3.sh; } || echo "Could not install T3 Code" >&2
-    fi
-    if [ ! -x "$HOME/.local/bin/claude" ]; then
-      { curl -fsSLo /tmp/claude.sh https://claude.ai/install.sh && bash /tmp/claude.sh; } ||
-        echo "Could not install Claude Code" >&2
-    fi
-
-    # T3 stopping, or restarting for an update, leaves the editor open. Its stdout
-    # is a pairing code, which must not reach the logs; its own log is in ~/.t3.
+    # In the background, so a slow download never keeps the editor from opening.
     (
       trap 'exit 0' TERM
+      # Both live on the volume and update themselves, so only a new one needs them.
+      if [ ! -x "$HOME/.local/bin/t3" ]; then
+        { curl -fsSLo /tmp/t3.sh "https://raw.githubusercontent.com/pingdotgg/t3code/v$T3_VERSION/scripts/install.sh" &&
+          echo "$T3_INSTALLER_SHA256  /tmp/t3.sh" | sha256sum -c - &&
+          T3CODE_VERSION=$T3_VERSION sh /tmp/t3.sh; } || echo "Could not install T3 Code" >&2
+      fi
+      if [ ! -x "$HOME/.local/bin/claude" ]; then
+        { curl -fsSLo /tmp/claude.sh https://claude.ai/install.sh && bash /tmp/claude.sh; } ||
+          echo "Could not install Claude Code" >&2
+      fi
+      # T3 stopping, or restarting for an update, leaves the editor open. Its stdout
+      # is a pairing code, which must not reach the logs; its own log is in ~/.t3.
       while [ -x "$HOME/.local/bin/t3" ]; do
         t3 serve "$HOME/projects" >/dev/null || echo "T3 Code stopped with status $?" >&2
         sleep 5
