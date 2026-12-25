@@ -265,12 +265,29 @@ data:
         identifiers: {target: !KeyOf metube-app, order: 0}
         attrs:
           user: !Find [authentik_core.user, [username, akadmin]]
+      # Guards only dsa.eduuh.com/api/run (wira360-web.yaml); the site is open.
+      - model: authentik_providers_proxy.proxyprovider
+        id: dsa-runner
+        identifiers: {name: DSA runner}
+        attrs:
+          mode: forward_single
+          external_host: https://dsa.eduuh.com
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        id: dsa-runner-app
+        identifiers: {slug: dsa-runner}
+        attrs: {name: DSA runner, provider: !KeyOf dsa-runner}
+      - model: authentik_policies.policybinding
+        identifiers: {target: !KeyOf dsa-runner-app, order: 0}
+        attrs:
+          user: !Find [authentik_core.user, [username, akadmin]]
       - model: authentik_outposts.outpost
         identifiers: {managed: goauthentik.io/outposts/embedded}
         attrs:
           name: authentik Embedded Outpost
           type: proxy
-          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr, !KeyOf bazarr, !KeyOf postiz, !KeyOf scriberr, !KeyOf open-seo, !KeyOf money, !KeyOf money-wira360, !KeyOf docs, !KeyOf docs-wira360, !KeyOf metube]
+          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr, !KeyOf bazarr, !KeyOf postiz, !KeyOf scriberr, !KeyOf open-seo, !KeyOf money, !KeyOf money-wira360, !KeyOf docs, !KeyOf docs-wira360, !KeyOf metube, !KeyOf dsa-runner]
           config:
             authentik_host: https://auth.eduuh.com
 ---
@@ -283,7 +300,7 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com, bazarr.eduuh.com, postiz.eduuh.com, scriberr.eduuh.com, seo.eduuh.com, money.eduuh.com, docs.eduuh.com, metube.eduuh.com]
+    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com, bazarr.eduuh.com, postiz.eduuh.com, scriberr.eduuh.com, seo.eduuh.com, money.eduuh.com, docs.eduuh.com, metube.eduuh.com, dsa.eduuh.com]
       secretName: eduuh-wildcard-tls
     - hosts: [money.wira360.com, docs.wira360.com]
       secretName: wira360-web-tls
@@ -326,4 +343,6 @@ spec:
     - host: docs.wira360.com
       http: *outpost
     - host: metube.eduuh.com
+      http: *outpost
+    - host: dsa.eduuh.com
       http: *outpost
