@@ -244,6 +244,9 @@ spec:
               - source.toolkit.fluxcd.io
             resources: [kustomizations, helmreleases, gitrepositories]
             verbs: [list, watch]
+          - apiGroups: [longhorn.io]
+            resources: [engines]
+            verbs: [list, watch]
       customResourceState:
         enabled: true
         config:
@@ -299,6 +302,25 @@ spec:
                           name: [metadata, name]
                     labelsFromPath:
                       ready: [status, conditions, "[type=Ready]", status]
+              # Longhorn has no metric for restores; the Activity page shows them.
+              - groupVersionKind:
+                  group: longhorn.io
+                  version: v1beta2
+                  kind: Engine
+                metricNamePrefix: longhorn_engine
+                labelsFromPath:
+                  volume: [spec, volumeName]
+                metrics:
+                  - name: restore_progress
+                    help: Percent restored from a backup, per replica
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, restoreStatus]
+                        labelFromKey: replica
+                        labelsFromPath:
+                          restoring: [isRestoring]
+                        valueFrom: [progress]
     prometheus-node-exporter:
       resources:
         requests: {memory: 40Mi}
