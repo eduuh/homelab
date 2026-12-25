@@ -82,11 +82,11 @@ data:
     echo rootless:2000:60000 | tee /etc/subuid >/etc/subgid
     mkdir -p /run/user/1000
     chown rootless:rootless /run/user/1000 /home/rootless/.local/share/docker /docker
-    exec setpriv --reuid=1000 --regid=1000 --clear-groups env \
-      HOME=/home/rootless XDG_RUNTIME_DIR=/run/user/1000 \
-      rootlesskit --net=slirp4netns --mtu=1500 --disable-host-loopback \
-      --port-driver=builtin --copy-up=/etc --copy-up=/run \
-      dockerd --rootless --host="$DOCKER_HOST"
+    exec su -s /bin/sh rootless -c "
+      export HOME=/home/rootless XDG_RUNTIME_DIR=/run/user/1000 PATH=$PATH
+      exec rootlesskit --net=slirp4netns --mtu=1500 --disable-host-loopback \
+        --port-driver=builtin --copy-up=/etc --copy-up=/run \
+        dockerd --rootless --host=$DOCKER_HOST"
   run.sh: |
     #!/bin/bash
     set -euo pipefail
