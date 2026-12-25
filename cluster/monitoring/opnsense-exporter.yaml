@@ -42,6 +42,15 @@ spec:
             # made /metrics slow enough to trip the liveness probe below.
             - --exporter.disable-kea-dhcpv4
             - --exporter.disable-unbound
+            # Nothing here reads these, and the API key's OPNsense user has no
+            # permission for them. Firmware's would also allow updates and reboots.
+            - --exporter.disable-firmware
+            - --exporter.disable-cron-table
+            - --exporter.disable-carp
+            - --exporter.disable-ipsec
+            - --exporter.disable-kea-dhcpv6
+            - --exporter.disable-openvpn
+            - --exporter.disable-wireguard
           env:
             - name: OPNSENSE_EXPORTER_OPS_API_KEY
               valueFrom:

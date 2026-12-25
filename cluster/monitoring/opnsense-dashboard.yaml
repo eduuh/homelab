@@ -78,7 +78,7 @@ data:
               "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
             }
           },
-          "gridPos": { "h": 3, "w": 4, "x": 0, "y": 6 },
+          "gridPos": { "h": 3, "w": 6, "x": 0, "y": 6 },
           "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
           "targets": [{ "expr": "max(opnsense_up)", "refId": "A" }],
           "title": "OPNsense",
@@ -92,7 +92,7 @@ data:
               "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 1 }] }
             }
           },
-          "gridPos": { "h": 3, "w": 4, "x": 4, "y": 6 },
+          "gridPos": { "h": 3, "w": 6, "x": 6, "y": 6 },
           "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
           "targets": [{ "expr": "max(opnsense_firewall_status)", "refId": "A" }],
           "title": "Firewall health check",
@@ -106,7 +106,7 @@ data:
               "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
             }
           },
-          "gridPos": { "h": 3, "w": 4, "x": 8, "y": 6 },
+          "gridPos": { "h": 3, "w": 6, "x": 12, "y": 6 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
           "targets": [{ "expr": "max(opnsense_services_running_total)", "refId": "A" }],
           "title": "Services Running",
@@ -120,38 +120,10 @@ data:
               "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }] }
             }
           },
-          "gridPos": { "h": 3, "w": 4, "x": 12, "y": 6 },
+          "gridPos": { "h": 3, "w": 6, "x": 18, "y": 6 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
           "targets": [{ "expr": "max(opnsense_services_stopped_total)", "refId": "A" }],
           "title": "Services Stopped",
-          "type": "stat"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": {
-            "defaults": {
-              "mappings": [{ "options": { "-1": { "color": "text", "text": "Unknown" }, "0": { "color": "green", "text": "No" }, "1": { "color": "orange", "text": "Yes" } }, "type": "value" }],
-              "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }, { "color": "green", "value": 0 }, { "color": "orange", "value": 1 }] }
-            }
-          },
-          "gridPos": { "h": 3, "w": 4, "x": 16, "y": 6 },
-          "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "(max(opnsense_firmware_needs_reboot{needs_reboot=\"1\"}) or max(opnsense_firmware_needs_reboot{needs_reboot=\"0\"}) * 0 or vector(-1))", "refId": "A" }],
-          "title": "Needs Reboot",
-          "type": "stat"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": {
-            "defaults": {
-              "color": { "mode": "thresholds" },
-              "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "orange", "value": 5 }] }
-            }
-          },
-          "gridPos": { "h": 3, "w": 4, "x": 20, "y": 6 },
-          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "max(opnsense_firmware_new_packages)", "refId": "A" }],
-          "title": "New Packages",
           "type": "stat"
         },
         {
