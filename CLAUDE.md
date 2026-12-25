@@ -212,5 +212,7 @@ no further setup.
   falls back to the internet. An image from a **new registry** needs an entry in
   its `config.json` and in all three node patches (CI checks). It is not the zot
   at `registry.eduuh.com`, which holds our own images
+- Windows laptop (MetaTrader 5): `10.10.0.101` on Wi-Fi, needs a Kea reservation;
+  `cluster/apps/mt5-api.yaml` proxies to it
 - DHCP pool: `10.10.0.100-10.10.0.199` - static assignments live above `.200`
 - Domain: `*.eduuh.com` (wildcard DNS -> ingress; not internet-facing)

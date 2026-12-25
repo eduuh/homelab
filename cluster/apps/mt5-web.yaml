@@ -1,5 +1,6 @@
-# MT5 market pages: a static site built by eduuh/mt5's Web image workflow. The
-# browser, not this pod, calls the MT5 data plane on the Windows host, with an
+# MT5 market pages: a static site built by eduuh/mt5's Web image workflow, which
+# also pins the image below. The
+# browser, not this pod, calls the MT5 data plane (mt5-api.yaml), with an
 # API key kept in that browser. The pages hold no data, so there is no
 # Authentik login here.
 apiVersion: apps/v1
