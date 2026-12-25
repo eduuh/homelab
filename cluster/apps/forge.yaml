@@ -200,6 +200,20 @@ spec:
             - { name: Cors__AllowedOrigins__3, value: "https://typing.eduuh.com" }
             - { name: ForwardedHeaders__KnownNetworks__0, value: "10.244.0.0/16" }
             - { name: ForwardedHeaders__KnownProxies__0, value: "10.10.0.200" }
+            # Column encryption for personal data. The keys must be live before
+            # Encryption__WriteEnabled is set, or the outgoing pod meets rows it
+            # cannot read. Once it has been on, never remove the keys.
+            - name: Encryption__Keys__v1
+              valueFrom:
+                secretKeyRef:
+                  name: forge-encryption-secret
+                  key: FIELD_KEY_V1
+            - name: Encryption__IndexKey
+              valueFrom:
+                secretKeyRef:
+                  name: forge-encryption-secret
+                  key: INDEX_KEY
+            - { name: Encryption__ActiveKeyId, value: v1 }
             - { name: BlobStorage__LocalPath, value: /data/images }
             # Turns on the homelab features (admin Homelab page, Forge MCP tool).
             - { name: Homelab__PrometheusUrl, value: "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090" }
