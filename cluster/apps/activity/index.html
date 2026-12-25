@@ -88,9 +88,9 @@ td:first-child{overflow-wrap:anywhere}
 .dep a,.dep .n{color:inherit;text-decoration:none;overflow-wrap:anywhere;min-width:0}.dep a:hover{text-decoration:underline}
 .dep .r{text-align:right;flex:none;max-width:45%}
 #dots{position:relative;height:132px;border-bottom:1px solid #4a4f58}
-.dot{position:absolute;border-radius:3px}
-.dot:hover,.dot:focus-visible,.dot.live{outline:2px solid var(--text);outline-offset:-1px;z-index:1}
-#dots .sum{position:absolute;transform:translateX(-50%);color:var(--mute);font-size:13px}
+.dot{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%}
+.dot::after{content:"";position:absolute;inset:-1px -5px}
+.dot:hover,.dot:focus-visible,.dot.live{outline:2px solid var(--text);outline-offset:2px;z-index:1}
 .use{display:grid;grid-template-columns:170px minmax(0,1fr);gap:28px;margin-bottom:26px}
 .nums{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
 .nums b{display:block;font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -409,7 +409,7 @@ function renderDeploys(){
   // Without the live commit in the list (GitHub down or behind), name it by its id.
   $("#deploys").innerHTML = (live < 0 ? row(`<span class="n">Version ${esc(sha(git.revision).slice(0, 7) || "unknown")}</span>`, git.ready === "False" ? `Next change not applied: ${esc(git.reason || "unknown reason")}` : "Live", git.ready === "False" ? "bad" : "good") : "") + list;
   $("#charts").innerHTML = f.charts.map(c => { const [cls, text] = c.ready === "False" ? ["fail", `Failed: ${c.reason || "unknown reason"}`] : c.ready !== "True" ? ["wait", "Deploying now"] : ["", c.deployed ? `Updated ${ago(Date.parse(c.deployed) / 1000)}` : "Ready"];
-    return `<div class="chart ${cls}"><b>${esc(c.name)}</b><span class="sub">${esc(c.version ? `Version ${c.version}` : "Version unknown")}</span><span class="sub${cls === "fail" ? " bad" : ""}">${esc(text)}</span></div>`; }).join("") || `<p class="empty">No charts</p>`;
+    return `<div class="chart ${cls}" tabindex="0" data-tip="${esc(`${c.name} ${c.version || ""}. ${text}`)}"><i></i><b>${esc(c.name)}</b><span class="sub${cls === "fail" ? " bad" : cls ? "" : " num"}">${esc(cls ? text : c.version || "")}</span></div>`; }).join("") || `<p class="empty">No charts</p>`;
   const failed = f.charts.filter(c => c.ready === "False").length, busyCharts = f.charts.filter(c => c.ready !== "True").length - failed;
   const sum = failed ? `${failed} failed` : busyCharts ? `${busyCharts} deploying now` : f.charts.length ? `All ${f.charts.length} ready` : "";
   $("#charts-h").innerHTML = `Helm charts${sum ? ` <span class="${failed ? "bad" : "sub"}">${sum}</span>` : ""}`;
@@ -417,18 +417,20 @@ function renderDeploys(){
   $("#dots-h").innerHTML = `Changes from git${stuck ? ` <span class="bad">${esc(stuck)}</span>` : ""}`;
   if (data.commits) drawDots(data.commits.map((c, i) => ({...c, live:i === live, note:state(c, i)[0]})));
 }
-// One block per change in the hour it was merged; an hour's blocks stack into a bar, sorted by kind.
+// One dot per change at the time it was merged; dots that would overlap stack up.
+// The axis starts at the oldest change loaded when that is under 24 hours ago, so missing data is not shown as quiet.
 const KINDS = [["New", "#338ced", /^feat/], ["Fix", "#e76624", /^fix/], ["Upkeep", "#00a888", /./]];
 function drawDots(list){
-  const box = $("#dots"), len = Math.min(DAY, now() - list.at(-1).at), t0 = now() - len, slots = box.clientWidth < 600 ? 12 : 24, high = {}, count = KINDS.map(() => 0);
-  const marks = list.filter(c => c.at >= t0).map(c => ({c, k:KINDS.findIndex(k => k[2].test(c.title)), s:Math.min(slots - 1, Math.floor((c.at - t0) / len * slots))})).sort((a, b) => a.s - b.s || a.k - b.k || a.c.at - b.c.at);
-  for (const m of marks){ m.n = high[m.s] = (high[m.s] || 0) + 1; count[m.k]++; }
-  const step = Math.min(18, 108 / Math.max(1, ...Object.values(high)));
+  const box = $("#dots"), W = box.clientWidth, len = Math.min(DAY, now() - list.at(-1).at), t0 = now() - len, slots = Math.floor(W / 18), high = {}, count = KINDS.map(() => 0);
+  const marks = list.filter(c => c.at >= t0).reverse().map(c => {
+    const k = KINDS.findIndex(k => k[2].test(c.title)), s = Math.min(slots - 1, Math.floor((c.at - t0) / len * slots)), n = high[s] = (high[s] || 0) + 1; count[k]++;
+    return {c, k, s, n};
+  });
+  const step = Math.min(18, 112 / Math.max(1, ...Object.values(high)));
   const html = marks.map(({c, k, s, n}) => { const text = `${c.title}. ${c.note}. Merged ${clock(c.at)}`;
-    return `<a class="dot ${c.live ? "live" : ""}" href="${esc(c.url)}" target="_blank" rel="noreferrer" style="left:calc(${s / slots * 100}% + 2px);width:calc(${100 / slots}% - 4px);bottom:${(n - 1) * step}px;height:${Math.max(2, step - 2)}px;background:${KINDS[k][1]}" data-tip="${esc(text)}" aria-label="${esc(text)}"></a>`; }).join("") +
-    Object.entries(high).map(([s, n]) => `<span class="sum num" style="left:${(+s + .5) / slots * 100}%;bottom:${n * step + 1}px">${n}</span>`).join("") || `<p class="empty">No changes</p>`;
+    return `<a class="dot ${c.live ? "live" : ""}" href="${esc(c.url)}" target="_blank" rel="noreferrer" style="left:${(s + .5) / slots * 100}%;bottom:${(n - 1) * step + 5}px;background:${KINDS[k][1]}" data-tip="${esc(text)}" aria-label="${esc(text)}"></a>`; }).join("") || `<p class="empty">No changes</p>`;
   if (!box.contains(document.activeElement)) box.innerHTML = html;
-  $("#dots-k").innerHTML = KINDS.map(([name, color], i) => `<span><i class="sw" style="background:${color}"></i>${name}<b class="num">${count[i]}</b></span>`).join("") + `<span><i class="sw" style="background:none;border:2px solid var(--text)"></i>Live now</span>`;
+  $("#dots-k").innerHTML = KINDS.map(([name, color], i) => `<span><i class="sw" style="background:${color};border-radius:50%"></i>${name}<b class="num">${count[i]}</b></span>`).join("") + `<span><i class="sw" style="background:none;border-radius:50%;border:2px solid var(--text)"></i>Live now</span>`;
   $("#dots-x").innerHTML = dayAxis(t0, len);
 }
 
