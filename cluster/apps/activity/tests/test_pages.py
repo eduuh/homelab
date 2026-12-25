@@ -29,6 +29,31 @@ window.fetch = async url => {
 const APPS = %s;
 </script>"""
 
+# Newest first, as GitHub sends them: a deploy by hand, a rollback by hand, a CI deploy,
+# and a change that only mentions the script.
+MESSAGES = [
+    "chore(wira360): deploy sha-aaaaaaa from feat/x (local)\n\nBuilt locally from feat/x (aaaaaaa) by scripts/deploy-local.sh.",
+    "chore(wira360): roll back forge-api-host to sha-bbbbbbb\n\nLocal rollback of 1 by scripts/deploy-local.sh --rollback-migrations.",
+    "chore(wira360): deploy sha-ccccccc\n\nBuilt by https://github.com/eduuh/wira360/actions/runs/1",
+    "feat(registry): private registry\n\nFor images built by scripts/deploy-local.sh.",
+]
+
+
+def with_commits(html):
+    """The page with MESSAGES as the commits on main, the newest one live."""
+    commits = [{"sha": f"c{i}", "parents": [{"sha": f"c{i + 1}"}], "commit": {"message": m, "committer": {}}}
+               for i, m in enumerate(MESSAGES)]
+    flux = [{"metric": {"customresource_kind": "Kustomization", "ready": "True", "revision": "main@sha1:c0"}, "value": [0, "1"]}]
+    answers = f"""<script>
+const COMMITS = {json.dumps(commits)}, FLUX = {json.dumps(flux)}, empty = window.fetch;
+COMMITS.forEach((c, i) => {{ c.commit.committer.date = new Date(Date.now() - (i + 1) * 36e5).toISOString(); }});
+window.fetch = async url => {{
+  const body = url.includes("/api/commits") ? COMMITS : url.endsWith("query=gotk_resource_info") ? {{status:"success", data:{{result:FLUX}}}} : null;
+  return body ? {{ok:true, status:200, type:"basic", json:async () => body}} : empty(url);
+}};
+</script>"""
+    return html.replace("</script>", "</script>" + answers, 1)
+
 
 def standalone(page):
     """The page with its stylesheet and scripts inlined and the stub in front."""
@@ -65,6 +90,14 @@ class Pages(unittest.TestCase):
         for page in PAGES:
             with self.subTest(page=page):
                 self.assertEqual(problems(run(standalone(page))), [])
+
+    def test_deploys_by_hand_are_marked(self):
+        dom = run(with_commits(standalone("index.html")))
+        self.assertEqual(problems(dom), [])
+        dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)   # the script holds the row's template
+        rows = re.findall(r'<div class="dep">.*?</div>', dom)
+        self.assertEqual(["Deployed by hand" in r for r in rows], [True, True, False, False])
+        self.assertEqual(len(re.findall(r'<a class="dot [^"]*\blocal\b', dom)), 2)
 
     def test_a_broken_page_is_caught(self):
         broken = standalone("media.html").replace("renderWatching);", "renderWatchingTypo);", 1)
