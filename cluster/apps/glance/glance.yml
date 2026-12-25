@@ -778,6 +778,11 @@ pages:
                 check-url: http://authentik-server.authentik.svc.cluster.local/-/health/ready/
                 icon: di:authentik
               - *grafana
+              - &activity
+                title: Activity
+                url: https://activity.eduuh.com
+                check-url: http://activity.glance.svc.cluster.local:80/healthz
+                icon: mdi:pulse
               - &prometheus
                 title: Prometheus
                 url: https://prometheus.eduuh.com
@@ -1113,6 +1118,7 @@ pages:
               - *sabnzbd
               - *metube
               - *authentik
+              - *activity
               - *prometheus
               - *alertmanager
               - *longhorn
