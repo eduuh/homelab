@@ -9,6 +9,7 @@ resources:
   - activity.yaml
   - blog.yaml
   - ci-runner.yaml
+  - repo-runners.yaml
   - external-hosts.yaml
   - forge-secret.yaml
   - forge.yaml
