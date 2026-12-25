@@ -201,6 +201,8 @@ spec:
             - { name: ForwardedHeaders__KnownNetworks__0, value: "10.244.0.0/16" }
             - { name: ForwardedHeaders__KnownProxies__0, value: "10.10.0.200" }
             - { name: BlobStorage__LocalPath, value: /data/images }
+            # Turns on the homelab features (admin Homelab page, Forge MCP tool).
+            - { name: Homelab__PrometheusUrl, value: "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090" }
             - { name: Mpesa__Environment, value: Sandbox }
             - { name: Mpesa__CallbackBaseUrl, value: "https://forge-api.eduuh.com" }
           ports:
