@@ -1,8 +1,7 @@
 # MT5 market pages: a static site built by eduuh/mt5's Web image workflow, which
 # also pins the image below. The
 # browser, not this pod, calls the MT5 data plane (mt5-api.yaml), with an
-# API key kept in that browser. The pages hold no data, so there is no
-# Authentik login here.
+# API key kept in that browser.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -56,11 +55,17 @@ spec:
   ports:
     - { name: http, port: 80, targetPort: http }
 ---
+# The pages show account data, so Authentik guards them.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: mt5-web
   namespace: forge
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: forge/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
 spec:
   ingressClassName: nginx
   tls:
