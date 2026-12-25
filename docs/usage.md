@@ -25,7 +25,7 @@ source scripts/homelab-env.sh
 
 The cluster hosts several applications accessible via Ingress. Ensure your DNS is configured correctly (see `cluster/README-DNS.md`).
 
-* **Glance Dashboard**: `https://glance.eduuh.com`
+* **Dashboard**: `https://activity.eduuh.com/apps`
 * **IT-Tools**: `https://tools.eduuh.com`
 * **Longhorn UI**: `https://longhorn.eduuh.com`
 

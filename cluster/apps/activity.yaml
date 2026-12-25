@@ -4,8 +4,18 @@
 # read-only requests, like network-view.yaml.
 # apps.json lists every app once: /apps draws it, and Prometheus reads it as its
 # list of checks (ScrapeConfig below), so a new app is one line there.
-# It lives in the glance namespace to share glance-media-keys and the network
-# policies that let that namespace query Prometheus.
+# The namespace and the glance-* Secrets keep the name of the dashboard this
+# replaced on 2026-12-25; network policies elsewhere select it by that name.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: glance
+  labels:
+    name: glance
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -137,7 +147,7 @@ spec:
                 port:
                   number: 80
 ---
-# The page has no login of its own; only the ingress and Glance's check reach it.
+# The page has no login of its own; only the ingress and Prometheus reach it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -152,7 +162,6 @@ spec:
     - from:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
           podSelector: {matchLabels: {app.kubernetes.io/component: controller}}
-        - podSelector: {matchLabels: {app: glance}}
         # Prometheus reads apps.json.
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
           podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
@@ -255,3 +264,56 @@ spec:
     - { targetLabel: __address__, replacement: "blackbox.glance.svc.cluster.local:9115" }
   metricRelabelings:
     - { sourceLabels: [__name__], regex: probe_success|probe_duration_seconds|probe_http_status_code, action: keep }
+---
+# A fine-grained GitHub token with no permissions (public repos only), so the
+# releases widget gets 5000 requests/hour instead of the 60 an unauthenticated
+# client shares with everything else behind the home IP.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: glance-github-token
+  namespace: glance
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: glance-github-token
+  data:
+    - secretKey: GITHUB_TOKEN
+      remoteRef:
+        key: homelab-glance-releases
+        property: credential
+---
+# The media stack's own keys, read from the 1Password items it already uses
+# (media-archiver.yaml, media-secret.yaml), so a rotated key is changed once.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: glance-media-keys
+  namespace: glance
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: glance-media-keys
+  data:
+    - secretKey: JELLYFIN_API_KEY
+      remoteRef:
+        key: media.media-archiver
+        property: JELLYFIN_API_KEY
+    - secretKey: SABNZBD_API_KEY
+      remoteRef:
+        key: media.recyclarr-secrets
+        property: SABNZBD_API_KEY
+    - secretKey: SONARR_API_KEY
+      remoteRef:
+        key: media.recyclarr-secrets
+        property: SONARR_API_KEY
+    - secretKey: RADARR_API_KEY
+      remoteRef:
+        key: media.recyclarr-secrets
+        property: RADARR_API_KEY

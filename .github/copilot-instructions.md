@@ -22,9 +22,7 @@ the nodes, storage, network and commands, and it wins if this file disagrees.
    CLAUDE.md lists the exceptions for media.
 5. **New apps** go in `cluster/apps/` and are listed in
    `cluster/apps/kustomization.yaml`. Add a line to
-   `cluster/apps/activity/apps.json`, a `monitor` site to the matching group
-   in `cluster/apps/glance/glance.yml` (being replaced by
-   activity.eduuh.com) and its alias to "Failing checks" there, and the
+   `cluster/apps/activity/apps.json` (the dashboard and its checks) and the
    namespace to both reflector lists in
    `cluster/cert-manager/wildcard-certificate.yaml`.
 6. **Ingress TLS** uses `secretName: eduuh-wildcard-tls`, with no
