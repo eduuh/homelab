@@ -132,7 +132,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/eduuh/forge-api-host:sha-f529208@sha256:2c614f43d29e88ce6bad280e2225785264aeece5a6e2e7dc57fb99582e8e416c
+          image: ghcr.io/eduuh/forge-api-host:sha-e91f745@sha256:74a73ed5a197a995bf970e2133e1d9fe4ba0b8a65438170b1d074ca8a66e9ea4
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -281,7 +281,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/forge-web:sha-f529208@sha256:50ce7158408a2a21e206e364cd837ff705df6cbd73dc1bcbb852269a5cd987bd
+          image: ghcr.io/eduuh/forge-web:sha-e91f745@sha256:01b1b31ef4aa7da8b4b1a244fb8a4f07c3e5558e8579ad0de836e8218480fd6d
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
