@@ -155,7 +155,7 @@ td:first-child{overflow-wrap:anywhere}
     <h3 id="dots-h">Changes from git</h3>
     <div class="keys" id="dots-k"></div>
     <div id="dots"><p class="empty wait">Waiting for data</p></div><div class="axis" id="dots-x"></div>
-    <h3 style="margin-top:22px">Helm charts</h3><div class="charts" id="charts"></div>
+    <h3 id="charts-h" style="margin-top:22px">Helm charts</h3><div class="charts" id="charts"></div>
     <details><summary>List the changes</summary><div id="deploys"></div></details>
   </section>
   <section class="card" style="margin-bottom:16px">
@@ -409,7 +409,10 @@ function renderDeploys(){
   // Without the live commit in the list (GitHub down or behind), name it by its id.
   $("#deploys").innerHTML = (live < 0 ? row(`<span class="n">Version ${esc(sha(git.revision).slice(0, 7) || "unknown")}</span>`, git.ready === "False" ? `Next change not applied: ${esc(git.reason || "unknown reason")}` : "Live", git.ready === "False" ? "bad" : "good") : "") + list;
   $("#charts").innerHTML = f.charts.map(c => { const [cls, text] = c.ready === "False" ? ["fail", `Failed: ${c.reason || "unknown reason"}`] : c.ready !== "True" ? ["wait", "Deploying now"] : ["", c.deployed ? `Updated ${ago(Date.parse(c.deployed) / 1000)}` : "Ready"];
-    return `<div class="chart ${cls}" title="${esc(`${c.name} ${c.version || ""}. ${text}`)}"><b>${esc(c.name)}</b><span class="sub">${esc(cls ? text : c.version || "")}</span></div>`; }).join("") || `<p class="empty">No charts</p>`;
+    return `<div class="chart ${cls}"><b>${esc(c.name)}</b><span class="sub">${esc(c.version ? `Version ${c.version}` : "Version unknown")}</span><span class="sub${cls === "fail" ? " bad" : ""}">${esc(text)}</span></div>`; }).join("") || `<p class="empty">No charts</p>`;
+  const failed = f.charts.filter(c => c.ready === "False").length, busyCharts = f.charts.filter(c => c.ready !== "True").length - failed;
+  const sum = failed ? `${failed} failed` : busyCharts ? `${busyCharts} deploying now` : f.charts.length ? `All ${f.charts.length} ready` : "";
+  $("#charts-h").innerHTML = `Helm charts${sum ? ` <span class="${failed ? "bad" : "sub"}">${sum}</span>` : ""}`;
   const stuck = git.ready === "False" ? `Next change not applied: ${git.reason || "unknown reason"}` : "";
   $("#dots-h").innerHTML = `Changes from git${stuck ? ` <span class="bad">${esc(stuck)}</span>` : ""}`;
   if (data.commits) drawDots(data.commits.map((c, i) => ({...c, live:i === live, note:state(c, i)[0]})));

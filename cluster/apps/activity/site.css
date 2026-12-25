@@ -56,9 +56,10 @@ nav a[aria-current]{color:var(--text);background:var(--panel2)}
 .ring circle{fill:none;stroke-width:9;stroke:var(--panel2)}
 .ring .v{stroke:var(--blue);stroke-linecap:round}
 .ring text{font-size:19px;font-weight:700;fill:var(--text);text-anchor:middle;font-variant-numeric:tabular-nums}
-.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
 .chart{background:var(--panel2);border-radius:10px;padding:9px 12px;border-left:4px solid var(--green);min-width:0}
-.chart b,.chart span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart b,.chart span{display:block;overflow-wrap:anywhere}
+h3 .sub{font-weight:400;margin-left:6px}
 .chart.wait{border-color:var(--amber)}.chart.fail{border-color:var(--red);background:rgba(255,92,92,.12)}
 .axis{position:relative;height:24px}
 .axis span{position:absolute;top:6px;transform:translateX(-50%);white-space:nowrap}
