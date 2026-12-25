@@ -40,7 +40,7 @@ Use these tags in StorageClasses or volume selectors:
 
 | StorageClass | Provisioner | Replicas | Reclaim | Use Case |
 |--------------|-------------|----------|---------|----------|
-| `longhorn` (default) | Longhorn | 2 | Retain | Critical data (databases, configs) |
+| `longhorn` (default) | Longhorn | 2 (best-effort locality) | Retain | Critical data (databases, configs) |
 | `longhorn-single` | Longhorn | 1 | Delete | Non-critical, re-downloadable data (caches, downloads) |
 | `longhorn-media` | Longhorn | 1 (best-effort locality) | Retain | The media library |
 | `longhorn-media-vm`, `longhorn-media-thinkpad` | Longhorn | 1 (pinned to that node) | Retain | More room for the media library |
