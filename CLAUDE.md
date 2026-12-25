@@ -34,7 +34,7 @@ Media is never replicated. The pool is four single-copy roots, each a
 Sonarr/Radarr root folder and a Jellyfin library path: `/media` (`media-storage`,
 400Gi on `amd-w-minipc`), `/media-vm` (`media-vm`, 300Gi pinned to
 `intel-w-desktop` by `longhorn-media-vm` and its `media-vm` node tag, used
-remotely from amd), `/media-thinkpad` (`media-thinkpad`, 400Gi, the same on
+remotely from amd), `/media-thinkpad` (`media-thinkpad`, 250Gi, the same on
 `intel-w-lenovothinkpad`) and `/archive` (station's 2TB HDD over NFS, imported onto
 directly; `media-archiver` is suspended).
 

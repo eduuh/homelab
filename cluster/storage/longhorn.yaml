@@ -53,6 +53,9 @@ spec:
       # intel-w-desktop (since 2026-12-12; the intel-w-acemagic worker is gone
       # for good).
       defaultClassReplicaCount: 2
+      # Keeps one copy on the node the app runs on, so reads stay off the network.
+      # New volumes only: an existing one needs spec.dataLocality set on it.
+      defaultDataLocality: best-effort
       # Retain: deleting a PVC must not delete the data (immich-library was on
       # Delete). Longhorn's manager recreates the default class from this.
       reclaimPolicy: Retain
