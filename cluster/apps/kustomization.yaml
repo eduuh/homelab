@@ -47,7 +47,6 @@ resources:
   - media.yaml
   - seerr.yaml
   - media-archiver.yaml
-  - media-portable.yaml
   - job-scout.yaml
   - gpu-device-plugin.yaml
   - media-secret.yaml
@@ -79,10 +78,6 @@ configMapGenerator:
     namespace: registry
     files:
       - image-cache/prewarm.py
-  - name: portable-sync
-    namespace: media
-    files:
-      - portable/sync.sh
   - name: glance-config
     namespace: glance
     files:
