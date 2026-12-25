@@ -8,6 +8,7 @@ resources:
   - firewall.yaml
   - activity.yaml
   - blog.yaml
+  - ci-runner.yaml
   - external-hosts.yaml
   - forge-secret.yaml
   - forge.yaml

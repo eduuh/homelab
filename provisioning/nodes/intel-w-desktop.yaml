@@ -34,6 +34,10 @@ machine:
         routes:
           - network: 0.0.0.0/0
             gateway: 10.10.0.1
+  sysctls:
+    # Talos sets 0. Lets a pod run in a user namespace (hostUsers: false), which
+    # the CI runner needs: cluster/apps/ci-runner.yaml.
+    user.max_user_namespaces: "11255"
   nodeLabels:
     # Needed while the VM sat on OFFICE, where its ARP for 10.10.0.5x reached no
     # LAN client. On the LAN it is optional; kept so only the control plane
