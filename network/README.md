@@ -182,7 +182,6 @@ vault = "homelab-ops"
 | `Proxmox SSH (homelab)` | SSH key for `root@10.10.0.2` - public half is `network/keys/proxmox.pub` |
 | `sops-age-key` | the SOPS age key the repo encrypts to (`age1sv5n…`), read by `scripts/homelab-env.sh` |
 | `sops-age-key-old` | an **older, different** age key (`age123qz…`) - it does not decrypt this repo |
-| `OPNsense Router API` | OPNsense API credentials |
 
 ```bash
 ssh -o IdentitiesOnly=yes -i network/keys/opnsense.pub root@10.10.0.1

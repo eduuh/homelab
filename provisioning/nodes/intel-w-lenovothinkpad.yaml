@@ -9,8 +9,8 @@
 #
 # Its Jellyfin is a STATIC pod (machine.pods): the kubelet runs it from this
 # config with no API server, so it keeps serving when the control plane is down.
-# Changing it is `talosctl apply-config`, not a git push. The media it serves is
-# synced in by cluster/apps/media-portable.yaml; open http://10.10.0.202:8096.
+# Changing it is `talosctl apply-config`, not a git push. Nothing
+# fills its media folder; open http://10.10.0.202:8096.
 #
 # Talos has no Wi-Fi: the node needs ethernet.
 machine:
@@ -40,7 +40,7 @@ machine:
         dhcp: true
   nodeLabels:
     node.kubernetes.io/exclude-from-external-load-balancers: ""
-    # Only a selector: cluster/apps/media-portable.yaml finds the node by it.
+    # Unused since the portable media sync was removed.
     homelab/portable: "true"
   time:
     disabled: false

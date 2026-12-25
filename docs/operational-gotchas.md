@@ -235,5 +235,4 @@ Then check `dnctl pipe show` lists every pipe. Rules added through the model in
 the same PHP process as their pipes fail validation ("Related pipe or queue not
 found"): save the pipes first, then add rules in a new process.
 
-The "OPNsense Router API" key in 1Password returns 401 as of 2026-12-19, so
-this was done over SSH as root (`sh -s`, since root's shell is csh).
+There is no OPNsense API key for this in 1Password, so this was done over SSH as root (`sh -s`, since root's shell is csh).

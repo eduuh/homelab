@@ -198,9 +198,8 @@ no further setup.
   An ordinary worker that stays in the house: no taint, and it alerts like any
   other node when it is down. Away from home, reach it like the rest of the LAN,
   through OPNsense's Tailscale subnet route. Patch `provisioning/nodes/intel-w-lenovothinkpad.yaml`.
-  It also runs a second Jellyfin as a Talos static pod, on a 500GiB local copy of
-  titles picked in `cluster/apps/media-portable.yaml`; that job selects the node by
-  its `homelab/portable` label. The Jellyfin on amd stays the main one
+  It also runs a second Jellyfin as a Talos static pod, on its own 500GiB volume,
+  which nothing fills. The Jellyfin on amd stays the main one
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`
