@@ -1,10 +1,11 @@
-# Cloudflare Tunnel for the Forge MCP endpoints and n8n's webhooks: the only things
-# in this cluster the internet can reach. claude.ai's servers call https://forge-mcp.eduuh.com;
+# Cloudflare Tunnel for the Forge MCP endpoints, n8n's webhooks and the blog: the only
+# things in this cluster the internet can reach. claude.ai's servers call https://forge-mcp.eduuh.com;
 # cloudflared dials out to Cloudflare, so nothing listens on the WAN.
 #
 # The tunnel is locally managed, so the rules below are the whole of what is
 # published - there is no second copy in the Cloudflare dashboard. Only the paths
-# listed there go to a Service; anything else 404s inside cloudflared.
+# listed there go to a Service; anything else 404s inside cloudflared. The blog is the
+# one whole site: every page of it is public, and it has no sign-in or API.
 # Never point it at ingress-nginx: it would hand the internet every *.eduuh.com
 # ingress. The path is a whitelist of plain segments on purpose: cloudflared
 # forwards the path as it came, so "/mcp/../api/..." must not match.
@@ -27,6 +28,10 @@
 # the Alertmanager hooks, called from inside the cluster, are refused. Anyone can
 # call the rest: give every new Webhook node header auth or a signature check.
 #   cloudflared tunnel route dns forge-mcp n8n-hooks.eduuh.com
+#
+# And eduuh.com, the blog (blog.yaml). The apex replaces a record that pointed at
+# Cloudflare Pages:
+#   cloudflared tunnel route dns --overwrite-dns forge-mcp eduuh.com
 #
 # Editing the ConfigMap does not restart the pods:
 #   kubectl -n forge rollout restart deploy/forge-mcp-tunnel
@@ -70,6 +75,8 @@ data:
       - hostname: n8n-hooks.eduuh.com
         path: ^/webhook(/[A-Za-z0-9_-]+)+/?$
         service: http://n8n.n8n.svc.cluster.local:80
+      - hostname: eduuh.com
+        service: http://blog-web.blog.svc.cluster.local:80
       - service: http_status:404
 ---
 apiVersion: apps/v1
