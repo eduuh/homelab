@@ -15,11 +15,12 @@ spec:
       labels:
         app: opnsense-exporter
     spec:
-      # The firewall's certificate names OPNsense.internal, not its address.
+      # The firewall's certificate names OPNsense.internal, not its address;
+      # Kubernetes only accepts it in lowercase, which matches all the same.
       # Set here rather than in DNS, so a wrong DNS answer cannot redirect it.
       hostAliases:
         - ip: 10.10.0.1
-          hostnames: [OPNsense.internal]
+          hostnames: [opnsense.internal]
       containers:
         - name: opnsense-exporter
           # Pinned. `:latest` gave no way to tell which build was running,
@@ -33,7 +34,7 @@ spec:
               protocol: TCP
           args:
             - --opnsense.protocol=https
-            - --opnsense.address=OPNsense.internal
+            - --opnsense.address=opnsense.internal
             - --exporter.instance-label=opnsense-homelab
             - --log.level=info
             # Both collectors are incompatible with OPNsense 26.1 and error on
