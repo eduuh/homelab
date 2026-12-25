@@ -65,3 +65,19 @@ async function poll(name, load, every, after){
 
 $("#nav").innerHTML = [["/apps","Apps"],["/","Activity"],["/media","Media"],["/health","Health"]]
   .map(([url,name]) => `<a href="${url}" ${location.pathname === url ? 'aria-current="page"' : ""}>${name}</a>`).join("");
+
+// ---------- tooltips ----------
+document.body.insertAdjacentHTML("beforeend", '<div id="tip"></div>');
+const tip = $("#tip");
+function showTip(html, x, y){
+  tip.innerHTML = html; tip.style.display = "block";
+  tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, x + 14)) + "px";
+  tip.style.top = Math.max(8, Math.min(innerHeight - tip.offsetHeight - 8, y + 16)) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; $("#cross")?.setAttribute("visibility", "hidden"); };
+// Anything with data-tip shows it on hover and on keyboard focus.
+for (const ev of ["pointerover", "focusin"]) document.addEventListener(ev, e => {
+  const el = e.target.closest?.("[data-tip]"); if (!el) return;
+  const b = el.getBoundingClientRect(); showTip(esc(el.dataset.tip), e.clientX ?? b.left, e.clientY ?? b.bottom);
+});
+for (const ev of ["pointerout", "focusout"]) document.addEventListener(ev, e => { if (e.target.closest?.("[data-tip]")) hideTip(); });
