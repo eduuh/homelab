@@ -1,16 +1,22 @@
-# GitHub Actions CI runner for eduuh/wira360, on trial. The station's own runners
-# (systemd, wira360's CLAUDE.md) are unchanged; this one has only the label
-# `cluster-ci`, so it takes no job that does not ask for it. Never give it
-# `deploy` or `station-ops`: those jobs hold secrets, and deploys must not depend
-# on the cluster they deploy to.
+# GitHub Actions runners for eduuh/wira360, pinned to the VM on station. They
+# replaced the station's own systemd runners (wira360's CLAUDE.md):
 #
-# hostUsers: false puts the pod in a user namespace, so root in the privileged
+#   wira360-ci       ci, station, priority            PR checks and tests
+#   wira360-release  station, deploy, station-ops     jobs that hold deploy secrets
+#
+# Never give wira360-ci `deploy` or `station-ops`: it runs code from pull
+# requests. That is also why the two share no volume and no Docker.
+#
+# With the cluster down nothing here can deploy: use wira360's
+# scripts/deploy-local.sh.
+#
+# hostUsers: false puts each pod in a user namespace, so root in the privileged
 # Docker container is an unprivileged user on the node. It needs
 # user.max_user_namespaces, set in provisioning/nodes/intel-w-desktop.yaml. Docker
 # itself runs rootless: from a user namespace it may not create cgroups, which
 # only its rootless mode tolerates. The pod's limits still cover every container.
 #
-# Register once; the identity then lives on the volume:
+# Register each once; the identity then lives on its volume:
 #   gh api -X POST repos/eduuh/wira360/actions/runners/registration-token -q .token |
 #     kubectl exec -i -n ci-runner deploy/wira360-ci -c runner -- /scripts/register.sh
 apiVersion: v1
@@ -22,12 +28,12 @@ metadata:
     # Docker needs a privileged container.
     pod-security.kubernetes.io/enforce: privileged
 ---
-# CI runs code from pull requests: internet only, nothing on the LAN or in the
-# cluster except DNS, and nothing may connect in.
+# Internet only: nothing on the LAN or in the cluster except DNS, and nothing may
+# connect in.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: wira360-ci
+  name: internet-only
   namespace: ci-runner
 spec:
   podSelector: {}
@@ -53,6 +59,27 @@ spec:
               - 172.16.0.0/12
               - 192.168.0.0/16
 ---
+# Releases also check the sites they deployed, which resolve to the ingress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: release-to-ingress
+  namespace: ci-runner
+spec:
+  podSelector:
+    matchLabels:
+      app: wira360-release
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.10.0.54/32
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - { protocol: TCP, port: 443 }
+---
 # The runner, its checkout and the npm, NuGet and Nx caches: all re-creatable.
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -68,6 +95,21 @@ spec:
   resources:
     requests:
       storage: 60Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wira360-release
+  namespace: ci-runner
+  labels:
+    recurring-job-source.longhorn.io: enabled
+    recurring-job-group.longhorn.io/no-backup: enabled
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-single
+  resources:
+    requests:
+      storage: 40Gi
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -93,7 +135,10 @@ data:
     export DEBIAN_FRONTEND=noninteractive
     apt-get -qq update
     apt-get -qq install -y --no-install-recommends \
-      build-essential gh git jq libicu-dev libkrb5-3 python3 rsync unzip xz-utils zip >/dev/null
+      build-essential gh git jq libicu-dev libkrb5-3 openssh-client python3 rsync unzip xz-utils zip \
+      fonts-liberation libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libcairo2 libcups2t64 \
+      libdrm2 libgbm1 libnspr4 libnss3 libpango-1.0-0 libx11-xcb1 libxcomposite1 libxdamage1 \
+      libxfixes3 libxkbcommon0 libxrandr2 >/dev/null
 
     dotnet=/data/dotnet-$DOTNET_VERSION
     if [ ! -d "$dotnet" ]; then
@@ -130,7 +175,7 @@ data:
     export ACTIONS_RUNNER_INPUT_TOKEN
     cd /data/runner
     exec setpriv --reuid=runner --regid=runner --init-groups ./config.sh --unattended --replace \
-      --url https://github.com/eduuh/wira360 --name wira360-cluster --labels cluster-ci --work _work
+      --url https://github.com/eduuh/wira360 --name "$RUNNER_NAME" --labels "$RUNNER_LABELS" --work _work
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -191,6 +236,8 @@ spec:
             # Root for the setup in run.sh, which then drops to `runner`.
             runAsUser: 0
           env:
+            - { name: RUNNER_NAME, value: wira360-cluster-ci }
+            - { name: RUNNER_LABELS, value: "ci,station,priority" }
             - { name: HOME, value: /data/home }
             - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
             - { name: DOTNET_VERSION, value: 10.0.405 }
@@ -211,6 +258,92 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: wira360-ci
+        - name: scripts
+          configMap:
+            name: runner-scripts
+            defaultMode: 0755
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wira360-release
+  namespace: ci-runner
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: wira360-release
+  template:
+    metadata:
+      labels:
+        app: wira360-release
+    spec:
+      hostUsers: false
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-desktop
+      # A running job gets this long to finish.
+      terminationGracePeriodSeconds: 300
+      initContainers:
+        # A sidecar: started before the runner, stopped after it.
+        - name: docker
+          image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+          restartPolicy: Always
+          command: [/scripts/docker.sh]
+          env:
+            - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          startupProbe:
+            exec:
+              command: [docker, info]
+            periodSeconds: 3
+            failureThreshold: 40
+          # Test databases run in here. Requests are low so an idle runner costs
+          # nothing, and so the kubelet evicts it before any app.
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "2", memory: 3Gi }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /docker }
+            - { name: docker-data, mountPath: /home/rootless/.local/share/docker }
+            # Same path in both, so a job's bind mounts resolve.
+            - { name: data, mountPath: /data }
+            - { name: scripts, mountPath: /scripts }
+      containers:
+        - name: runner
+          image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+          command: [/scripts/run.sh]
+          securityContext:
+            # Root for the setup in run.sh, which then drops to `runner`.
+            runAsUser: 0
+          env:
+            - { name: RUNNER_NAME, value: wira360-cluster-release }
+            - { name: RUNNER_LABELS, value: "station,deploy,station-ops" }
+            - { name: HOME, value: /data/home }
+            - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
+            - { name: DOTNET_VERSION, value: 10.0.405 }
+            - { name: DOTNET_SHA512, value: 04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5 }
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { cpu: "4", memory: 8Gi }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /docker }
+            - { name: data, mountPath: /data }
+            - { name: scripts, mountPath: /scripts }
+      volumes:
+        - name: docker-sock
+          emptyDir: {}
+        - name: docker-data
+          emptyDir:
+            sizeLimit: 40Gi
+        - name: data
+          persistentVolumeClaim:
+            claimName: wira360-release
         - name: scripts
           configMap:
             name: runner-scripts
