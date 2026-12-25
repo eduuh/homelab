@@ -24,6 +24,12 @@ kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.37.4 
   -schema-location "$CRD_SCHEMAS/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
   "$tmp/head.yaml"
 
+if [ -n "${KUBEBUILDER_ASSETS:-}" ]; then
+  yq -o=json -I=0 "$tmp/head.yaml" | python3 scripts/check-api-server.py
+else
+  echo "KUBEBUILDER_ASSETS is not set, so the API server check was skipped" >&2
+fi
+
 [ $# -gt 0 ] || exit 0
 
 mkdir "$tmp/base"
