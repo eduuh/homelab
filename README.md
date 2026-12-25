@@ -26,7 +26,7 @@ network and Home Assistant.
 |---|---|---|
 | `amd-w-minipc` | `10.10.0.200` | Talos control plane, schedulable |
 | `intel-w-desktop` | `10.10.0.201` | Talos worker, a libvirt VM on station |
-| `intel-w-lenovothinkpad` | `10.10.0.202` | Talos worker on a ThinkPad; also runs a second Jellyfin on its own disk |
+| `intel-w-lenovothinkpad` | `10.10.0.202` | Talos worker on a ThinkPad; its disk is in Longhorn |
 | Station | `10.10.0.204` | the Omarchy desktop: runs the worker VM, serves bulk storage and backups over NFS |
 | Proxmox | `10.10.0.2` | hypervisor for the network VMs |
 | OPNsense | VM 100, `10.10.0.1` | routing, segments, DHCP, DNS forwarding. OFFICE is empty and pending removal |

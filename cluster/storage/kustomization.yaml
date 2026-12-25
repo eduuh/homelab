@@ -13,6 +13,7 @@ resources:
   - longhorn-prometheus-rules.yaml
   - node-amd-w-minipc.yaml
   - node-intel-w-desktop.yaml
+  - node-intel-w-lenovothinkpad.yaml
   # Still absent from the cluster since the 2026-08 rebuild. Re-enable when the
   # hardware rejoins, after confirming the disk paths still match.
   # - node-intel-c-firewall.yaml

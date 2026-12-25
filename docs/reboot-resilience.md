@@ -26,8 +26,7 @@ been run yet):
 | Downloads, speed tests, release widgets | Nothing to do |
 
 If names stop resolving, go by IP: Proxmox `https://10.10.0.2:8006`, OPNsense
-`https://10.10.0.1`, Pi-hole `http://10.10.0.106`, Jellyfin on the ThinkPad
-`http://10.10.0.202:8096`.
+`https://10.10.0.1`, Pi-hole `http://10.10.0.106`.
 
 `network/tests/test_wan_outage.py` runs in CI and fails if a manifest needs a
 registry to restart (`imagePullPolicy: Always`, `:latest`) or a node patch loses

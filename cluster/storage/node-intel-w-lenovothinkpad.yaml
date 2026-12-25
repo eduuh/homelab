@@ -1,0 +1,26 @@
+# Longhorn node for intel-w-lenovothinkpad. Its disk is a Talos user volume
+# (provisioning/nodes/intel-w-lenovothinkpad.yaml), not /var/lib/longhorn, which
+# sits on the node's 100 GiB system partition.
+---
+apiVersion: longhorn.io/v1beta2
+kind: Node
+metadata:
+  name: intel-w-lenovothinkpad
+  namespace: longhorn-system
+spec:
+  allowScheduling: true
+  disks:
+    portable:
+      allowScheduling: true
+      diskType: filesystem
+      evictionRequested: false
+      path: /var/mnt/portable
+      storageReserved: 32212254720 # 30 GiB, as on intel-w-desktop
+      tags:
+        - nvme
+        - fast
+  evictionRequested: false
+  name: intel-w-lenovothinkpad
+  # Selected by the longhorn-media-thinkpad StorageClass.
+  tags:
+    - media-thinkpad

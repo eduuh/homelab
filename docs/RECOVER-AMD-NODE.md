@@ -7,7 +7,7 @@ answering: only this node announces the MetalLB addresses
 Proxmox at `https://10.10.0.2:8006`.
 
 The worker `intel-w-desktop` (`10.10.0.201`) should hold the second replica of
-every 2-replica Longhorn volume, since replicas must land on separate nodes. The other worker, `intel-w-lenovothinkpad` (`10.10.0.202`), holds none.
+every 2-replica Longhorn volume from before 2026-12-25, when `intel-w-lenovothinkpad` (`10.10.0.202`) joined Longhorn.
 
 This file covers repairing or rebuilding the node. Related:
 
@@ -203,8 +203,8 @@ kubectl -n longhorn-system get volumes.longhorn.io \
   own newest backup, not the newest one overall.
 
 Finish by checking that every volume meant to be replicated has
-`numberOfReplicas: 2`. `longhorn-single`, `longhorn-media` and
-`longhorn-media-vm` volumes have 1 on purpose.
+`numberOfReplicas: 2`. `longhorn-single` and `longhorn-media*`
+volumes have 1 on purpose.
 
 ## Alerts that should catch this earlier
 
