@@ -36,6 +36,8 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
 .stats b{display:block;font-size:25px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
 .stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 #err{background:rgba(255,92,92,.1);color:#ff9d9d;border:1px solid rgba(255,92,92,.25);padding:10px 14px;border-radius:10px;margin-bottom:16px}
+#err a{color:inherit;font-weight:600}
+.stale{opacity:.55}
 nav{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto}
 nav a{padding:9px 16px;border-radius:10px;color:var(--mute);text-decoration:none;font-weight:600}
 nav a:hover{color:var(--text);background:var(--panel)}

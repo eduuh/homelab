@@ -27,10 +27,10 @@ code{overflow-wrap:anywhere;font-size:15px}
 <main>
   <nav id="nav"></nav>
   <div id="err" role="status" hidden></div>
-  <section class="card gap"><h2>Recently added</h2><div class="wall" id="recent"><p class="empty">Waiting for data</p></div></section>
-  <section class="card gap"><h2>Coming in the next 30 days</h2><div class="wall" id="soon"><p class="empty">Waiting for data</p></div></section>
+  <section class="card gap" data-from="Jellyfin"><h2>Recently added</h2><div class="wall" id="recent"><p class="empty wait">Waiting for data</p></div></section>
+  <section class="card gap" data-from="Sonarr,Radarr"><h2>Coming in the next 30 days</h2><div class="wall" id="soon"><p class="empty wait">Waiting for data</p></div></section>
   <div class="top">
-    <section class="card"><h2>Latest downloads</h2><div id="done"><p class="empty">Waiting for data</p></div></section>
+    <section class="card" data-from="SABnzbd"><h2>Latest downloads</h2><div id="done"><p class="empty wait">Waiting for data</p></div></section>
     <section class="card"><h2>YouTube downloads</h2>
       <p>Paste a link into <a class="go" href="https://metube.eduuh.com" target="_blank" rel="noreferrer">MeTube</a>, pick a quality and press Add. Choose MP4 for editors that dislike WebM.</p>
       <p class="sub">Videos are saved on station's 2TB hard drive, owned by <b>dush</b>:<br><code>/srv/k8s-bulk/metube-metube-videos</code></p>
@@ -59,9 +59,11 @@ async function loadRecent(){
 
 // Monitored episodes and films that are not downloaded yet, one poster per show and day.
 const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-async function loadSoon(){
+const due = {shows:[], films:[]};   // loaded apart, so one still shows while the other is down
+async function loadDue(what){
   const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; }, range = `?start=${key(day(-1))}&end=${key(day(31))}`;
-  const [shows, films] = await Promise.all([getJSON("/api/upcoming/shows" + range), getJSON("/api/upcoming/films" + range)]);
+  due[what] = await getJSON(`/api/upcoming/${what}${range}`);
+  const {shows, films} = due;
   const first = key(day(0)), last = key(day(29)), poster = i => i?.find(x => x.coverType === "poster")?.remoteUrl;
   const label = k => k === first ? "Today" : k === key(day(1)) ? "Tomorrow" : new Date(k + "T00:00").toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short"});
   const out = {};
@@ -83,7 +85,7 @@ async function loadDone(){
 }
 const show = (sel, list, draw, none) => { if (list) $(sel).innerHTML = list.map(draw).join("") || `<p class="empty">${none}</p>`; };
 poll("Jellyfin", loadRecent, 300000, () => show("#recent", recent, film, "Nothing added yet"));
-poll("Sonarr and Radarr", loadSoon, 900000, () => show("#soon", soon, film, "Nothing due in the next 30 days"));
+for (const [name, what] of [["Sonarr","shows"], ["Radarr","films"]]) poll(name, () => loadDue(what), 900000, () => show("#soon", soon, film, "Nothing due in the next 30 days"));
 poll("SABnzbd", loadDone, 15000, () => show("#done", done, s => `<div class="job"><span class="n" title="${esc(s.name)}">${esc(s.name)}</span><span class="num sub">${big(s.bytes)}</span>
   <span class="num ${s.status === "Failed" ? "bad" : "sub"}">${["Completed","Failed"].includes(s.status) ? `${s.status === "Failed" ? "Failed" : "Done"}, ${ago(s.completed)}` : esc(s.status)}</span>${s.fail_message ? `<span class="why bad">${esc(s.fail_message)}</span>` : ""}</div>`, "Nothing in the list. A finished download leaves it once Sonarr or Radarr has filed it."));
 </script>
