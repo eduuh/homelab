@@ -39,8 +39,8 @@ summary{cursor:pointer;font-weight:600;padding:12px 0 6px;color:#7fb9f5}
     <header><h1 id="state-t">Loading…</h1><span id="why"></span><span id="updated"></span></header>
   </section>
   <div class="top">
-    <section class="card"><h2>Alerts now</h2><div id="alerts"><p class="empty">Waiting for data</p></div></section>
-    <section class="card"><h2>Apps that are down</h2><div class="list" id="down"><p class="empty">Waiting for data</p></div></section>
+    <section class="card" data-from="Alertmanager"><h2>Alerts now</h2><div id="alerts"><p class="empty wait">Waiting for data</p></div></section>
+    <section class="card" data-from="Prometheus"><h2>Apps that are down</h2><div class="list" id="down"><p class="empty wait">Waiting for data</p></div></section>
   </div>
   <section class="card gap"><h2>Machines</h2><div class="mach" id="mach"></div></section>
   <div class="three">
