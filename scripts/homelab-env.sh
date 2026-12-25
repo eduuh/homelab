@@ -51,8 +51,9 @@ _hl_load() {
   fi
   if [ "$rc" != 0 ]; then
     opa item list --vault homelab-ops --categories "SSH Key" --format json |
-      jq -r '.[].id' | while read -r id; do
-        opa read "op://homelab-ops/$id/private key?ssh-format=openssh" |
+      # On Windows jq and op write CRLF, and ssh-add rejects a key with CRs in it.
+      jq -r '.[].id' | tr -d '\r' | while read -r id; do
+        opa read "op://homelab-ops/$id/private key?ssh-format=openssh" | tr -d '\r' |
           SSH_AUTH_SOCK="$sock" ssh-add -q - 2>/dev/null
       done
   fi
