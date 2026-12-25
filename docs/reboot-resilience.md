@@ -150,7 +150,6 @@ holds only our own images, and is itself cached here.
 | daily pre-warm at 13:00 | `cluster/apps/image-cache.yaml` |
 | alerts `ImageCacheDown`, `ImageCacheNotPrewarmed` | `cluster/monitoring/image-cache.yaml` |
 | daily check of zot and its disk | `network/nethealth-daily.sh` |
-| offline test in CI | `network/image-cache/e2e.py` |
 
 ### How it behaves
 
