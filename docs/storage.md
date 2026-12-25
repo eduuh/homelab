@@ -179,9 +179,6 @@ Kept outside Longhorn so they can be read without the cluster: on station
 | Postgres dumps (`cluster/apps/postgres-backups.yaml`) | 08:00-08:40 daily | 7 days | `<namespace>-postgres-dumps/<timestamp>/<db>.dump` for `authentik`, `forge`, `postiz`, `immich`, `nextcloud` |
 | etcd snapshot (`cluster/networking/etcd-snapshot.yaml`) | 02:00 daily | 7 days | `kube-system-etcd-snapshots/etcd-<timestamp>.db` |
 
-The etcd snapshot is **not enabled yet**: `cluster/networking/kustomization.yaml`
-lists the steps.
-
 **Station is a single point of failure for all of this.** The dumps, the etcd
 snapshots and the Longhorn backup target share its one HDD, and it also hosts
 the worker VM. While its NFS server is unreachable no backup of any kind is
@@ -303,5 +300,5 @@ kubectl get backuptargets.longhorn.io -n longhorn-system
 | `cluster/storage/csi-driver-nfs.yaml` | NFS CSI driver and the `nfs-bulk` StorageClass |
 | `cluster/storage/longhorn-recurring-jobs.yaml` | Recurring backup/snapshot jobs |
 | `cluster/apps/postgres-backups.yaml` | Nightly Postgres dumps |
-| `cluster/networking/etcd-snapshot.yaml` | etcd snapshots (not enabled) |
+| `cluster/networking/etcd-snapshot.yaml` | etcd snapshots |
 | `cluster/storage/node-*.yaml` | Per-node disk configuration |
