@@ -15,6 +15,11 @@ spec:
       labels:
         app: opnsense-exporter
     spec:
+      # The firewall's certificate names OPNsense.internal, not its address.
+      # Set here rather than in DNS, so a wrong DNS answer cannot redirect it.
+      hostAliases:
+        - ip: 10.10.0.1
+          hostnames: [OPNsense.internal]
       containers:
         - name: opnsense-exporter
           # Pinned. `:latest` gave no way to tell which build was running,
@@ -28,8 +33,7 @@ spec:
               protocol: TCP
           args:
             - --opnsense.protocol=https
-            - --opnsense.address=10.10.0.1
-            - --opnsense.insecure
+            - --opnsense.address=OPNsense.internal
             - --exporter.instance-label=opnsense-homelab
             - --log.level=info
             # Both collectors are incompatible with OPNsense 26.1 and error on
@@ -52,6 +56,13 @@ spec:
             - --exporter.disable-openvpn
             - --exporter.disable-wireguard
           env:
+            # Trust the firewall's own certificate and nothing else. When
+            # OPNsense gets a new one (this one expires 2027-05-28), replace
+            # device-names/opnsense.crt or every scrape here fails.
+            - name: SSL_CERT_FILE
+              value: /etc/opnsense/opnsense.crt
+            - name: SSL_CERT_DIR
+              value: /nonexistent
             - name: OPNSENSE_EXPORTER_OPS_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -62,6 +73,11 @@ spec:
                 secretKeyRef:
                   name: opnsense-exporter-secret
                   key: api-secret
+          volumeMounts:
+            - name: device-names
+              mountPath: /etc/opnsense/opnsense.crt
+              subPath: opnsense.crt
+              readOnly: true
           resources:
             requests:
               cpu: 10m
