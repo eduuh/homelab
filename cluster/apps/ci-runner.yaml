@@ -2,12 +2,13 @@
 # systemd runners (wira360's CLAUDE.md), whose labels they keep, hence `station`
 # on the ThinkPad:
 #
-#   wira360-ci           station's VM  ci, station, priority         PR checks and tests
-#   wira360-ci-thinkpad  ThinkPad      the same                      the same
-#   wira360-release      station's VM  station, deploy, station-ops  jobs with deploy secrets
+#   wira360-ci                station's VM  ci, station, priority         PR checks and tests
+#   wira360-ci-thinkpad       ThinkPad      the same                      the same
+#   wira360-release           station's VM  station, deploy, station-ops  jobs with deploy secrets
+#   wira360-release-thinkpad  ThinkPad      the same                      the same
 #
 # Never give a CI runner `deploy` or `station-ops`: it runs code from pull
-# requests. That is also why they share no volume and no Docker with the release one.
+# requests. That is also why they share no volume and no Docker with the release ones.
 #
 # With the cluster down nothing here can deploy: use wira360's
 # scripts/deploy-local.sh.
@@ -69,8 +70,8 @@ metadata:
   namespace: ci-runner
 spec:
   podSelector:
-    matchLabels:
-      app: wira360-release
+    matchExpressions:
+      - { key: app, operator: In, values: [wira360-release, wira360-release-thinkpad] }
   policyTypes: [Egress]
   egress:
     - to:
@@ -127,6 +128,21 @@ spec:
   resources:
     requests:
       storage: 40Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wira360-release-thinkpad
+  namespace: ci-runner
+  labels:
+    recurring-job-source.longhorn.io: enabled
+    recurring-job-group.longhorn.io/no-backup: enabled
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-local
+  resources:
+    requests:
+      storage: 20Gi
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -479,6 +495,95 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: wira360-release
+        - name: scripts
+          configMap:
+            name: runner-scripts
+            defaultMode: 0755
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wira360-release-thinkpad
+  namespace: ci-runner
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: wira360-release-thinkpad
+  template:
+    metadata:
+      labels:
+        app: wira360-release-thinkpad
+    spec:
+      hostUsers: false
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-lenovothinkpad
+      # A running job gets this long to finish.
+      terminationGracePeriodSeconds: 300
+      initContainers:
+        # A sidecar: started before the runner, stopped after it.
+        - name: docker
+          image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+          restartPolicy: Always
+          command: [/scripts/docker.sh]
+          env:
+            - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          startupProbe:
+            exec:
+              command: [docker, info]
+            periodSeconds: 3
+            failureThreshold: 40
+          # Test databases run in here. Requests are low so an idle runner costs
+          # nothing, and so the kubelet evicts it before any app.
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "2", memory: 3Gi }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /docker }
+            - { name: docker-data, mountPath: /home/rootless/.local/share/docker }
+            # Same path in both, so a job's bind mounts resolve.
+            - { name: data, mountPath: /data }
+            - { name: scripts, mountPath: /scripts }
+      containers:
+        - name: runner
+          image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+          command: [/scripts/run.sh]
+          securityContext:
+            # Root for the setup in run.sh, which then drops to `runner`.
+            runAsUser: 0
+          env:
+            - { name: RUNNER_NAME, value: wira360-cluster-release-thinkpad }
+            - { name: RUNNER_LABELS, value: "station,deploy,station-ops" }
+            - { name: HOME, value: /data/home }
+            - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
+            - { name: DOTNET_VERSION, value: 10.0.405 }
+            - { name: DOTNET_SHA512, value: 04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5 }
+            - { name: NODE_VERSION, value: 26.15.1 }
+            - { name: NODE_SHA256, value: 382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae }
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { cpu: "4", memory: 8Gi }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /docker }
+            - { name: data, mountPath: /data }
+            - { name: scripts, mountPath: /scripts }
+      volumes:
+        - name: docker-sock
+          emptyDir: {}
+        - name: docker-data
+          emptyDir:
+            # Shares the node's 100 GiB /var, as above.
+            sizeLimit: 10Gi
+        - name: data
+          persistentVolumeClaim:
+            claimName: wira360-release-thinkpad
         - name: scripts
           configMap:
             name: runner-scripts
