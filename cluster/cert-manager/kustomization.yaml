@@ -12,5 +12,4 @@ resources:
   - cloudflare-api-token.yaml
   - reflector.yaml
   - wildcard-certificate.yaml
-  - wira360-certificate.yaml
   - wira360-preview-certificate.yaml

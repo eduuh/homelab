@@ -662,8 +662,7 @@ spec:
   ports:
     - { name: http, port: 80, targetPort: http }
 ---
-# The trading journal is private: Authentik guards both hosts, as Cloudflare
-# Access does on Pages.
+# The trading journal is private: Authentik guards it.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -679,19 +678,8 @@ spec:
   tls:
     - hosts: [money.eduuh.com]
       secretName: eduuh-wildcard-tls
-    - hosts: [money.wira360.com]
-      secretName: wira360-web-tls
   rules:
     - host: money.eduuh.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: trading-web
-                port: { name: http }
-    - host: money.wira360.com
       http:
         paths:
           - path: /
@@ -753,8 +741,8 @@ spec:
   ports:
     - { name: http, port: 80, targetPort: http }
 ---
-# The contributor docs are owner-only: Authentik guards both hosts, as
-# Cloudflare Access does on Pages.
+# The contributor docs are owner-only: Authentik guards them. wira360's
+# scripts/release.sh refuses to publish docs-web without this auth-url.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -770,19 +758,8 @@ spec:
   tls:
     - hosts: [docs.eduuh.com]
       secretName: eduuh-wildcard-tls
-    - hosts: [docs.wira360.com]
-      secretName: wira360-web-tls
   rules:
     - host: docs.eduuh.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: docs-web
-                port: { name: http }
-    - host: docs.wira360.com
       http:
         paths:
           - path: /
