@@ -62,6 +62,10 @@ spec:
         - name: N8N_PROTOCOL
           value: "https"
         - name: WEBHOOK_URL
+          value: "https://n8n-hooks.eduuh.com/"
+        # The editor stays on the LAN name. Without this, n8n builds OAuth
+        # callback URLs from WEBHOOK_URL.
+        - name: N8N_EDITOR_BASE_URL
           value: "https://n8n.eduuh.com/"
         # Without this n8n defaults to America/New_York, so the "Nightly 03:00"
         # schedule ran at 11:00 local time. GENERIC_TIMEZONE drives Schedule
