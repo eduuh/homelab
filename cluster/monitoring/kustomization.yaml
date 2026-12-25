@@ -24,3 +24,4 @@ configMapGenerator:
     namespace: monitoring
     files:
       - device-names/device_names.py
+      - device-names/opnsense.crt
