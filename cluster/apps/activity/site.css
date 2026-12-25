@@ -35,7 +35,13 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
 .stats div{background:var(--panel2);border-radius:12px;padding:12px 14px}
 .stats b{display:block;font-size:25px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
 .stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
-#err{background:rgba(255,92,92,.1);color:#ff9d9d;border:1px solid rgba(255,92,92,.25);padding:10px 14px;border-radius:10px;margin-bottom:16px}
+#err{margin-bottom:16px}
+#err>div{background:rgba(255,92,92,.1);color:#ff9d9d;border:1px solid rgba(255,92,92,.25);padding:10px 14px;border-radius:10px}
+#err>div+div{margin-top:8px}
+#err>.soft{background:var(--panel);color:var(--mute);border-color:var(--line);display:flex;align-items:center;gap:10px}
+#err .soft b{color:var(--text)}
+#err .soft i{width:9px;height:9px;border-radius:50%;background:var(--amber);flex:none;animation:waiting 1.6s ease-in-out infinite}
+@keyframes waiting{50%{opacity:.3}}
 #err a{color:inherit;font-weight:600}
 .stale{opacity:.55}
 nav{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto}

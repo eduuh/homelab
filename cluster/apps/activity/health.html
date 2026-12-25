@@ -31,7 +31,7 @@
 .span{position:relative;height:32px;border-bottom:1px solid var(--line)}
 .span i{position:absolute;top:10px;height:12px;min-width:5px;border-radius:3px;background:var(--amber)}
 .span i.critical{top:5px;height:22px;background:var(--red)}
-.chart{color:inherit;text-decoration:none}a.chart:hover{background:#2d3138}.chart.old{border-color:#565d68}.chart.new{border-color:var(--blue)}
+.chart{color:inherit;text-decoration:none}a.chart:hover b{text-decoration:underline}.chart.old i{background:#565d68}.chart.new i{background:var(--blue)}
 .list>div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
 .list>div:last-child{border:0}
 .list span:first-child{overflow-wrap:anywhere;min-width:0}
@@ -223,7 +223,7 @@ async function loadReleases(){
   const got = await Promise.allSettled(REPOS.map(r => getJSON("/api/release/" + r)));
   const ok = got.flatMap((g,i) => g.status === "fulfilled" ? [{repo:REPOS[i], tag:g.value.tag_name, at:Date.parse(g.value.published_at) / 1000}] : []).sort((a,b) => b.at - a.at);
   const color = t => now() - t < 7*DAY ? "new" : "old";
-  if (ok.length) put("#rel", ok.map(r => `<a class="chart ${color(r.at)}" href="https://github.com/${r.repo}/releases" target="_blank" rel="noreferrer"><b>${esc(r.repo.split("/")[1])}</b><span>${esc(r.tag.replace(/^(version\/|controller-|helm-chart-)/, ""))}</span><span class="sub">${color(r.at) === "new" ? "New, " : ""}${ago(r.at)}</span></a>`).join(""));
+  if (ok.length) put("#rel", ok.map(r => `<a class="chart ${color(r.at)}" href="https://github.com/${r.repo}/releases" target="_blank" rel="noreferrer" data-tip="${esc(`${r.repo.split("/")[1]} ${r.tag}. ${color(r.at) === "new" ? "New, released" : "Released"} ${ago(r.at)}`)}"><i></i><b>${esc(r.repo.split("/")[1])}</b><span class="sub num">${esc(r.tag.replace(/^(version\/|controller-|helm-chart-)/, ""))}</span></a>`).join(""));
   if (ok.length < REPOS.length) throw new Error(`${REPOS.length - ok.length} of ${REPOS.length} missing`);
 }
 poll("Prometheus", load, 30000, render);
