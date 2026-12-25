@@ -136,3 +136,22 @@ spec:
     - from:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}
+---
+# Runs submitted code, so it may open no connection at all: Egress is listed
+# with no egress rules, which also blocks DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dsa-runner
+  namespace: forge
+spec:
+  podSelector:
+    matchLabels:
+      app: dsa-runner
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+          podSelector: {matchLabels: {app.kubernetes.io/component: controller}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}
+          podSelector: {matchLabels: {app: glance}}

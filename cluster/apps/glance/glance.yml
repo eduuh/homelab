@@ -237,6 +237,11 @@ pages:
                 url: https://dsa.eduuh.com
                 check-url: http://dsa-web.forge.svc.cluster.local:80
                 icon: mdi:graph-outline
+              - &dsa-runner
+                title: Byte Safari runner
+                url: https://dsa.eduuh.com/practice
+                check-url: http://dsa-runner.forge.svc.cluster.local:80/healthz
+                icon: mdi:play-box-outline
 
           - type: monitor
             title: Documents and photos
@@ -1079,6 +1084,7 @@ pages:
               - *blog
               - *docs
               - *dsa
+              - *dsa-runner
               - *nextcloud
               - *nextcloud-office
               - *paperless-gpt
