@@ -547,7 +547,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: runner
-          image: ghcr.io/eduuh/dsa-runner:sha-0c67883@sha256:51ee58d27b86799dc09c79be62e936eb730effa3871d8704d9dec1c29e4881b1
+          image: ghcr.io/eduuh/dsa-runner:sha-d1521d2@sha256:a57a721e41da36585272b7b96de7734be6be599598bdebe065c029da19aac5ed
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
