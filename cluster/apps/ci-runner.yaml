@@ -172,6 +172,20 @@ data:
     fi
     ln -sfn "$dotnet/dotnet" /usr/local/bin/dotnet
 
+    # Some jobs use node without actions/setup-node.
+    node=/data/node-$NODE_VERSION
+    if [ ! -d "$node" ]; then
+      curl -fsSLo /tmp/node.tar.xz \
+        "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.xz"
+      echo "$NODE_SHA256  /tmp/node.tar.xz" | sha256sum -c -
+      rm -rf "$node.tmp"
+      mkdir "$node.tmp"
+      tar -xJf /tmp/node.tar.xz --strip-components=1 -C "$node.tmp"
+      rm /tmp/node.tar.xz
+      mv "$node.tmp" "$node"
+    fi
+    ln -sfn "$node"/bin/{node,npm,npx} /usr/local/bin/
+
     # Whatever group rootless Docker's socket ended up with.
     groupadd -g "$(stat -c %g /docker/docker.sock)" docker-rootless
     usermod -aG docker-rootless runner
@@ -263,6 +277,8 @@ spec:
             - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
             - { name: DOTNET_VERSION, value: 10.0.405 }
             - { name: DOTNET_SHA512, value: 04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5 }
+            - { name: NODE_VERSION, value: 26.15.1 }
+            - { name: NODE_SHA256, value: 382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae }
           resources:
             requests: { cpu: 200m, memory: 512Mi }
             limits: { cpu: "6", memory: 12Gi }
@@ -349,6 +365,8 @@ spec:
             - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
             - { name: DOTNET_VERSION, value: 10.0.405 }
             - { name: DOTNET_SHA512, value: 04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5 }
+            - { name: NODE_VERSION, value: 26.15.1 }
+            - { name: NODE_SHA256, value: 382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae }
           resources:
             requests: { cpu: 200m, memory: 512Mi }
             limits: { cpu: "5", memory: 10Gi }
@@ -436,6 +454,8 @@ spec:
             - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
             - { name: DOTNET_VERSION, value: 10.0.405 }
             - { name: DOTNET_SHA512, value: 04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5 }
+            - { name: NODE_VERSION, value: 26.15.1 }
+            - { name: NODE_SHA256, value: 382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae }
           resources:
             requests: { cpu: 200m, memory: 512Mi }
             limits: { cpu: "4", memory: 8Gi }
