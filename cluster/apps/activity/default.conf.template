@@ -29,6 +29,21 @@ server {
     proxy_set_body "mode=history&limit=10&output=json&apikey=${SABNZBD_API_KEY}";
     proxy_pass http://sabnzbd.media.svc.cluster.local:8080/api;
   }
+  location = /api/downloaded {
+    limit_except GET { deny all; }
+    set $args "";
+    proxy_method POST;
+    proxy_set_header Content-Type application/x-www-form-urlencoded;
+    proxy_set_body "mode=server_stats&output=json&apikey=${SABNZBD_API_KEY}";
+    proxy_pass http://sabnzbd.media.svc.cluster.local:8080/api;
+  }
+  # Jellyfin's key has admin rights too, so only the session list is reachable.
+  location = /api/watching {
+    limit_except GET { deny all; }
+    set $args "";
+    proxy_set_header Authorization 'MediaBrowser Token="${JELLYFIN_API_KEY}"';
+    proxy_pass http://jellyfin.media.svc.cluster.local:8096/Sessions;
+  }
   location = /api/prom/query {
     limit_except GET { deny all; }
     proxy_pass http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query;

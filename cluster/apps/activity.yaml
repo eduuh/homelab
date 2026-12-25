@@ -1,6 +1,7 @@
-# Activity: what the homelab is doing now (jobs, downloads, volume rebuilds) and
-# what ran in the last 24 hours. A static page (cluster/apps/activity/) whose
-# nginx proxies Prometheus and SABnzbd's queue, like network-view.yaml.
+# Activity: what the homelab is doing now (jobs, streaming, downloads, volume
+# rebuilds) and what ran in the last 24 hours. A static page
+# (cluster/apps/activity/) whose nginx proxies Prometheus, SABnzbd and Jellyfin's
+# session list, like network-view.yaml.
 # It lives in the glance namespace to share glance-media-keys and the network
 # policies that let that namespace query Prometheus.
 apiVersion: apps/v1
@@ -36,6 +37,11 @@ spec:
                 secretKeyRef:
                   name: glance-media-keys
                   key: SABNZBD_API_KEY
+            - name: JELLYFIN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: glance-media-keys
+                  key: JELLYFIN_API_KEY
           ports:
             - { containerPort: 8080, name: http }
           readinessProbe:
