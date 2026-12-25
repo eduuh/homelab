@@ -219,7 +219,7 @@ const RUNNER = 'namespace="ci-runner",container="runner"';
 const runners = (op, a, b) => `max by (pod, node)(container_processes{${RUNNER},pod!~"wira360-ci-.*"} ${op} ${a} or container_processes{${RUNNER},pod=~"wira360-ci-.*"} ${op} ${b})`;
 const CI_BUSY = `${runners(">", 3, 5)} unless on (pod) (time() - max by (pod)(container_start_time_seconds{${RUNNER}}) < 300)`;
 const CI_IDLE = `max by (pod)(max_over_time(timestamp(${runners("<=", 3, 5)})[6h:1m]))`;
-const CI_REPOS = "workspan workspan atlas mt5 keyflow homelab trading-journey".split(" ");   // REPOS in repo-runners.yaml
+const CI_REPOS = "workspan workspan atlas mt5 keyflow homelab homelab atlas".split(" ");   // REPOS in repo-runners.yaml
 const ciName = pod => /^wira360-release/.test(pod) ? "Release of wira360" : `CI for ${/^wira360/.test(pod) ? "wira360" : CI_REPOS[pod.split("-").at(-1)] || pod}`;
 const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 

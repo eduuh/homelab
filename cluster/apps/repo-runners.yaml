@@ -107,7 +107,12 @@ metadata:
   namespace: ci-runner
 spec:
   serviceName: repo-runner
-  replicas: 7
+  replicas: 8
+  # TODO: remove once the runners are idle. It updates pods 6 and 7 without
+  # restarting 0-5, which would kill their running jobs.
+  updateStrategy:
+    rollingUpdate:
+      partition: 6
   podManagementPolicy: Parallel
   selector:
     matchLabels:
@@ -157,9 +162,10 @@ spec:
             # Root for the setup in run.sh, which then drops to `runner`.
             runAsUser: 0
           env:
-            # Position is identity: only append, raise `replicas` to match, and
-            # update CI_REPOS in activity/index.html.
-            - { name: REPOS, value: workspan workspan atlas mt5 keyflow homelab trading-journey }
+            # Position is identity: append, raise `replicas` to match, and update
+            # CI_REPOS in activity/index.html. To hand a slot to another repo, run
+            # `config.sh remove` in its pod, then register it again.
+            - { name: REPOS, value: workspan workspan atlas mt5 keyflow homelab homelab atlas }
             # The gitleaks action fails unless the workspace is inside it.
             - { name: HOME, value: /data }
             - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
