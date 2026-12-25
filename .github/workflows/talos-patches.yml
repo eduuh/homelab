@@ -1,0 +1,28 @@
+name: Talos patches
+
+on:
+  push:
+    branches: ["main"]
+    paths: &paths
+      - "provisioning/**"
+      - "scripts/check-talos-patches.sh"
+      - ".github/workflows/talos-patches.yml"
+  pull_request:
+    branches: ["main"]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  talos-patches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install talosctl
+        run: |
+          curl -fsSLo talosctl https://github.com/siderolabs/talos/releases/download/v1.14.8/talosctl-linux-amd64
+          echo "cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece  talosctl" | sha256sum -c
+          sudo install -m 755 talosctl /usr/local/bin/talosctl
+      - run: scripts/check-talos-patches.sh

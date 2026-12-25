@@ -97,6 +97,10 @@ td:first-child{overflow-wrap:anywhere}
 .show .bar{margin:9px 0 6px}
 .none{display:flex;align-items:center;gap:18px;color:var(--mute);font-size:17px;margin:0}
 .none svg{width:92px;height:76px;flex:none;fill:none;stroke:#6f7884;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.dep{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+.dep:last-child{border:0}
+.dep a,.dep .n{color:inherit;text-decoration:none;overflow-wrap:anywhere;min-width:0}.dep a:hover{text-decoration:underline}
+.dep .r{text-align:right;flex:none;max-width:45%}
 .get{margin-bottom:12px}
 .get .n{font-weight:600}
 .wide{grid-column:1/-1}
@@ -153,6 +157,13 @@ td:first-child{overflow-wrap:anywhere}
     <section class="card"><h2>Running now</h2><div id="running"></div></section>
     <section class="card top5"><h2>Using the most CPU</h2><div id="top"></div></section>
   </div>
+  <section class="card gap" data-from="Flux">
+    <h2>Deployments</h2>
+    <div class="media">
+      <div><h3>Changes from git</h3><div id="deploys"><p class="empty wait">Waiting for data</p></div></div>
+      <div><h3>Helm charts</h3><div id="charts"><p class="empty wait">Waiting for data</p></div></div>
+    </div>
+  </section>
   <section class="card" style="margin-bottom:16px">
     <h2>Internet use, whole home</h2>
     <div class="stats four" id="wan"></div>
@@ -166,8 +177,8 @@ td:first-child{overflow-wrap:anywhere}
   <section class="card" style="margin-bottom:16px">
     <h2>Films and shows</h2>
     <div class="media">
-      <div><h3 id="watch-h">Watching now</h3><div id="watch"><p class="empty">Waiting for data</p></div></div>
-      <div><h3>Downloaded</h3><div class="stats" id="got"></div><div id="queue"></div></div>
+      <div data-from="Jellyfin"><h3 id="watch-h">Watching now</h3><div id="watch"><p class="empty wait">Waiting for data</p></div></div>
+      <div data-from="SABnzbd"><h3>Downloaded</h3><div class="stats" id="got"></div><div id="queue"></div></div>
       <div class="wide"><h3>Streaming and download traffic, last 24 hours</h3><div class="keys" id="flow-k"></div>
         <svg class="plotbox" id="flow" role="img" aria-label="Streaming and download traffic over the last 24 hours"></svg><div class="axis" id="flow-x"></div></div>
       <div class="wide"><h3>Room left for media</h3><div class="drives" id="drives"></div></div>
@@ -241,7 +252,7 @@ const kind = n => /snapshot/.test(n) ? "camera" : /postgres/.test(n) ? "db" : /b
 const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
 // ---------- data ----------
-const data = { prom:null, cpu:null, downloads:null, cache:null, media:null, watching:null, internet:null };
+const data = { prom:null, cpu:null, downloads:null, cache:null, media:null, watching:null, internet:null, flux:null, commits:null };
 const CPU = '100 * (1 - avg by (instance)(rate(node_cpu_seconds_total{mode="idle"}[5m])))';
 
 async function loadProm(){
@@ -298,23 +309,20 @@ async function loadDownloads(){
   };
 }
 
-// eth0 leaves out the ThinkPad's Jellyfin, which shares its machine's network
-// and would report all of that machine's traffic as streaming.
 const net = (dir, app, w) => `sum(rate(container_network_${dir}_bytes_total{namespace="media",pod=~"${app}-.*",interface="eth0"}[${w}])) * 8`;
 const STREAM = net("transmit", "jellyfin", "5m"), FETCH = net("receive", "sabnzbd", "5m");
-const POOLS = {"media-storage":"Mini PC", "media-vm":"Desktop", "media-bulk":"Big hard drive"};
+const POOLS = {"media-storage":"Mini PC", "media-vm":"Desktop", "media-thinkpad":"ThinkPad", "media-bulk":"Big hard drive"};
 async function loadMedia(){
   const end = Math.floor(now()/300)*300, range = async q => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]);
   const vol = m => prom(`max by (persistentvolumeclaim)(kubelet_volume_stats_${m}_bytes{namespace="media",persistentvolumeclaim=~"${Object.keys(POOLS).join("|")}"})`);
   const [out, got, sent, cpu, used, cap, stats] = await Promise.all([
     range(STREAM), range(FETCH),
     prom('sum(increase(container_network_transmit_bytes_total{namespace="media",pod=~"jellyfin-.*",interface="eth0"}[24h]))'),
-    prom('sum(rate(container_cpu_usage_seconds_total{namespace="media",container="jellyfin",pod!~"jellyfin-portable.*"}[5m]))'),
-    vol("used"), vol("capacity"), getJSON("/api/downloaded")
+    prom('sum(rate(container_cpu_usage_seconds_total{namespace="media",container="jellyfin"}[5m]))'),
+    vol("used"), vol("capacity"), getJSON("/api/downloaded").catch(() => ({}))   // SABnzbd reports its own failure
   ]);
-  if (stats.day == null) throw new Error(stats.error || "unexpected answer");
   const of = (rs, k) => +(rs.find(r => r.metric.persistentvolumeclaim === k)?.value[1] ?? NaN);
-  data.media = {out, got, sent:+(sent[0]?.value[1] || 0), cpu:+(cpu[0]?.value[1] || 0), stats,
+  data.media = {out, got, sent:+(sent[0]?.value[1] || 0), cpu:+(cpu[0]?.value[1] || 0), stats:stats.day == null ? data.media?.stats : stats,
     pools:Object.entries(POOLS).map(([k,name]) => ({name, used:of(used,k), cap:of(cap,k)})).filter(p => p.cap)};
 }
 // The firewall's own counters, so this covers every device at home, not just the lab.
@@ -353,6 +361,45 @@ async function loadCache(){
   if (!images.length || up[0]?.value[1] !== "1") throw new Error("the cache is not answering");
   const have = new Set(images.map(i => i.repo));
   data.cache = {images, missing:[...use].filter(u => !have.has(u)).sort()};
+}
+
+// ---------- deployments ----------
+// Flux keeps no dates, so a change went live when Prometheus first saw its revision.
+const sha = r => (r || "").split(":").at(-1);
+async function loadFlux(){
+  const [parts, seen] = await Promise.all([
+    prom("gotk_resource_info"),
+    prom('min by (revision)(min_over_time(timestamp(gotk_resource_info{customresource_kind="Kustomization",revision!=""})[7d:1m]))')
+  ]);
+  const git = parts.find(r => r.metric.customresource_kind === "Kustomization")?.metric;
+  if (!git) throw new Error("No Flux metrics");
+  data.flux = {git, seen:Object.fromEntries(seen.map(r => [sha(r.metric.revision), +r.value[1]])),
+    charts:parts.map(r => r.metric).filter(m => m.customresource_kind === "HelmRelease").sort((a,b) => (a.ready === "True") - (b.ready === "True") || (b.deployed || "").localeCompare(a.deployed || ""))};
+}
+async function loadCommits(){
+  const all = await getJSON("/api/commits"), by = Object.fromEntries(all.map(c => [c.sha, c])), out = [];
+  // Follow main itself: the commits inside a merged branch were never deployed one by one.
+  for (let c = all[0]; c; c = by[c.parents[0]?.sha]){
+    const [first, , body] = c.commit.message.split("\n"), merge = first.match(/^Merge pull request #(\d+)/);
+    const [, title, pr] = merge ? [, body || first, merge[1]] : first.match(/^(.*?)(?: \(#(\d+)\))?$/);
+    out.push({sha:c.sha, title, at:Date.parse(c.commit.committer.date) / 1000, url:`https://github.com/eduuh/homelab/${pr ? `pull/${pr}` : `commit/${c.sha}`}`});
+  }
+  data.commits = out;
+}
+function renderDeploys(){
+  const f = data.flux; if (!f) return;
+  const {git, seen} = f, live = data.commits ? data.commits.findIndex(c => c.sha === sha(git.revision)) : -1;
+  const row = (left, right, cls = "sub") => `<div class="dep">${left}<span class="r ${cls}">${right}</span></div>`;
+  const state = (c, i) => {
+    if (i === live) return [`Live${seen[c.sha] ? `, ${ago(seen[c.sha])}` : ""}`, "good"];
+    if (i < live) return git.ready === "False" ? [`Not applied: ${esc(git.reason || "unknown reason")}`, "bad"] : git.ready === "Unknown" ? ["Deploying now", "good"] : ["Waiting to deploy"];
+    return seen[c.sha] ? [`Deployed ${ago(seen[c.sha])}`] : live < 0 ? [`Merged ${ago(c.at)}`] : ["Deployed"];
+  };
+  const list = (data.commits || []).slice(0, Math.max(8, live + 1)).map((c, i) => row(`<a href="${esc(c.url)}" target="_blank" rel="noreferrer">${esc(c.title)}</a>`, ...state(c, i))).join("");
+  // Without the live commit in the list (GitHub down or behind), name it by its id.
+  $("#deploys").innerHTML = (live < 0 ? row(`<span class="n">Version ${esc(sha(git.revision).slice(0, 7) || "unknown")}</span>`, git.ready === "False" ? `Next change not applied: ${esc(git.reason || "unknown reason")}` : "Live", git.ready === "False" ? "bad" : "good") : "") + list;
+  $("#charts").innerHTML = f.charts.map(c => row(`<span class="n">${esc(c.name)} <span class="sub">${esc(c.version || "")}</span></span>`,
+    ...(c.ready === "False" ? [`Failed: ${esc(c.reason || "unknown reason")}`, "bad"] : c.ready !== "True" ? ["Deploying now", "good"] : [c.deployed ? `Updated ${ago(Date.parse(c.deployed) / 1000)}` : "Ready"]))).join("") || `<p class="empty">No charts</p>`;
 }
 
 // ---------- films and shows ----------
@@ -394,7 +441,7 @@ const niceMax = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1,2,5,
 const FLOWS = () => [{name:"Streaming out", color:"#9887ef", pts:data.media.out}, {name:"Downloading in", color:"#d28e05", pts:data.media.got}];
 function renderMedia(){
   const m = data.media; if (!m) return;
-  $("#got").innerHTML = [["Today", m.stats.day], ["This week", m.stats.week], ["This month", m.stats.month]].map(([k,v]) => `<div><b>${big(v)}</b><span class="sub">${k}</span></div>`).join("");
+  if (m.stats) $("#got").innerHTML = [["Today", m.stats.day], ["This week", m.stats.week], ["This month", m.stats.month]].map(([k,v]) => `<div><b>${big(v)}</b><span class="sub">${k}</span></div>`).join("");
   $("#drives").innerHTML = m.pools.map(p => `<div><div class="row"><b>${p.name}</b><span class="num">${big(p.cap - p.used)} free</span></div>
     <div class="bar"><i style="width:${100 * p.used / p.cap}%${p.used / p.cap > .9 ? ";background:var(--red)" : ""}"></i></div><div class="sub">${big(p.used)} of ${big(p.cap)} used</div></div>`).join("");
   $("#flow-k").innerHTML = flowKeys(FLOWS()) +
@@ -677,6 +724,8 @@ poll("SABnzbd", loadDownloads, 5000, () => { renderNow(); renderQueue(); });
 poll("Jellyfin", loadWatching, 5000, () => { renderNow(); renderWatching(); });
 poll("Internet use", loadInternet, 60000, renderInternet);
 poll("Media traffic", loadMedia, 60000, renderMedia);
+poll("Flux", loadFlux, 15000, renderDeploys);
+poll("GitHub", loadCommits, 60000, renderDeploys);
 poll("Image cache", loadCache, 60000, renderCache);
 setInterval(() => { if (!document.hidden && data.prom) renderNow(); }, 1000);
 addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderMedia(); renderInternet(); });

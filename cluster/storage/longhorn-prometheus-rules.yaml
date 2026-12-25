@@ -96,10 +96,8 @@ spec:
             summary: "Longhorn node {{ $labels.node }} is down"
             description: "Longhorn node {{ $labels.node }} has not been ready for more than 5 minutes."
 
-        # The ThinkPad holds no replicas by design (allowScheduling is off), so it
-        # would fire forever. LonghornNodeDown still covers it.
         - alert: LonghornNodeNotSchedulable
-          expr: min by (node) (longhorn_node_status{condition=~"schedulable|allowScheduling", node!="intel-w-lenovothinkpad"}) == 0
+          expr: min by (node) (longhorn_node_status{condition=~"schedulable|allowScheduling"}) == 0
           for: 5m
           labels:
             severity: warning

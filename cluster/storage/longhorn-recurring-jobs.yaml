@@ -80,3 +80,23 @@ spec:
   concurrency: 1
   labels:
     snapshot-policy: cleanup
+---
+# Longhorn counts a block as used until the filesystem says it is free, so
+# without this a volume only ever grows: media-storage held 155G of files and
+# took 445Gi of disk on 2026-12-25.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: filesystem-trim
+  namespace: longhorn-system
+spec:
+  name: filesystem-trim
+  task: filesystem-trim
+  groups:
+    - default
+    - no-backup
+  cron: "0 11 * * 0" # 14:00 EAT Sunday, after snapshot-cleanup
+  retain: 0
+  concurrency: 1
+  labels:
+    trim-policy: weekly

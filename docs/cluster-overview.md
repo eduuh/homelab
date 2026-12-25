@@ -25,9 +25,8 @@ Control plane endpoint: `https://10.10.0.200:6443`
 | `intel-w-desktop` | Worker | `10.10.0.201` | libvirt VM on station (the Omarchy desktop), LAN |
 | `intel-w-lenovothinkpad` | Worker | `10.10.0.202` (DHCP, Kea-reserved) | ThinkPad, ethernet only, LAN |
 
-All three stay in the house and take ordinary workloads. `intel-w-lenovothinkpad` holds no
-Longhorn replicas: it has no node config in `cluster/storage/`. It also runs a
-second Jellyfin as a Talos static pod (`provisioning/nodes/intel-w-lenovothinkpad.yaml`).
+All three stay in the house and take ordinary workloads. `intel-w-lenovothinkpad`'s
+Longhorn disk is a 500 GiB Talos user volume, `/var/mnt/portable`.
 
 ## Resource Capacity
 
@@ -56,8 +55,8 @@ The cluster is managed by Flux v2: one Kustomization, `flux-system`, applies
 ## Storage
 
 * **Provider**: Longhorn, dashboard at `https://longhorn.eduuh.com`
-* **Replicas**: 2 by default; `longhorn-single`, `longhorn-media` and
-  `longhorn-media-vm` use 1
+* **Replicas**: 2 by default; `longhorn-single` and the `longhorn-media*`
+  classes use 1
 * **Bulk data**: `nfs-bulk`, NFS on station's HDD
 
 See [storage.md](storage.md).

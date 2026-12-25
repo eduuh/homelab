@@ -68,6 +68,23 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
+  name: media-thinkpad
+  namespace: media
+  labels:
+    recurring-job-source.longhorn.io: enabled
+    recurring-job-group.longhorn.io/no-backup: enabled
+spec:
+  # intel-w-lenovothinkpad's share, mounted at /media-thinkpad. As media-vm.
+  storageClassName: longhorn-media-thinkpad
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 400Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
   name: sonarr-config
   namespace: media
 spec:
@@ -213,15 +230,19 @@ spec:
               echo "Creating media directory structure..."
               mkdir -p /media/tv /media/movies /media/downloads /media/downloads/incomplete \
                 /media/downloads/tv /media/downloads/movies \
-                /media-vm/tv /media-vm/movies /archive/tv /archive/movies
+                /media-vm/tv /media-vm/movies /media-thinkpad/tv /media-thinkpad/movies \
+                /archive/tv /archive/movies
               chown -R 1000:1000 /media/tv /media/movies /media/downloads
-              chown 1000:1000 /media-vm/tv /media-vm/movies /archive/tv /archive/movies
+              chown 1000:1000 /media-vm/tv /media-vm/movies \
+                /media-thinkpad/tv /media-thinkpad/movies /archive/tv /archive/movies
               echo "Media directories created."
           volumeMounts:
             - name: media
               mountPath: /media
             - name: media-vm
               mountPath: /media-vm
+            - name: media-thinkpad
+              mountPath: /media-thinkpad
             - name: archive
               mountPath: /archive
       containers:
@@ -245,6 +266,8 @@ spec:
               mountPath: /media
             - name: media-vm
               mountPath: /media-vm
+            - name: media-thinkpad
+              mountPath: /media-thinkpad
             - name: archive
               mountPath: /archive
           readinessProbe:
@@ -293,6 +316,9 @@ spec:
         - name: media-vm
           persistentVolumeClaim:
             claimName: media-vm
+        - name: media-thinkpad
+          persistentVolumeClaim:
+            claimName: media-thinkpad
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -447,6 +473,8 @@ spec:
               mountPath: /media
             - name: media-vm
               mountPath: /media-vm
+            - name: media-thinkpad
+              mountPath: /media-thinkpad
             - name: archive
               mountPath: /archive
           readinessProbe:
@@ -495,6 +523,9 @@ spec:
         - name: media-vm
           persistentVolumeClaim:
             claimName: media-vm
+        - name: media-thinkpad
+          persistentVolumeClaim:
+            claimName: media-thinkpad
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -716,6 +747,8 @@ spec:
               readOnly: true
             - name: media-vm
               mountPath: /media-vm
+            - name: media-thinkpad
+              mountPath: /media-thinkpad
               readOnly: true
             - name: archive
               mountPath: /archive
@@ -766,6 +799,9 @@ spec:
         - name: media-vm
           persistentVolumeClaim:
             claimName: media-vm
+        - name: media-thinkpad
+          persistentVolumeClaim:
+            claimName: media-thinkpad
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -898,6 +934,8 @@ spec:
               mountPath: /media
             - name: media-vm
               mountPath: /media-vm
+            - name: media-thinkpad
+              mountPath: /media-thinkpad
             - name: archive
               mountPath: /archive
           startupProbe:
@@ -933,6 +971,9 @@ spec:
         - name: media-vm
           persistentVolumeClaim:
             claimName: media-vm
+        - name: media-thinkpad
+          persistentVolumeClaim:
+            claimName: media-thinkpad
         - name: archive
           persistentVolumeClaim:
             claimName: media-bulk
@@ -1480,8 +1521,8 @@ data:
           "tags": []
         }'
 
-    # One root folder per media pool: amd NVMe, VM NVMe, station HDD.
-    for rf in /media/tv /media-vm/tv /archive/tv; do
+    # One root folder per media pool: amd NVMe, VM NVMe, ThinkPad NVMe, station HDD.
+    for rf in /media/tv /media-vm/tv /media-thinkpad/tv /archive/tv; do
       ensure_rf "${SONARR_URL}" "${SONARR_API_KEY}" "$rf"
     done
 
@@ -1510,7 +1551,7 @@ data:
         }'
 
 
-    for rf in /media/movies /media-vm/movies /archive/movies; do
+    for rf in /media/movies /media-vm/movies /media-thinkpad/movies /archive/movies; do
       ensure_rf "${RADARR_URL}" "${RADARR_API_KEY}" "$rf"
     done
 

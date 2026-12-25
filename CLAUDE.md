@@ -8,14 +8,14 @@ Use these tags in StorageClasses or volume selectors for workload placement:
 
 | Tag | Disks | Use Case |
 |-----|-------|----------|
-| `nvme` | `/var/lib/longhorn` on `amd-w-minipc` and `intel-w-desktop` | Fast storage |
+| `nvme` | The Longhorn disk on each of the three nodes | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 
 The cluster has **three** nodes, all permanent (see Network Layout):
 `amd-w-minipc` (control plane), the worker `intel-w-desktop`, a libvirt VM on the
 Omarchy desktop at `10.10.0.201`, and the worker `intel-w-lenovothinkpad`, a ThinkPad at
-`10.10.0.202`. The first two hold the Longhorn replicas; the ThinkPad has no
-Longhorn node config in `cluster/storage/` and holds none. The old worker `intel-w-acemagic` (ACEMAGIC
+`10.10.0.202`. All three hold Longhorn replicas; the ThinkPad joined on 2026-12-25 with
+a 500GiB Talos user volume, `/var/mnt/portable`. The old worker `intel-w-acemagic` (ACEMAGIC
 hardware until 2026-09-10, then a Dell laptop) went down on 2026-12-02 and is
 gone for good; it was removed on 2026-12-12.
 
@@ -27,15 +27,15 @@ never became healthy, so faulted volumes came back from the nightly backups
 backing disks.
 
 Default replica count is **2** - `replica-soft-anti-affinity` is off, so
-replicas must land on separate nodes and two is the most the two storage nodes
-can satisfy. `longhorn-single` and `longhorn-media` deliberately override it to 1
+replicas must land on separate nodes. `longhorn-single` and `longhorn-media` deliberately override it to 1
 for data that is re-downloadable.
 
-Media is never replicated. The pool is three single-copy roots, each a
+Media is never replicated. The pool is four single-copy roots, each a
 Sonarr/Radarr root folder and a Jellyfin library path: `/media` (`media-storage`,
 400Gi on `amd-w-minipc`), `/media-vm` (`media-vm`, 300Gi pinned to
 `intel-w-desktop` by `longhorn-media-vm` and its `media-vm` node tag, used
-remotely from amd) and `/archive` (station's 2TB HDD over NFS, imported onto
+remotely from amd), `/media-thinkpad` (`media-thinkpad`, 400Gi, the same on
+`intel-w-lenovothinkpad`) and `/archive` (station's 2TB HDD over NFS, imported onto
 directly; `media-archiver` is suspended).
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
@@ -198,8 +198,6 @@ no further setup.
   An ordinary worker that stays in the house: no taint, and it alerts like any
   other node when it is down. Away from home, reach it like the rest of the LAN,
   through OPNsense's Tailscale subnet route. Patch `provisioning/nodes/intel-w-lenovothinkpad.yaml`.
-  It also runs a second Jellyfin as a Talos static pod, on its own 500GiB volume,
-  which nothing fills. The Jellyfin on amd stays the main one
 - Pod CIDR: `10.244.0.0/16`
 - Service CIDR: `10.96.0.0/12`
 - MetalLB pool: `10.10.0.53-10.10.0.60` - Ingress pinned to `10.10.0.54`, Syncthing `10.10.0.56`

@@ -107,6 +107,20 @@ server {
     proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
     proxy_pass https://$github/repos/$1/releases/latest;
   }
+  location = /api/commits {
+    limit_except GET { deny all; }
+    set $args "";
+    set $github api.github.com;
+    proxy_pass_request_headers off;
+    proxy_set_header Host $github;
+    proxy_set_header User-Agent homelab-dashboard;
+    proxy_set_header Authorization "Bearer ${GITHUB_TOKEN}";
+    proxy_cache api;
+    proxy_cache_key $uri;
+    proxy_cache_valid 200 1m;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_pass "https://$github/repos/eduuh/homelab/commits?sha=main&per_page=30";
+  }
   # Nairobi. Open-Meteo needs no key.
   location = /api/weather {
     limit_except GET { deny all; }

@@ -13,6 +13,7 @@ to NFS on the Proxmox host, plus an NFS-backed `nfs-bulk` class for large data.
 |------|------|----|---------------|----------|
 | amd-w-minipc | control-plane (schedulable) | 10.10.0.200 | `/var/lib/longhorn`, ~1TB NVMe | 100 GiB |
 | intel-w-desktop | worker (libvirt VM, LAN) | 10.10.0.201 | `/var/lib/longhorn`, ~950 GiB NVMe | 30 GiB |
+| intel-w-lenovothinkpad | worker (ThinkPad, LAN) | 10.10.0.202 | `/var/mnt/portable`, 500 GiB NVMe | 30 GiB |
 
 Per-node disk config: `cluster/storage/node-<name>.yaml`.
 
@@ -21,9 +22,9 @@ Per-node disk config: `cluster/storage/node-<name>.yaml`.
 | Setting | Value |
 |---------|-------|
 | `default-replica-count` | 2 |
-| `replica-soft-anti-affinity` | false (replicas must land on separate nodes, so 2 is the maximum) |
+| `replica-soft-anti-affinity` | false (replicas must land on separate nodes, so 3 is the maximum) |
 | `node-down-pod-deletion-policy` | `delete-both-statefulset-and-deployment-pod` |
-| `storage-over-provisioning-percentage` | 100 |
+| `storage-over-provisioning-percentage` | 150 |
 | `storage-minimal-available-percentage` | 15 |
 
 ### Disk Tags
@@ -32,7 +33,7 @@ Use these tags in StorageClasses or volume selectors:
 
 | Tag | Disks | Use Case |
 |-----|-------|----------|
-| `nvme` | `/var/lib/longhorn` on both nodes | Fast storage |
+| `nvme` | The Longhorn disk on every node | Fast storage |
 | `fast` | Same as `nvme` | Databases, apps needing low latency |
 
 ## Storage Classes
@@ -42,6 +43,7 @@ Use these tags in StorageClasses or volume selectors:
 | `longhorn` (default) | Longhorn | 2 | Retain | Critical data (databases, configs) |
 | `longhorn-single` | Longhorn | 1 | Delete | Non-critical, re-downloadable data (caches, downloads) |
 | `longhorn-media` | Longhorn | 1 (best-effort locality) | Retain | The media library |
+| `longhorn-media-vm`, `longhorn-media-thinkpad` | Longhorn | 1 (pinned to that node) | Retain | More room for the media library |
 | `longhorn-static` | Longhorn | - | Delete | Created by Longhorn for pre-provisioned volumes |
 | `nfs-bulk` | `nfs.csi.k8s.io` | - (NFS) | Retain | Bulk data on `10.10.0.204:/srv/k8s-bulk` (station's HDD), one subdirectory per PVC |
 
