@@ -1,0 +1,217 @@
+# A coding laptop in a container: VS Code (code-server) with a terminal, at
+# https://laptop.eduuh.com. An experiment, so nothing else depends on it.
+#
+# /home/coder is a volume and survives restarts. Everything outside it is reset,
+# so an `apt install` lasts until the next restart: add the package to start.sh,
+# or put an executable script in ~/entrypoint.d, which runs at every start.
+#
+# `coder` has passwordless sudo. hostUsers: false makes root in here an
+# unprivileged user on the node; only the workers allow it (ci-runner.yaml).
+# There is no Docker.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: laptop
+  labels:
+    name: laptop
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# code-server's own login is off, so only the ingress, behind Authentik, and the
+# up/down check may connect. Out: the internet and DNS, not the LAN or the
+# cluster, because extensions and npm packages run here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: laptop
+  namespace: laptop
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+          podSelector: {matchLabels: {app.kubernetes.io/component: controller}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}
+          podSelector: {matchLabels: {app: blackbox}}
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: laptop-scripts
+  namespace: laptop
+data:
+  start.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    # Without the internet the laptop still opens, just without these.
+    if ! { sudo apt-get -qq update &&
+      sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends \
+        build-essential fzf gh jq python3 python3-venv ripgrep tmux unzip xz-utils zip >/dev/null; }; then
+      echo "Could not install the packages; starting without them" >&2
+    fi
+
+    # A new volume hides the home directory the image came with.
+    cp -r --update=none /etc/skel/. "$HOME/"
+    mkdir -p "$HOME/projects"
+
+    exec /usr/bin/entrypoint.sh --bind-addr 0.0.0.0:8080 --auth none \
+      --disable-telemetry --disable-update-check "$HOME/projects"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: laptop-home
+  namespace: laptop
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: laptop
+  namespace: laptop
+  labels:
+    app: laptop
+spec:
+  replicas: 1
+  # RWO volume: the old pod must release it first.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: laptop
+  template:
+    metadata:
+      labels:
+        app: laptop
+    spec:
+      hostUsers: false
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: node-role.kubernetes.io/control-plane, operator: DoesNotExist}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        # Otherwise every start makes ~/.ssh keys group-readable, and ssh refuses them.
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: laptop
+          image: codercom/code-server:4.151.0-noble@sha256:506d084fb5cc177a0908280308272b0fe504e62194492c2e55a4afc34fccf235
+          command: [/scripts/start.sh]
+          env:
+            - {name: SHELL, value: /bin/bash}
+            - {name: TZ, value: Africa/Nairobi}
+            # The image means this path, but builds it with HOME unset.
+            - {name: ENTRYPOINTD, value: /home/coder/entrypoint.d}
+          ports:
+            - {containerPort: 8080, name: http}
+          # The packages install before it listens.
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 120
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "4", memory: 6Gi, ephemeral-storage: 10Gi}
+          volumeMounts:
+            - {name: home, mountPath: /home/coder}
+            - {name: scripts, mountPath: /scripts}
+      volumes:
+        - name: home
+          persistentVolumeClaim:
+            claimName: laptop-home
+        - name: scripts
+          configMap:
+            name: laptop-scripts
+            defaultMode: 0755
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: laptop
+  namespace: laptop
+spec:
+  ports:
+    - port: 80
+      targetPort: http
+  selector:
+    app: laptop
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: laptop
+data:
+  X-Forwarded-Host: "$host"
+---
+# Authentik is the only login (provider in authentik-dashboards.yaml).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: laptop
+  namespace: laptop
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: laptop/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    # The editor and terminal are long-lived WebSockets.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [laptop.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: laptop.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: laptop
+                port: {number: 80}

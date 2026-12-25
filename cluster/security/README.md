@@ -47,6 +47,7 @@ pod could go around Authentik through the Service.
 | `media/sonarr` | pods in `media` labelled `sonarr-client: "true"`, the ingress-nginx controller, `glance/{activity,blackbox}` |
 | `forge/trading-web`, `forge/docs-web` | ingress-nginx, glance |
 | `forge/dsa-runner` | the ingress-nginx controller, `glance/blackbox`; no egress at all, because it runs submitted code |
+| `laptop/laptop` (in `apps/laptop.yaml`) | the ingress-nginx controller, `glance/blackbox`; egress to DNS and the internet only |
 
 `kube-network-policies.yaml` enforces them. The CNI is Flannel, which ignores
 NetworkPolicy, so the `kube-network-policies` DaemonSet in `kube-system` does it

@@ -18,6 +18,7 @@ resources:
   - mt5-web.yaml
   - mt5-api.yaml
   - it-tools.yaml
+  - laptop.yaml
   - registry.yaml
   - image-cache.yaml
   - matrix-secret.yaml
