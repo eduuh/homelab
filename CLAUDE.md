@@ -21,7 +21,7 @@ gone for good; it was removed on 2026-12-12.
 
 When the ACEMAGIC died, the replicas on `amd-w-minipc` were mid-rebuild and
 never became healthy, so faulted volumes came back from the nightly backups
-(NFS on Proxmox, `nfs://10.10.0.2:/srv/longhorn-backup`), not by salvage.
+(NFS, then on Proxmox, now on station: `nfs://10.10.0.204:/srv/longhorn-backup`), not by salvage.
 `intel-c-firewall` is still absent and its node config stays commented out in
 `cluster/storage/kustomization.yaml`; the `hdd` and `bulk` tags still have no
 backing disks.

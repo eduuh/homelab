@@ -90,7 +90,7 @@ let d = null, alerts = null, past = null;
 async function load(){
   const [ready, cpu, mem, disk, ran, made, vols, rebuild, parts, certs, checks, apps] = await Promise.all([
     prom('max by (node)(kube_node_status_condition{condition="Ready",status="true"})'),
-    prom('100 * (1 - avg by (nodename)(rate(node_cpu_seconds_total{mode="idle"}[5m]) * on(instance) group_left(nodename) node_uname_info))'),
+    prom('100 * avg by (nodename)(sum without (mode)(rate(node_cpu_seconds_total{mode!~"idle|iowait"}[5m])) * on(instance) group_left(nodename) node_uname_info)'),
     prom('max by (nodename)(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info)'),
     prom('max by (nodename)(100 * (1 - node_filesystem_avail_bytes{mountpoint="/var"} / node_filesystem_size_bytes{mountpoint="/var"}) * on(instance) group_left(nodename) node_uname_info)'),
     prom(`max by (namespace, cronjob)(kube_cronjob_status_last_successful_time{${JOBS}})`), prom(`max by (namespace, cronjob)(kube_cronjob_created{${JOBS}})`),
