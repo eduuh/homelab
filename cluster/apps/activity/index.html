@@ -3,28 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Already dark: without this, Dark Reader inverts the drawings and charts. -->
+<meta name="darkreader-lock">
 <title>Activity</title>
 <link rel="stylesheet" href="/site.css">
 <style>
-.lab{position:relative;display:grid;grid-template-columns:150px minmax(24px,1fr) minmax(0,620px) minmax(24px,1fr) 150px;align-items:end;padding:18px 28px 22px}
-.end{text-align:center}
-.end svg{width:104px;height:84px;display:block;margin:0 auto 8px}
-.cap{height:52px}
+.lab{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:6px;padding:0 20px}
+.desk{position:absolute;inset:150px 0 0;background:linear-gradient(#2a2430,#17151d 70%);border-top:5px solid #8b6a52}
+.cable{position:absolute;left:10%;right:10%;top:132px;height:4px;border-radius:2px;background:#0c1422}
+.pipe{position:absolute;top:127px;height:14px;width:20%}
+#net-p{left:10%}#copy-p{left:30%;width:40%}#disk-p{left:70%}
+.machines{display:contents}
+.end,.machine{position:relative;text-align:center;min-width:0}
+.end svg,.machine svg{height:152px;width:100%;display:block}
+.cap{padding:16px 4px 20px}
 .cap b{display:block;font-size:16px;line-height:1.3}
-.cap span{font-size:14.5px;line-height:1.3;color:#dbe3ec;display:block}
-.pipe{height:14px;margin-bottom:96px;position:relative}
-.pipe::before{content:"";position:absolute;inset:6px 0;height:2px;background:rgba(255,255,255,.22)}
-.flow::before{inset:0;height:14px;background:radial-gradient(circle at 7px 7px,#ffe9a8 5px,transparent 5.6px) 0 0/28px 14px;animation:flow .7s linear infinite}
+.cap i{display:block;font-style:normal;font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cap span{font-size:14.5px;line-height:1.35;color:#d3cdd8;display:block}
+.flow::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 7px 7px,#ffe9a8 5px,transparent 5.6px) 0 0/28px 14px;animation:flow .7s linear infinite}
 @keyframes flow{to{background-position:28px 0}}
-.machines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;position:relative}
-.machine{text-align:center;min-width:0;position:relative}
-.machine svg{width:100%;max-width:200px;height:auto;display:block;margin:0 auto 8px}
-.machine .body{fill:#1a2740;stroke:#e6eef7;stroke-width:3}
-.machine .lvl{transition:y 1s,height 1s}
-.machine text{font-size:27px;font-weight:700;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#101a2c;stroke-width:5px;stroke-linejoin:round;font-variant-numeric:tabular-nums}
-.led{fill:#8ff0b0;animation:blink 2s steps(1) infinite}
-@keyframes blink{50%{fill:#2f5a45}}
-.copy::before{content:"";position:absolute;left:12%;right:12%;bottom:84px;height:14px;background:radial-gradient(circle at 7px 7px,#ffe9a8 5px,transparent 5.6px) 0 0/28px 14px;animation:flow .7s linear infinite}
+.seg{fill:#0b1220;transition:fill .6s}
+.fan{transform-box:fill-box;transform-origin:center;animation:spin 6s linear infinite}
+.plat{transform-box:fill-box;transform-origin:center}
+.on .plat{animation:spin 1.2s linear infinite}
+.led{fill:#5fe08f}
 #running{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:20px 24px}
 #running .item{display:flex;align-items:center;gap:16px;margin:0;min-width:0}
 #running .txt{min-width:0}
@@ -101,6 +103,17 @@ td:first-child{overflow-wrap:anywhere}
 .dep:last-child{border:0}
 .dep a,.dep .n{color:inherit;text-decoration:none;overflow-wrap:anywhere;min-width:0}.dep a:hover{text-decoration:underline}
 .dep .r{text-align:right;flex:none;max-width:45%}
+#dots{position:relative;height:132px;border-bottom:1px solid #4a4f58}
+.dot{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%}
+.dot::after{content:"";position:absolute;inset:-1px -5px}
+.dot:hover,.dot:focus-visible,.dot.live{outline:2px solid var(--text);outline-offset:2px;z-index:1}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.chart{background:var(--panel2);border-radius:10px;padding:9px 12px;border-left:4px solid var(--green);min-width:0}
+.chart b,.chart span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart.wait{border-color:var(--amber)}.chart.fail{border-color:var(--red);background:rgba(255,92,92,.12)}
+.use{display:grid;grid-template-columns:170px minmax(0,1fr);gap:28px;margin-bottom:26px}
+.nums{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.nums b{display:block;font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .get{margin-bottom:12px}
 .get .n{font-weight:600}
 .wide{grid-column:1/-1}
@@ -109,9 +122,9 @@ td:first-child{overflow-wrap:anywhere}
 .plotbox{width:100%;height:180px;display:block;overflow:visible;touch-action:pan-y}
 .plotbox text{fill:var(--mute);font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-variant-numeric:tabular-nums}
 .plotbox .g{stroke:var(--line)}
-.split{display:flex;gap:2px;height:34px;margin-bottom:10px}
-.split i{border-radius:6px;min-width:4px}
-.drives{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 26px}
+.drives{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 20px}
+.drives>div{display:flex;align-items:center;gap:14px;min-width:0}
+.drives .ring{width:96px;height:96px}.drives .full .v{stroke:var(--red)}
 #tip{position:fixed;pointer-events:none;background:#0f1012;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14.5px;z-index:9;max-width:320px;display:none}
 #tip div{display:flex;align-items:center;gap:8px}
 @media (max-width:860px){
@@ -120,12 +133,16 @@ td:first-child{overflow-wrap:anywhere}
   #jobs .last{grid-column:2}#jobs .track,#jobs .axis{grid-column:1/-1}
   .tl .name,.tl .last{margin-top:10px}.tl .pad{display:none}
   .legend b{margin-left:0}
-  .media,.drives{grid-template-columns:minmax(0,1fr)}
+  .media{grid-template-columns:minmax(0,1fr)}.drives{grid-template-columns:repeat(2,minmax(0,1fr))}.drives>div{flex-direction:column;text-align:center;gap:6px}
+  .use{grid-template-columns:minmax(0,1fr);gap:16px}.nums{flex-direction:row}.nums b{font-size:22px}
   .cache{grid-template-columns:minmax(0,1fr)}#map{height:460px}
-  .lab{grid-template-columns:1fr 1fr;gap:20px 12px;padding:18px}
-  .machines{grid-column:1/-1;grid-row:1}.pipe{display:none}.end svg{width:80px;height:64px}
+  .lab{grid-template-columns:repeat(6,minmax(0,1fr));padding:0 8px}.machine{grid-column:span 2}
+  .end{grid-column:span 3;padding-bottom:14px}.end svg,.pipe,.cable{display:none}.end .cap{padding:0}
+  .machine svg{height:120px}.desk{top:118px}
+  #net,#disk{order:1}
   .end.on b::after{content:" ●";color:#ffe9a8}
   #running{grid-template-columns:minmax(0,1fr)}
+  .axis span:nth-child(even){display:none}
 }
 </style>
 </head>
@@ -140,16 +157,20 @@ td:first-child{overflow-wrap:anywhere}
     </svg>
     <header><h1 id="state-t">Loading…</h1><span id="why"></span><span id="updated"></span></header>
     <div class="lab">
+      <div class="desk"></div><div class="cable"></div>
+      <div class="pipe" id="net-p"></div><div class="pipe" id="copy-p"></div><div class="pipe" id="disk-p"></div>
       <div class="end" id="net">
-        <svg viewBox="0 0 104 84" aria-hidden="true"><path d="M28 70a20 20 0 0 1-3-39.800A28 28 0 0 1 79 28a21 21 0 0 1-1 42Z" fill="#e6eef7"/><path d="M52 36v22m-10-9 10 10 10-10" fill="none" stroke="#257de0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div class="cap"><b>Internet</b><span id="net-t">&nbsp;</span></div>
+        <svg viewBox="0 0 200 152" aria-hidden="true"><path d="M100 84v52" stroke="#0c1422" stroke-width="4"/>
+          <path d="M62 96a28 28 0 0 1-3-55.800A40 40 0 0 1 135 34a31 31 0 0 1 2 62Z" fill="#eaf1f9"/><path d="M62 96a28 28 0 0 1-27-21c30 9 92 8 131-6a31 31 0 0 1-29 27Z" fill="#c3d3e6"/>
+          <path d="M100 42v32m-13-12 13 13 13-13" fill="none" stroke="#257de0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="cap"><b>Internet</b><i id="net-t">–</i><span>coming in</span></div>
       </div>
-      <div class="pipe" id="net-p"></div>
       <div class="machines" id="machines"></div>
-      <div class="pipe" id="disk-p"></div>
       <div class="end" id="disk">
-        <svg viewBox="0 0 104 84" aria-hidden="true"><path d="M14 18V68c0 8 17 14 38 14s38-6 38-14V18Z" fill="#aebfd4"/><path d="M14 35c0 8 17 14 38 14s38-6 38-14M14 52c0 8 17 14 38 14s38-6 38-14" fill="none" stroke="#5a7391" stroke-width="4"/><ellipse cx="52" cy="18" rx="38" ry="14" fill="#e6eef7"/><circle cx="78" cy="70" r="4" fill="#1f9d57"/></svg>
-        <div class="cap"><b>Backup disk</b><span id="disk-t">&nbsp;</span></div>
+        <svg viewBox="0 0 200 152" aria-hidden="true"><rect x="56" y="38" width="88" height="112" rx="8" fill="#b9c4d2"/><rect x="56" y="38" width="88" height="5" rx="2.500" fill="#e8eef5"/>
+          <g class="plat"><circle cx="100" cy="84" r="34" fill="#e8eef5"/><circle cx="100" cy="84" r="25" fill="none" stroke="#c0ccda" stroke-width="1.500"/><path d="M100 84 122 60A32 32 0 0 1 131 75Z" fill="#fff"/></g>
+          <circle cx="100" cy="84" r="9" fill="#5d6b7e"/><path d="M132 132 108 98" stroke="#46536a" stroke-width="6" stroke-linecap="round"/><circle cx="132" cy="132" r="8" fill="#46536a"/><circle class="led" cx="68" cy="138" r="3.500"/></svg>
+        <div class="cap"><b>Backup disk</b><i id="disk-t">–</i><span id="disk-s">&nbsp;</span></div>
       </div>
     </div>
   </section>
@@ -159,18 +180,19 @@ td:first-child{overflow-wrap:anywhere}
   </div>
   <section class="card gap" data-from="Flux">
     <h2>Deployments</h2>
-    <div class="media">
-      <div><h3>Changes from git</h3><div id="deploys"><p class="empty wait">Waiting for data</p></div></div>
-      <div><h3>Helm charts</h3><div id="charts"><p class="empty wait">Waiting for data</p></div></div>
-    </div>
+    <h3 id="dots-h">Changes from git</h3>
+    <div class="keys" id="dots-k"></div>
+    <div id="dots"><p class="empty wait">Waiting for data</p></div><div class="axis" id="dots-x"></div>
+    <h3 style="margin-top:22px">Helm charts</h3><div class="charts" id="charts"></div>
+    <details><summary>List the changes</summary><div id="deploys"></div></details>
   </section>
   <section class="card" style="margin-bottom:16px">
     <h2>Internet use, whole home</h2>
-    <div class="stats four" id="wan"></div>
-    <h3>What was downloaded in the last 24 hours</h3>
-    <div class="split" id="wan-s" aria-hidden="true"></div>
-    <div class="keys" id="wan-l"></div>
-    <h3 style="margin-top:22px">Speed, last 24 hours</h3>
+    <div class="use">
+      <div class="nums" id="wan"></div>
+      <div><h3>Downloaded each day</h3><div class="keys" id="days-k"></div><svg class="plotbox" id="days" role="img" aria-label="Data downloaded each day over the last 30 days"></svg><div class="axis" id="days-x"></div></div>
+    </div>
+    <h3>Speed, last 24 hours</h3>
     <div class="keys" id="wan-k"></div>
     <svg class="plotbox" id="wan-c" role="img" aria-label="Internet speed over the last 24 hours"></svg><div class="axis" id="wan-x"></div>
   </section>
@@ -330,13 +352,18 @@ const wan = dir => `opnsense_interfaces_${dir}_bytes_total{interface="WAN"}`;
 async function loadInternet(){
   const end = Math.floor(now()/300)*300, range = async q => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]);
   const sum = async (m, w) => { const x = await prom(`sum(increase(${m}[${w}]))`); return x[0] ? +x[0].value[1] : null; };
-  const [down, up, day, week, month, sent, sab] = await Promise.all([
+  // Each bar is one local day, read at the midnight that ends it; the last one is today so far.
+  const mid = new Date(); mid.setHours(24,0,0,0); const last = mid / 1000;
+  const daily = async m => Object.fromEntries(((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(`sum(increase(${m}[1d]))`)}&start=${last - 29*DAY}&end=${last}&step=${DAY}`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]));
+  const SAB = 'container_network_receive_bytes_total{namespace="media",pod=~"sabnzbd-.*",interface="eth0"}';
+  const [down, up, day, week, month, sent, all, films] = await Promise.all([
     range(`sum(rate(${wan("received")}[5m])) * 8`), range(`sum(rate(${wan("transmitted")}[5m])) * 8`),
     sum(wan("received"), "24h"), sum(wan("received"), "7d"), sum(wan("received"), "30d"), sum(wan("transmitted"), "24h"),
-    sum('container_network_receive_bytes_total{namespace="media",pod=~"sabnzbd-.*",interface="eth0"}', "24h")
+    daily(wan("received")), daily(SAB)
   ]);
   if (day == null) throw new Error("the firewall is not reporting");
-  data.internet = {down, up, day, week, month, sent, sab:Math.min(sab || 0, day)};
+  data.internet = {down, up, day, week, month, sent,
+    days:Array.from({length:30}, (_, i) => { const t = last - (29 - i) * DAY, v = all[t]; return {t:t - DAY, all:v, films:Math.min(films[t] || 0, v || 0)}; })};
 }
 async function loadWatching(){
   data.watching = (await getJSON("/api/watching")).filter(s => s.NowPlayingItem);
@@ -398,8 +425,27 @@ function renderDeploys(){
   const list = (data.commits || []).slice(0, Math.max(8, live + 1)).map((c, i) => row(`<a href="${esc(c.url)}" target="_blank" rel="noreferrer">${esc(c.title)}</a>`, ...state(c, i))).join("");
   // Without the live commit in the list (GitHub down or behind), name it by its id.
   $("#deploys").innerHTML = (live < 0 ? row(`<span class="n">Version ${esc(sha(git.revision).slice(0, 7) || "unknown")}</span>`, git.ready === "False" ? `Next change not applied: ${esc(git.reason || "unknown reason")}` : "Live", git.ready === "False" ? "bad" : "good") : "") + list;
-  $("#charts").innerHTML = f.charts.map(c => row(`<span class="n">${esc(c.name)} <span class="sub">${esc(c.version || "")}</span></span>`,
-    ...(c.ready === "False" ? [`Failed: ${esc(c.reason || "unknown reason")}`, "bad"] : c.ready !== "True" ? ["Deploying now", "good"] : [c.deployed ? `Updated ${ago(Date.parse(c.deployed) / 1000)}` : "Ready"]))).join("") || `<p class="empty">No charts</p>`;
+  $("#charts").innerHTML = f.charts.map(c => { const [cls, text] = c.ready === "False" ? ["fail", `Failed: ${c.reason || "unknown reason"}`] : c.ready !== "True" ? ["wait", "Deploying now"] : ["", c.deployed ? `Updated ${ago(Date.parse(c.deployed) / 1000)}` : "Ready"];
+    return `<div class="chart ${cls}" title="${esc(`${c.name} ${c.version || ""}. ${text}`)}"><b>${esc(c.name)}</b><span class="sub">${esc(cls ? text : c.version || "")}</span></div>`; }).join("") || `<p class="empty">No charts</p>`;
+  const stuck = git.ready === "False" ? `Next change not applied: ${git.reason || "unknown reason"}` : "";
+  $("#dots-h").innerHTML = `Changes from git${stuck ? ` <span class="bad">${esc(stuck)}</span>` : ""}`;
+  if (data.commits) drawDots(data.commits.map((c, i) => ({...c, live:i === live, note:state(c, i)[0]})));
+}
+// One dot per change at the time it was merged; dots that would overlap stack up.
+// The axis starts at the oldest change loaded when that is under 24 hours ago, so missing data is not shown as quiet.
+const KINDS = [["New", "#338ced", /^feat/], ["Fix", "#e76624", /^fix/], ["Upkeep", "#00a888", /./]];
+function drawDots(list){
+  const box = $("#dots"), W = box.clientWidth, len = Math.min(DAY, now() - list.at(-1).at), t0 = now() - len, slots = Math.floor(W / 18), high = {}, count = KINDS.map(() => 0);
+  const marks = list.filter(c => c.at >= t0).reverse().map(c => {
+    const k = KINDS.findIndex(k => k[2].test(c.title)), s = Math.min(slots - 1, Math.floor((c.at - t0) / len * slots)), n = high[s] = (high[s] || 0) + 1; count[k]++;
+    return {c, k, s, n};
+  });
+  const step = Math.min(18, 112 / Math.max(1, ...Object.values(high)));
+  const html = marks.map(({c, k, s, n}) => { const text = `${c.title}. ${c.note}. Merged ${clock(c.at)}`;
+    return `<a class="dot ${c.live ? "live" : ""}" href="${esc(c.url)}" target="_blank" rel="noreferrer" style="left:${(s + .5) / slots * 100}%;bottom:${(n - 1) * step + 5}px;background:${KINDS[k][1]}" data-tip="${esc(text)}" aria-label="${esc(text)}"></a>`; }).join("") || `<p class="empty">No changes</p>`;
+  if (!box.contains(document.activeElement)) box.innerHTML = html;
+  $("#dots-k").innerHTML = KINDS.map(([name, color], i) => `<span><i class="sw" style="background:${color};border-radius:50%"></i>${name}<b class="num">${count[i]}</b></span>`).join("") + `<span><i class="sw" style="background:none;border-radius:50%;border:2px solid var(--text)"></i>Live now</span>`;
+  $("#dots-x").innerHTML = dayAxis(t0, len);
 }
 
 // ---------- films and shows ----------
@@ -437,16 +483,23 @@ function renderQueue(){
     <div class="sub">${d.moving && n === 0 ? `${esc(d.queue.speed)}B/s, ${esc(s.timeleft)} left` : d.queue.status === "Paused" ? "Paused" : "Waiting its turn"}</div></div>`).join("") +
     (rest > 0 ? `<p class="sub">${rest} more in the queue</p>` : "") || `<p class="empty">Nothing is downloading</p>`;
 }
+const dayAxis = (t0, len = DAY) => [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(t0 + len*i/4)}</span>`).join("");
 const niceMax = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1,2,5,10].find(m => m*e >= v) * e; };
 const FLOWS = () => [{name:"Streaming out", color:"#9887ef", pts:data.media.out}, {name:"Downloading in", color:"#d28e05", pts:data.media.got}];
 function renderMedia(){
   const m = data.media; if (!m) return;
   if (m.stats) $("#got").innerHTML = [["Today", m.stats.day], ["This week", m.stats.week], ["This month", m.stats.month]].map(([k,v]) => `<div><b>${big(v)}</b><span class="sub">${k}</span></div>`).join("");
-  $("#drives").innerHTML = m.pools.map(p => `<div><div class="row"><b>${p.name}</b><span class="num">${big(p.cap - p.used)} free</span></div>
-    <div class="bar"><i style="width:${100 * p.used / p.cap}%${p.used / p.cap > .9 ? ";background:var(--red)" : ""}"></i></div><div class="sub">${big(p.used)} of ${big(p.cap)} used</div></div>`).join("");
+  $("#drives").innerHTML = m.pools.map(p => `<div class="${p.used / p.cap > .9 ? "full" : ""}">${ring({pct:100 * p.used / p.cap})}<div><b>${p.name}</b><div class="num">${big(p.cap - p.used)} free</div><div class="sub">of ${big(p.cap)}</div></div></div>`).join("");
   $("#flow-k").innerHTML = flowKeys(FLOWS()) +
     `<span>Streamed in 24 h<b class="num">${big(m.sent)}</b></span><span>Jellyfin is using<b class="num">${m.cpu.toFixed(2)} cores</b></span>`;
   drawFlows("#flow", "#flow-x", FLOWS());
+}
+// A line over a soft fill. A gap longer than two samples (something was down) breaks both.
+function area(pts, X, Y, color, soft = .2){
+  const runs = []; let prev = 0;
+  for (const [t,v] of pts){ if (t - prev > 600) runs.push([]); runs.at(-1).push([X(t).toFixed(1), Y(v).toFixed(1)]); prev = t; }
+  const line = runs.map(r => "M" + r.join("L")).join(""), fill = runs.map(r => `M${r[0][0]},${Y(0)}L${r.join("L")}L${r.at(-1)[0]},${Y(0)}Z`).join("");
+  return `<path d="${fill}" fill="${color}" opacity="${soft}"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
 }
 function drawFlows(sel, axis, flows){
   const svg = $(sel), W = svg.clientWidth, H = 180, t1 = now(), t0 = t1 - DAY;
@@ -454,23 +507,35 @@ function drawFlows(sel, axis, flows){
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.dataset.t0 = t0;
   const ys = [0, max/2, max];
   svg.innerHTML = ys.map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") + flows.map(f => {
-    let prev = 0, d = "";
-    for (const [t,v] of f.pts){ if (t < t0) continue; d += `${t - prev > 600 ? "M" : "L"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`; prev = t; }
-    return `<path d="${d}" fill="none" stroke="${f.color}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    return area(f.pts.filter(p => p[0] >= t0), X, Y, f.color);
   }).join("") + ys.slice(1).map(v => `<text x="2" y="${Y(v) + (v === max ? 15 : -5)}">${mbps(v)}</text>`).join("") + `<line class="cross" y1="0" y2="${H}" stroke="#9aa0a9" visibility="hidden"/>`;
-  $(axis).innerHTML = [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(t0 + DAY*i/4)}</span>`).join("");
+  $(axis).innerHTML = dayAxis(t0);
 }
 const flowKeys = flows => flows.map(f => `<span><i class="key" style="background:${f.color}"></i>${f.name}<b class="num">${mbps(f.pts.at(-1)?.[1] || 0)}</b></span>`).join("");
 
 // ---------- internet ----------
 const WAN = () => [{name:"Download", color:"#338ced", pts:data.internet.down}, {name:"Upload", color:"#e24d8b", pts:data.internet.up}];
+const FILMS = "#d28e05", REST = "#338ced", date = t => new Date(t*1000).toLocaleDateString("en-GB", {day:"numeric", month:"short"});
+function drawDays(days){
+  const svg = $("#days"), W = svg.clientWidth, H = 180, max = niceMax(Math.max(1e9, ...days.map(d => d.all || 0))), Y = v => H - v / max * (H - 8), slot = W / days.length, w = Math.min(24, slot - 3);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const block = (x, lo, hi, color, top) => { const h = Y(lo) - Y(hi), r = top ? Math.min(4, h, w/2) : 0;
+    return h < .5 ? "" : `<path fill="${color}" d="M${x},${Y(lo)}V${Y(hi) + r}q0,${-r} ${r},${-r}h${w - 2*r}q${r},0 ${r},${r}V${Y(lo)}Z"/>`; };
+  svg.innerHTML = [0, max/2, max].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") + days.map((d, i) => {
+    if (d.all == null) return "";
+    const x = i * slot + (slot - w) / 2, gap = d.films > max / 80 ? 2 * max / (H - 8) : 0;   // 2 px between the two parts
+    return block(x, 0, d.films, FILMS, d.all - d.films < gap) + block(x, d.films + gap, d.all, REST, true);
+  }).join("") + [max/2, max].map(v => `<text x="2" y="${Y(v) + (v === max ? 15 : -5)}">${big(v)}</text>`).join("") + `<rect class="cross" y="0" width="${slot}" height="${H}" fill="#fff" opacity=".1" visibility="hidden"/>`;
+  $("#days-x").innerHTML = [0, 7, 14, 21, 29].map(i => `<span style="left:${i === 29 ? 100 : i ? (i + .5) / 30 * 100 : 0}%">${i === 29 ? "Today" : date(days[i].t)}</span>`).join("");
+}
 function renderInternet(){
   const n = data.internet; if (!n) return;
-  $("#wan").innerHTML = [["Downloaded, 24 hours", n.day], ["Downloaded, 7 days", n.week], ["Downloaded, 30 days", n.month], ["Uploaded, 24 hours", n.sent]]
+  $("#wan").innerHTML = [["down, last 7 days", n.week], ["down, last 30 days", n.month], ["up, last 24 hours", n.sent]]
     .map(([k,v]) => `<div><b>${v == null ? "–" : big(v)}</b><span class="sub">${k}</span></div>`).join("");
-  const rest = n.day - n.sab, parts = [["Films and shows (SABnzbd)", n.sab, "#d28e05"], ["Everything else at home", rest, "#338ced"]];
-  $("#wan-s").innerHTML = parts.map(([,v,c]) => `<i style="flex:${v / n.day};background:${c}"></i>`).join("");
-  $("#wan-l").innerHTML = parts.map(([k,v,c]) => `<span><i class="sw" style="background:${c}"></i>${k}<b class="num">${big(v)}, ${Math.round(100 * v / n.day)}%</b></span>`).join("");
+  const today = n.days.at(-1);
+  $("#days-k").innerHTML = [["Films and shows (SABnzbd)", today.films, FILMS], ["Everything else at home", (today.all || 0) - today.films, REST]]
+    .map(([k,v,c]) => `<span><i class="sw" style="background:${c}"></i>${k}<b class="num">${big(v)} today</b></span>`).join("");
+  drawDays(n.days);
   $("#wan-k").innerHTML = flowKeys(WAN());
   drawFlows("#wan-c", "#wan-x", WAN());
 }
@@ -555,10 +620,21 @@ function ring(i){
   return `<svg class="ring" viewBox="0 0 88 88" role="img" aria-label="${i.guess ? "about " : ""}${Math.round(i.pct)} percent"><circle cx="44" cy="44" r="38"/>
     ${c(i.guess ? "guess" : "v", dash)}<text x="44" y="51">${i.guess ? "~" : ""}${Math.round(i.pct)}%</text></svg>`;
 }
-const SHAPES = {   // body outline, its top and height, and extra parts
-  mini:['<rect x="18" y="58" width="124" height="66" rx="14"/>', 58, 66, '', 128],
-  tower:['<rect x="40" y="6" width="80" height="118" rx="9"/>', 6, 118, '<path d="M56 24h48M56 34h48" stroke="#e6eef7" stroke-width="3" stroke-linecap="round" opacity=".55"/>', 106],
-  laptop:['<rect x="28" y="30" width="104" height="76" rx="8"/>', 30, 76, '<path d="M8 108H152L144 122H16Z" fill="#e6eef7"/>', 118]
+// Drawn to stand on y=150. Ten segments light up with CPU use, one per 10%.
+const segs = (x, y, dx, dy, w, h) => Array.from({length:10}, (_, i) => `<rect class="seg" x="${x + i*dx}" y="${y + i*dy}" width="${w}" height="${h}" rx="1.500"/>`).join("");
+const fan = y => `<circle cx="93" cy="${y}" r="21" fill="#0f1828" stroke="#54678a" stroke-width="2"/><g class="fan"><circle cx="93" cy="${y}" r="18" fill="none"/>${[0,72,144,216,288].map(a => `<path transform="rotate(${a} 93 ${y})" d="M93 ${y}C86 ${y-6} 86 ${y-15} 95 ${y-17}C101 ${y-12} 98 ${y-5} 93 ${y}Z" fill="#7f95b8"/>`).join("")}</g><circle cx="93" cy="${y}" r="4" fill="#c5d2e4"/>`;
+const SHAPES = {
+  mini:`<rect x="38" y="144" width="18" height="6" rx="2" fill="#0c1220"/><rect x="144" y="144" width="18" height="6" rx="2" fill="#0c1220"/>
+    <rect x="22" y="84" width="156" height="62" rx="10" fill="#c4cfdd"/><path d="M22 96V94a10 10 0 0 1 10-10H168a10 10 0 0 1 10 10v2Z" fill="#e8eef5"/>
+    <rect x="34" y="106" width="98" height="26" rx="5" fill="#26334a"/>${segs(41, 112, 8.6, 0, 6, 14)}
+    <circle cx="156" cy="119" r="10" fill="#aab8ca"/><circle class="led" cx="156" cy="119" r="4"/>`,
+  tower:`<rect x="60" y="145" width="16" height="5" fill="#0c1220"/><rect x="126" y="145" width="16" height="5" fill="#0c1220"/>
+    <rect x="54" y="6" width="94" height="140" rx="7" fill="#33425c"/><rect x="54" y="6" width="94" height="6" rx="3" fill="#63779a"/>
+    <rect x="63" y="20" width="60" height="116" rx="5" fill="#1c2840"/>${fan(48)}${fan(103)}
+    ${segs(130, 126, 0, -10, 10, 7)}<circle class="led" cx="135" cy="24" r="3.500"/>`,
+  laptop:`<rect x="32" y="38" width="136" height="98" rx="7" fill="#15181f" stroke="#59667b" stroke-width="2"/><rect x="40" y="46" width="120" height="78" rx="2" fill="#26334a"/>
+    <path class="hist" opacity=".45"/>${segs(46, 106, 11, 0, 8, 12)}
+    <circle cx="154" cy="130" r="2.500" fill="#ff4b4b"/><path d="M16 138H184l-5 9a6 6 0 0 1-5 3H26a6 6 0 0 1-5-3Z" fill="#2c323d"/><path d="M16 136H184v4H16Z" fill="#6a788e"/><path d="M82 140h36l-3 4H85Z" fill="#15181f"/>`
 };
 const shape = n => /thinkpad|laptop/.test(n) ? "laptop" : /minipc/.test(n) ? "mini" : "tower";
 function renderScene(items){
@@ -566,29 +642,30 @@ function renderScene(items){
   // Built once, then only updated, so the lights and levels animate smoothly.
   if (box.dataset.names !== names){
     box.dataset.names = names;
-    box.innerHTML = p.nodes.map((n,i) => {
-      const [body, , , extra, lx] = SHAPES[shape(n.name)], ly = shape(n.name) === "laptop" ? 40 : shape(n.name) === "mini" ? 72 : 112;
-      return `<div class="machine"><svg viewBox="0 0 160 128" role="img"><defs><clipPath id="m${i}">${body}</clipPath></defs>
-        <g class="body">${body}</g><rect class="lvl" clip-path="url(#m${i})" x="0" width="160" fill="${COLORS[i % 3]}"/>${extra}
-        <circle class="led" cx="${lx}" cy="${ly}" r="4"/><text x="80"></text></svg>
-        <div class="cap"><b>${esc(machine(n.name))}</b><span></span></div></div>`;
-    }).join("");
+    box.innerHTML = p.nodes.map(n => `<div class="machine"><svg viewBox="0 0 200 152" role="img">${SHAPES[shape(n.name)]}</svg>
+      <div class="cap"><b>${esc(machine(n.name))}</b><i></i><span></span></div></div>`).join("");
   }
   p.nodes.forEach((n,i) => {
-    const el = box.children[i], [, top, h] = SHAPES[shape(n.name)], v = n.cpu ?? 0, l = el.querySelector(".lvl");
-    l.setAttribute("y", top + h * (1 - v/100)); l.setAttribute("height", h * v/100);
-    const t = el.querySelector("text"); t.setAttribute("y", top + h/2 + 10); t.textContent = n.cpu == null ? "–" : Math.round(v) + "%";
-    el.querySelector("svg").setAttribute("aria-label", `${n.name} CPU ${t.textContent}`);
-    const led = `${v >= BUSY ? .4 : v >= 25 ? 1 : 2.4}s`, light = el.querySelector(".led");
-    if (light.style.animationDuration !== led) light.style.animationDuration = led;
+    const el = box.children[i], v = n.cpu ?? 0, text = n.cpu == null ? "–" : Math.round(v) + "%", lit = v > 0 ? Math.max(1, Math.round(v / 10)) : 0;
+    el.querySelectorAll(".seg").forEach((s, k) => { s.style.fill = k < lit ? COLORS[i % 3] : ""; });
+    el.querySelector("svg").setAttribute("aria-label", `${n.name} CPU ${text}`);
+    el.querySelector(".cap i").textContent = text;
+    const speed = `${v >= BUSY ? .6 : v >= 25 ? 2 : 6}s`;
+    for (const f of el.querySelectorAll(".fan")) if (f.style.animationDuration !== speed) f.style.animationDuration = speed;
+    // The laptop's screen shows its own last 24 hours.
+    const hist = el.querySelector(".hist"), pts = data.cpu?.[n.ip];
+    if (hist && pts?.length > 1){ const t0 = pts[0][0], t1 = pts.at(-1)[0]; hist.setAttribute("fill", COLORS[i % 3]);
+      hist.setAttribute("d", `M40,102${pts.map(([t,c]) => `L${(40 + 120 * (t - t0) / (t1 - t0)).toFixed(1)},${(102 - c * .5).toFixed(1)}`).join("")}L160,102Z`); }
     el.querySelector(".cap span").textContent = n.cpu == null ? "No data" : n.wait >= DISK_WAIT ? "Waiting on disk" : v >= VERY_BUSY ? "Flat out" : v >= BUSY ? "Working hard" : v >= 25 ? "Working" : "Relaxed";
   });
   const line = p.wan, down = line >= 10e6 || items.some(i => i.download), bak = items.find(i => i.backup);
   $("#net").classList.toggle("on", !!down); $("#net-p").classList.toggle("flow", !!down);
-  $("#net-t").textContent = line == null ? "Unknown" : `${mbps(line)} coming in`;
+  $("#net-t").textContent = line == null ? "–" : mbps(line);
   $("#disk").classList.toggle("on", !!bak); $("#disk-p").classList.toggle("flow", !!bak);
-  $("#disk-t").textContent = bak ? bak.backup : p.backups.length ? `Last used ${ago(p.backups.reduce((a,b) => Math.max(a,b)))}` : "No backups";
-  box.classList.toggle("copy", items.some(i => i.rebuild));
+  const last = p.backups.length && Math.max(...p.backups);
+  $("#disk-t").textContent = bak ? `${Math.round(bak.pct)}%` : last ? since(last) : "–";
+  $("#disk-s").textContent = bak ? bak.backup : last ? "since last backup" : "No backups";
+  $("#copy-p").classList.toggle("flow", items.some(i => i.rebuild));
 }
 function lastDone(){
   const done = data.prom.groups.filter(g => !g.routine).flatMap(g => g.runs.filter(r => r.end).map(r => ({label:g.label, end:r.end})));
@@ -662,13 +739,7 @@ function drawCpu(){
   let g = [0,50,100].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("");
   const marks = [50,100].map(v => `<text x="2" y="${v === 100 ? Y(v) + 15 : Y(v) - 5}">${v}%</text>`).join("");
   data.prom.nodes.forEach((n,i) => {
-    // A gap longer than two samples (a node that was down) breaks the line.
-    let prev = 0, d = "";
-    for (const [t,v] of data.cpu[n.ip] || []){
-      if (t < span[0]) continue;
-      d += `${t - prev > 600 ? "M" : "L"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`; prev = t;
-    }
-    g += `<path d="${d}" fill="none" stroke="${COLORS[i % 3]}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    g += area((data.cpu[n.ip] || []).filter(p => p[0] >= span[0]), X, Y, COLORS[i % 3], .08);
   });
   svg.innerHTML = g + marks + `<line id="cross" y1="0" y2="${H}" stroke="#9aa0a9" visibility="hidden"/>`;
 }
@@ -695,11 +766,11 @@ $("#cpu").addEventListener("pointermove", e => {
   showTip(`<span class="sub">${clock(t)}</span>${lines.join("")}${ran.length ? `<span class="sub">Ran then: ${ran.join(", ")}</span>` : ""}`, e.clientX, e.clientY);
 });
 $("#cpu").addEventListener("pointerleave", hideTip);
-for (const ev of ["pointerover", "focusin"]) $("#jobs").addEventListener(ev, e => {
-  const r = e.target.closest(".run"); if (!r) return;
+for (const sel of ["#jobs", "#dots"]) for (const ev of ["pointerover", "focusin"]) $(sel).addEventListener(ev, e => {
+  const r = e.target.closest(".run,.dot"); if (!r) return;
   const b = r.getBoundingClientRect(); showTip(esc(r.dataset.tip), b.left, b.bottom);
 });
-for (const ev of ["pointerout", "focusout"]) $("#jobs").addEventListener(ev, hideTip);
+for (const sel of ["#jobs", "#dots"]) for (const ev of ["pointerout", "focusout"]) $(sel).addEventListener(ev, hideTip);
 
 for (const [sel, ready, flows] of [["#flow", () => data.media, FLOWS], ["#wan-c", () => data.internet, WAN]]){
   const svg = $(sel), cross = () => svg.querySelector(".cross");
@@ -713,6 +784,14 @@ for (const [sel, ready, flows] of [["#flow", () => data.media, FLOWS], ["#wan-c"
   });
   svg.addEventListener("pointerleave", () => { hideTip(); cross()?.setAttribute("visibility", "hidden"); });
 }
+$("#days").addEventListener("pointermove", e => {
+  const days = data.internet?.days, c = $("#days .cross"); if (!days || !c) return;
+  const box = $("#days").getBoundingClientRect(), i = Math.max(0, Math.min(29, Math.floor((e.clientX - box.left) / box.width * 30))), d = days[i];
+  c.setAttribute("x", i * box.width / 30); c.setAttribute("visibility", "visible");
+  const row = (color, v, k) => `<div><span class="key" style="background:${color}"></span><b class="num">${big(v)}</b> <span class="sub">${k}</span></div>`;
+  showTip(`<span class="sub">${i === 29 ? "Today so far" : date(d.t)}</span>` + (d.all == null ? "<div>no data</div>" : row(REST, d.all - d.films, "Everything else") + row(FILMS, d.films, "Films and shows")), e.clientX, e.clientY);
+});
+$("#days").addEventListener("pointerleave", () => { hideTip(); $("#days .cross")?.setAttribute("visibility", "hidden"); });
 $("#map").addEventListener("pointermove", e => { const t = e.target.closest(".tile"); if (t) showTip(esc(t.dataset.tip), e.clientX, e.clientY); });
 $("#map").addEventListener("pointerleave", hideTip);
 $("#find").addEventListener("input", renderRows);
@@ -728,7 +807,7 @@ poll("Flux", loadFlux, 15000, renderDeploys);
 poll("GitHub", loadCommits, 60000, renderDeploys);
 poll("Image cache", loadCache, 60000, renderCache);
 setInterval(() => { if (!document.hidden && data.prom) renderNow(); }, 1000);
-addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderMedia(); renderInternet(); });
+addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderMedia(); renderInternet(); renderDeploys(); });
 </script>
 </body>
 </html>
