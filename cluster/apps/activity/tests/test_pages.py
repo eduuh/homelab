@@ -55,6 +55,23 @@ window.fetch = async url => {{
     return html.replace("</script>", "</script>" + answers, 1)
 
 
+def with_ci(html):
+    """The page with an idle-looking desktop where atlas's runner and wira360's release runner have a job."""
+    node = "intel-w-desktop"
+    answers = f"""<script>
+const quiet = window.fetch, row = (metric, v) => ({{metric, value:[0, String(v)]}}), ago10 = Date.now() / 1000 - 600;
+window.fetch = async url => {{
+  const q = decodeURIComponent(url.split("query=")[1] || "");
+  const rows = q.includes("container_processes") ? (q.includes("[6h:") ? ["repo-runner-2"] : ["repo-runner-2", "wira360-release-5947f9b46f-7wmgw"])
+      .map(pod => row({{pod, node:"{node}"}}, q.includes("[6h:") ? ago10 : 9))
+    : q.includes("kube_node_info") ? [row({{node:"{node}", internal_ip:"10.10.0.201"}}, 1)]
+    : q.startsWith("100 * avg") && !q.includes('"iowait"') ? [row({{instance:"10.10.0.201:9100"}}, 40)] : null;
+  return rows ? {{ok:true, status:200, type:"basic", json:async () => ({{status:"success", data:{{result:rows}}}})}} : quiet(url);
+}};
+</script>"""
+    return html.replace("</script>", "</script>" + answers, 1)
+
+
 def standalone(page):
     """The page with its stylesheet and scripts inlined and the stub in front."""
     html = (SITE / page).read_text()
@@ -99,9 +116,23 @@ class Pages(unittest.TestCase):
         self.assertEqual(["Deployed by hand" in r for r in rows], [True, True, False, False])
         self.assertEqual(len(re.findall(r'<a class="dot [^"]*\blocal\b', dom)), 2)
 
+    def test_ci_jobs_show_while_the_machine_is_not_busy(self):
+        dom = run(with_ci(standalone("index.html")))
+        self.assertEqual(problems(dom), [])
+        dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
+        self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom), ["CI for atlas", "Release of wira360"])
+        self.assertEqual(len(re.findall(r"Busy for 10 min", dom)), 1)
+
     def test_a_broken_page_is_caught(self):
         broken = standalone("media.html").replace("renderWatching);", "renderWatchingTypo);", 1)
         self.assertTrue(problems(run(broken)))
+
+
+class Runners(unittest.TestCase):
+    def test_repos_match_the_runner_pods(self):
+        page = re.search(r'CI_REPOS = "([^"]*)"', (SITE / "index.html").read_text())[1]
+        pods = re.search(r"name: REPOS, value: ([^}]*?) }", (SITE.parent / "repo-runners.yaml").read_text())[1]
+        self.assertEqual(page, pods)
 
 
 if __name__ == "__main__":

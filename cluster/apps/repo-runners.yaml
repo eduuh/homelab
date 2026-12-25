@@ -157,7 +157,8 @@ spec:
             # Root for the setup in run.sh, which then drops to `runner`.
             runAsUser: 0
           env:
-            # Position is identity: only append, and raise `replicas` to match.
+            # Position is identity: only append, raise `replicas` to match, and
+            # update CI_REPOS in activity/index.html.
             - { name: REPOS, value: workspan workspan atlas mt5 keyflow homelab trading-journey }
             # The gitleaks action fails unless the workspace is inside it.
             - { name: HOME, value: /data }
