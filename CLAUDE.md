@@ -137,16 +137,13 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
 4. **Storage.** Use `longhorn` storage class for all PVCs. Do not use `local-path`.
 
 5. **New applications.** Add to `cluster/apps/`, list the file in
-   `cluster/apps/kustomization.yaml`, add a line to `cluster/apps/activity/apps.json`
-   (activity.eduuh.com/apps and its up/down check; add `__pods`, a regex, when the
-   pods are not named after the Service, or `__on`, the machine, for a box outside
-   the cluster), add a `monitor` site to the matching group in
-   `cluster/apps/glance/glance.yml` (with a `&name` anchor) and `- *name` to
-   "Failing checks" on its Incidents tab, and add the namespace to both reflector
-   annotation lists in `cluster/cert-manager/wildcard-certificate.yaml`.
-   Glance is being replaced by activity.eduuh.com; both run until it is removed. Its config is assembled into a hashed ConfigMap
-   by the `configMapGenerator` in the same kustomization - editing it rolls the
-   glance pod automatically. Namespace `default` is already in both reflector lists.
+   `cluster/apps/kustomization.yaml`, add a line to `cluster/apps/activity/apps.json`,
+   and add the namespace to both reflector annotation lists in
+   `cluster/cert-manager/wildcard-certificate.yaml` (`default` is already there).
+   `apps.json` feeds the dashboard, activity.eduuh.com/apps, and its up/down checks.
+   Add `__pods`, a regex, when the pods are not named after the Service, or `__on`,
+   the machine, for a box outside the cluster. The dashboard is in namespace `glance`,
+   after the one it replaced.
 
 6. **Ingress with SSL.** Reference the shared wildcard: `secretName: eduuh-wildcard-tls`.
    Do **not** add a `cert-manager.io/cluster-issuer` annotation - one wildcard

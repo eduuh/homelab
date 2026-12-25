@@ -6,7 +6,6 @@ resources:
   - drawio.yaml
   - excalidraw.yaml
   - firewall.yaml
-  - glance.yaml
   - activity.yaml
   - blog.yaml
   - external-hosts.yaml
@@ -66,9 +65,8 @@ patches:
         path: /spec/template/spec/priorityClassName
         value: homelab-essential
 
-# Glance's config as a hashed ConfigMap. The hash suffix changes whenever the
-# file changes, which changes the Deployment's pod template, so editing
-# cluster/apps/glance/glance.yml rolls the glance pod automatically.
+# Files as hashed ConfigMaps. The hash suffix changes whenever a file changes,
+# which changes the pod template, so editing one rolls its pod automatically.
 configMapGenerator:
   - name: sabnzbd-scripts
     namespace: media
@@ -78,20 +76,6 @@ configMapGenerator:
     namespace: registry
     files:
       - image-cache/prewarm.py
-  - name: glance-config
-    namespace: glance
-    files:
-      - glance/glance.yml
-  - name: glance-assets
-    namespace: glance
-    files:
-      - glance/assets/glance.css
-      - glance/assets/logo.svg
-      - glance/assets/home.svg
-      - glance/assets/apps.svg
-      - glance/assets/media.svg
-      - glance/assets/infra.svg
-      - glance/assets/incidents.svg
   - name: activity-web
     namespace: glance
     files:

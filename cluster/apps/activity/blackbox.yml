@@ -1,4 +1,4 @@
-# A check passes on any 2xx, after redirects, like the monitors in Glance did.
+# A check passes on any 2xx, after redirects.
 modules:
   http: &http
     prober: http

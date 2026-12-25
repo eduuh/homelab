@@ -41,7 +41,7 @@ Once all workloads are verified and fixed, application namespaces will enforce *
 
 The **restricted** policy will be enforced on application namespaces after fixing any violations:
 
-- `glance` - Dashboard application
+- `glance` - Dashboard (activity.eduuh.com)
 - `immich` - Photo management
 - `memos` - Note taking
 - `nextcloud` - File sharing
