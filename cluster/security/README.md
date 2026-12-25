@@ -42,7 +42,7 @@ pod could go around Authentik through the Service.
 | `paperless/paperless-gpt` | ingress-nginx, glance |
 | `longhorn-system/longhorn-ui` | ingress-nginx, glance |
 | `longhorn-system/longhorn-manager-metrics` | `monitoring`, port 9500 only |
-| `monitoring/prometheus` | `monitoring`, ingress-nginx, glance, netalertx |
+| `monitoring/prometheus` | `monitoring`, ingress-nginx, glance, netalertx, `forge/forge-api` |
 | `monitoring/alertmanager` | `monitoring`, ingress-nginx, glance |
 | `media/sonarr` | pods in `media` labelled `sonarr-client: "true"`, the ingress-nginx controller, glance |
 | `forge/trading-web`, `forge/docs-web` | ingress-nginx, glance |
