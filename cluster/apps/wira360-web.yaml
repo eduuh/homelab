@@ -466,7 +466,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/dsa-web:sha-eda7ab1@sha256:a9bd9a5b785302124a8c740298e4dd525e329c77c6480a51f231b87ee699e1e9
+          image: ghcr.io/eduuh/dsa-web:sha-8aae833@sha256:91bcf4606355a939676aab95d36df6bf796d7cc8b6b2d7f91d4f5f151be23391
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -635,7 +635,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/trading-web:sha-eda7ab1@sha256:b47754e5c12fd2d96dbeb3873d5cfe0608736d8c03138644506b9b224da1423f
+          image: ghcr.io/eduuh/trading-web:sha-8aae833@sha256:e935198389e69a2a864ca77fa2f0eef27eff636cdba8bf10a70386d793ca552a
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -714,7 +714,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/docs-web:sha-eda7ab1@sha256:823cdbe806df5498c6b27b997d22680bf3b0c52c3f2cc623aa0211162cc44b69
+          image: ghcr.io/eduuh/docs-web:sha-8aae833@sha256:a7ff01ed37ac2e001d861da1a81009cb55aac6981607c730d23f62182db3e1f4
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
