@@ -96,6 +96,16 @@ configMapGenerator:
     namespace: glance
     files:
       - activity/index.html
+      - activity/apps.html
+      - activity/media.html
+      - activity/health.html
+      - activity/site.css
+      - activity/site.js
+      - activity/apps.json
+  - name: blackbox-config
+    namespace: glance
+    files:
+      - activity/blackbox.yml
   - name: activity-nginx
     namespace: glance
     files:

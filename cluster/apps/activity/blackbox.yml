@@ -1,0 +1,19 @@
+# A check passes on any 2xx, after redirects, like the monitors in Glance did.
+modules:
+  http: &http
+    prober: http
+    timeout: 10s
+    http: &opts
+      preferred_ip_protocol: ip4
+  # An API that needs sign-in answers 401 when healthy.
+  http_or_401:
+    <<: *http
+    http:
+      <<: *opts
+      valid_status_codes: [200, 401]
+  # Proxmox and OPNsense serve self-signed certificates.
+  http_self_signed:
+    <<: *http
+    http:
+      <<: *opts
+      tls_config: { insecure_skip_verify: true }

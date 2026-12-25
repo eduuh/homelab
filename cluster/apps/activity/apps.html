@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apps</title>
+<link rel="stylesheet" href="/site.css">
+<style>
+header{align-items:center;padding-bottom:14px}
+#weather{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:14.5px;line-height:1.35}
+#weather b{display:block;font-size:26px;line-height:1.1}
+#weather svg{width:56px;height:56px;fill:none;stroke:#e6eef7;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.date{font-size:18px}
+.ask{position:relative;max-width:640px;margin:0 auto;padding:14px 28px 0}
+#q{width:100%;padding:15px 20px;font:inherit;font-size:18px;color:var(--text);background:rgba(16,20,30,.82);border:1px solid rgba(255,255,255,.25);border-radius:14px}
+#q::placeholder{color:#c3ccd8}
+#hint{text-align:center;min-height:26px;padding:5px 8px 0;font-size:14.5px;color:#dbe3ec}
+#status{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:16px 28px 24px}
+#status a{color:var(--text);text-decoration:none;background:rgba(16,20,30,.7);border-radius:999px;padding:7px 15px;font-size:15px}
+#status a:hover{background:#101a2c}
+#status a::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px;background:var(--dot)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:12px}
+.app{display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:12px;background:var(--panel2);color:inherit;text-decoration:none;min-width:0;border:1px solid transparent}
+.app{position:relative}
+.app:hover{background:#2d3138}
+.app a{color:inherit;text-decoration:none}
+.app a::after{content:"";position:absolute;inset:0;border-radius:12px}
+.app a:focus-visible{outline:0}.app a:focus-visible::after{outline:2px solid var(--blue)}
+.app .about{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.35;color:#d5dae1;min-height:2.7em}
+.more{position:absolute;z-index:1;top:6px;right:6px;width:34px;height:34px;border:0;border-radius:9px;background:none;color:var(--mute);cursor:pointer;display:grid;place-items:center}
+.more:hover{background:#3a3f47;color:var(--text)}
+.more svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#on{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
+#on b{margin-right:6px}
+#on button{font:inherit;font-weight:600;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 15px;cursor:pointer}
+#on button:hover{background:var(--panel2)}
+#on button[aria-pressed=true]{background:#1f6fc4;border-color:#1f6fc4}
+#on span{font-weight:400;opacity:.85;margin-left:7px}
+dialog{width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 40px);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text)}
+dialog::backdrop{background:rgba(8,9,12,.72)}
+.in{padding:22px 26px 26px}
+.head{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.head h2{font-size:26px;margin:0;line-height:1.2}
+.head .act{margin-left:auto;display:flex;gap:8px;flex:none}
+.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 16px;background:var(--panel2);color:var(--text);text-decoration:none;cursor:pointer}
+.btn.go{background:#1f6fc4}.btn:hover{filter:brightness(1.2)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 30px;margin-bottom:22px}
+.mini{width:100%;height:110px;display:block}
+.mini path{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mini line{stroke:var(--line)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto;margin-bottom:22px}
+.parts{width:100%;border-collapse:collapse;min-width:640px}
+.parts th,.parts td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.parts th{font-size:14.5px;color:var(--mute);font-weight:600}
+.parts td:nth-child(-n+2){overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 20px;margin:0}
+.facts dt{color:var(--mute)}.facts dd{margin:0;overflow-wrap:anywhere}
+.app.pick{border-color:var(--blue)}
+.app.down{border-color:var(--red);background:rgba(255,92,92,.1)}
+.logo{width:40px;height:40px;flex:none;display:grid;place-items:center;font-size:20px;font-weight:700;color:#7fb9f5}
+/* Many brand logos are drawn for a light background. */
+.logo img{width:40px;height:40px;object-fit:contain;padding:5px;border-radius:10px;background:#eef2f6}
+/* Karakeep's only logo is white. */
+.logo img[src*=karakeep]{background:#0d0f12}
+.logo img.line{padding:3px;background:none;filter:invert(70%) sepia(38%) saturate(900%) hue-rotate(180deg)}
+.app .txt{min-width:0;flex:1}
+.app .n{display:block;padding-right:24px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app .sub{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app.down .sub{color:#ff9d9d}
+.day{display:flex;gap:2px;height:5px;margin-top:6px}
+.day i{flex:1;border-radius:1px;background:#3a3f47}
+.day .up{background:var(--green)}.day .part{background:var(--amber)}.day .out{background:var(--red)}
+.cal{width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+.cal th{font-size:14px;font-weight:600;color:var(--mute);padding-bottom:6px}
+.cal td{padding:0;height:34px}
+.cal .now{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700}
+.off{color:#7d8590}
+@media (max-width:860px){#weather{margin-left:0}.tiles{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.app .about{display:none}.app .at{display:block;overflow:hidden;text-overflow:ellipsis}.app .n{padding-right:22px}.more{top:2px;right:2px}.pair{grid-template-columns:minmax(0,1fr)}.in{padding:16px}.head{flex-wrap:wrap}.head .act{margin-left:0;width:100%}.app{padding:11px;gap:10px}.logo,.logo img{width:32px;height:32px}.ask{padding:14px 18px 0}}
+</style>
+</head>
+<body>
+<main>
+  <nav id="nav"></nav>
+  <div id="err" role="status" hidden></div>
+  <section class="scene quiet" id="scene">
+    <svg class="hills" viewBox="0 0 1200 190" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 70C170 20 330 80 520 50S860 20 1000 56 1140 60 1200 44V190H0Z" fill="var(--hill)"/>
+      <path d="M0 116C260 100 520 122 780 110S1100 104 1200 112V190H0Z" fill="#111c30"/>
+    </svg>
+    <header><h1 id="time">&nbsp;</h1><span class="date" id="date"></span><div id="weather"></div></header>
+    <form class="ask" id="ask"><input id="q" type="search" placeholder="Find an app or search the web" aria-label="Find an app or search the web" autocomplete="off" autofocus><div id="hint" role="status"></div></form>
+    <div id="status"></div>
+  </section>
+  <div id="on" role="group" aria-label="Show apps by machine" hidden></div>
+  <div class="top" id="first">
+    <section class="card"><h2>Most used</h2><div class="tiles" id="most"></div></section>
+    <section class="card"><h2 id="month"></h2><table class="cal" id="cal"></table></section>
+  </div>
+  <div id="groups"></div>
+  <dialog id="app" aria-labelledby="app-n"></dialog>
+  <p class="sub">The strip under each app is its last 24 hours, one block an hour. Green was up, amber was up part of the time, red was down and grey was not checked. <span id="updated"></span></p>
+</main>
+<script src="/site.js"></script>
+<script>
+"use strict";
+let apps = [], checks = null;
+const CDN = "https://cdn.jsdelivr.net/";
+function logo(a){
+  const [set, name] = a.icon.split(":");
+  const src = set === "mdi" ? `npm/@mdi/svg@7.4.47/svg/${name}.svg` : `gh/homarr-labs/dashboard-icons/${name.endsWith(".png") ? `png/${name}` : `svg/${name}.svg`}`;
+  return `<span class="logo" data-letter="${esc(a.name[0])}"><img alt="" class="${set === "mdi" ? "line" : ""}" src="${CDN}${esc(src)}"></span>`;
+}
+// Icons come from the internet; without it an app shows its first letter.
+document.addEventListener("error", e => { const l = e.target.closest?.(".logo"); if (l) l.textContent = l.dataset.letter; }, true);
+
+const tile = a => `<div class="app" data-app="${esc(a.name)}">${logo(a)}<div class="txt"><a class="n" href="${esc(a.url)}" target="_blank" rel="noreferrer">${esc(a.name)}</a><span class="about">${esc(a.about)}</span><span class="sub"><span class="st">&nbsp;</span> <span class="at"></span></span><span class="day" aria-hidden="true"></span></div>
+  <button class="more" type="button" aria-label="Details for ${esc(a.name)}" title="Details"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.500v.01"/></svg></button></div>`;
+async function loadApps(){
+  if (apps.length) return;
+  apps = (await getJSON("/apps.json")).map(({labels:l, targets}) => ({name:l.app, group:l.__group, url:l.__link, icon:l.__icon, top:+l.__top || 0,
+    about:l.__about, check:targets[0], pods:l.__pods, container:l.__container, on:l.__on ? [l.__on] : []}));
+  $("#most").innerHTML = apps.filter(a => a.top).sort((a,b) => a.top - b.top).map(tile).join("");
+  $("#groups").innerHTML = [...new Set(apps.map(a => a.group))].map(g => `<section class="card gap"><h2>${esc(g)}</h2><div class="tiles">${apps.filter(a => a.group === g).map(tile).join("")}</div></section>`).join("");
+  find(); openFromUrl();
+}
+async function loadChecks(){
+  const end = Math.floor(now()/300)*300;
+  const [ok, time, down, day] = await Promise.all([
+    prom("min by (app)(probe_success)"), prom("max by (app)(probe_duration_seconds)"),
+    prom("(time() - max by (app)(max_over_time(timestamp(probe_success == 1)[24h:1m]))) and on (app) (probe_success == 0)"),
+    getJSON(`/api/prom/query_range?query=${encodeURIComponent("avg by (app)(avg_over_time(probe_success[1h]))")}&start=${end - 23*3600}&end=${end}&step=3600`)
+  ]);
+  if (!ok.length) throw new Error("no results yet");
+  const of = rs => Object.fromEntries(rs.map(r => [r.metric.app, +r.value[1]]));
+  checks = {ok:of(ok), time:of(time), down:of(down), end,
+    day:Object.fromEntries(day.data.result.map(r => [r.metric.app, Object.fromEntries(r.values.map(([t,v]) => [t,+v]))]))};
+}
+function renderChecks(){
+  // Old results would show an app as up long after anyone last looked.
+  const c = errors.Prometheus ? null : checks;
+  for (const el of document.querySelectorAll(".app")){
+    const n = el.dataset.app, ok = c?.ok[n];
+    el.classList.toggle("down", ok === 0);
+    el.querySelector(".st").textContent = ok == null ? "Not checked" : ok ? `Up, ${Math.max(1, Math.round(c.time[n] * 1000))} ms` : c.down[n] == null ? "Down" : `Down for ${since(now() - c.down[n])}`;
+    el.querySelector(".day").innerHTML = c ? Array.from({length:24}, (_,i) => { const v = c.day[n]?.[c.end - (23 - i)*3600]; return `<i class="${v == null ? "" : v > .99 ? "up" : v > 0 ? "part" : "out"}"></i>`; }).join("") : "";
+  }
+  renderStatus();
+}
+
+// ---------- which machine ----------
+// An app counts for every machine that runs one of its parts, such as its database:
+// those are the apps that suffer when the machine goes down.
+let on = new URLSearchParams(location.search).get("on") || "";
+async function loadPlaces(){
+  await loadApps();
+  const pods = (await prom('max by (namespace, pod, node)(kube_pod_info{node!=""} and on (namespace, pod) kube_pod_status_phase{phase=~"Running|Pending"} == 1)')).map(r => r.metric);
+  if (!pods.length) throw new Error("no pods listed");
+  for (const a of apps){
+    const at = selector(a); if (!at) continue;
+    const re = new RegExp(`^(${at.pods})$`);
+    a.on = [...new Set(pods.filter(p => p.namespace === at.ns && re.test(p.pod)).map(p => machine(p.node)))].sort();
+  }
+}
+function renderPlaces(){
+  const count = {};
+  for (const a of apps) for (const m of a.on) count[m] = (count[m] || 0) + 1;
+  // Kept when its count drops to none, so the filter in use can always be undone.
+  if (on) count[on] ||= 0;
+  const html = `<b>Machine</b>` + [["", "All", apps.length], ...Object.entries(count).sort((a,b) => b[1] - a[1]).map(([m,n]) => [m, m, n])]
+    .map(([v,t,n]) => `<button type="button" data-on="${esc(v)}" aria-pressed="${v === on}">${esc(t)}<span>${n}</span></button>`).join("");
+  $("#on").hidden = !apps.length;
+  if ($("#on").dataset.html !== html){ $("#on").innerHTML = html; $("#on").dataset.html = html; }
+  for (const el of document.querySelectorAll(".app")){
+    const a = apps.find(a => a.name === el.dataset.app), at = el.querySelector(".at");
+    at.textContent = a.on.length ? `on ${a.on.join(", ")}` : ""; el.querySelector(".sub").title = at.textContent;
+  }
+  find();
+}
+$("#on").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  on = b.dataset.on;
+  history.replaceState(null, "", location.pathname + (on ? "?on=" + encodeURIComponent(on) : ""));
+  renderPlaces(); $("#on [aria-pressed=true]").focus();
+});
+
+// ---------- anything wrong? ----------
+let alerts = null;
+async function loadAlerts(){ alerts = await getJSON("/api/alerts"); }
+function renderStatus(){
+  const pills = [], pill = (text, dot, url = "/health") => pills.push(`<a href="${url}" style="--dot:var(--${dot})">${esc(text)}</a>`);
+  const down = apps.filter(a => checks?.ok[a.name] === 0), known = apps.filter(a => checks?.ok[a.name] != null).length;
+  if (!checks || errors.Prometheus) pill("App checks unknown", "mute");
+  else if (down.length) pill(down.length <= 3 ? `${down.map(a => a.name).join(", ")} ${down.length === 1 ? "is" : "are"} down` : `${down.length} apps are down`, "red");
+  else pill(known === apps.length ? `All ${known} apps are up` : `${known} of ${apps.length} apps checked, all up`, "green");
+  const crit = (alerts || []).filter(a => a.labels.severity === "critical").length;
+  if (!alerts || errors.Alertmanager) pill("Alerts unknown", "mute");
+  else if (alerts.length) pill(`${alerts.length} ${alerts.length === 1 ? "alert" : "alerts"}${crit ? `, ${crit} critical` : ""}`, crit ? "red" : "amber");
+  else pill("No alerts", "green");
+  $("#status").innerHTML = pills.join("");
+  $("#scene").className = "scene " + (crit ? "very" : down.length || alerts?.length ? "busy" : "quiet");
+}
+
+// ---------- search ----------
+let pick = null;
+function find(){
+  const q = $("#q").value.trim().toLowerCase(), hit = n => n.toLowerCase().includes(q);
+  $("#first").style.display = q || on ? "none" : "";
+  for (const card of $("#groups").children){
+    let any = false;
+    for (const el of card.querySelectorAll(".app")){ const ok = (hit(el.dataset.app) || hit(card.querySelector("h2").textContent)) && (!on || apps.find(a => a.name === el.dataset.app).on.includes(on)); el.style.display = ok ? "" : "none"; any ||= ok; }
+    card.style.display = any ? "" : "none";
+  }
+  pick?.classList.remove("pick");
+  const seen = [...$("#groups").querySelectorAll(".app")].filter(el => el.style.display !== "none");
+  // An app whose name starts with what was typed wins over one that merely contains it.
+  pick = q ? seen.find(el => el.dataset.app.toLowerCase().startsWith(q)) || seen.find(el => hit(el.dataset.app)) || seen[0] : null;
+  pick?.classList.add("pick");
+  $("#hint").textContent = !q ? "" : pick ? `Press Enter to open ${pick.dataset.app}` : "Press Enter to search Google";
+}
+$("#q").addEventListener("input", find);
+$("#ask").addEventListener("submit", e => {
+  e.preventDefault();
+  const q = $("#q").value.trim(); if (!q) return;
+  open(pick ? pick.querySelector("a").href : "https://www.google.com/search?q=" + encodeURIComponent(q), "_blank", "noreferrer");
+});
+
+// ---------- details ----------
+const box = $("#app");
+const mem = b => b >= 1e9 ? `${(b/1e9).toFixed(1)} GB` : `${Math.round(b/1e6)} MB`;
+const pct = v => v == null ? "–" : v === 1 ? "100%" : `${(Math.floor(v * 10000) / 100).toFixed(2)}%`;   // never rounds an outage up to 100
+const ms = s => s >= 1 ? `${s.toFixed(1)} s` : `${Math.max(1, Math.round(s * 1000))} ms`;
+// Where an app runs comes from its check address: http://<service>.<namespace>.svc...
+// Pods are named after the service unless apps.json says otherwise with __pods.
+function selector(a){
+  const m = a.check.match(/^https?:\/\/([\w-]+)\.([\w-]+)\.svc\./);
+  return m && {ns:m[2], pods:a.pods || `${m[1]}-([a-z0-9]+-[a-z0-9]{5}|[0-9]+)`};
+}
+async function details(a){
+  const app = `{app=${JSON.stringify(a.name)}}`, at = selector(a), end = Math.floor(now()/300)*300, num = rs => rs[0] ? +rs[0].value[1] : null;
+  const range = async q => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]);
+  const [day, week, month, first, time] = await Promise.all([
+    prom(`avg(avg_over_time(probe_success${app}[24h]))`), prom(`avg(avg_over_time(probe_success${app}[7d]))`), prom(`avg(avg_over_time(probe_success${app}[30d]))`),
+    prom(`min(min_over_time(timestamp(probe_success${app})[30d:10m]))`), range(`max(max_over_time(probe_duration_seconds${app}[5m]))`)]);
+  const d = {day:num(day), week:num(week), month:num(month), first:num(first), time, end};
+  if (!at) return d;
+  const pod = `namespace="${at.ns}",pod=~"${at.pods.replace(/\\/g, "\\\\")}"`, c = `${pod},container${a.container ? `="${a.container}"` : '!=""'}`;
+  const [info, where, start, ready, cpu, ram, limit, restarts, claims, used, cap, got, sent, cpuDay, backup, alerts] = await Promise.all([
+    // Finished and evicted pods stay listed for a while; they are not part of the app any more.
+    prom(`max by (pod, container, image_spec, image)(kube_pod_container_info{${c}} and on (namespace, pod) kube_pod_status_phase{${pod},phase=~"Running|Pending"} == 1)`), prom(`max by (pod, node)(kube_pod_info{${pod}})`), prom(`max by (pod)(kube_pod_start_time{${pod}})`),
+    prom(`max by (pod, container)(kube_pod_container_status_ready{${c}})`),
+    prom(`sum by (pod, container)(rate(container_cpu_usage_seconds_total{${c}}[5m]))`), prom(`sum by (pod, container)(container_memory_working_set_bytes{${c}})`),
+    prom(`max by (pod, container)(kube_pod_container_resource_limits{${c},resource="memory"})`), prom(`sum by (pod, container)(increase(kube_pod_container_status_restarts_total{${c}}[7d]))`),
+    prom(`max by (persistentvolumeclaim)(kube_pod_spec_volumes_persistentvolumeclaims_info{${pod}})`),
+    prom(`max by (persistentvolumeclaim)(kubelet_volume_stats_used_bytes{namespace="${at.ns}"})`), prom(`max by (persistentvolumeclaim)(kubelet_volume_stats_capacity_bytes{namespace="${at.ns}"})`),
+    prom(`sum(increase(container_network_receive_bytes_total{${pod},interface="eth0"}[24h]))`), prom(`sum(increase(container_network_transmit_bytes_total{${pod},interface="eth0"}[24h]))`),
+    range(`sum(rate(container_cpu_usage_seconds_total{${c}}[5m]))`), prom(`max(kube_cronjob_status_last_successful_time{namespace="${at.ns}",cronjob="postgres-backup"})`), getJSON("/api/alerts")]);
+  const of = (rs, k) => { const r = rs.find(r => Object.entries(k).every(([n,v]) => r.metric[n] === v)); return r ? +r.value[1] : null; };
+  const parts = {};
+  for (const {metric:m} of info){
+    const base = m.pod.replace(/-[0-9a-f]{32}$|-[a-z0-9]+-[a-z0-9]{5}$|-[0-9]+$/, ""), k = {pod:m.pod, container:m.container}, image = m.image_spec || m.image;
+    const p = parts[`${base}/${m.container}/${image}`] ||= {base, container:m.container, version:(image.match(/:([^:@/]+)(@|$)/)?.[1] || "Fixed build").replace(/^([0-9a-f]{12})[0-9a-f]{28,}$/, "$1"), copies:0, ready:0, cpu:0, ram:0, limit:null, restarts:0, on:new Set(), since:Infinity};
+    p.copies++; p.ready += of(ready, k) || 0; p.cpu += of(cpu, k) || 0; p.ram += of(ram, k) || 0; p.restarts += Math.round(of(restarts, k) || 0);
+    const l = of(limit, k); if (l) p.limit = (p.limit || 0) + l;
+    p.on.add(machine(where.find(r => r.metric.pod === m.pod)?.metric.node || "?")); p.since = Math.min(p.since, of(start, {pod:m.pod}) ?? Infinity);
+  }
+  const all = Object.values(parts), re = new RegExp(`^(${at.pods})$`), names = claims.map(r => r.metric.persistentvolumeclaim);
+  return {...d, at, cpuDay, parts:all.sort((x,y) => y.ram - x.ram), cpu:all.reduce((s,p) => s + p.cpu, 0), ram:all.reduce((s,p) => s + p.ram, 0),
+    disks:names.map(n => ({name:n, used:of(used, {persistentvolumeclaim:n}), cap:of(cap, {persistentvolumeclaim:n})})).filter(v => v.cap).sort((x,y) => y.used - x.used),
+    got:a.container ? null : num(got), sent:a.container ? null : num(sent), backup:all.some(p => /postgres/.test(p.base)) ? num(backup) : null,
+    alerts:alerts.filter(x => x.labels.namespace === at.ns && (re.test(x.labels.pod || "") || names.includes(x.labels.persistentvolumeclaim)))};
+}
+function mini(pts, end, text){
+  if (pts.length < 2) return `<p class="empty">Not enough measurements yet</p>`;
+  const max = Math.max(...pts.map(p => p[1])) || 1; let prev = 0;
+  const d = pts.map(([t,v]) => { const m = t - prev > 600 ? "M" : "L"; prev = t; return `${m}${(1000 * (t - end + DAY) / DAY).toFixed(1)},${(106 - 100 * v / max).toFixed(1)}`; }).join("");
+  return `<svg class="mini" viewBox="0 0 1000 110" preserveAspectRatio="none" role="img" aria-label="Last 24 hours, highest ${text(max)}"><line x1="0" x2="1000" y1="108" y2="108"/><path d="${d}"/></svg>
+    <div class="ends"><span>${clock(end - DAY)} yesterday</span><span>Highest ${text(max)}</span><span>Now</span></div>`;
+}
+function draw(a, d, failed){
+  const ok = errors.Prometheus ? null : checks?.ok[a.name], stat = (v, k) => `<div><b>${v}</b><span class="sub">${k}</span></div>`;
+  const state = ok == null ? "Not checked" : ok ? `<span class="good">Up</span>, answers in ${ms(checks.time[a.name])}` : `<span class="bad">Down${checks.down[a.name] == null ? "" : ` for ${since(now() - checks.down[a.name])}`}</span>`;
+  // Until the checks have run that long, a figure covers less than its label would say.
+  const up = (days, name) => d.first && now() - d.first >= days*DAY ? `Up, ${name}` : "Up, since checks began";
+  const top = box.scrollTop;
+  let html = `<div class="in"><div class="head">${logo(a)}<div><h2 id="app-n">${esc(a.name)}</h2><div>${esc(a.about)}</div><div class="sub">${state}</div></div>
+    <div class="act"><a class="btn go" href="${esc(a.url)}" target="_blank" rel="noreferrer">Open</a><button class="btn" type="button" data-close>Close</button></div></div>`;
+  if (!d) html += `<p class="empty">${failed ? `Could not load the details (${esc(failed)})` : "Loading details…"}</p>`;
+  else {
+    for (const x of d.alerts || []) html += `<p class="bad"><b>${esc(x.labels.alertname)}</b>: ${esc(x.annotations.summary || x.annotations.description || "")}</p>`;
+    html += `<div class="stats four">${stat(pct(d.day), up(1, "24 hours"))}${stat(pct(d.week), up(7, "7 days"))}${d.at ? stat(d.parts.length ? d.cpu.toFixed(2) : "–", "CPU cores now") + stat(d.parts.length ? mem(d.ram) : "–", "Memory now") : stat(pct(d.month), up(30, "30 days"))}</div>
+      <div class="pair"><div><h3>Time to answer</h3>${mini(d.time, d.end, ms)}</div>${d.at ? `<div><h3>CPU use</h3>${mini(d.cpuDay, d.end, v => `${v.toFixed(2)} cores`)}</div>` : ""}</div>`;
+    if (d.at) html += d.parts.length ? `<h3>What it runs</h3><div class="scroll"><table class="parts"><thead><tr><th>Part</th><th>Version</th><th>CPU</th><th>Memory</th><th>Restarts, 7 days</th><th>Machine</th><th>Running for</th></tr></thead><tbody>${d.parts.map(p => `<tr>
+      <td>${esc(p.base)}${d.parts.some(o => o !== p && o.base === p.base) ? `<br><span class="sub">${esc(p.container)}</span>` : ""}${p.copies > 1 ? `<br><span class="sub">${p.copies} copies</span>` : ""}${p.ready < p.copies ? `<br><span class="bad">${p.copies > 1 ? `${p.copies - p.ready} not ready` : "Not ready"}</span>` : ""}</td>
+      <td>${esc(p.version)}</td><td class="num">${p.cpu.toFixed(2)}</td><td class="num ${p.limit && p.ram / p.limit > .9 ? "bad" : ""}">${mem(p.ram)}${p.limit ? `<br><span class="sub">of ${mem(p.limit)}</span>` : ""}</td>
+      <td class="num ${p.restarts ? "bad" : ""}">${p.restarts}</td><td>${esc([...p.on].join(", "))}</td><td class="num">${p.since === Infinity ? "–" : since(p.since)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="bad">Nothing is running for this app right now</p>`;
+    if (d.disks?.length) html += `<h3>Storage</h3><div class="pair">${d.disks.map(v => `<div><div class="row"><span class="n">${esc(v.name)}</span><span class="num">${big(v.used)} of ${big(v.cap)}</span></div><div class="bar"><i style="width:${100 * v.used / v.cap}%${v.used / v.cap > .9 ? ";background:var(--red)" : ""}"></i></div></div>`).join("")}</div>`;
+    const facts = [];
+    if (d.at && d.first && now() - d.first >= 30*DAY) facts.push(["Up, 30 days", pct(d.month)]);
+    if (d.got != null) facts.push(["Traffic, 24 hours", `${big(d.got)} in, ${big(d.sent || 0)} out`]);
+    if (d.backup) facts.push(["Database backup", ago(d.backup)]);
+    facts.push(["Runs", d.at ? `In the cluster, namespace ${d.at.ns}` : `Outside the cluster, on ${a.on[0]}, at ${new URL(a.check).hostname}. Only its checks are measured here.`]);
+    if (d.first && now() - d.first < 30*DAY) facts.push(["Checks began", ago(d.first)]);
+    html += `<h3>More</h3><dl class="facts">${facts.map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+  }
+  box.innerHTML = html + "</div>"; box.scrollTop = top;
+}
+let shown = null, timer = 0;
+async function refresh(a){
+  let d, failed; clearTimeout(timer);
+  try { d = await details(a); } catch (e){ failed = e.message; }
+  if (shown !== a) return;
+  // A failed refresh keeps the last figures; the banner on the page says data is missing.
+  if (d) a.last = d;
+  const held = box.contains(document.activeElement) && document.activeElement.matches("a") ? "a" : "[data-close]";
+  draw(a, a.last, failed); box.querySelector(held)?.focus({preventScroll:true});
+  timer = setTimeout(refresh, 30000, a);
+}
+function openFromUrl(){
+  const a = apps.find(a => a.name === decodeURIComponent(location.hash.slice(1)));
+  if (a === shown) return;
+  shown = a || null; clearTimeout(timer);
+  if (!a) return box.close();
+  draw(a, a.last); if (!box.open) box.showModal(); box.scrollTop = 0; refresh(a);
+}
+addEventListener("hashchange", openFromUrl);
+document.addEventListener("click", e => {
+  const more = e.target.closest?.(".more");
+  if (more) location.hash = encodeURIComponent(more.closest(".app").dataset.app);
+  else if (e.target === box || e.target.closest?.("[data-close]")) box.close();
+});
+box.addEventListener("close", () => { shown = null; clearTimeout(timer); if (location.hash) history.replaceState(null, "", location.pathname + location.search); });
+
+// ---------- clock, calendar, weather ----------
+let today = "";
+function tick(){
+  const d = new Date(), day = d.toDateString();
+  $("#time").textContent = d.toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit"});
+  if (day === today) return;
+  today = day;
+  $("#date").textContent = d.toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"});
+  $("#month").textContent = d.toLocaleDateString("en-GB", {month:"long", year:"numeric"});
+  const y = d.getFullYear(), m = d.getMonth(), lead = (new Date(y, m, 1).getDay() + 6) % 7, weeks = Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7);
+  $("#cal").innerHTML = `<thead><tr>${["Mo","Tu","We","Th","Fr","Sa","Su"].map(n => `<th>${n}</th>`).join("")}</tr></thead><tbody>` + Array.from({length:weeks}, (_,w) => `<tr>${Array.from({length:7}, (_,i) => {
+    const c = new Date(y, m, 1 - lead + w*7 + i);
+    return `<td class="${c.getMonth() === m ? "" : "off"}">${c.toDateString() === day ? `<span class="now" aria-current="date">${c.getDate()}</span>` : c.getDate()}</td>`;
+  }).join("")}</tr>`).join("") + "</tbody>";
+}
+const CLOUD = '<path d="M7 18a4 4 0 0 1-.5-7.970A6 6 0 0 1 18 9.500 4.300 4.300 0 0 1 17.500 18Z"/>', HIGH = '<path d="M7 14a4 4 0 0 1-.5-7.970A6 6 0 0 1 18 5.500 4.300 4.300 0 0 1 17.500 14Z"/>';
+const SKY = [   // WMO weather codes, up to and including the first number
+  [1, "Clear", '<circle cx="12" cy="12" r="4.500"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400"/>', '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500Z"/>'],
+  [2, "Partly cloudy", CLOUD], [3, "Cloudy", CLOUD], [48, "Fog", HIGH + '<path d="M5 18h14M8 21h8"/>'],
+  [67, "Rain", HIGH + '<path d="M8 17.500l-1 3M12.500 17.500l-1 3M17 17.500l-1 3"/>'], [77, "Snow", HIGH + '<path d="M8 19h.01M12 21h.01M16 19h.01"/>'],
+  [82, "Showers", HIGH + '<path d="M8 17.500l-1 3M12.500 17.500l-1 3M17 17.500l-1 3"/>'], [86, "Snow showers", HIGH + '<path d="M8 19h.01M12 21h.01M16 19h.01"/>'],
+  [99, "Thunderstorm", HIGH + '<path d="m13 14-3 4h4l-2 4"/>']];
+async function loadWeather(){
+  const w = await getJSON("/api/weather"), [, name, sun, moon] = SKY.find(s => w.current.weather_code <= s[0]);
+  $("#weather").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${!w.current.is_day && moon || sun}</svg><div><b>${Math.round(w.current.temperature_2m)}°C</b>${name} in Nairobi<br>${Math.round(w.daily.temperature_2m_min[0])}° to ${Math.round(w.daily.temperature_2m_max[0])}° today</div>`;
+}
+tick(); setInterval(tick, 1000);
+poll("the app list", loadApps, 60000, () => renderChecks()).then(() => poll("where apps run", loadPlaces, 60000, renderPlaces));
+poll("Prometheus", loadChecks, 30000, renderChecks);
+poll("Alertmanager", loadAlerts, 30000, renderStatus);
+poll("weather", loadWeather, 900000, () => {});
+</script>
+</body>
+</html>

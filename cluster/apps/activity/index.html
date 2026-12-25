@@ -4,25 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Activity</title>
+<link rel="stylesheet" href="/site.css">
 <style>
-:root{
-  color-scheme:dark;
-  --bg:#141518;--panel:#1d1f23;--panel2:#24272c;--line:#2e3137;--text:#f3f5f7;--mute:#b4bac3;
-  --blue:#338ced;--green:#3ecf6e;--amber:#f5b041;--red:#ff5c5c;
-}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:1280px;margin:0 auto;padding:26px 28px 48px}
-.scene{--sky1:#152744;--sky2:#3d6791;--hill:#263f61;position:relative;border-radius:18px;overflow:hidden;margin-bottom:16px;
-  background:linear-gradient(var(--sky1),var(--sky2) 78%)}
-.scene.busy{--sky1:#33213f;--sky2:#b06a45;--hill:#573a4c}
-.scene.very{--sky1:#3d1424;--sky2:#c04a3a;--hill:#5f2733}
-.scene.lost{--sky1:#1d2026;--sky2:#3a3f47;--hill:#2b2f36}
-.hills{position:absolute;left:0;bottom:0;width:100%;height:190px;display:block}
-header{position:relative;padding:24px 28px 0;display:flex;align-items:baseline;gap:2px 18px;flex-wrap:wrap}
-h1{font-size:46px;line-height:1.1;font-weight:700;letter-spacing:-.025em;margin:0}
-#why{font-size:18px}
-#updated{margin-left:auto;font-size:14px}
 .lab{position:relative;display:grid;grid-template-columns:150px minmax(24px,1fr) minmax(0,620px) minmax(24px,1fr) 150px;align-items:end;padding:18px 28px 22px}
 .end{text-align:center}
 .end svg{width:104px;height:84px;display:block;margin:0 auto 8px}
@@ -58,22 +41,11 @@ h1{font-size:46px;line-height:1.1;font-weight:700;letter-spacing:-.025em;margin:
 .ring text{font-size:19px;font-weight:700;fill:var(--text);text-anchor:middle;font-variant-numeric:tabular-nums}
 .ring .spin{transform-origin:44px 44px;animation:spin 2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.top{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px;margin-bottom:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0}
-h2{font-size:19px;font-weight:600;margin:0 0 16px}
-.empty{color:var(--mute);margin:0}
-.row{display:flex;justify-content:space-between;gap:16px}
-.row .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.num{font-variant-numeric:tabular-nums;white-space:nowrap}
-.sub{color:var(--mute);font-size:14.5px}
-.bar{height:12px;border-radius:6px;background:var(--panel2);overflow:hidden;margin:7px 0 5px}
-.bar i{display:block;height:100%;background:var(--blue);border-radius:6px;transition:width .6s}
 .top5 .item+.item{margin-top:12px}
 .tl{display:grid;grid-template-columns:264px minmax(0,1fr) 184px;gap:0 16px;align-items:center;grid-auto-flow:dense}
 #jobs .track,#jobs .axis{grid-column:2}#jobs .last{grid-column:3}
 .tl .name{display:flex;align-items:center;gap:10px;min-width:0}
 .tl .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ic{width:22px;height:22px;flex:none;fill:none;stroke:#7fb9f5;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tl .last{text-align:right;color:var(--mute);font-size:14.5px}
 .tl .last.bad{color:#ff8a8a;font-weight:600}
 .track{position:relative;height:40px;border-bottom:1px solid var(--line)}
@@ -119,19 +91,12 @@ th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--line)
 th{font-size:14.5px;color:var(--mute);font-weight:600;position:sticky;top:0;background:var(--panel)}
 td:first-child{overflow-wrap:anywhere}
 .media{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px 36px}
-h3{font-size:16px;font-weight:600;margin:0 0 12px}
 .show{display:flex;gap:16px;margin-bottom:18px}
-.poster{width:84px;height:126px;flex:none;border-radius:8px;background:var(--panel2);display:grid;place-items:center;overflow:hidden;position:relative}
-.poster .ic{width:34px;height:34px}
-.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .show .txt{flex:1;min-width:0}
 .show .n{font-size:17px;font-weight:600;overflow-wrap:anywhere}
 .show .bar{margin:9px 0 6px}
 .none{display:flex;align-items:center;gap:18px;color:var(--mute);font-size:17px;margin:0}
 .none svg{width:92px;height:76px;flex:none;fill:none;stroke:#6f7884;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
-.stats div{background:var(--panel2);border-radius:12px;padding:12px 14px}
-.stats b{display:block;font-size:25px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
 .get{margin-bottom:12px}
 .get .n{font-weight:600}
 .wide{grid-column:1/-1}
@@ -140,34 +105,29 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
 .plotbox{width:100%;height:180px;display:block;overflow:visible;touch-action:pan-y}
 .plotbox text{fill:var(--mute);font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-variant-numeric:tabular-nums}
 .plotbox .g{stroke:var(--line)}
-.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .split{display:flex;gap:2px;height:34px;margin-bottom:10px}
 .split i{border-radius:6px;min-width:4px}
 .drives{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 26px}
 #tip{position:fixed;pointer-events:none;background:#0f1012;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14.5px;z-index:9;max-width:320px;display:none}
 #tip div{display:flex;align-items:center;gap:8px}
-#err{background:rgba(255,92,92,.1);color:#ff9d9d;border:1px solid rgba(255,92,92,.25);padding:10px 14px;border-radius:10px;margin-bottom:16px}
 @media (max-width:860px){
-  main{padding:18px 16px 40px}.top{grid-template-columns:minmax(0,1fr)}
   .tl{grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
   .tl .track,.tl .axis,.tl .plot,.tl .legend{grid-column:1/-1}
   #jobs .last{grid-column:2}#jobs .track,#jobs .axis{grid-column:1/-1}
   .tl .name,.tl .last{margin-top:10px}.tl .pad{display:none}
   .legend b{margin-left:0}
-  .stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .media,.drives{grid-template-columns:minmax(0,1fr)}.stats b{font-size:20px}.stats div{padding:10px}
+  .media,.drives{grid-template-columns:minmax(0,1fr)}
   .cache{grid-template-columns:minmax(0,1fr)}#map{height:460px}
-  header{padding:18px 18px 0}h1{font-size:38px;width:100%}#updated{margin-left:0}
   .lab{grid-template-columns:1fr 1fr;gap:20px 12px;padding:18px}
   .machines{grid-column:1/-1;grid-row:1}.pipe{display:none}.end svg{width:80px;height:64px}
   .end.on b::after{content:" ●";color:#ffe9a8}
   #running{grid-template-columns:minmax(0,1fr)}
 }
-@media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
+  <nav id="nav"></nav>
   <div id="err" role="status" hidden></div>
   <section class="scene lost" id="scene">
     <svg class="hills" viewBox="0 0 1200 190" preserveAspectRatio="none" aria-hidden="true">
@@ -245,14 +205,14 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
   </section>
 </main>
 <div id="tip"></div>
+<script src="/site.js"></script>
 <script>
 "use strict";
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const DAY = 86400, COLORS = ["#338ced", "#e76624", "#00a888"];
+const COLORS = ["#338ced", "#e76624", "#00a888"];
 const BUSY = 50, VERY_BUSY = 80, DISK_WAIT = 20;   // percent of one node, over 5 minutes
 const ROUTINE = 48;                                // runs a day above which a job is background noise
 const LABELS = {
+  "kube-system/etcd-snapshot": "Cluster state backup (etcd)",
   "longhorn-system/daily-backup": "Daily volume backup",
   "longhorn-system/weekly-backup": "Weekly volume backup",
   "longhorn-system/frequent-snapshot": "Volume snapshots",
@@ -280,26 +240,9 @@ const ICON = {
 const kind = n => /snapshot/.test(n) ? "camera" : /postgres/.test(n) ? "db" : /backup/.test(n) ? "backup" : /image-cache/.test(n) ? "box" : /recyclarr|media|portable/.test(n) ? "film" : /scout/.test(n) ? "search" : "cog";
 const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
-const now = () => Date.now() / 1000;
-function dur(s){
-  s = Math.max(0, Math.round(s));
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s/60)} min${s < 600 && s % 60 ? ` ${s % 60} s` : ""}`;
-  return `${Math.floor(s/3600)} h ${Math.floor(s % 3600 / 60)} min`;
-}
-const ago = t => { const s = now() - t; return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s/60)} min ago` : `${Math.floor(s/3600)} h ago`; };
-const clock = t => new Date(t*1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
-
 // ---------- data ----------
-const data = { prom:null, cpu:null, downloads:null, cache:null, media:null, watching:null, internet:null, errors:{} };
-async function getJSON(url){
-  const r = await fetch(url, {credentials:"same-origin", signal:AbortSignal.timeout(20000)});
-  if (!r.ok) throw new Error(`${r.status}`);
-  return r.json();
-}
-const prom = async q => (await getJSON("/api/prom/query?query=" + encodeURIComponent(q))).data.result;
+const data = { prom:null, cpu:null, downloads:null, cache:null, media:null, watching:null, internet:null };
 const CPU = '100 * (1 - avg by (instance)(rate(node_cpu_seconds_total{mode="idle"}[5m])))';
-const ip = m => m.instance.split(":")[0];
 
 async function loadProm(){
   const perJob = m => prom(`max by (namespace, job_name)(last_over_time(${m}[24h]))`);
@@ -414,7 +357,6 @@ async function loadCache(){
 
 // ---------- films and shows ----------
 const mbps = b => b >= 1e6 ? `${(b/1e6).toFixed(b >= 1e7 ? 0 : 1)} Mbps` : b >= 1e4 ? `${(b/1e6).toFixed(2)} Mbps` : "0 Mbps";
-const big = b => b >= 1e12 ? `${(b/1e12).toFixed(2)} TB` : b >= 1e9 ? `${Math.round(b/1e9)} GB` : `${Math.round(b/1e6)} MB`;
 const quality = w => w >= 3200 ? "4K" : w >= 2200 ? "1440p" : w >= 1600 ? "1080p" : w >= 1100 ? "720p" : "SD";
 const active = () => (data.watching || []).filter(s => !s.PlayState?.IsPaused);
 function people(){
@@ -440,7 +382,6 @@ function renderWatching(){
   }).join("") || `<p class="none"><svg viewBox="0 0 92 76"><rect x="4" y="4" width="84" height="54" rx="7"/><path d="M28 72h36"/></svg>Nobody is watching right now</p>`;
   if ($("#watch").dataset.html !== html){ $("#watch").innerHTML = html; $("#watch").dataset.html = html; }
 }
-document.addEventListener("error", e => { if (e.target.matches?.(".poster img")) e.target.remove(); }, true);
 function renderQueue(){
   const d = data.downloads; if (!d) return;
   const slots = d.queue.slots.slice(0, 4), rest = d.queue.noofslots - slots.length;
@@ -573,7 +514,6 @@ const SHAPES = {   // body outline, its top and height, and extra parts
   laptop:['<rect x="28" y="30" width="104" height="76" rx="8"/>', 30, 76, '<path d="M8 108H152L144 122H16Z" fill="#e6eef7"/>', 118]
 };
 const shape = n => /thinkpad|laptop/.test(n) ? "laptop" : /minipc/.test(n) ? "mini" : "tower";
-const nice = n => /thinkpad/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
 function renderScene(items){
   const p = data.prom, box = $("#machines"), names = p.nodes.map(n => n.name).join();
   // Built once, then only updated, so the lights and levels animate smoothly.
@@ -584,7 +524,7 @@ function renderScene(items){
       return `<div class="machine"><svg viewBox="0 0 160 128" role="img"><defs><clipPath id="m${i}">${body}</clipPath></defs>
         <g class="body">${body}</g><rect class="lvl" clip-path="url(#m${i})" x="0" width="160" fill="${COLORS[i % 3]}"/>${extra}
         <circle class="led" cx="${lx}" cy="${ly}" r="4"/><text x="80"></text></svg>
-        <div class="cap"><b>${esc(nice(n.name))}</b><span></span></div></div>`;
+        <div class="cap"><b>${esc(machine(n.name))}</b><span></span></div></div>`;
     }).join("");
   }
   p.nodes.forEach((n,i) => {
@@ -616,8 +556,8 @@ function renderNow(){
     (p ? `<div class="idle"><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38"/><path d="m27 45 12 12 23-25"/></svg><b>Nothing is running</b><span class="sub">${lastDone()}</span></div>` : `<p class="empty">Waiting for data</p>`);
 
   let cls = "lost", title = "Loading…", why = "";
-  if (!p && data.errors.Prometheus) title = "Unknown";
-  if (p && data.errors.Prometheus){ title = "Unknown"; why = "Showing the last data received"; }
+  if (!p && errors.Prometheus) title = "Unknown";
+  if (p && errors.Prometheus){ title = "Unknown"; why = "Showing the last data received"; }
   else if (p){
     const hot = p.nodes.filter(n => n.cpu != null).sort((a,b) => b.cpu - a.cpu)[0];
     const slow = p.nodes.filter(n => n.wait >= DISK_WAIT)[0];
@@ -625,8 +565,8 @@ function renderNow(){
     const parts = [];
     if (items.length) parts.push(items.length === 1 ? items[0].name : `${items.length} things running`);
     if (people()) parts.push(people());
-    if (hot) parts.push(`${nice(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
-    if (slow) parts.push(`${nice(slow.name)} is waiting on its disk`);
+    if (hot) parts.push(`${machine(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
+    if (slow) parts.push(`${machine(slow.name)} is waiting on its disk`);
     why = parts.join(" · ");
   }
   $("#scene").className = "scene " + cls; if (p) renderScene(items); $("#state-t").textContent = title; $("#why").textContent = why;
@@ -664,7 +604,7 @@ function renderDay(){
   const hidden = data.prom.groups.filter(g => g.routine).map(g => `${g.label} (${g.runs.length} runs)`);
   $("#note").textContent = hidden.length ? `Not shown because it runs all day: ${hidden.join(", ")}.` : "";
   $("#legend").innerHTML = "<h3>CPU by machine</h3>" + data.prom.nodes.map((n,i) =>
-    `<div><span class="key" style="background:${COLORS[i % 3]}"></span>${esc(nice(n.name))}<b class="num">${n.cpu == null ? "–" : Math.round(n.cpu) + "%"}</b></div>`).join("");
+    `<div><span class="key" style="background:${COLORS[i % 3]}"></span>${esc(machine(n.name))}<b class="num">${n.cpu == null ? "–" : Math.round(n.cpu) + "%"}</b></div>`).join("");
   drawCpu();
 }
 function drawCpu(){
@@ -702,7 +642,7 @@ $("#cpu").addEventListener("pointermove", e => {
   c.setAttribute("x1", px); c.setAttribute("x2", px); c.setAttribute("visibility", "visible");
   const lines = data.prom.nodes.map((n,i) => {
     const v = data.cpu[n.ip]?.find(p => p[0] === t)?.[1];
-    return `<div><span class="key" style="background:${COLORS[i % 3]}"></span><b class="num">${v == null ? "no data" : Math.round(v) + "%"}</b> <span class="sub">${esc(nice(n.name))}</span></div>`;
+    return `<div><span class="key" style="background:${COLORS[i % 3]}"></span><b class="num">${v == null ? "no data" : Math.round(v) + "%"}</b> <span class="sub">${esc(machine(n.name))}</span></div>`;
   });
   const ran = visible().filter(g => g.runs.some(r => r.start <= t + 150 && endOf(r) >= t - 150)).map(g => esc(g.label));
   showTip(`<span class="sub">${clock(t)}</span>${lines.join("")}${ran.length ? `<span class="sub">Ran then: ${ran.join(", ")}</span>` : ""}`, e.clientX, e.clientY);
@@ -731,17 +671,6 @@ $("#map").addEventListener("pointerleave", hideTip);
 $("#find").addEventListener("input", renderRows);
 
 // ---------- refresh ----------
-async function poll(name, load, every, after){
-  if (!document.hidden){
-    try { await load(); delete data.errors[name]; if (name === "Prometheus") $("#updated").textContent = "Updated " + new Date().toLocaleTimeString(); }
-    catch (e){ data.errors[name] = e.message; }
-    const errs = Object.entries(data.errors);
-    $("#err").hidden = !errs.length;
-    $("#err").textContent = "Could not load: " + errs.map(([n,m]) => `${n} (${m})`).join(", ");
-    after();
-  }
-  setTimeout(poll, every, name, load, every, after);
-}
 poll("Prometheus", loadProm, 15000, () => { renderNow(); renderDay(); });
 poll("CPU history", loadCpu, 60000, renderDay);
 poll("SABnzbd", loadDownloads, 5000, () => { renderNow(); renderQueue(); });
