@@ -1,0 +1,136 @@
+# Activity: what the homelab is doing now (jobs, streaming, downloads, volume
+# rebuilds) and what ran in the last 24 hours. A static page
+# (cluster/apps/activity/) whose nginx proxies Prometheus, SABnzbd and Jellyfin's
+# session list, like network-view.yaml.
+# It lives in the glance namespace to share glance-media-keys and the network
+# policies that let that namespace query Prometheus.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: activity
+  namespace: glance
+  labels:
+    app: activity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: activity
+  template:
+    metadata:
+      labels:
+        app: activity
+    spec:
+      # The namespace enforces the restricted profile. 101 is the image's nginx user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: nginx:1.30-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3
+          env:
+            - name: SABNZBD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: glance-media-keys
+                  key: SABNZBD_API_KEY
+            - name: JELLYFIN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: glance-media-keys
+                  key: JELLYFIN_API_KEY
+          ports:
+            - { containerPort: 8080, name: http }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - { name: web, mountPath: /usr/share/nginx/html, readOnly: true }
+            - { name: nginx-template, mountPath: /etc/nginx/templates, readOnly: true }
+            - { name: conf, mountPath: /etc/nginx/conf.d }
+            - { name: cache, mountPath: /var/cache/nginx }
+            - { name: run, mountPath: /run }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+      volumes:
+        - name: web
+          configMap: { name: activity-web }
+        - name: nginx-template
+          configMap: { name: activity-nginx }
+        - { name: conf, emptyDir: {} }
+        - { name: cache, emptyDir: {} }
+        - { name: run, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: activity
+  namespace: glance
+spec:
+  ports:
+    - port: 80
+      targetPort: 8080
+  selector:
+    app: activity
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-headers
+  namespace: glance
+data:
+  X-Forwarded-Host: "$host"
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: activity
+  namespace: glance
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: glance/authentik-headers
+    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - activity.eduuh.com
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: activity.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: activity
+                port:
+                  number: 80
+---
+# The page has no login of its own; only the ingress and Glance's check reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: activity
+  namespace: glance
+spec:
+  podSelector:
+    matchLabels:
+      app: activity
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+          podSelector: {matchLabels: {app.kubernetes.io/component: controller}}
+        - podSelector: {matchLabels: {app: glance}}

@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activity</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#141518;--panel:#1d1f23;--panel2:#24272c;--line:#2e3137;--text:#f3f5f7;--mute:#b4bac3;
+  --blue:#338ced;--green:#3ecf6e;--amber:#f5b041;--red:#ff5c5c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1280px;margin:0 auto;padding:26px 28px 48px}
+.scene{--sky1:#152744;--sky2:#3d6791;--hill:#263f61;position:relative;border-radius:18px;overflow:hidden;margin-bottom:16px;
+  background:linear-gradient(var(--sky1),var(--sky2) 78%)}
+.scene.busy{--sky1:#33213f;--sky2:#b06a45;--hill:#573a4c}
+.scene.very{--sky1:#3d1424;--sky2:#c04a3a;--hill:#5f2733}
+.scene.lost{--sky1:#1d2026;--sky2:#3a3f47;--hill:#2b2f36}
+.hills{position:absolute;left:0;bottom:0;width:100%;height:190px;display:block}
+header{position:relative;padding:24px 28px 0;display:flex;align-items:baseline;gap:2px 18px;flex-wrap:wrap}
+h1{font-size:46px;line-height:1.1;font-weight:700;letter-spacing:-.025em;margin:0}
+#why{font-size:18px}
+#updated{margin-left:auto;font-size:14px}
+.lab{position:relative;display:grid;grid-template-columns:150px minmax(24px,1fr) minmax(0,620px) minmax(24px,1fr) 150px;align-items:end;padding:18px 28px 22px}
+.end{text-align:center}
+.end svg{width:104px;height:84px;display:block;margin:0 auto 8px}
+.cap{height:52px}
+.cap b{display:block;font-size:16px;line-height:1.3}
+.cap span{font-size:14.5px;line-height:1.3;color:#dbe3ec;display:block}
+.pipe{height:14px;margin-bottom:96px;position:relative}
+.pipe::before{content:"";position:absolute;inset:6px 0;height:2px;background:rgba(255,255,255,.22)}
+.flow::before{inset:0;height:14px;background:radial-gradient(circle at 7px 7px,#ffe9a8 5px,transparent 5.6px) 0 0/28px 14px;animation:flow .7s linear infinite}
+@keyframes flow{to{background-position:28px 0}}
+.machines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;position:relative}
+.machine{text-align:center;min-width:0;position:relative}
+.machine svg{width:100%;max-width:200px;height:auto;display:block;margin:0 auto 8px}
+.machine .body{fill:#1a2740;stroke:#e6eef7;stroke-width:3}
+.machine .lvl{transition:y 1s,height 1s}
+.machine text{font-size:27px;font-weight:700;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#101a2c;stroke-width:5px;stroke-linejoin:round;font-variant-numeric:tabular-nums}
+.led{fill:#8ff0b0;animation:blink 2s steps(1) infinite}
+@keyframes blink{50%{fill:#2f5a45}}
+.copy::before{content:"";position:absolute;left:12%;right:12%;bottom:84px;height:14px;background:radial-gradient(circle at 7px 7px,#ffe9a8 5px,transparent 5.6px) 0 0/28px 14px;animation:flow .7s linear infinite}
+#running{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:20px 24px}
+#running .item{display:flex;align-items:center;gap:16px;margin:0;min-width:0}
+#running .txt{min-width:0}
+#running .n{font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.idle{grid-column:1/-1;text-align:center;padding:26px 0}
+.idle svg{width:120px;height:120px;display:block;margin:0 auto 14px;fill:none;stroke:var(--green);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.idle circle{fill:rgba(62,207,110,.12)}
+.idle b{display:block;font-size:22px;font-weight:600}
+#running .empty{grid-column:1/-1;font-size:17px}
+.ring{width:88px;height:88px;flex:none}
+.ring circle{fill:none;stroke-width:9;stroke:var(--panel2)}
+.ring .v{stroke:var(--blue);stroke-linecap:round}
+.ring .guess{stroke:#8fc3fa;stroke-linecap:butt}
+.ring text{font-size:19px;font-weight:700;fill:var(--text);text-anchor:middle;font-variant-numeric:tabular-nums}
+.ring .spin{transform-origin:44px 44px;animation:spin 2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.top{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0}
+h2{font-size:19px;font-weight:600;margin:0 0 16px}
+.empty{color:var(--mute);margin:0}
+.row{display:flex;justify-content:space-between;gap:16px}
+.row .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{color:var(--mute);font-size:14.5px}
+.bar{height:12px;border-radius:6px;background:var(--panel2);overflow:hidden;margin:7px 0 5px}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:6px;transition:width .6s}
+.top5 .item+.item{margin-top:12px}
+.tl{display:grid;grid-template-columns:264px minmax(0,1fr) 184px;gap:0 16px;align-items:center;grid-auto-flow:dense}
+#jobs .track,#jobs .axis{grid-column:2}#jobs .last{grid-column:3}
+.tl .name{display:flex;align-items:center;gap:10px;min-width:0}
+.tl .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic{width:22px;height:22px;flex:none;fill:none;stroke:#7fb9f5;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tl .last{text-align:right;color:var(--mute);font-size:14.5px}
+.tl .last.bad{color:#ff8a8a;font-weight:600}
+.track{position:relative;height:40px;border-bottom:1px solid var(--line)}
+.run{position:absolute;top:9px;height:22px;min-width:6px;border-radius:4px;background:var(--blue);border:0;padding:0}
+.run::after{content:"";position:absolute;inset:-8px -10px}
+.run.bad{background:var(--red)}
+.run:hover,.run:focus-visible{filter:brightness(1.35);outline:2px solid var(--text);outline-offset:1px;z-index:2}
+#cpu{width:100%;height:200px;display:block;overflow:visible;touch-action:pan-y}
+#cpu text,.axis span{fill:var(--mute);color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+#cpu text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+#cpu .g{stroke:var(--line)}
+.legend{align-self:start}
+.legend h3{font-size:16px;font-weight:600;margin:0 0 8px}
+.legend div{display:flex;align-items:center;gap:8px;font-size:14.5px;margin-bottom:6px}
+.legend b{margin-left:auto;font-weight:600}
+.key{width:18px;height:4px;border-radius:2px;flex:none}
+.axis{position:relative;height:24px}
+.axis span{position:absolute;top:6px;transform:translateX(-50%);white-space:nowrap}
+.axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
+#note{margin:12px 0 0}
+.cache{display:grid;grid-template-columns:190px minmax(0,1fr);gap:28px;align-items:center}
+.drive{text-align:center}
+.drive svg{width:130px;height:150px;display:block;margin:0 auto 10px}
+.drive b{display:block;font-size:30px;line-height:1.15;font-weight:700}
+#map{position:relative;height:380px}
+.tile{position:absolute;padding:1px}
+.tile div{height:100%;border-radius:4px;background:#1f5f9f;padding:6px 8px;overflow:hidden;font-size:14px;line-height:1.25}
+.tile.off div,.sw.off{background:#565d68}
+.tile.bare div{padding:0}
+.tile:hover div{filter:brightness(1.3)}
+#tip{overflow-wrap:anywhere}
+.tile b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.facts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:14px 0 0;font-size:14.5px}
+.facts span{display:flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:4px;background:#1f5f9f}
+.facts .bad{color:#ff8a8a;font-weight:600}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:600;padding:6px 0;color:#7fb9f5}
+#find{width:100%;max-width:360px;margin:10px 0;padding:10px 12px;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.list{max-height:420px;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--line)}
+th{font-size:14.5px;color:var(--mute);font-weight:600;position:sticky;top:0;background:var(--panel)}
+td:first-child{overflow-wrap:anywhere}
+.media{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px 36px}
+h3{font-size:16px;font-weight:600;margin:0 0 12px}
+.show{display:flex;gap:16px;margin-bottom:18px}
+.poster{width:84px;height:126px;flex:none;border-radius:8px;background:var(--panel2);display:grid;place-items:center;overflow:hidden;position:relative}
+.poster .ic{width:34px;height:34px}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.show .txt{flex:1;min-width:0}
+.show .n{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.show .bar{margin:9px 0 6px}
+.none{display:flex;align-items:center;gap:18px;color:var(--mute);font-size:17px;margin:0}
+.none svg{width:92px;height:76px;flex:none;fill:none;stroke:#6f7884;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.stats div{background:var(--panel2);border-radius:12px;padding:12px 14px}
+.stats b{display:block;font-size:25px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
+.get{margin-bottom:12px}
+.get .n{font-weight:600}
+.wide{grid-column:1/-1}
+.keys{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:10px;font-size:14.5px}
+.keys span{display:flex;align-items:center;gap:8px}
+.plotbox{width:100%;height:180px;display:block;overflow:visible;touch-action:pan-y}
+.plotbox text{fill:var(--mute);font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-variant-numeric:tabular-nums}
+.plotbox .g{stroke:var(--line)}
+.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.split{display:flex;gap:2px;height:34px;margin-bottom:10px}
+.split i{border-radius:6px;min-width:4px}
+.drives{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 26px}
+#tip{position:fixed;pointer-events:none;background:#0f1012;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14.5px;z-index:9;max-width:320px;display:none}
+#tip div{display:flex;align-items:center;gap:8px}
+#err{background:rgba(255,92,92,.1);color:#ff9d9d;border:1px solid rgba(255,92,92,.25);padding:10px 14px;border-radius:10px;margin-bottom:16px}
+@media (max-width:860px){
+  main{padding:18px 16px 40px}.top{grid-template-columns:minmax(0,1fr)}
+  .tl{grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
+  .tl .track,.tl .axis,.tl .plot,.tl .legend{grid-column:1/-1}
+  #jobs .last{grid-column:2}#jobs .track,#jobs .axis{grid-column:1/-1}
+  .tl .name,.tl .last{margin-top:10px}.tl .pad{display:none}
+  .legend b{margin-left:0}
+  .stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .media,.drives{grid-template-columns:minmax(0,1fr)}.stats b{font-size:20px}.stats div{padding:10px}
+  .cache{grid-template-columns:minmax(0,1fr)}#map{height:460px}
+  header{padding:18px 18px 0}h1{font-size:38px;width:100%}#updated{margin-left:0}
+  .lab{grid-template-columns:1fr 1fr;gap:20px 12px;padding:18px}
+  .machines{grid-column:1/-1;grid-row:1}.pipe{display:none}.end svg{width:80px;height:64px}
+  .end.on b::after{content:" ●";color:#ffe9a8}
+  #running{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div id="err" role="status" hidden></div>
+  <section class="scene lost" id="scene">
+    <svg class="hills" viewBox="0 0 1200 190" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 70C170 20 330 80 520 50S860 20 1000 56 1140 60 1200 44V190H0Z" fill="var(--hill)"/>
+      <path d="M0 116C260 100 520 122 780 110S1100 104 1200 112V190H0Z" fill="#111c30"/>
+    </svg>
+    <header><h1 id="state-t">Loading…</h1><span id="why"></span><span id="updated"></span></header>
+    <div class="lab">
+      <div class="end" id="net">
+        <svg viewBox="0 0 104 84" aria-hidden="true"><path d="M28 70a20 20 0 0 1-3-39.800A28 28 0 0 1 79 28a21 21 0 0 1-1 42Z" fill="#e6eef7"/><path d="M52 36v22m-10-9 10 10 10-10" fill="none" stroke="#257de0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="cap"><b>Internet</b><span id="net-t">&nbsp;</span></div>
+      </div>
+      <div class="pipe" id="net-p"></div>
+      <div class="machines" id="machines"></div>
+      <div class="pipe" id="disk-p"></div>
+      <div class="end" id="disk">
+        <svg viewBox="0 0 104 84" aria-hidden="true"><path d="M14 18V68c0 8 17 14 38 14s38-6 38-14V18Z" fill="#aebfd4"/><path d="M14 35c0 8 17 14 38 14s38-6 38-14M14 52c0 8 17 14 38 14s38-6 38-14" fill="none" stroke="#5a7391" stroke-width="4"/><ellipse cx="52" cy="18" rx="38" ry="14" fill="#e6eef7"/><circle cx="78" cy="70" r="4" fill="#1f9d57"/></svg>
+        <div class="cap"><b>Backup disk</b><span id="disk-t">&nbsp;</span></div>
+      </div>
+    </div>
+  </section>
+  <div class="top">
+    <section class="card"><h2>Running now</h2><div id="running"></div></section>
+    <section class="card top5"><h2>Using the most CPU</h2><div id="top"></div></section>
+  </div>
+  <section class="card" style="margin-bottom:16px">
+    <h2>Internet use, whole home</h2>
+    <div class="stats four" id="wan"></div>
+    <h3>What was downloaded in the last 24 hours</h3>
+    <div class="split" id="wan-s" aria-hidden="true"></div>
+    <div class="keys" id="wan-l"></div>
+    <h3 style="margin-top:22px">Speed, last 24 hours</h3>
+    <div class="keys" id="wan-k"></div>
+    <svg class="plotbox" id="wan-c" role="img" aria-label="Internet speed over the last 24 hours"></svg><div class="axis" id="wan-x"></div>
+  </section>
+  <section class="card" style="margin-bottom:16px">
+    <h2>Films and shows</h2>
+    <div class="media">
+      <div><h3 id="watch-h">Watching now</h3><div id="watch"><p class="empty">Waiting for data</p></div></div>
+      <div><h3>Downloaded</h3><div class="stats" id="got"></div><div id="queue"></div></div>
+      <div class="wide"><h3>Streaming and download traffic, last 24 hours</h3><div class="keys" id="flow-k"></div>
+        <svg class="plotbox" id="flow" role="img" aria-label="Streaming and download traffic over the last 24 hours"></svg><div class="axis" id="flow-x"></div></div>
+      <div class="wide"><h3>Room left for media</h3><div class="drives" id="drives"></div></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Last 24 hours</h2>
+    <div class="tl" id="tl">
+      <div class="legend" id="legend"></div>
+      <div class="plot"><svg id="cpu" role="img" aria-label="CPU use per node over the last 24 hours"></svg></div>
+      <div class="pad"></div>
+    </div>
+    <div class="tl" id="jobs"></div>
+    <p class="sub" id="note"></p>
+  </section>
+  <section class="card" style="margin-top:16px">
+    <h2>App images kept on the cache drive</h2>
+    <div class="cache">
+      <div class="drive">
+        <svg viewBox="0 0 130 150" aria-hidden="true">
+          <defs><clipPath id="can"><path d="M10 24V126c0 11 25 20 55 20s55-9 55-20V24c0 11-25 20-55 20S10 35 10 24Z"/></clipPath></defs>
+          <path d="M10 24V126c0 11 25 20 55 20s55-9 55-20V24Z" fill="#2b3a57"/>
+          <rect id="can-l" clip-path="url(#can)" x="0" y="150" width="130" height="150" fill="#338ced"/>
+          <ellipse cx="65" cy="24" rx="55" ry="20" fill="#e6eef7"/>
+        </svg>
+        <b id="cache-size">–</b><span class="sub" id="cache-of"></span>
+      </div>
+      <div><div id="map" aria-hidden="true"></div></div>
+    </div>
+    <div class="facts" id="facts"></div>
+    <details><summary>See every image</summary>
+      <input id="find" type="search" placeholder="Search images" aria-label="Search images">
+      <div class="list"><table><thead><tr><th>Image</th><th>Size</th><th>Fetched in 24 h</th><th>Used now</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </details>
+  </section>
+</main>
+<div id="tip"></div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DAY = 86400, COLORS = ["#338ced", "#e76624", "#00a888"];
+const BUSY = 50, VERY_BUSY = 80, DISK_WAIT = 20;   // percent of one node, over 5 minutes
+const ROUTINE = 48;                                // runs a day above which a job is background noise
+const LABELS = {
+  "longhorn-system/daily-backup": "Daily volume backup",
+  "longhorn-system/weekly-backup": "Weekly volume backup",
+  "longhorn-system/frequent-snapshot": "Volume snapshots",
+  "longhorn-system/snapshot-cleanup": "Snapshot cleanup",
+  "registry/image-cache-prewarm": "Image cache refresh",
+  "media/recyclarr": "Recyclarr sync",
+  "media/media-archiver": "Media archiver",
+  "media/portable-sync": "Portable media sync",
+  "jobs/job-scout": "Job scout",
+  "authentik/blueprint-discovery": "Authentik blueprints"
+};
+const label = (ns, name) => LABELS[`${ns}/${name}`] ||
+  (name === "postgres-backup" ? `${ns[0].toUpperCase()}${ns.slice(1)} database backup` : `${name} (${ns})`);
+
+const ICON = {
+  backup:'<path d="M4 6c0-1.700 3.600-3 8-3s8 1.300 8 3v12c0 1.700-3.600 3-8 3s-8-1.300-8-3z"/><path d="M12 9v7m-3-3 3 3 3-3"/>',
+  db:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/>',
+  camera:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/>',
+  box:'<path d="M12 3l9 4.500v9L12 21l-9-4.500v-9z"/><path d="M3 7.500 12 12l9-4.500M12 12v9"/>',
+  film:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 12h18"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  down:'<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>',
+  copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 4H5a2 2 0 0 0-2 2v10"/>',
+  cog:'<circle cx="12" cy="12" r="3.500"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/>'
+};
+const kind = n => /snapshot/.test(n) ? "camera" : /postgres/.test(n) ? "db" : /backup/.test(n) ? "backup" : /image-cache/.test(n) ? "box" : /recyclarr|media|portable/.test(n) ? "film" : /scout/.test(n) ? "search" : "cog";
+const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+
+const now = () => Date.now() / 1000;
+function dur(s){
+  s = Math.max(0, Math.round(s));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s/60)} min${s < 600 && s % 60 ? ` ${s % 60} s` : ""}`;
+  return `${Math.floor(s/3600)} h ${Math.floor(s % 3600 / 60)} min`;
+}
+const ago = t => { const s = now() - t; return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s/60)} min ago` : `${Math.floor(s/3600)} h ago`; };
+const clock = t => new Date(t*1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+
+// ---------- data ----------
+const data = { prom:null, cpu:null, downloads:null, cache:null, media:null, watching:null, internet:null, errors:{} };
+async function getJSON(url){
+  const r = await fetch(url, {credentials:"same-origin", signal:AbortSignal.timeout(20000)});
+  if (!r.ok) throw new Error(`${r.status}`);
+  return r.json();
+}
+const prom = async q => (await getJSON("/api/prom/query?query=" + encodeURIComponent(q))).data.result;
+const CPU = '100 * (1 - avg by (instance)(rate(node_cpu_seconds_total{mode="idle"}[5m])))';
+const ip = m => m.instance.split(":")[0];
+
+async function loadProm(){
+  const perJob = m => prom(`max by (namespace, job_name)(last_over_time(${m}[24h]))`);
+  const [info, cpu, wait, top, active, owner, start, done, failed, rebuild, backups, line] = await Promise.all([
+    prom("max by (node, internal_ip)(kube_node_info)"), prom(CPU),
+    prom('100 * avg by (instance)(rate(node_cpu_seconds_total{mode="iowait"}[5m]))'),
+    prom('topk(5, sum by (namespace)(rate(container_cpu_usage_seconds_total{container!=""}[5m])))'),
+    prom("max by (namespace, job_name)(kube_job_status_active) > 0"),
+    prom("max by (namespace, job_name, owner_name)(last_over_time(kube_job_owner[24h]))"),
+    perJob("kube_job_status_start_time"), perJob("kube_job_status_completion_time"),
+    prom('max by (namespace, job_name)(last_over_time(kube_job_failed{condition="true"}[24h])) > 0'),
+    prom("max by (pvc)(longhorn_engine_rebuild_progress) < 100"),
+    prom("max by (volume)(longhorn_volume_last_backup_at) > 0"),
+    prom(`sum(rate(${wan("received")}[2m])) * 8`)
+  ]);
+  if (!info.length || !cpu.length) throw new Error("no node metrics");
+  const nodes = info.map(r => ({name:r.metric.node, ip:r.metric.internal_ip})).sort((a,b) => a.ip.localeCompare(b.ip));
+  const at = (rs, n) => { const r = rs.find(x => ip(x.metric) === n.ip); return r ? +r.value[1] : null; };
+  for (const n of nodes){ n.cpu = at(cpu, n); n.wait = at(wait, n); }
+
+  const jobs = {}, id = m => `${m.namespace}/${m.job_name}`;
+  for (const r of start) jobs[id(r.metric)] = {ns:r.metric.namespace, name:r.metric.job_name, start:+r.value[1]};
+  const set = (rs, f) => rs.forEach(r => { const j = jobs[id(r.metric)]; if (j) f(j, r); });
+  set(owner, (j, r) => { if (r.metric.owner_name) j.name = r.metric.owner_name; });
+  set(done, (j, r) => { j.end = +r.value[1]; });
+  set(failed, j => { j.failed = true; });
+  set(active, j => { j.active = !j.end && !j.failed; });
+  const groups = {};
+  for (const j of Object.values(jobs)) (groups[`${j.ns}/${j.name}`] ||= {label:label(j.ns, j.name), name:j.name, runs:[]}).runs.push(j);
+  for (const g of Object.values(groups)){
+    g.runs.sort((a,b) => a.start - b.start);
+    g.routine = g.runs.length > ROUTINE;
+    g.usual = g.runs.filter(r => r.end).map(r => r.end - r.start).at(-1);
+  }
+  data.prom = {
+    nodes, wan:line[0] ? +line[0].value[1] : null, groups:Object.values(groups),
+    top: top.map(r => ({ns:r.metric.namespace, cores:+r.value[1]})).sort((a,b) => b.cores - a.cores),
+    rebuild: rebuild.map(r => ({pvc:r.metric.pvc, pct:+r.value[1]})),
+    backups: backups.map(r => +r.value[1])
+  };
+}
+async function loadCpu(){
+  const end = Math.floor(now()/300)*300;
+  const j = await getJSON(`/api/prom/query_range?query=${encodeURIComponent(CPU)}&start=${end-DAY}&end=${end}&step=300`);
+  data.cpu = Object.fromEntries(j.data.result.map(s => [ip(s.metric), s.values.map(([t,v]) => [t,+v])]));
+}
+async function loadDownloads(){
+  const [q, h] = await Promise.all([getJSON("/api/downloads"), getJSON("/api/unpacking")]);
+  if (!q.queue || !h.history) throw new Error(q.error || h.error || "unexpected answer");
+  data.downloads = {
+    queue:q.queue, moving:q.queue.status === "Downloading",
+    unpacking:h.history.slots.filter(s => !["Completed","Failed"].includes(s.status))
+  };
+}
+
+// eth0 leaves out the ThinkPad's Jellyfin, which shares its machine's network
+// and would report all of that machine's traffic as streaming.
+const net = (dir, app, w) => `sum(rate(container_network_${dir}_bytes_total{namespace="media",pod=~"${app}-.*",interface="eth0"}[${w}])) * 8`;
+const STREAM = net("transmit", "jellyfin", "5m"), FETCH = net("receive", "sabnzbd", "5m");
+const POOLS = {"media-storage":"Mini PC", "media-vm":"Desktop", "media-bulk":"Big hard drive"};
+async function loadMedia(){
+  const end = Math.floor(now()/300)*300, range = async q => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]);
+  const vol = m => prom(`max by (persistentvolumeclaim)(kubelet_volume_stats_${m}_bytes{namespace="media",persistentvolumeclaim=~"${Object.keys(POOLS).join("|")}"})`);
+  const [out, got, sent, cpu, used, cap, stats] = await Promise.all([
+    range(STREAM), range(FETCH),
+    prom('sum(increase(container_network_transmit_bytes_total{namespace="media",pod=~"jellyfin-.*",interface="eth0"}[24h]))'),
+    prom('sum(rate(container_cpu_usage_seconds_total{namespace="media",container="jellyfin",pod!~"jellyfin-portable.*"}[5m]))'),
+    vol("used"), vol("capacity"), getJSON("/api/downloaded")
+  ]);
+  if (stats.day == null) throw new Error(stats.error || "unexpected answer");
+  const of = (rs, k) => +(rs.find(r => r.metric.persistentvolumeclaim === k)?.value[1] ?? NaN);
+  data.media = {out, got, sent:+(sent[0]?.value[1] || 0), cpu:+(cpu[0]?.value[1] || 0), stats,
+    pools:Object.entries(POOLS).map(([k,name]) => ({name, used:of(used,k), cap:of(cap,k)})).filter(p => p.cap)};
+}
+// The firewall's own counters, so this covers every device at home, not just the lab.
+const wan = dir => `opnsense_interfaces_${dir}_bytes_total{interface="WAN"}`;
+async function loadInternet(){
+  const end = Math.floor(now()/300)*300, range = async q => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]);
+  const sum = async (m, w) => { const x = await prom(`sum(increase(${m}[${w}]))`); return x[0] ? +x[0].value[1] : null; };
+  const [down, up, day, week, month, sent, sab] = await Promise.all([
+    range(`sum(rate(${wan("received")}[5m])) * 8`), range(`sum(rate(${wan("transmitted")}[5m])) * 8`),
+    sum(wan("received"), "24h"), sum(wan("received"), "7d"), sum(wan("received"), "30d"), sum(wan("transmitted"), "24h"),
+    sum('container_network_receive_bytes_total{namespace="media",pod=~"sabnzbd-.*",interface="eth0"}', "24h")
+  ]);
+  if (day == null) throw new Error("the firewall is not reporting");
+  data.internet = {down, up, day, week, month, sent, sab:Math.min(sab || 0, day)};
+}
+async function loadWatching(){
+  data.watching = (await getJSON("/api/watching")).filter(s => s.NowPlayingItem);
+}
+
+// Pods name images loosely (nginx:1.30); the cache stores docker.io/library/nginx.
+function repoOf(image){
+  let i = image.split("@")[0].replace(/:[^/:]*$/, "");
+  if (!i.includes("/")) return "docker.io/library/" + i;
+  return /[.:]/.test(i.split("/")[0]) ? i : "docker.io/" + i;
+}
+async function loadCache(){
+  const [up, size, pulls, used] = await Promise.all([
+    prom('max(up{instance="10.10.0.203:5000"})'), prom("max by (repo)(zot_repo_storage_bytes) > 0"),
+    prom("sum by (repo)(increase(zot_repo_downloads_total[24h]))"),
+    prom('max by (image, image_spec)({__name__=~"kube_pod_(init_)?container_info"})')
+  ]);
+  const use = new Set(used.map(r => repoOf(r.metric.image_spec || r.metric.image)));
+  const got = Object.fromEntries(pulls.map(r => [r.metric.repo, Math.round(+r.value[1])]));
+  const images = size.map(r => ({repo:r.metric.repo, bytes:+r.value[1], pulls:got[r.metric.repo] || 0, used:use.has(r.metric.repo)}))
+    .sort((a,b) => b.bytes - a.bytes);
+  if (!images.length || up[0]?.value[1] !== "1") throw new Error("the cache is not answering");
+  const have = new Set(images.map(i => i.repo));
+  data.cache = {images, missing:[...use].filter(u => !have.has(u)).sort()};
+}
+
+// ---------- films and shows ----------
+const mbps = b => b >= 1e6 ? `${(b/1e6).toFixed(b >= 1e7 ? 0 : 1)} Mbps` : b >= 1e4 ? `${(b/1e6).toFixed(2)} Mbps` : "0 Mbps";
+const big = b => b >= 1e12 ? `${(b/1e12).toFixed(2)} TB` : b >= 1e9 ? `${Math.round(b/1e9)} GB` : `${Math.round(b/1e6)} MB`;
+const quality = w => w >= 3200 ? "4K" : w >= 2200 ? "1440p" : w >= 1600 ? "1080p" : w >= 1100 ? "720p" : "SD";
+const active = () => (data.watching || []).filter(s => !s.PlayState?.IsPaused);
+function people(){
+  const n = new Set(active().map(s => s.UserName || s.DeviceName)).size;
+  return n ? `${n} ${n === 1 ? "person" : "people"} watching` : "";
+}
+function streamInfo(s){
+  const i = s.NowPlayingItem, t = s.TranscodingInfo, conv = s.PlayState?.PlayMethod === "Transcode" && t;
+  const video = conv && !t.IsVideoDirect, w = video && t.Width ? t.Width : i.Width;
+  const rate = conv && t.Bitrate ? t.Bitrate : (i.MediaStreams || []).filter(m => m.Type === "Video" || m.Index === s.PlayState?.AudioStreamIndex).reduce((a,m) => a + (m.BitRate || 0), 0);
+  return [w && i.Type !== "Audio" ? quality(w) : "", rate ? `about ${mbps(rate)}` : "",
+    video && i.Type !== "Audio" ? "converting video, extra work" : conv && !t.IsAudioDirect ? "converting sound" : "playing as is"].filter(Boolean).join(", ");
+}
+function renderWatching(){
+  if (!data.watching) return;
+  const html = data.watching.map(s => {
+    const i = s.NowPlayingItem, len = i.RunTimeTicks, pos = s.PlayState?.PositionTicks || 0;
+    const ep = i.Type === "Episode" && i.IndexNumber != null ? ` S${String(i.ParentIndexNumber ?? 0).padStart(2,"0")} E${String(i.IndexNumber).padStart(2,"0")}` : "";
+    return `<div class="show"><div class="poster">${icon("film")}<img alt="" src="https://jellyfin.eduuh.com/Items/${encodeURIComponent(i.SeriesId || i.AlbumId || i.Id)}/Images/Primary?maxWidth=250"></div>
+      <div class="txt"><div class="n">${esc((i.SeriesName || i.Name) + ep)}</div><div>${esc(s.UserName || "Someone")} <span class="sub">on ${esc(s.DeviceName || s.Client)}</span></div>
+      ${len ? `<div class="bar"><i style="width:${Math.min(100, 100 * pos / len)}%"></i></div>` : ""}
+      <div class="sub">${s.PlayState?.IsPaused ? "Paused" : len ? `${Math.max(0, Math.round((len - pos) / 6e8))} min left` : "Live"}. ${esc(streamInfo(s))}</div></div></div>`;
+  }).join("") || `<p class="none"><svg viewBox="0 0 92 76"><rect x="4" y="4" width="84" height="54" rx="7"/><path d="M28 72h36"/></svg>Nobody is watching right now</p>`;
+  if ($("#watch").dataset.html !== html){ $("#watch").innerHTML = html; $("#watch").dataset.html = html; }
+}
+document.addEventListener("error", e => { if (e.target.matches?.(".poster img")) e.target.remove(); }, true);
+function renderQueue(){
+  const d = data.downloads; if (!d) return;
+  const slots = d.queue.slots.slice(0, 4), rest = d.queue.noofslots - slots.length;
+  $("#queue").innerHTML = slots.map((s,n) => `<div class="get"><div class="row"><span class="n" title="${esc(s.filename)}">${esc(s.filename)}</span><span class="num">${esc(s.percentage)}%</span></div>
+    <div class="bar"><i style="width:${+s.percentage || 0}%"></i></div>
+    <div class="sub">${d.moving && n === 0 ? `${esc(d.queue.speed)}B/s, ${esc(s.timeleft)} left` : d.queue.status === "Paused" ? "Paused" : "Waiting its turn"}</div></div>`).join("") +
+    (rest > 0 ? `<p class="sub">${rest} more in the queue</p>` : "") || `<p class="empty">Nothing is downloading</p>`;
+}
+const niceMax = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1,2,5,10].find(m => m*e >= v) * e; };
+const FLOWS = () => [{name:"Streaming out", color:"#9887ef", pts:data.media.out}, {name:"Downloading in", color:"#d28e05", pts:data.media.got}];
+function renderMedia(){
+  const m = data.media; if (!m) return;
+  $("#got").innerHTML = [["Today", m.stats.day], ["This week", m.stats.week], ["This month", m.stats.month]].map(([k,v]) => `<div><b>${big(v)}</b><span class="sub">${k}</span></div>`).join("");
+  $("#drives").innerHTML = m.pools.map(p => `<div><div class="row"><b>${p.name}</b><span class="num">${big(p.cap - p.used)} free</span></div>
+    <div class="bar"><i style="width:${100 * p.used / p.cap}%${p.used / p.cap > .9 ? ";background:var(--red)" : ""}"></i></div><div class="sub">${big(p.used)} of ${big(p.cap)} used</div></div>`).join("");
+  $("#flow-k").innerHTML = flowKeys(FLOWS()) +
+    `<span>Streamed in 24 h<b class="num">${big(m.sent)}</b></span><span>Jellyfin is using<b class="num">${m.cpu.toFixed(2)} cores</b></span>`;
+  drawFlows("#flow", "#flow-x", FLOWS());
+}
+function drawFlows(sel, axis, flows){
+  const svg = $(sel), W = svg.clientWidth, H = 180, t1 = now(), t0 = t1 - DAY;
+  const max = niceMax(Math.max(1e6, ...flows.flatMap(f => f.pts.map(p => p[1])))), X = t => (t - t0) / DAY * W, Y = v => H - 4 - v / max * (H - 10);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.dataset.t0 = t0;
+  const ys = [0, max/2, max];
+  svg.innerHTML = ys.map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") + flows.map(f => {
+    let prev = 0, d = "";
+    for (const [t,v] of f.pts){ if (t < t0) continue; d += `${t - prev > 600 ? "M" : "L"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`; prev = t; }
+    return `<path d="${d}" fill="none" stroke="${f.color}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  }).join("") + ys.slice(1).map(v => `<text x="2" y="${Y(v) + (v === max ? 15 : -5)}">${mbps(v)}</text>`).join("") + `<line class="cross" y1="0" y2="${H}" stroke="#9aa0a9" visibility="hidden"/>`;
+  $(axis).innerHTML = [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(t0 + DAY*i/4)}</span>`).join("");
+}
+const flowKeys = flows => flows.map(f => `<span><i class="key" style="background:${f.color}"></i>${f.name}<b class="num">${mbps(f.pts.at(-1)?.[1] || 0)}</b></span>`).join("");
+
+// ---------- internet ----------
+const WAN = () => [{name:"Download", color:"#338ced", pts:data.internet.down}, {name:"Upload", color:"#e24d8b", pts:data.internet.up}];
+function renderInternet(){
+  const n = data.internet; if (!n) return;
+  $("#wan").innerHTML = [["Downloaded, 24 hours", n.day], ["Downloaded, 7 days", n.week], ["Downloaded, 30 days", n.month], ["Uploaded, 24 hours", n.sent]]
+    .map(([k,v]) => `<div><b>${v == null ? "–" : big(v)}</b><span class="sub">${k}</span></div>`).join("");
+  const rest = n.day - n.sab, parts = [["Films and shows (SABnzbd)", n.sab, "#d28e05"], ["Everything else at home", rest, "#338ced"]];
+  $("#wan-s").innerHTML = parts.map(([,v,c]) => `<i style="flex:${v / n.day};background:${c}"></i>`).join("");
+  $("#wan-l").innerHTML = parts.map(([k,v,c]) => `<span><i class="sw" style="background:${c}"></i>${k}<b class="num">${big(v)}, ${Math.round(100 * v / n.day)}%</b></span>`).join("");
+  $("#wan-k").innerHTML = flowKeys(WAN());
+  drawFlows("#wan-c", "#wan-x", WAN());
+}
+
+// ---------- image cache ----------
+const DISK_BYTES = 100 * 2**30;   // the container's disk, set in network/deploy-image-cache.sh
+const size = b => b >= 1e9 ? `${(b/1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b/1e6)} MB` : "under 1 MB";
+const short = r => r.startsWith("factory.talos.dev/") ? "Talos installer" : r.split("/").at(-1);
+// Squarified treemap: fill the shorter side row by row while tiles get squarer.
+function treemap(items, W, H){
+  const out = [], total = items.reduce((a,i) => a + i.bytes, 0), k = W * H / total;
+  let x = 0, y = 0, w = W, h = H, row = [], area = 0;
+  const worst = (r, a, side) => Math.max(...r.map(i => Math.max(side*side*i.bytes*k/(a*a), a*a/(side*side*i.bytes*k))));
+  const flush = () => {
+    const tall = w >= h, side = tall ? h : w, thick = area / side; let o = 0;
+    for (const i of row){ const len = i.bytes * k / thick; out.push(tall ? {i, x, y:y+o, w:thick, h:len} : {i, x:x+o, y, w:len, h:thick}); o += len; }
+    if (tall){ x += thick; w -= thick; } else { y += thick; h -= thick; }
+    row = []; area = 0;
+  };
+  for (const i of items){
+    const a = i.bytes * k, side = Math.min(w, h);
+    if (row.length && worst([...row, i], area + a, side) > worst(row, area, side)) flush();
+    row.push(i); area += a;
+  }
+  if (row.length) flush();
+  return out;
+}
+function renderCache(){
+  const c = data.cache; if (!c) return;
+  const total = c.images.reduce((a,i) => a + i.bytes, 0), pct = Math.min(100, 100 * total / DISK_BYTES), map = $("#map");
+  $("#cache-size").textContent = size(total);
+  $("#cache-of").textContent = `${c.images.length} images, about ${Math.round(pct)}% of the drive`;
+  $("#can-l").setAttribute("y", 146 - 1.02 * pct);
+  map.innerHTML = treemap(c.images, map.clientWidth, map.clientHeight).map(t => {
+    const room = t.w > 74 && t.h > 48;
+    return `<div class="tile ${t.i.used ? "" : "off"} ${room ? "" : "bare"}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" data-tip="${esc(`${t.i.repo}. ${size(t.i.bytes)}. ${t.i.used ? "In use now" : "Not used by a running app"}`)}"><div>${room ? `<b>${esc(short(t.i.repo))}</b>${size(t.i.bytes)}` : ""}</div></div>`;
+  }).join("");
+  const used = c.images.filter(i => i.used).length;
+  $("#facts").innerHTML = `<span><i class="sw"></i>${used} in use now</span><span><i class="sw off"></i>${c.images.length - used} not used by a running app</span>` +
+    (c.missing.length ? `<span class="bad">Running but not cached: ${esc(c.missing.join(", "))}</span>` : `<span>Every running app has its image cached (matched by name, not version)</span>`);
+  renderRows();
+}
+function renderRows(){
+  const q = $("#find").value.trim().toLowerCase(), list = (data.cache?.images || []).filter(i => i.repo.toLowerCase().includes(q));
+  $("#rows").innerHTML = list.map(i => `<tr><td>${esc(i.repo)}</td><td class="num">${size(i.bytes)}</td><td class="num">${i.pulls || "–"}</td><td>${i.used ? "Yes" : "No"}</td></tr>`).join("") || `<tr><td colspan="4">No image matches</td></tr>`;
+}
+
+// ---------- running now ----------
+function running(){
+  const out = [], p = data.prom, d = data.downloads;
+  for (const g of p?.groups || []){
+    if (g.routine) continue;
+    for (const r of g.runs.filter(r => r.active)){
+      const el = now() - r.start, it = {name:g.label, right:`Running for ${dur(el)}`, icon:kind(g.name)};
+      if (g.name === "daily-backup" && p.backups.length){
+        const n = p.backups.filter(t => t >= r.start).length;
+        it.pct = 100 * n / p.backups.length; it.backup = `${n} of ${p.backups.length} saved`; it.sub = `${n} of ${p.backups.length} volumes backed up`;
+      } else if (g.usual){
+        it.guess = true; it.pct = Math.min(95, 100 * el / g.usual);
+        it.sub = el > g.usual * 1.2 ? `Taking longer than last time (${dur(g.usual)})` : `Estimate: last run took ${dur(g.usual)}`;
+      } else it.sub = "No earlier run to compare with";
+      out.push(it);
+    }
+  }
+  for (const r of p?.rebuild || []) out.push({name:`Rebuilding ${r.pvc}`, rebuild:true, pct:r.pct, sub:"Making another copy of this volume"});
+  for (const s of d?.unpacking || []) out.push({name:s.name, right:s.status, icon:"box", sub:s.action_line || "Download finished, processing"});
+  if (d?.moving){
+    const s = d.queue.slots.find(s => s.status === "Downloading");
+    const rest = d.queue.noofslots - 1;
+    if (s) out.push({name:s.filename, pct:+s.percentage, download:true,
+      sub:`Downloading at ${d.queue.speed}B/s, ${s.timeleft} left${rest > 0 ? `, ${rest} more queued` : ""}`});
+  }
+  return out;
+}
+function ring(i){
+  const c = (cls, dash) => `<circle class="${cls}" cx="44" cy="44" r="38" pathLength="100" stroke-dasharray="${dash}" transform="rotate(-90 44 44)"/>`;
+  if (i.pct == null) return `<svg class="ring" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38"/>
+    <g class="spin" style="animation-delay:-${(performance.now()/1000 % 2).toFixed(2)}s">${c("v", "22 78")}</g><svg x="30" y="30" width="28" height="28" class="ic" viewBox="0 0 24 24">${ICON[i.icon]}</svg></svg>`;
+  const pct = Math.max(1, Math.min(100, i.pct));
+  // An estimate is a dashed, paler ring and carries a "~".
+  const dash = i.guess ? Array.from({length:Math.max(1, Math.round(pct/4))}, () => "2.8 1.2").join(" ") + " 0 100" : `${pct} 100`;
+  return `<svg class="ring" viewBox="0 0 88 88" role="img" aria-label="${i.guess ? "about " : ""}${Math.round(i.pct)} percent"><circle cx="44" cy="44" r="38"/>
+    ${c(i.guess ? "guess" : "v", dash)}<text x="44" y="51">${i.guess ? "~" : ""}${Math.round(i.pct)}%</text></svg>`;
+}
+const SHAPES = {   // body outline, its top and height, and extra parts
+  mini:['<rect x="18" y="58" width="124" height="66" rx="14"/>', 58, 66, '', 128],
+  tower:['<rect x="40" y="6" width="80" height="118" rx="9"/>', 6, 118, '<path d="M56 24h48M56 34h48" stroke="#e6eef7" stroke-width="3" stroke-linecap="round" opacity=".55"/>', 106],
+  laptop:['<rect x="28" y="30" width="104" height="76" rx="8"/>', 30, 76, '<path d="M8 108H152L144 122H16Z" fill="#e6eef7"/>', 118]
+};
+const shape = n => /thinkpad|laptop/.test(n) ? "laptop" : /minipc/.test(n) ? "mini" : "tower";
+const nice = n => /thinkpad/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
+function renderScene(items){
+  const p = data.prom, box = $("#machines"), names = p.nodes.map(n => n.name).join();
+  // Built once, then only updated, so the lights and levels animate smoothly.
+  if (box.dataset.names !== names){
+    box.dataset.names = names;
+    box.innerHTML = p.nodes.map((n,i) => {
+      const [body, , , extra, lx] = SHAPES[shape(n.name)], ly = shape(n.name) === "laptop" ? 40 : shape(n.name) === "mini" ? 72 : 112;
+      return `<div class="machine"><svg viewBox="0 0 160 128" role="img"><defs><clipPath id="m${i}">${body}</clipPath></defs>
+        <g class="body">${body}</g><rect class="lvl" clip-path="url(#m${i})" x="0" width="160" fill="${COLORS[i % 3]}"/>${extra}
+        <circle class="led" cx="${lx}" cy="${ly}" r="4"/><text x="80"></text></svg>
+        <div class="cap"><b>${esc(nice(n.name))}</b><span></span></div></div>`;
+    }).join("");
+  }
+  p.nodes.forEach((n,i) => {
+    const el = box.children[i], [, top, h] = SHAPES[shape(n.name)], v = n.cpu ?? 0, l = el.querySelector(".lvl");
+    l.setAttribute("y", top + h * (1 - v/100)); l.setAttribute("height", h * v/100);
+    const t = el.querySelector("text"); t.setAttribute("y", top + h/2 + 10); t.textContent = n.cpu == null ? "–" : Math.round(v) + "%";
+    el.querySelector("svg").setAttribute("aria-label", `${n.name} CPU ${t.textContent}`);
+    const led = `${v >= BUSY ? .4 : v >= 25 ? 1 : 2.4}s`, light = el.querySelector(".led");
+    if (light.style.animationDuration !== led) light.style.animationDuration = led;
+    el.querySelector(".cap span").textContent = n.cpu == null ? "No data" : n.wait >= DISK_WAIT ? "Waiting on disk" : v >= VERY_BUSY ? "Flat out" : v >= BUSY ? "Working hard" : v >= 25 ? "Working" : "Relaxed";
+  });
+  const line = p.wan, down = line >= 10e6 || items.some(i => i.download), bak = items.find(i => i.backup);
+  $("#net").classList.toggle("on", !!down); $("#net-p").classList.toggle("flow", !!down);
+  $("#net-t").textContent = line == null ? "Unknown" : `${mbps(line)} coming in`;
+  $("#disk").classList.toggle("on", !!bak); $("#disk-p").classList.toggle("flow", !!bak);
+  $("#disk-t").textContent = bak ? bak.backup : p.backups.length ? `Last used ${ago(p.backups.reduce((a,b) => Math.max(a,b)))}` : "No backups";
+  box.classList.toggle("copy", items.some(i => i.rebuild));
+}
+function lastDone(){
+  const done = data.prom.groups.filter(g => !g.routine).flatMap(g => g.runs.filter(r => r.end).map(r => ({label:g.label, end:r.end})));
+  const l = done.sort((a,b) => b.end - a.end)[0];
+  return l ? `Last to finish: ${esc(l.label)}, ${ago(l.end)}` : "";
+}
+function renderNow(){
+  const p = data.prom, items = running();
+  $("#running").innerHTML = items.map(i => `<div class="item">${ring(i)}
+    <div class="txt"><div class="n" title="${esc(i.name)}">${esc(i.name)}</div>
+    ${i.right ? `<div class="num">${esc(i.right)}</div>` : ""}<div class="sub">${esc(i.sub)}</div></div></div>`).join("") ||
+    (p ? `<div class="idle"><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38"/><path d="m27 45 12 12 23-25"/></svg><b>Nothing is running</b><span class="sub">${lastDone()}</span></div>` : `<p class="empty">Waiting for data</p>`);
+
+  let cls = "lost", title = "Loading…", why = "";
+  if (!p && data.errors.Prometheus) title = "Unknown";
+  if (p && data.errors.Prometheus){ title = "Unknown"; why = "Showing the last data received"; }
+  else if (p){
+    const hot = p.nodes.filter(n => n.cpu != null).sort((a,b) => b.cpu - a.cpu)[0];
+    const slow = p.nodes.filter(n => n.wait >= DISK_WAIT)[0];
+    [cls, title] = hot?.cpu >= VERY_BUSY ? ["very","Very busy"] : hot?.cpu >= BUSY || slow ? ["busy","Busy"] : items.length || active().length ? ["working","Working"] : ["quiet","Quiet"];
+    const parts = [];
+    if (items.length) parts.push(items.length === 1 ? items[0].name : `${items.length} things running`);
+    if (people()) parts.push(people());
+    if (hot) parts.push(`${nice(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
+    if (slow) parts.push(`${nice(slow.name)} is waiting on its disk`);
+    why = parts.join(" · ");
+  }
+  $("#scene").className = "scene " + cls; if (p) renderScene(items); $("#state-t").textContent = title; $("#why").textContent = why;
+  document.title = title === "Loading…" ? "Activity" : `${title} · Activity`;
+
+  const max = p?.top[0]?.cores || 1;
+  $("#top").innerHTML = (p?.top || []).map(t => `<div class="item">
+    <div class="row"><span class="n">${esc(t.ns)}</span><span class="num">${t.cores.toFixed(2)} cores</span></div>
+    <div class="bar"><i style="width:${100 * t.cores / max}%"></i></div></div>`).join("") || `<p class="empty">Waiting for data</p>`;
+}
+
+// ---------- last 24 hours ----------
+let span = null;
+const visible = () => (data.prom?.groups || []).filter(g => !g.routine)
+  .map(g => ({...g, runs:g.runs.filter(r => r.start > span[0])})).filter(g => g.runs.length)
+  .sort((a,b) => b.runs.at(-1).start - a.runs.at(-1).start);
+const endOf = r => r.end || (r.active ? now() : r.start);
+const outcome = r => r.failed ? "Failed" : r.active ? `Running for ${dur(now() - r.start)}` : r.end ? `Took ${dur(r.end - r.start)}` : "Outcome unknown";
+
+function renderDay(){
+  if (!data.prom || document.activeElement?.classList.contains("run")) return;
+  span = [now() - DAY, now()];
+  const x = t => Math.min(100, Math.max(0, (t - span[0]) / DAY * 100));
+  const rows = visible().map(g => {
+    const l = g.runs.at(-1);
+    return `<div class="name" title="${esc(g.label)}">${icon(kind(g.name))}<span>${esc(g.label)}</span></div>
+    <div class="last num ${l.failed ? "bad" : ""}">${l.active ? "Running" : `${l.failed ? "Failed" : l.end ? dur(l.end - l.start) : "Unknown"}, ${ago(l.start)}`}</div>
+    <div class="track">${g.runs.map(r => {
+      const text = `${g.label}, ${clock(r.start)}. ${outcome(r)}`;
+      return `<button class="run ${r.failed ? "bad" : ""}" style="left:min(${x(r.start)}%, 100% - 6px);width:${x(endOf(r)) - x(r.start)}%" data-tip="${esc(text)}" aria-label="${esc(text)}"></button>`;
+    }).join("")}</div>`;
+  }).join("");
+  const ticks = [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(span[0] + DAY*i/4)}</span>`).join("");
+  $("#jobs").innerHTML = rows + `<div class="pad"></div><div class="axis">${ticks}</div><div class="pad"></div>`;
+  const hidden = data.prom.groups.filter(g => g.routine).map(g => `${g.label} (${g.runs.length} runs)`);
+  $("#note").textContent = hidden.length ? `Not shown because it runs all day: ${hidden.join(", ")}.` : "";
+  $("#legend").innerHTML = "<h3>CPU by machine</h3>" + data.prom.nodes.map((n,i) =>
+    `<div><span class="key" style="background:${COLORS[i % 3]}"></span>${esc(nice(n.name))}<b class="num">${n.cpu == null ? "–" : Math.round(n.cpu) + "%"}</b></div>`).join("");
+  drawCpu();
+}
+function drawCpu(){
+  const svg = $("#cpu"), W = svg.clientWidth, H = 200, T = 6, B = 6;
+  if (!data.cpu || !W) return;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const X = t => (t - span[0]) / DAY * W, Y = v => H - B - v / 100 * (H - T - B);
+  let g = [0,50,100].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("");
+  const marks = [50,100].map(v => `<text x="2" y="${v === 100 ? Y(v) + 15 : Y(v) - 5}">${v}%</text>`).join("");
+  data.prom.nodes.forEach((n,i) => {
+    // A gap longer than two samples (a node that was down) breaks the line.
+    let prev = 0, d = "";
+    for (const [t,v] of data.cpu[n.ip] || []){
+      if (t < span[0]) continue;
+      d += `${t - prev > 600 ? "M" : "L"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`; prev = t;
+    }
+    g += `<path d="${d}" fill="none" stroke="${COLORS[i % 3]}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  });
+  svg.innerHTML = g + marks + `<line id="cross" y1="0" y2="${H}" stroke="#9aa0a9" visibility="hidden"/>`;
+}
+
+// ---------- tooltips ----------
+const tip = $("#tip");
+function showTip(html, x, y){
+  tip.innerHTML = html; tip.style.display = "block";
+  tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, x + 14)) + "px";
+  tip.style.top = Math.max(8, Math.min(innerHeight - tip.offsetHeight - 8, y + 16)) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; $("#cross")?.setAttribute("visibility", "hidden"); };
+$("#cpu").addEventListener("pointermove", e => {
+  if (!span || !data.cpu) return;
+  const box = $("#cpu").getBoundingClientRect();
+  const t = Math.round((span[0] + (e.clientX - box.left) / box.width * DAY) / 300) * 300;
+  const px = (t - span[0]) / DAY * box.width, c = $("#cross");
+  c.setAttribute("x1", px); c.setAttribute("x2", px); c.setAttribute("visibility", "visible");
+  const lines = data.prom.nodes.map((n,i) => {
+    const v = data.cpu[n.ip]?.find(p => p[0] === t)?.[1];
+    return `<div><span class="key" style="background:${COLORS[i % 3]}"></span><b class="num">${v == null ? "no data" : Math.round(v) + "%"}</b> <span class="sub">${esc(nice(n.name))}</span></div>`;
+  });
+  const ran = visible().filter(g => g.runs.some(r => r.start <= t + 150 && endOf(r) >= t - 150)).map(g => esc(g.label));
+  showTip(`<span class="sub">${clock(t)}</span>${lines.join("")}${ran.length ? `<span class="sub">Ran then: ${ran.join(", ")}</span>` : ""}`, e.clientX, e.clientY);
+});
+$("#cpu").addEventListener("pointerleave", hideTip);
+for (const ev of ["pointerover", "focusin"]) $("#jobs").addEventListener(ev, e => {
+  const r = e.target.closest(".run"); if (!r) return;
+  const b = r.getBoundingClientRect(); showTip(esc(r.dataset.tip), b.left, b.bottom);
+});
+for (const ev of ["pointerout", "focusout"]) $("#jobs").addEventListener(ev, hideTip);
+
+for (const [sel, ready, flows] of [["#flow", () => data.media, FLOWS], ["#wan-c", () => data.internet, WAN]]){
+  const svg = $(sel), cross = () => svg.querySelector(".cross");
+  svg.addEventListener("pointermove", e => {
+    if (!ready()) return;
+    const box = svg.getBoundingClientRect(), t0 = +svg.dataset.t0, c = cross();
+    const t = Math.round((t0 + (e.clientX - box.left) / box.width * DAY) / 300) * 300, px = (t - t0) / DAY * box.width;
+    c.setAttribute("x1", px); c.setAttribute("x2", px); c.setAttribute("visibility", "visible");
+    showTip(`<span class="sub">${clock(t)}</span>` + flows().map(f => { const v = f.pts.find(p => p[0] === t)?.[1];
+      return `<div><span class="key" style="background:${f.color}"></span><b class="num">${v == null ? "no data" : mbps(v)}</b> <span class="sub">${f.name}</span></div>`; }).join(""), e.clientX, e.clientY);
+  });
+  svg.addEventListener("pointerleave", () => { hideTip(); cross()?.setAttribute("visibility", "hidden"); });
+}
+$("#map").addEventListener("pointermove", e => { const t = e.target.closest(".tile"); if (t) showTip(esc(t.dataset.tip), e.clientX, e.clientY); });
+$("#map").addEventListener("pointerleave", hideTip);
+$("#find").addEventListener("input", renderRows);
+
+// ---------- refresh ----------
+async function poll(name, load, every, after){
+  if (!document.hidden){
+    try { await load(); delete data.errors[name]; if (name === "Prometheus") $("#updated").textContent = "Updated " + new Date().toLocaleTimeString(); }
+    catch (e){ data.errors[name] = e.message; }
+    const errs = Object.entries(data.errors);
+    $("#err").hidden = !errs.length;
+    $("#err").textContent = "Could not load: " + errs.map(([n,m]) => `${n} (${m})`).join(", ");
+    after();
+  }
+  setTimeout(poll, every, name, load, every, after);
+}
+poll("Prometheus", loadProm, 15000, () => { renderNow(); renderDay(); });
+poll("CPU history", loadCpu, 60000, renderDay);
+poll("SABnzbd", loadDownloads, 5000, () => { renderNow(); renderQueue(); });
+poll("Jellyfin", loadWatching, 5000, () => { renderNow(); renderWatching(); });
+poll("Internet use", loadInternet, 60000, renderInternet);
+poll("Media traffic", loadMedia, 60000, renderMedia);
+poll("Image cache", loadCache, 60000, renderCache);
+setInterval(() => { if (!document.hidden && data.prom) renderNow(); }, 1000);
+addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderMedia(); renderInternet(); });
+</script>
+</body>
+</html>
