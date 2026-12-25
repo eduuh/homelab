@@ -3,3 +3,4 @@ keys.txt
 *.dec.yaml
 *.dec.yml
 kubeconfig.local
+__pycache__/

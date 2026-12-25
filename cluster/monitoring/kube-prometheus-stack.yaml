@@ -264,6 +264,8 @@ spec:
                           name: [metadata, name]
                     labelsFromPath:
                       ready: [status, conditions, "[type=Ready]", status]
+                      reason: [status, conditions, "[type=Ready]", reason]
+                      revision: [status, lastAppliedRevision]
               - groupVersionKind:
                   group: helm.toolkit.fluxcd.io
                   version: v2
@@ -279,6 +281,9 @@ spec:
                           name: [metadata, name]
                     labelsFromPath:
                       ready: [status, conditions, "[type=Ready]", status]
+                      reason: [status, conditions, "[type=Ready]", reason]
+                      version: [status, history, "0", chartVersion]
+                      deployed: [status, history, "0", lastDeployed]
               - groupVersionKind:
                   group: source.toolkit.fluxcd.io
                   version: v1
