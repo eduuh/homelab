@@ -1,0 +1,196 @@
+# GitHub Actions runners for the repos that used GitHub's own machines, one pod per
+# entry in REPOS below. A personal account has no shared runners, so each pod is
+# registered to a single repo. They share the namespace, network policy and rootless
+# Docker of ci-runner.yaml, which explains the security setup.
+#
+# Every one has the label `cluster`. A repo uses it while its Actions variable
+# CI_RUNNER is set; to go back to GitHub's machines, say with the cluster down:
+#   gh variable delete CI_RUNNER -R eduuh/<repo>
+#
+# keyflow, homelab and workspan are public. Their fork pull requests go to GitHub's
+# machines, but a fork can edit that line, so those repos must also keep "Require
+# approval for all external contributors" on (Settings, Actions, General).
+#
+# Register each once; the identity then lives on its volume:
+#   gh api -X POST repos/eduuh/<repo>/actions/runners/registration-token -q .token |
+#     kubectl exec -i -n ci-runner repo-runner-<n> -c runner -- /scripts/register.sh
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: repo-runner-scripts
+  namespace: ci-runner
+data:
+  repo.sh: |
+    # Sourced: the repo this pod's number stands for.
+    read -ra repos <<<"$REPOS"
+    index=${HOSTNAME##*-}
+    repo=${repos[$index]}
+  run.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    . /scripts/repo.sh
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get -qq update
+    # Chrome's libraries come last. bison to libncurses-dev build tmux.
+    apt-get -qq install -y --no-install-recommends \
+      build-essential cmake docker-compose-v2 file fzf gh git jq libssl-dev openssh-client \
+      pkg-config python3 rsync stow unzip xz-utils zip zsh \
+      bison libevent-dev libncurses-dev \
+      fonts-liberation libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libcairo2 libcups2t64 \
+      libdrm2 libgbm1 libnspr4 libnss3 libpango-1.0-0 libx11-xcb1 libxcomposite1 libxdamage1 \
+      libxfixes3 libxkbcommon0 libxrandr2 >/dev/null
+
+    # Ubuntu's tmux is below workspan's floor.
+    tmux=/data/tmux-$TMUX_VERSION
+    if [ "$repo" = workspan ] && [ ! -x "$tmux/bin/tmux" ]; then
+      curl -fsSLo /tmp/tmux.tar.gz \
+        "https://github.com/tmux/tmux/releases/download/$TMUX_VERSION/tmux-$TMUX_VERSION.tar.gz"
+      echo "$TMUX_SHA256  /tmp/tmux.tar.gz" | sha256sum -c -
+      tar -xzf /tmp/tmux.tar.gz -C /tmp
+      (cd "/tmp/tmux-$TMUX_VERSION" && ./configure --prefix="$tmux" && make -j4 install) >/dev/null
+    fi
+    [ ! -x "$tmux/bin/tmux" ] || ln -sfn "$tmux/bin/tmux" /usr/local/bin/tmux
+
+    # homelab opens its dashboard pages in it.
+    chrome=/data/chrome-$CHROME_VERSION
+    if [ "$repo" = homelab ] && [ ! -d "$chrome" ]; then
+      curl -fsSLo /tmp/chrome.zip \
+        "https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/linux64/chrome-linux64.zip"
+      echo "$CHROME_SHA256  /tmp/chrome.zip" | sha256sum -c -
+      rm -rf "$chrome.tmp"
+      unzip -q /tmp/chrome.zip -d "$chrome.tmp"
+      rm /tmp/chrome.zip
+      mv "$chrome.tmp" "$chrome"
+    fi
+    [ ! -d "$chrome" ] || ln -sfn "$chrome/chrome-linux64/chrome" /usr/local/bin/google-chrome
+
+    # Whatever group rootless Docker's socket ended up with.
+    groupadd -g "$(stat -c %g /docker/docker.sock)" docker-rootless
+    usermod -aG docker-rootless runner
+
+    mkdir -p /data/home
+    if [ ! -d /data/runner ]; then
+      rm -rf /data/runner.tmp
+      cp -a /home/runner /data/runner.tmp
+      mv /data/runner.tmp /data/runner
+    fi
+    chown runner:runner /data/home /data/runner
+
+    # Bash as PID 1 ignores SIGTERM otherwise, for the whole grace period.
+    trap 'exit 0' TERM
+    until [ -f /data/runner/.runner ]; do
+      echo "Not registered to $repo yet: see the header of cluster/apps/repo-runners.yaml"
+      sleep 10
+    done
+    cd /data/runner
+    exec setpriv --reuid=runner --regid=runner --init-groups ./run.sh
+  register.sh: |
+    #!/bin/bash
+    # Registration token on stdin, so it never shows in process arguments.
+    set -euo pipefail
+    . /scripts/repo.sh
+    IFS= read -r ACTIONS_RUNNER_INPUT_TOKEN
+    export ACTIONS_RUNNER_INPUT_TOKEN
+    cd /data/runner
+    exec setpriv --reuid=runner --regid=runner --init-groups ./config.sh --unattended --replace \
+      --url "https://github.com/eduuh/$repo" --name "cluster-$index" --labels cluster --work _work
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: repo-runner
+  namespace: ci-runner
+spec:
+  serviceName: repo-runner
+  replicas: 7
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: repo-runner
+  template:
+    metadata:
+      labels:
+        app: repo-runner
+    spec:
+      hostUsers: false
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: intel-w-desktop
+      # A running job gets this long to finish.
+      terminationGracePeriodSeconds: 300
+      initContainers:
+        # A sidecar: started before the runner, stopped after it.
+        - name: docker
+          image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+          restartPolicy: Always
+          command: [/shared-scripts/docker.sh]
+          env:
+            - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          startupProbe:
+            exec:
+              command: [docker, info]
+            periodSeconds: 3
+            failureThreshold: 40
+          resources:
+            requests: { cpu: 25m, memory: 96Mi }
+            limits: { cpu: "4", memory: 6Gi }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /docker }
+            - { name: docker-data, mountPath: /home/rootless/.local/share/docker }
+            # Same path in both, so a job's bind mounts resolve.
+            - { name: data, mountPath: /data }
+            - { name: shared-scripts, mountPath: /shared-scripts }
+      containers:
+        - name: runner
+          image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+          command: [/scripts/run.sh]
+          securityContext:
+            # Root for the setup in run.sh, which then drops to `runner`.
+            runAsUser: 0
+          env:
+            # Position is identity: only append, and raise `replicas` to match.
+            - { name: REPOS, value: workspan workspan atlas mt5 keyflow homelab trading-journey }
+            - { name: HOME, value: /data/home }
+            - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
+            - { name: TMUX_VERSION, value: 3.8a }
+            - { name: TMUX_SHA256, value: fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9 }
+            - { name: CHROME_VERSION, value: 159.0.8154.112 }
+            - { name: CHROME_SHA256, value: 6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb }
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { cpu: "4", memory: 8Gi }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /docker }
+            - { name: data, mountPath: /data }
+            - { name: scripts, mountPath: /scripts }
+      volumes:
+        - name: docker-sock
+          emptyDir: {}
+        - name: docker-data
+          emptyDir:
+            sizeLimit: 20Gi
+        - name: scripts
+          configMap:
+            name: repo-runner-scripts
+            defaultMode: 0755
+        - name: shared-scripts
+          configMap:
+            name: runner-scripts
+            defaultMode: 0755
+  volumeClaimTemplates:
+    # The runner, its checkout and tool caches: all re-creatable.
+    - metadata:
+        name: data
+        labels:
+          recurring-job-source.longhorn.io: enabled
+          recurring-job-group.longhorn.io/no-backup: enabled
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn-single
+        resources:
+          requests:
+            storage: 20Gi
