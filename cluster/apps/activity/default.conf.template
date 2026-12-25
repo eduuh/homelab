@@ -4,6 +4,10 @@ proxy_cache_path /var/cache/nginx/api keys_zone=api:1m max_size=20m inactive=7d 
 server {
   listen 8080;
   root /usr/share/nginx/html;
+  # 100 commits are 500 KB of JSON, which every open page asks for each minute.
+  gzip on;
+  gzip_proxied any;
+  gzip_types application/json;
   # Looked up when asked for, so the page still starts while the internet is down.
   resolver ${NGINX_LOCAL_RESOLVERS} valid=5m ipv6=off;
 
@@ -119,7 +123,7 @@ server {
     proxy_cache_key $uri;
     proxy_cache_valid 200 1m;
     proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
-    proxy_pass "https://$github/repos/eduuh/homelab/commits?sha=main&per_page=30";
+    proxy_pass "https://$github/repos/eduuh/homelab/commits?sha=main&per_page=100";
   }
   # Nairobi. Open-Meteo needs no key.
   location = /api/weather {
