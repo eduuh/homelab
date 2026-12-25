@@ -24,7 +24,6 @@
 .grid+.list,.grid+p{margin-top:12px}
 .dials{display:flex;justify-content:space-between;gap:10px;max-width:340px}
 .dials>div{text-align:center;font-size:14.5px}.dials .full{color:#ff8a8a;font-weight:600}.dials .full .v{stroke:var(--red)}
-.fresh{margin-bottom:14px}.fresh .bar{margin-bottom:0}.fresh.bad .bar i{background:var(--red)}
 .line{display:grid;grid-template-columns:270px minmax(0,1fr) 150px;gap:0 16px;align-items:center;grid-auto-flow:dense}
 .line .n{grid-column:1}.line .r{grid-column:3}.line .span{grid-column:2}
 .line .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.line .r{text-align:right}
@@ -80,7 +79,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0 6px;color:#7fb9f5}
 <script>
 "use strict";
 const REPOS = ["siderolabs/talos","fluxcd/flux2","longhorn/longhorn","kubernetes/kubernetes","immich-app/immich","jellyfin/jellyfin","seerr-team/seerr","cert-manager/cert-manager","metallb/metallb","kubernetes/ingress-nginx","external-secrets/external-secrets","goauthentik/authentik"];
-const FULL = 90, CERT_DAYS = 14;   // cert-manager renews well before 14 days, so less means renewal is broken
+const CERT_DAYS = 14;   // cert-manager renews well before 14 days, so less means renewal is broken
 const LATE = {"weekly-backup":194*3600}, late = job => LATE[job] || 26*3600;   // the limits LonghornDailyBackupStale alerts on
 const JOBS = 'cronjob=~"postgres-backup|etcd-snapshot|daily-backup|weekly-backup"';
 const CLEARED = 1798057627;   // hides what fired before the 2026-12-23 cleanup; raise it to clear the list again
@@ -192,7 +191,7 @@ function render(){
     put("#apps", `<div class="grid">${d.apps.map(a => sq(a.up === "1" ? "" : a.up === "0" ? "bad" : "off", `${a.name}: ${a.up === "1" ? "up" : a.up === "0" ? "down" : "not checked"}`, a.url)).join("")}</div>` +
       (d.down.length ? `<div class="list">${d.down.map(a => line(`<a href="${esc(a.url)}" target="_blank" rel="noreferrer">${esc(a.name)}</a>`, "Down", true)).join("")}</div>` : "") +
       (d.checked < d.total ? `<p class="bad">${d.total - d.checked} of ${d.total} apps are not being checked</p>` : d.down.length ? "" : `<p class="sub" style="margin-bottom:0">All ${d.total} apps are up</p>`));
-    put("#mach", d.nodes.map(n => `<div><h3 class="${n.ready ? "" : "bad"}">${esc(machine(n.name))}${n.ready ? "" : ", not ready"}</h3><div class="dials">${["CPU","Memory","Disk"].map(k => dial(k, n[k])).join("")}</div></div>`).join(""));
+    put("#mach", d.nodes.map(n => `<a class="open" href="#${esc(n.name)}"><h3 class="${n.ready ? "" : "bad"}">${esc(machine(n.name))}${n.ready ? "" : ", not ready"}</h3><div class="dials">${["CPU","Memory","Disk"].map(k => dial(k, n[k])).join("")}</div></a>`).join(""));
     put("#backups", d.backups.map(b => fresh(JOB(b), b.last ? (now() - b.last) / late(b.job) : b.late ? 1 : 0, b.last ? ago(b.last) : b.late ? "Never" : "Not run yet", b.late)).join("") || none("No backup job metrics"));
     const state = v => v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild" : `Rebuilding ${Math.round(v.pct)}%`;
     put("#volumes", d.healthy.length || d.sick.length ? `<div class="grid">${d.sick.map(v => sq(v.lost ? "bad" : "warn", `${v.pvc}: ${state(v)}`)).join("")}${d.healthy.map(p => sq("", `${p}: healthy`)).join("")}</div>` +
@@ -232,5 +231,6 @@ poll("Alertmanager", loadAlerts, 30000, render);
 poll("past alerts", loadPast, 300000, render);
 poll("releases", loadReleases, 3600000, () => {});
 </script>
+<script src="/machine.js"></script>
 </body>
 </html>

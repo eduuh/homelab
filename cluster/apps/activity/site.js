@@ -65,11 +65,24 @@ async function poll(name, load, every, after){
 
 $("#nav").innerHTML = [["/apps","Apps"],["/","Activity"],["/media","Media"],["/health","Health"]]
   .map(([url,name]) => `<a href="${url}" ${location.pathname === url ? 'aria-current="page"' : ""}>${name}</a>`).join("");
+const FULL = 90;   // percent of memory or disk
+const dayAxis = (t0, len = DAY) => [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(t0 + len*i/4)}</span>`).join("");
+const niceMax = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1,2,5,10].find(m => m*e >= v) * e; };
+// A line over a soft fill. A gap longer than two samples (something was down) breaks both.
+function area(pts, X, Y, color, soft = .2){
+  const runs = []; let prev = 0;
+  for (const [t,v] of pts){ if (t - prev > 600) runs.push([]); runs.at(-1).push([X(t).toFixed(1), Y(v).toFixed(1)]); prev = t; }
+  const line = runs.map(r => "M" + r.join("L")).join(""), fill = runs.map(r => `M${r[0][0]},${Y(0)}L${r.join("L")}L${r.at(-1)[0]},${Y(0)}Z`).join("");
+  return `<path d="${fill}" fill="${color}" opacity="${soft}"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+}
+const mbps = b => b >= 1e6 ? `${(b/1e6).toFixed(b >= 1e7 ? 0 : 1)} Mbps` : b >= 1e4 ? `${(b/1e6).toFixed(2)} Mbps` : "0 Mbps";
 
 // ---------- tooltips ----------
 document.body.insertAdjacentHTML("beforeend", '<div id="tip"></div>');
 const tip = $("#tip");
 function showTip(html, x, y){
+  const over = $("dialog[open]") || document.body;   // an open dialog covers everything outside it
+  if (tip.parentNode !== over) over.append(tip);
   tip.innerHTML = html; tip.style.display = "block";
   tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, x + 14)) + "px";
   tip.style.top = Math.max(8, Math.min(innerHeight - tip.offsetHeight - 8, y + 16)) + "px";
