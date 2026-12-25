@@ -31,6 +31,15 @@ jobs:
           sudo tar xzf kubeconform.tgz -C /usr/local/bin kubeconform
           rm flux.tgz kubeconform.tgz
 
+      # etcd, kube-apiserver and kubectl. Keep to the cluster's minor version.
+      - name: Install a test API server
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/envtest.tgz" https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.37.0/envtest-v1.37.0-linux-amd64.tar.gz
+          echo "1d1c453633b72c161a5d5a886cde7ac850be1a2ac796a9e1d4ffacacc64868295bdd2d57aa66cd0c158f5ce510f5dfe3fbc61ac21bd3dcfb875bd70658aa663a  $RUNNER_TEMP/envtest.tgz" | sha512sum -c
+          mkdir -p "$RUNNER_TEMP/envtest"
+          tar xzf "$RUNNER_TEMP/envtest.tgz" -C "$RUNNER_TEMP/envtest" --strip-components=2
+          echo "KUBEBUILDER_ASSETS=$RUNNER_TEMP/envtest" >> "$GITHUB_ENV"
+
       # On a PR the checkout is a merge commit; its first parent is main.
       - name: Build, validate and check for removals
         env:
