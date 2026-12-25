@@ -214,6 +214,7 @@ spec:
                   name: forge-encryption-secret
                   key: INDEX_KEY
             - { name: Encryption__ActiveKeyId, value: v1 }
+            - { name: Encryption__WriteEnabled, value: "true" }
             - { name: BlobStorage__LocalPath, value: /data/images }
             # Turns on the homelab features (admin Homelab page, Forge MCP tool).
             - { name: Homelab__PrometheusUrl, value: "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090" }
