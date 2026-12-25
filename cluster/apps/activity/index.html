@@ -97,9 +97,6 @@ td:first-child{overflow-wrap:anywhere}
 .get{margin-bottom:12px}
 .get .n{font-weight:600}
 .wide{grid-column:1/-1}
-.plotbox{width:100%;height:180px;display:block;overflow:visible;touch-action:pan-y}
-.plotbox text{fill:var(--mute);font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-variant-numeric:tabular-nums}
-.plotbox .g{stroke:var(--line)}
 .drives{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 20px}
 .drives>div{display:flex;align-items:center;gap:14px;min-width:0}
 .drives .ring{width:96px;height:96px}.drives .full .v{stroke:var(--red)}
@@ -423,7 +420,6 @@ function drawDots(list){
 }
 
 // ---------- films and shows ----------
-const mbps = b => b >= 1e6 ? `${(b/1e6).toFixed(b >= 1e7 ? 0 : 1)} Mbps` : b >= 1e4 ? `${(b/1e6).toFixed(2)} Mbps` : "0 Mbps";
 const quality = w => w >= 3200 ? "4K" : w >= 2200 ? "1440p" : w >= 1600 ? "1080p" : w >= 1100 ? "720p" : "SD";
 const active = () => (data.watching || []).filter(s => !s.PlayState?.IsPaused);
 function people(){
@@ -457,8 +453,6 @@ function renderQueue(){
     <div class="sub">${d.moving && n === 0 ? `${esc(d.queue.speed)}B/s, ${esc(s.timeleft)} left` : d.queue.status === "Paused" ? "Paused" : "Waiting its turn"}</div></div>`).join("") +
     (rest > 0 ? `<p class="sub">${rest} more in the queue</p>` : "") || `<p class="empty">Nothing is downloading</p>`;
 }
-const dayAxis = (t0, len = DAY) => [0,1,2,3,4].map(i => `<span style="left:${i*25}%">${i === 4 ? "Now" : clock(t0 + len*i/4)}</span>`).join("");
-const niceMax = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1,2,5,10].find(m => m*e >= v) * e; };
 const FLOWS = () => [{name:"Streaming out", color:"#9887ef", pts:data.media.out}, {name:"Downloading in", color:"#d28e05", pts:data.media.got}];
 function renderMedia(){
   const m = data.media; if (!m) return;
@@ -467,13 +461,6 @@ function renderMedia(){
   $("#flow-k").innerHTML = flowKeys(FLOWS()) +
     `<span>Streamed in 24 h<b class="num">${big(m.sent)}</b></span><span>Jellyfin is using<b class="num">${m.cpu.toFixed(2)} cores</b></span>`;
   drawFlows("#flow", "#flow-x", FLOWS());
-}
-// A line over a soft fill. A gap longer than two samples (something was down) breaks both.
-function area(pts, X, Y, color, soft = .2){
-  const runs = []; let prev = 0;
-  for (const [t,v] of pts){ if (t - prev > 600) runs.push([]); runs.at(-1).push([X(t).toFixed(1), Y(v).toFixed(1)]); prev = t; }
-  const line = runs.map(r => "M" + r.join("L")).join(""), fill = runs.map(r => `M${r[0][0]},${Y(0)}L${r.join("L")}L${r.at(-1)[0]},${Y(0)}Z`).join("");
-  return `<path d="${fill}" fill="${color}" opacity="${soft}"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
 }
 function drawFlows(sel, axis, flows){
   const svg = $(sel), W = svg.clientWidth, H = 180, t1 = now(), t0 = t1 - DAY;
@@ -616,8 +603,8 @@ function renderScene(items){
   // Built once, then only updated, so the lights and levels animate smoothly.
   if (box.dataset.names !== names){
     box.dataset.names = names;
-    box.innerHTML = p.nodes.map(n => `<div class="machine"><svg viewBox="0 0 200 152" role="img">${SHAPES[shape(n.name)]}</svg>
-      <div class="cap"><b>${esc(machine(n.name))}</b><i></i><span></span></div></div>`).join("");
+    box.innerHTML = p.nodes.map(n => `<a class="machine open" href="#${esc(n.name)}"><svg viewBox="0 0 200 152" role="img">${SHAPES[shape(n.name)]}</svg>
+      <div class="cap"><b>${esc(machine(n.name))}</b><i></i><span></span></div></a>`).join("");
   }
   p.nodes.forEach((n,i) => {
     const el = box.children[i], v = n.cpu ?? 0, text = n.cpu == null ? "–" : Math.round(v) + "%", lit = v > 0 ? Math.max(1, Math.round(v / 10)) : 0;
@@ -768,5 +755,6 @@ poll("Image cache", loadCache, 60000, renderCache);
 setInterval(() => { if (!document.hidden && data.prom) renderNow(); }, 1000);
 addEventListener("resize", () => { if (span) drawCpu(); renderCache(); renderMedia(); renderInternet(); renderDeploys(); });
 </script>
+<script src="/machine.js"></script>
 </body>
 </html>
