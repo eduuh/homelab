@@ -94,6 +94,30 @@ h2{font-size:19px;font-weight:600;margin:0 0 16px}
 .axis span{position:absolute;top:6px;transform:translateX(-50%);white-space:nowrap}
 .axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
 #note{margin:12px 0 0}
+.cache{display:grid;grid-template-columns:190px minmax(0,1fr);gap:28px;align-items:center}
+.drive{text-align:center}
+.drive svg{width:130px;height:150px;display:block;margin:0 auto 10px}
+.drive b{display:block;font-size:30px;line-height:1.15;font-weight:700}
+#map{position:relative;height:380px}
+.tile{position:absolute;padding:1px}
+.tile div{height:100%;border-radius:4px;background:#1f5f9f;padding:6px 8px;overflow:hidden;font-size:14px;line-height:1.25}
+.tile.off div,.sw.off{background:#565d68}
+.tile.bare div{padding:0}
+.tile:hover div{filter:brightness(1.3)}
+#tip{overflow-wrap:anywhere}
+.tile b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.facts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:14px 0 0;font-size:14.5px}
+.facts span{display:flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:4px;background:#1f5f9f}
+.facts .bad{color:#ff8a8a;font-weight:600}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:600;padding:6px 0;color:#7fb9f5}
+#find{width:100%;max-width:360px;margin:10px 0;padding:10px 12px;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.list{max-height:420px;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--line)}
+th{font-size:14.5px;color:var(--mute);font-weight:600;position:sticky;top:0;background:var(--panel)}
+td:first-child{overflow-wrap:anywhere}
 #tip{position:fixed;pointer-events:none;background:#0f1012;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14.5px;z-index:9;max-width:320px;display:none}
 #tip div{display:flex;align-items:center;gap:8px}
 #err{background:rgba(255,92,92,.1);color:#ff9d9d;border:1px solid rgba(255,92,92,.25);padding:10px 14px;border-radius:10px;margin-bottom:16px}
@@ -104,6 +128,7 @@ h2{font-size:19px;font-weight:600;margin:0 0 16px}
   #jobs .last{grid-column:2}#jobs .track,#jobs .axis{grid-column:1/-1}
   .tl .name,.tl .last{margin-top:10px}.tl .pad{display:none}
   .legend b{margin-left:0}
+  .cache{grid-template-columns:minmax(0,1fr)}#map{height:460px}
   header{padding:18px 18px 0}h1{font-size:38px;width:100%}#updated{margin-left:0}
   .lab{grid-template-columns:1fr 1fr;gap:20px 12px;padding:18px}
   .machines{grid-column:1/-1;grid-row:1}.pipe{display:none}.end svg{width:80px;height:64px}
@@ -149,6 +174,26 @@ h2{font-size:19px;font-weight:600;margin:0 0 16px}
     </div>
     <div class="tl" id="jobs"></div>
     <p class="sub" id="note"></p>
+  </section>
+  <section class="card" style="margin-top:16px">
+    <h2>App images kept on the cache drive</h2>
+    <div class="cache">
+      <div class="drive">
+        <svg viewBox="0 0 130 150" aria-hidden="true">
+          <defs><clipPath id="can"><path d="M10 24V126c0 11 25 20 55 20s55-9 55-20V24c0 11-25 20-55 20S10 35 10 24Z"/></clipPath></defs>
+          <path d="M10 24V126c0 11 25 20 55 20s55-9 55-20V24Z" fill="#2b3a57"/>
+          <rect id="can-l" clip-path="url(#can)" x="0" y="150" width="130" height="150" fill="#338ced"/>
+          <ellipse cx="65" cy="24" rx="55" ry="20" fill="#e6eef7"/>
+        </svg>
+        <b id="cache-size">–</b><span class="sub" id="cache-of"></span>
+      </div>
+      <div><div id="map" aria-hidden="true"></div></div>
+    </div>
+    <div class="facts" id="facts"></div>
+    <details><summary>See every image</summary>
+      <input id="find" type="search" placeholder="Search images" aria-label="Search images">
+      <div class="list"><table><thead><tr><th>Image</th><th>Size</th><th>Fetched in 24 h</th><th>Used now</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </details>
   </section>
 </main>
 <div id="tip"></div>
@@ -199,7 +244,7 @@ const ago = t => { const s = now() - t; return s < 60 ? "just now" : s < 3600 ? 
 const clock = t => new Date(t*1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
 
 // ---------- data ----------
-const data = { prom:null, cpu:null, downloads:null, errors:{} };
+const data = { prom:null, cpu:null, downloads:null, cache:null, errors:{} };
 async function getJSON(url){
   const r = await fetch(url, {credentials:"same-origin", signal:AbortSignal.timeout(20000)});
   if (!r.ok) throw new Error(`${r.status}`);
@@ -260,6 +305,70 @@ async function loadDownloads(){
     queue:q.queue, moving:q.queue.status === "Downloading",
     unpacking:h.history.slots.filter(s => !["Completed","Failed"].includes(s.status))
   };
+}
+
+// Pods name images loosely (nginx:1.30); the cache stores docker.io/library/nginx.
+function repoOf(image){
+  let i = image.split("@")[0].replace(/:[^/:]*$/, "");
+  if (!i.includes("/")) return "docker.io/library/" + i;
+  return /[.:]/.test(i.split("/")[0]) ? i : "docker.io/" + i;
+}
+async function loadCache(){
+  const [up, size, pulls, used] = await Promise.all([
+    prom('max(up{instance="10.10.0.203:5000"})'), prom("max by (repo)(zot_repo_storage_bytes) > 0"),
+    prom("sum by (repo)(increase(zot_repo_downloads_total[24h]))"),
+    prom('max by (image, image_spec)({__name__=~"kube_pod_(init_)?container_info"})')
+  ]);
+  const use = new Set(used.map(r => repoOf(r.metric.image_spec || r.metric.image)));
+  const got = Object.fromEntries(pulls.map(r => [r.metric.repo, Math.round(+r.value[1])]));
+  const images = size.map(r => ({repo:r.metric.repo, bytes:+r.value[1], pulls:got[r.metric.repo] || 0, used:use.has(r.metric.repo)}))
+    .sort((a,b) => b.bytes - a.bytes);
+  if (!images.length || up[0]?.value[1] !== "1") throw new Error("the cache is not answering");
+  const have = new Set(images.map(i => i.repo));
+  data.cache = {images, missing:[...use].filter(u => !have.has(u)).sort()};
+}
+
+// ---------- image cache ----------
+const DISK_BYTES = 100 * 2**30;   // the container's disk, set in network/deploy-image-cache.sh
+const size = b => b >= 1e9 ? `${(b/1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b/1e6)} MB` : "under 1 MB";
+const short = r => r.startsWith("factory.talos.dev/") ? "Talos installer" : r.split("/").at(-1);
+// Squarified treemap: fill the shorter side row by row while tiles get squarer.
+function treemap(items, W, H){
+  const out = [], total = items.reduce((a,i) => a + i.bytes, 0), k = W * H / total;
+  let x = 0, y = 0, w = W, h = H, row = [], area = 0;
+  const worst = (r, a, side) => Math.max(...r.map(i => Math.max(side*side*i.bytes*k/(a*a), a*a/(side*side*i.bytes*k))));
+  const flush = () => {
+    const tall = w >= h, side = tall ? h : w, thick = area / side; let o = 0;
+    for (const i of row){ const len = i.bytes * k / thick; out.push(tall ? {i, x, y:y+o, w:thick, h:len} : {i, x:x+o, y, w:len, h:thick}); o += len; }
+    if (tall){ x += thick; w -= thick; } else { y += thick; h -= thick; }
+    row = []; area = 0;
+  };
+  for (const i of items){
+    const a = i.bytes * k, side = Math.min(w, h);
+    if (row.length && worst([...row, i], area + a, side) > worst(row, area, side)) flush();
+    row.push(i); area += a;
+  }
+  if (row.length) flush();
+  return out;
+}
+function renderCache(){
+  const c = data.cache; if (!c) return;
+  const total = c.images.reduce((a,i) => a + i.bytes, 0), pct = Math.min(100, 100 * total / DISK_BYTES), map = $("#map");
+  $("#cache-size").textContent = size(total);
+  $("#cache-of").textContent = `${c.images.length} images, about ${Math.round(pct)}% of the drive`;
+  $("#can-l").setAttribute("y", 146 - 1.02 * pct);
+  map.innerHTML = treemap(c.images, map.clientWidth, map.clientHeight).map(t => {
+    const room = t.w > 74 && t.h > 48;
+    return `<div class="tile ${t.i.used ? "" : "off"} ${room ? "" : "bare"}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" data-tip="${esc(`${t.i.repo}. ${size(t.i.bytes)}. ${t.i.used ? "In use now" : "Not used by a running app"}`)}"><div>${room ? `<b>${esc(short(t.i.repo))}</b>${size(t.i.bytes)}` : ""}</div></div>`;
+  }).join("");
+  const used = c.images.filter(i => i.used).length;
+  $("#facts").innerHTML = `<span><i class="sw"></i>${used} in use now</span><span><i class="sw off"></i>${c.images.length - used} not used by a running app</span>` +
+    (c.missing.length ? `<span class="bad">Running but not cached: ${esc(c.missing.join(", "))}</span>` : `<span>Every running app has its image cached (matched by name, not version)</span>`);
+  renderRows();
+}
+function renderRows(){
+  const q = $("#find").value.trim().toLowerCase(), list = (data.cache?.images || []).filter(i => i.repo.toLowerCase().includes(q));
+  $("#rows").innerHTML = list.map(i => `<tr><td>${esc(i.repo)}</td><td class="num">${size(i.bytes)}</td><td class="num">${i.pulls || "–"}</td><td>${i.used ? "Yes" : "No"}</td></tr>`).join("") || `<tr><td colspan="4">No image matches</td></tr>`;
 }
 
 // ---------- running now ----------
@@ -445,6 +554,10 @@ for (const ev of ["pointerover", "focusin"]) $("#jobs").addEventListener(ev, e =
 });
 for (const ev of ["pointerout", "focusout"]) $("#jobs").addEventListener(ev, hideTip);
 
+$("#map").addEventListener("pointermove", e => { const t = e.target.closest(".tile"); if (t) showTip(esc(t.dataset.tip), e.clientX, e.clientY); });
+$("#map").addEventListener("pointerleave", hideTip);
+$("#find").addEventListener("input", renderRows);
+
 // ---------- refresh ----------
 async function poll(name, load, every, after){
   if (!document.hidden){
@@ -460,8 +573,9 @@ async function poll(name, load, every, after){
 poll("Prometheus", loadProm, 15000, () => { renderNow(); renderDay(); });
 poll("CPU history", loadCpu, 60000, renderDay);
 poll("SABnzbd", loadDownloads, 5000, renderNow);
+poll("Image cache", loadCache, 60000, renderCache);
 setInterval(() => { if (!document.hidden && data.prom) renderNow(); }, 1000);
-addEventListener("resize", () => { if (span) drawCpu(); });
+addEventListener("resize", () => { if (span) drawCpu(); renderCache(); });
 </script>
 </body>
 </html>
