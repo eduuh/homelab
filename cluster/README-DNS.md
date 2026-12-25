@@ -126,10 +126,10 @@ The cluster is **not** internet-facing. Cloudflare should hold `*.eduuh.com` as
 (orange cloud) record makes Cloudflare try to reach a non-existent origin and
 return `522`.
 
-The exceptions are four proxied CNAMEs to one Cloudflare Tunnel
+The exceptions are three proxied CNAMEs to one Cloudflare Tunnel
 (`cluster/apps/forge-mcp-tunnel.yaml`). `n8n-hooks.eduuh.com` publishes only
 n8n's `/webhook/` paths. `forge-mcp.eduuh.com` publishes only Forge's MCP
-paths for the claude.ai connector. `eduuh.com` publishes the blog and `dsa.eduuh.com` Byte Safari. On the LAN the Pi-hole wildcard still sends
+paths for the claude.ai connector. `dsa.eduuh.com` publishes Byte Safari. On the LAN the Pi-hole wildcard still sends
 that name to the ingress, where the `forge-api` Ingress serves it.
 
 Remote access is via Tailscale, and OPNsense is the only house machine on the
