@@ -13,6 +13,7 @@ resources:
   - forge.yaml
   - forge-mcp-tunnel.yaml
   - wira360-web.yaml
+  - mt5-web.yaml
   - it-tools.yaml
   - registry.yaml
   - image-cache.yaml

@@ -207,6 +207,11 @@ pages:
                 url: https://money.eduuh.com
                 check-url: http://trading-web.forge.svc.cluster.local:80
                 icon: mdi:chart-line
+              - &mt5
+                title: MT5 markets
+                url: https://mt5.eduuh.com
+                check-url: http://mt5-web.forge.svc.cluster.local:80/markets
+                icon: mdi:chart-areaspline
 
           - type: monitor
             title: My sites
@@ -1079,6 +1084,7 @@ pages:
               - *hotspot
               - *typing
               - *money
+              - *mt5
               - *portfolio
               - *work
               - *blog

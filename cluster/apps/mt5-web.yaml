@@ -1,0 +1,77 @@
+# MT5 market pages: a static site built by eduuh/mt5's Web image workflow. The
+# browser, not this pod, calls the MT5 data plane on the Windows host, with an
+# API key kept in that browser. The pages hold no data, so there is no
+# Authentik login here.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mt5-web
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mt5-web
+  template:
+    metadata:
+      labels:
+        app: mt5-web
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/mt5-web:sha-7177999@sha256:55e756c5950e14f28cded80992790898271682664a0e3dfc1f3b091636f2a8af
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /markets, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /markets, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mt5-web
+  namespace: forge
+spec:
+  selector:
+    app: mt5-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mt5-web
+  namespace: forge
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [mt5.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: mt5.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mt5-web
+                port: { name: http }
