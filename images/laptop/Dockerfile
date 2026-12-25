@@ -3,6 +3,9 @@
 # they live on the home volume (start.sh in cluster/apps/laptop.yaml).
 FROM codercom/code-server:4.151.0-noble@sha256:506d084fb5cc177a0908280308272b0fe504e62194492c2e55a4afc34fccf235
 
+# Ties the GHCR package to this repo, whose workflow pushes it.
+LABEL org.opencontainers.image.source=https://github.com/eduuh/homelab
+
 ARG NODE_VERSION=26.15.1
 ARG NODE_SHA256=382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae
 
