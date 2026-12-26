@@ -108,11 +108,6 @@ metadata:
 spec:
   serviceName: repo-runner
   replicas: 8
-  # TODO: remove once the runners are idle. It updates pods 6 and 7 without
-  # restarting 0-5, which would kill their running jobs.
-  updateStrategy:
-    rollingUpdate:
-      partition: 6
   podManagementPolicy: Parallel
   selector:
     matchLabels:

@@ -220,7 +220,7 @@ export function running(s){
     }
   }
   // Back-to-back jobs look like one, so this is how long the runner has been busy, not one job's time.
-  for (const r of p?.ci || []) out.push({name:ciName(r.pod), right:r.since ? `Busy for ${dur(now() - r.since)}` : "", icon:/release/.test(r.pod) ? "ship" : "code", sub:`GitHub Actions on the ${machine(r.node)}`});
+  for (const r of p?.ci || []) out.push({id:r.pod, name:`${ciName(r.pod)} · ${machine(r.node)}`, right:r.since ? `Busy for ${dur(now() - r.since)}` : "", icon:/release/.test(r.pod) ? "ship" : "code", sub:"GitHub Actions"});
   for (const r of p?.rebuild || []) out.push({name:`Rebuilding ${r.pvc}`, icon:"copy", rebuild:true, pct:r.pct, sub:"Making another copy of this volume"});
   for (const r of p?.restore || []) out.push({name:`Restoring ${r.volume}`, icon:"back", pct:r.pct, sub:"Copying this volume back from its backup"});
   out.push(...deploying(s));

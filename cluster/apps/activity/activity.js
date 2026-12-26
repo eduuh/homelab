@@ -23,9 +23,9 @@ function Latest(){
 const Running = () => {
   useTick();
   const s = useAll(), all = running(s), items = all.filter(i => !i.busy && !i.queued);
-  const more = (title, list) => list.length > 0 && html`<div><h3 class="next">${title}</h3><div class="items">${list.map(i => html`<${Item} key=${i.name} i=${i}/>`)}</div></div>`;
+  const more = (title, list) => list.length > 0 && html`<div><h3 class="next">${title}</h3><div class="items">${list.map(i => html`<${Item} key=${i.id || i.name} i=${i}/>`)}</div></div>`;
   return html`<${Card} title="Running now" note=${items.length > 1 && items.length}>
-    <div class="items">${items.map(i => html`<${Item} key=${i.name} i=${i}/>`)}${!items.length && (s.prom ? html`<${Item} i=${{name:"Nothing is running", icon:"check", idle:true, sub:lastDone(s.prom)}}/>` : html`<${Empty}>${waiting(s.errors, "Prometheus")}<//>`)}</div>
+    <div class="items">${items.map(i => html`<${Item} key=${i.id || i.name} i=${i}/>`)}${!items.length && (s.prom ? html`<${Item} i=${{name:"Nothing is running", icon:"check", idle:true, sub:lastDone(s.prom)}}/>` : html`<${Empty}>${waiting(s.errors, "Prometheus")}<//>`)}</div>
     <div class="more">${more("Waiting to deploy", all.filter(i => i.queued))}${more("Why machines are busy", all.filter(i => i.busy))}</div><//>`;
 };
 const TopCpu = () => {
