@@ -14,17 +14,22 @@ const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,100}$/;
 // npm run deploy, which backs the database up first.
 const takesBranch = p => p in APPS && p.endsWith("-web");
 
+// What a run is for. A merge's own title only names the branch; the pull request's title is the paragraph after it.
+function titleOf(r){
+  if (r.event !== "push") return r.display_title;
+  const [first, second] = (r.head_commit?.message || r.display_title).split(/\n+/), pr = first.match(/^Merge pull request (#\d+)/)?.[1];
+  return `${r.name}: ${/^Merge /.test(first) && second ? `${second}${pr ? ` (${pr})` : ""}` : first}`;
+}
 export async function loadRuns(){
   const both = await Promise.all(["images", "content", "promote"].map(w => getJSON(`/api/deploys/${w}`)));
-  return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:r.display_title, url:r.html_url, at:Date.parse(r.created_at) / 1000,
+  return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:titleOf(r), url:r.html_url, at:Date.parse(r.created_at) / 1000,
     end:Date.parse(r.updated_at) / 1000, status:r.status === "completed" ? r.conclusion : r.status === "in_progress" ? "running" : "queued"})).sort((a,b) => b.at - a.at);
 }
 // What each release runner is working on, by the runner's name. Pull requests never run on one.
 export async function loadJobs(){
   const runs = (await getJSON("/api/jobs")).workflow_runs.filter(r => r.event !== "pull_request"), out = {};
   await Promise.all(runs.map(async r => {
-    // A merge's own title only names the branch; the pull request's title is the paragraph after it.
-    const [first, second] = (r.head_commit?.message || "").split(/\n+/), what = r.event === "push" ? `${r.name}: ${/^Merge /.test(first) && second || first}` : r.display_title;
+    const what = titleOf(r);
     for (const j of (await getJSON(`/api/jobs/${r.id}`)).jobs) if (j.status === "in_progress") out[j.runner_name] = {what, step:j.name};
   }));
   return out;
