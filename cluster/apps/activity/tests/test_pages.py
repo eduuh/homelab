@@ -27,7 +27,7 @@ addEventListener("error", e => fail(`${e.message} (line ${e.lineno})`));
 addEventListener("unhandledrejection", e => fail(String(e.reason)));
 window.fetch = async url => {
   const body = url.includes("/api/prom/") ? {status:"success", data:{result:[]}} : url.endsWith("/apps.json") ? APPS
-    : url.includes("/api/deploys/") ? {workflow_runs:[]} : /\/api\/(alerts|commits|watching|upcoming)/.test(url) ? [] : {};
+    : /\/api\/(deploys|jobs)/.test(url) ? {workflow_runs:[]} : /\/api\/(alerts|commits|watching|upcoming)/.test(url) ? [] : {};
   return {ok:true, status:200, type:"basic", json:async () => body};
 };
 const APPS = %s;
@@ -179,6 +179,22 @@ class Pages(unittest.TestCase):
                          ["CI for homelab · Desktop", "CI for wira360 · ThinkPad", "Release of wira360 · Desktop"])
         self.assertEqual(len(re.findall(r"Busy for 10&nbsp;min", dom)), 1)
 
+    def test_a_release_says_what_it_releases(self):
+        for event, title, name in [("workflow_dispatch", "Promote portfolio-web sha-1234567", "Promote portfolio-web sha-1234567"),
+                                   ("push", "Merge pull request #1 from x/y", "Content Release: feat: call tree")]:
+            with self.subTest(event=event):
+                run_ = {"id": 7, "event": event, "name": "Content Release", "display_title": title,
+                        "head_commit": {"message": "Merge pull request #1 from x/y\n\nfeat: call tree"}}
+                job = {"name": "publish (atlas-api)", "status": "in_progress", "runner_name": "wira360-cluster-release"}
+                answers = f"""<script>{{ const quiet = window.fetch, answer = o => ({{ok:true, status:200, type:"basic", json:async () => o}});
+                window.fetch = async url => url === "/api/jobs" ? answer({json.dumps({"workflow_runs": [run_]})})
+                  : url === "/api/jobs/7" ? answer({json.dumps({"jobs": [job]})}) : quiet(url); }}</script>"""
+                dom = run(with_ci(standalone("index.html")).replace("</body>", answers + "</body>"))
+                self.assertEqual(problems(dom), [])
+                self.assertIn(f'title="{name} · Desktop"', dom)
+                self.assertIn('title="CI for wira360 · ThinkPad"', dom)
+                self.assertIn("publish (atlas-api)", re.sub(r"<script>.*?</script>", "", dom, flags=re.S))
+
     def test_the_firewall_page_shows_the_last_speed_test(self):
         answer = """<script>{ const quiet = window.fetch;
         window.fetch = async url => url.endsWith("/api/speedtest") ? {ok:true, status:200, type:"basic", json:async () => ({data:
@@ -207,18 +223,20 @@ class Pages(unittest.TestCase):
         page = """<script>{ const sent = [], quiet = window.fetch, answer = o => ({ok:true, status:200, type:"basic", json:async () => o});
         const spec = image_spec => ({metric:{image_spec}, value:[0, "1"]});
         window.fetch = async (url, o) => o?.method === "POST" ? (sent.push(url), {ok:true, status:204, type:"basic"})
-          : decodeURIComponent(url).includes("personal-web") ? answer({status:"success", data:{result:[spec("ghcr.io/eduuh/portfolio-web:sha-abcdef1@sha256:0"), spec("registry.eduuh.com/personal-web:sha-1234567@sha256:0")]}}) : quiet(url);
+          : decodeURIComponent(url).includes("personal-web") ? answer({status:"success", data:{result:[spec("IMAGE@sha256:0")]}}) : quiet(url);
         const buttons = () => [...document.querySelectorAll(".live .btn")];
         const steps = [
-          () => { document.documentElement.dataset.off = buttons().map(b => b.disabled); buttons()[0].click(); },
+          () => { buttons()[0].click(); },
           () => { document.documentElement.dataset.asked = `${sent.length} ${document.querySelector(".live .say").textContent}`; buttons()[0].click(); },
           () => { document.documentElement.dataset.sent = sent.join(" "); }];
         const next = () => { if (buttons().some(b => !b.disabled)) steps.shift()(); if (steps.length) setTimeout(next, 200); }; next(); }</script></body>"""
-        dom = run(standalone("index.html").replace("</body>", page), CHANGES)
+        by_hand, dom = (run(standalone("index.html").replace("</body>", page.replace("IMAGE", image)), CHANGES)
+                        for image in ("registry.eduuh.com/personal-web:sha-1234567", "ghcr.io/eduuh/personal-web:sha-abcdef1"))
+        self.assertIn("Deployed by hand: merge it first", by_hand)   # that build is not on main
+        self.assertNotIn("data-sent", re.sub(r"<script>.*?</script>", "", by_hand, flags=re.S))
         self.assertEqual(problems(dom), [])
-        self.assertIn('data-off="false,true"', dom)   # a build deployed by hand is not on main
-        self.assertIn('data-asked="0 Make sha-abcdef1 public at portfolio.eduuh.com?"', dom)
-        self.assertIn('data-sent="/api/deploy/live/portfolio-web/sha-abcdef1"', dom)
+        self.assertIn('data-asked="0 Make sha-abcdef1 public at work.eduuh.com?"', dom)
+        self.assertIn('data-sent="/api/deploy/live/personal-web/sha-abcdef1"', dom)
 
     def test_a_broken_page_is_caught(self):
         # One name missing while drawing, and one in a loader, which the page retries.

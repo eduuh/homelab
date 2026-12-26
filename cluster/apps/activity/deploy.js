@@ -19,6 +19,16 @@ export async function loadRuns(){
   return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:r.display_title, url:r.html_url, at:Date.parse(r.created_at) / 1000,
     end:Date.parse(r.updated_at) / 1000, status:r.status === "completed" ? r.conclusion : r.status === "in_progress" ? "running" : "queued"})).sort((a,b) => b.at - a.at);
 }
+// What each release runner is working on, by the runner's name. Pull requests never run on one.
+export async function loadJobs(){
+  const runs = (await getJSON("/api/jobs")).workflow_runs.filter(r => r.event !== "pull_request"), out = {};
+  await Promise.all(runs.map(async r => {
+    // A merge's own title only names the branch; the pull request's title is the paragraph after it.
+    const [first, second] = (r.head_commit?.message || "").split(/\n+/), what = r.event === "push" ? `${r.name}: ${/^Merge /.test(first) && second || first}` : r.display_title;
+    for (const j of (await getJSON(`/api/jobs/${r.id}`)).jobs) if (j.status === "in_progress") out[j.runner_name] = {what, step:j.name};
+  }));
+  return out;
+}
 async function start(url){
   let r;
   try { r = await fetch(url, {method:"POST", credentials:"same-origin", redirect:"manual", signal:AbortSignal.timeout(20000)}); }
@@ -29,7 +39,7 @@ async function start(url){
 
 // ---------- production ----------
 // The sites Cloudflare serves to the public only when someone promotes the homelab's build.
-export const PROMOTED = {"portfolio-web":"portfolio.eduuh.com", "personal-web":"work.eduuh.com"};
+export const PROMOTED = {"personal-web":"work.eduuh.com"};
 const label = p => APPS[p] || SITES[p];
 // Which build of each the homelab runs. Two at once means it is changing over.
 export async function loadBuilds(){
