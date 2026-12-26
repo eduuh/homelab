@@ -282,3 +282,8 @@ export const jobsSince = (p, t0) => (p?.groups || []).filter(g => !g.routine)
   .sort((a,b) => rank(b) - rank(a) || b.runs.at(-1).start - a.runs.at(-1).start);
 export const endOf = r => r.end || (r.active ? now() : r.start);
 export const outcome = r => r.failed ? "Failed" : r.active ? `Running for ${dur(now() - r.start)}` : r.end ? `Took ${dur(r.end - r.start)}` : "Outcome unknown";
+
+// "LonghornVolumeDegraded" reads as Longhorn volume degraded; an abbreviation such as CPU stays one.
+export const words = n => n.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(" ").map((w, i) => i && !/^[A-Z]{2,}$/.test(w) ? w.toLowerCase() : w).join(" ");
+// The summary. A volume's 40-character id gives way to the name of its claim, or to its first part.
+export const alertTitle = a => (a.annotations.summary || a.annotations.description || words(a.labels.alertname)).replace(/\b(pvc-[0-9a-f]{8})-[0-9a-f-]{27}\b/g, (_, short) => a.labels.pvc || short);

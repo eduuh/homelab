@@ -36,7 +36,7 @@ function coming({shows, films}){
     const [on, kind] = [[f.digitalRelease,"Digital"], [f.physicalRelease,"Disc"], [f.inCinemas,"Cinema"]].filter(([d]) => d).map(([d,k]) => [d.slice(0,10), k]).filter(([d]) => d >= first && d <= last).sort()[0] || [];
     if (on) out["f" + f.id] = {on, more:0, name:f.title, title:f.title, url:`https://radarr.eduuh.com/movie/${encodeURIComponent(f.titleSlug)}`, img:poster(f.images)?.replace("/t/p/original/", "/t/p/w342/"), sub:kind};
   }
-  return Object.entries(out).sort((a,b) => a[1].on.localeCompare(b[1].on)).slice(0, 14).map(([id, f]) => ({...f, id, when:label(f.on), sub:f.more ? `${f.sub} + ${f.more} more` : f.sub}));
+  return Object.entries(out).sort((a,b) => a[1].on.localeCompare(b[1].on)).slice(0, 14).map(([id, f]) => ({...f, id, when:label(f.on), sub:f.more ? `${f.sub} +${f.more}\u00a0more` : f.sub}));
 }
 async function loadDownloads(){
   const [q, h] = await Promise.all([getJSON("/api/downloads"), getJSON("/api/unpacking")]);

@@ -92,7 +92,7 @@ function Devices({s}){
   const pick = p => { const got = p.find(x => !picked.includes(x)); setPicked(got && !SHOW[got] ? p.filter(x => SHOW[x] || x === got) : p); };
   return html`<${Card} title="Devices" note="seen in 30 days" stale=${s.errors.Devices}>
     <${Chips} label="Show only these devices" picked=${picked} onPick=${pick} items=${[...Object.keys(SHOW), ...nets].map(name => ({name, count:all.filter(d => is(d, name)).length}))}/>
-    <input class="find" type="search" placeholder="Search name, address or maker" aria-label="Search devices" value=${q} onInput=${e => setQ(e.target.value)}/>
+    <input class="find" type="search" placeholder="Name, address or maker" aria-label="Search devices" value=${q} onInput=${e => setQ(e.target.value)}/>
     <div class="devices"><${Long} items=${list} first=${wide ? 12 : 8} noun="devices">${d => html`<${Device} key=${d.mac} d=${d}/>`}<//></div>${!list.length && html`<${Empty}>No device matches<//>`}
     <p class="sub foot">A phone with a private Wi-Fi address counts as a new device each time that address changes.</p><//>`;
 }
@@ -101,8 +101,8 @@ function Devices({s}){
 function Top({s}){
   const n = s.internet, d = s.devices, bad = s.errors["Internet use"], down = n?.down.at(-1), old = down && now() - down[0] > 900, here = d?.filter(x => x.on).length, fresh = d?.filter(isNew).length;
   const why = [n && !old ? `${mbps(n.up.at(-1)?.[1] || 0)} up` : "", d ? `${here} ${here === 1 ? "device" : "devices"} here` : "", fresh ? `${fresh} new this week` : ""].filter(Boolean).join(" · ");
-  return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${!n ? bad ? "Unknown" : "Loading…" : old ? "No figures" : html`${mbps(down?.[1] || 0)}<small> down</small>`} why=${why}>
-    ${n && html`<${Strip} items=${[["Today", big(n.days.at(-1).all || 0)], ["7 days", n.week == null ? "–" : big(n.week)], ["30 days", n.month == null ? "–" : big(n.month)]]}/>`}<//>`;
+  return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${!n ? bad ? "Unknown" : "Loading…" : old ? "No figures" : html`${mbps(down?.[1] || 0)}<small> down</small>`} why=${why} short=${n && !old && d ? `${mbps(n.up.at(-1)?.[1] || 0)} up · ${here} devices` : null}>
+    ${n && html`<${Strip} items=${[["Down today", big(n.days.at(-1).all || 0)], ["7 days", n.week == null ? "–" : big(n.week)], ["30 days", n.month == null ? "–" : big(n.month)]]}/>`}<//>`;
 }
 const App = () => { const s = useAll();
   return html`<${Top} s=${s}/><${Views} views=${[{id:"internet", name:"Internet", body:html`<${Internet} s=${s}/>`}, {id:"devices", name:"Devices", body:html`<${Devices} s=${s}/>`}]}/>`; };

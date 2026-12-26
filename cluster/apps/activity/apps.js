@@ -3,6 +3,7 @@ import {html, render, useEffect, useRef, useState} from "./preact.js";
 import {begin, getState, setState, showView, source, useAll, useStore, useWide, waiting} from "./store.js";
 import {Card, Chips, Empty, Gauge, Icon, LineChart, More, Raw, Sheet, Stats, Tabs} from "./ui.js";
 import {Alerts, Hills} from "./hero.js";
+import {alertTitle} from "./sources.js";
 
 // ---------- loading ----------
 async function loadApps(){
@@ -87,13 +88,15 @@ function state(a, c){
   const ok = c?.ok[a.name];
   return ok == null ? {text:"Not checked"} : ok ? {up:true, text:"Up", time:ms(c.time[a.name])} : {down:true, text:c.down[a.name] == null ? "Down" : `Down for ${since(now() - c.down[a.name])}`};
 }
-const Hours = ({a, c}) => c && html`<span class="hours" aria-hidden="true">${Array.from({length:24}, (_, i) => { const v = c.day[a.name]?.[c.end - (23 - i)*3600]; return html`<i class=${v == null ? "" : v > .99 ? "up" : v > 0 ? "some" : "out"}/>`; })}</span>`;
+// One block an hour, or for every two where there is no room to tell 24 apart; the worse hour counts.
+const Hours = ({a, c, each = 1}) => c && html`<span class="hours" aria-hidden="true">${Array.from({length:24 / each}, (_, i) => {
+  const got = Array.from({length:each}, (_, k) => c.day[a.name]?.[c.end - (23 - i*each - k)*3600]).filter(v => v != null), v = got.length ? Math.min(...got) : null; return html`<i class=${v == null ? "" : v > .99 ? "up" : v > 0 ? "some" : "out"}/>`; })}</span>`;
 const Out = ({a, ...rest}) => html`<a href=${a.url} target="_blank" rel="noreferrer" ...${rest}/>`;
 const more = a => () => { location.hash = encodeURIComponent(a.name); };
 // On a phone's launcher a tap opens the app. The status list, and the button on a wide screen's tile, open its details.
 const Launch = ({a, st, pick}) => html`<${Out} a=${a} class="launch ${st.down ? "down" : ""} ${pick ? "pick" : ""}"><${Logo} a=${a}/><span class="n">${a.name}</span>${st.down && html`<span class="off-tag">Down</span>`}<//>`;
 const Status = ({a, st, c, on}) => html`<button type="button" class="item opens app ${st.down ? "down" : ""}" onClick=${more(a)}><${Logo} a=${a}/>
-  <span class="txt"><span class="n">${a.name}</span><span class="sub ${st.down ? "bad" : ""}">${[st.text, st.time, on.join(", ")].filter(Boolean).join(" · ")}</span></span><${Hours} a=${a} c=${c}/><${Icon} name="next" class="ic go"/></button>`;
+  <span class="txt"><span class="n">${a.name}</span><span class="sub ${st.down ? "bad" : ""}">${[st.text, st.time, on.join(", ")].filter(Boolean).join(" · ")}</span></span><${Hours} a=${a} c=${c} each=${2}/><${Icon} name="next" class="ic go"/></button>`;
 const Tile = ({a, st, c, on, pick}) => html`<div class="tile ${st.down ? "down" : ""} ${pick ? "pick" : ""}"><${Logo} a=${a}/>
   <div class="txt"><${Out} a=${a} class="n">${a.name}<//><span class="about">${a.about}</span><span class="sub ${st.down ? "bad" : ""}" title=${on.join(", ")}>${[st.text, st.time, on.join(", ")].filter(Boolean).join(" · ")}</span><${Hours} a=${a} c=${c}/></div>
   <button type="button" class="info" aria-label="Details for ${a.name}" title="Details" onClick=${more(a)}><${Icon} name="info"/></button></div>`;
@@ -156,7 +159,7 @@ function Clock({w}){
 function trouble(s){
   const c = checksOf(s), down = (s.apps || []).filter(a => c?.ok[a.name] === 0), crit = (s.alerts || []).filter(a => a.labels.severity === "critical").length, n = s.alerts?.length;
   return [...(down.length ? [[down.length <= 2 ? `${down.map(a => a.name).join(" and ")} ${down.length === 1 ? "is" : "are"} down` : `${down.length} apps are down`, "status"]] : []),
-    ...(n && !s.errors.Alertmanager ? [[`${n}${crit === n ? " critical" : ""} ${n === 1 ? "alert" : "alerts"}${crit && crit < n ? `, ${crit} critical` : ""}`, "/health", crit ? "" : "warn"]] : [])];
+    ...(n && !s.errors.Alertmanager ? [[n === 1 ? alertTitle(s.alerts[0]) : `${n}${crit === n ? " critical" : ""} alerts${crit && crit < n ? `, ${crit} critical` : ""}`, "/health", crit ? "" : "warn"]] : [])];
 }
 function calm(s){
   const c = checksOf(s), known = (s.apps || []).filter(a => c?.ok[a.name] != null).length;
@@ -170,7 +173,7 @@ function Home({s, q, setQ, pick}){
   return html`<section class="scene home ${wrong.some(w => !w[2]) ? "alarm" : wrong.length ? "warn" : "quiet"} ${s.view === "apps" ? "" : "brief"}"><${Hills}/><${Clock} w=${s.weather}/>
     <form class="ask" onSubmit=${submit}><input ref=${box} class="find" type="search" enterkeyhint="go" placeholder="Find an app or search the web" aria-label="Find an app or search the web" autocomplete="off" value=${q} onInput=${e => setQ(e.target.value)}/>
       ${q.trim() && html`<div class="hint" role="status">${pick ? `Enter opens ${pick.name}` : "No app matches. Enter searches Google"}</div>`}</form>
-    <${Alerts} wrong=${wrong}/>${ok && html`<p class="calm">${ok}</p>`}</section>`;
+    <${Alerts} wrong=${wide || s.view === "apps" ? wrong : wrong.filter(w => w[1] !== "status")}/>${ok && html`<p class="calm">${ok}</p>`}</section>`;
 }
 
 // ---------- page ----------
@@ -180,6 +183,7 @@ function Calendar(){
     const c = new Date(y, m, 1 - lead + w*7 + i), it = c.toDateString() === day;
     return html`<td class=${c.getMonth() === m ? "" : "other"}>${it ? html`<span class="now" aria-current="date">${c.getDate()}</span>` : c.getDate()}</td>`; })}</tr>`)}</tbody></table>`;
 }
+const KEY = each => `Each strip is the last 24 hours, ${each === 1 ? "one block an hour" : "a block for every two"}. Green was up, amber up part of the time, red down, grey not checked.`;
 const month = () => new Date().toLocaleDateString("en-GB", {month:"long", year:"numeric"});
 const asked = new URLSearchParams(location.search).get("on") || "", fromHash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } };
 function App(){
@@ -198,13 +202,14 @@ function App(){
   return html`<${Home} s=${s} q=${q} setQ=${setQ} pick=${pick}/>
     <${Tabs} label="Part of the page" items=${[{id:"apps", name:"Open"}, {id:"status", name:"Status", bad:apps.some(a => state(a, c).down)}]} value=${s.view} onPick=${showView}/>
     ${apps.length > 0 && (wide || rows) && html`<div class="places">${wide && html`<h3>Machine</h3>`}${filter}</div>`}
+    ${rows && html`<p class="sub strips">${KEY(2)}</p>`}
     ${!s.apps && html`<${Card}><${Empty}>${waiting(s.errors, "the app list")}<//><//>`}
     ${rows && down.length > 0 && html`<${Card} title="Down now" class="view"><div class="items">${down.map(one)}</div><//>`}
     ${!text && !on && !rows && apps.length > 0 && html`<div class="top view"><${Card} title="Most used"><div class=${cls}>${apps.filter(a => a.top).sort((a,b) => a.top - b.top).map(one)}</div><//>${wide && html`<${Card} title=${month()}><${Calendar}/><//>`}</div>`}
     ${groups.map(g => { const list = found.filter(a => a.group === g && !(rows && down.includes(a))); return list.length > 0 && html`<${Card} key=${g} title=${g} class="view"><div class=${cls}>${list.map(one)}</div><//>`; })}
     ${s.apps && !found.length && html`<${Card}><${Empty}>No app matches${on && !text ? ` on ${on}` : ""}<//><//>`}
     ${!wide && !rows && !text && apps.length > 0 && html`<${More} title=${month()}><${Calendar}/><//>`}
-    ${(wide || rows) && html`<p class="sub foot">Each strip is an app's last 24 hours, one block an hour. Green was up, amber up part of the time, red down, grey not checked.</p>`}
+    ${wide && html`<p class="sub foot">${KEY(1)}</p>`}
     <${Sheet} open=${!!shown} label=${shown?.name} onClose=${() => { if (location.hash) history.replaceState(null, "", location.pathname + location.search); setHash(""); }}>${shown && html`<${Details} a=${shown} s=${s}/>`}<//>`;
 }
 begin(["apps", "status"], {apps:null, checks:null, places:null, alerts:null, weather:null});

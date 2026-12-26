@@ -4,7 +4,7 @@
 #page .show .bar{margin:10px 0 8px}.show .sub b{color:var(--text);font-weight:600}
 .wall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px}
 .film{min-width:0;color:inherit;text-decoration:none}.film .poster{width:100%;height:auto;aspect-ratio:2/3;margin-bottom:8px;border-radius:10px}
-.film .n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:600;line-height:1.25}
+.film .n{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:600;line-height:1.25}
 .film .when{display:block;margin-bottom:1px;font-size:14px;font-weight:640;color:#8fc3fa}.film .sub{display:block;margin-top:2px}.film .clause{display:block}.film:active .poster{opacity:.8}
 .where{margin:14px 0 0;overflow-wrap:anywhere}.where code{font-size:13px;color:var(--mute)}
 @media (min-width:861px){
