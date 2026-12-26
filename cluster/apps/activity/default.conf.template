@@ -160,13 +160,27 @@ server {
     proxy_set_body '{"ref":"main","inputs":{"apps":"$site"}}';
     proxy_pass https://$github/repos/eduuh/wira360/actions/workflows/content-release.yml/dispatches;
   }
+  # Deploy to production: puts a build the homelab ran on Cloudflare. release.sh checks that it did, and is on main.
+  location ~ "^/api/deploy/live/(?<live>portfolio-web|personal-web)/(?<build>sha-[0-9a-f]{7})$" {
+    limit_except POST { deny all; }
+    if ($http_origin != "https://activity.eduuh.com") { return 403; }
+    set $github api.github.com;
+    proxy_pass_request_headers off;
+    proxy_set_header Host $github;
+    proxy_set_header User-Agent homelab-dashboard;
+    proxy_set_header Content-Type application/json;
+    proxy_set_header Authorization "Bearer ${WIRA360_ACTIONS_TOKEN}";
+    proxy_set_body '{"ref":"main","inputs":{"app":"$live","build":"$build"}}';
+    proxy_pass https://$github/repos/eduuh/wira360/actions/workflows/promote.yml/dispatches;
+  }
   # A deploy that matches no list above must not fall through to the page, which answers 200.
   location /api/deploy/ { return 404; }
-  location ~ ^/api/deploys/(images|content)$ {
+  location ~ ^/api/deploys/(images|content|promote)$ {
     limit_except GET { deny all; }
     set $github api.github.com;
     set $workflow content-release;
     if ($uri = /api/deploys/images) { set $workflow publish-forge-images; }
+    if ($uri = /api/deploys/promote) { set $workflow promote; }
     proxy_pass_request_headers off;
     proxy_set_header Host $github;
     proxy_set_header User-Agent homelab-dashboard;

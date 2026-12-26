@@ -4,7 +4,7 @@ import {showView, source, useAll, useStore, useTick, useWide, useWidth} from "./
 import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, loadCache, loadCommits, loadCpu, loadDownloads, loadFlux, loadProm, loadWatching, outcome, running, sha} from "./sources.js";
 import {Card, Chips, Empty, Glyph, Icon, Long, Meter, More, Raw, Tabs, TimeAxis} from "./ui.js";
 import {Scene} from "./scene.js";
-import {DeployNow, loadRuns} from "./deploy.js";
+import {DeployNow, Production, loadBuilds, loadRuns} from "./deploy.js";
 
 const waiting = (errors, ...names) => { const bad = names.filter(n => errors[n]); return bad.length ? `No data: ${bad.join(", ")} did not answer` : "Waiting for data"; };
 
@@ -180,7 +180,7 @@ function App(){
     {id:"images", name:"Images", bad:cache?.missing.length > 0}];
   const part = (id, body, cls = "") => html`<div id="part-${id}" class="view ${cls} ${id === view ? "" : "off"}">${body}</div>`;
   return html`<${Scene}/><${Tabs} label="Part of the page" items=${views} value=${view} onPick=${showView}/>
-    ${part("now", html`<${Latest}/><${Running}/><${TopCpu}/>`, "top")}${part("changes", html`<${DeployNow}/><${Deployments}/>`)}${part("day", html`<${Day}/>`)}${part("images", html`<${Images}/>`)}`;
+    ${part("now", html`<${Latest}/><${Running}/><${TopCpu}/>`, "top")}${part("changes", html`<${DeployNow}/><${Production}/><${Deployments}/>`)}${part("day", html`<${Day}/>`)}${part("images", html`<${Images}/>`)}`;
 }
 render(html`<${App}/>`, document.getElementById("page"));
 
@@ -192,3 +192,4 @@ source("Flux", "flux", loadFlux, 15000);
 source("GitHub", "commits", loadCommits, 60000);
 source("Image cache", "cache", loadCache, 60000);
 source("GitHub Actions", "runs", loadRuns, 20000);
+source("App versions", "builds", loadBuilds, 30000);
