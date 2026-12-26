@@ -219,8 +219,8 @@ spec:
             # ephemeral-storage is everything outside /home/coder, /tmp included. Going
             # over it evicts the pod: 10Gi did, twice, on 2026-12-26. Without a request
             # of its own, the whole limit would be reserved on the node.
-            requests: {cpu: 100m, memory: 512Mi, ephemeral-storage: 10Gi}
-            limits: {cpu: "4", memory: 16Gi, ephemeral-storage: 60Gi}
+            requests: {cpu: "1", memory: 512Mi, ephemeral-storage: 10Gi}
+            limits: {cpu: "6", memory: 16Gi, ephemeral-storage: 60Gi}
           volumeMounts:
             - {name: home, mountPath: /home/coder}
             - {name: scripts, mountPath: /scripts}
