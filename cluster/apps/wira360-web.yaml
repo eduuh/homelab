@@ -612,10 +612,12 @@ spec:
 ---
 # The trading journal moved into MT5's notes, so old links go there. No login
 # here: a redirect shows nothing, and mt5.eduuh.com asks Authentik itself.
+# It keeps the journal's Ingress name: under a new one the admission webhook refuses
+# it while the old Ingress still holds money.eduuh.com, and Flux stops.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: money-redirect
+  name: trading-web
   namespace: forge
   annotations:
     nginx.ingress.kubernetes.io/temporal-redirect: https://mt5.eduuh.com/markets/notes
