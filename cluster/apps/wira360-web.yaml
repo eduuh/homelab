@@ -295,7 +295,6 @@ spec:
                 name: hotspot-web
                 port: { name: http }
 ---
-# No Ingress, so no address serves it. It stays because wira360's release pins its image here.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -347,6 +346,27 @@ spec:
     app: portfolio-web
   ports:
     - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: portfolio-web
+  namespace: forge
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [portfolio.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: portfolio.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: portfolio-web
+                port: { name: http }
 ---
 apiVersion: apps/v1
 kind: Deployment
