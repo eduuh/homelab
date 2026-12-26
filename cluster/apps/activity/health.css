@@ -8,7 +8,7 @@
 .check.bad,.check.warn{grid-column:1/-1;min-height:62px;padding-right:14px;background:rgba(255,120,110,.1)}.checks:not(.calm) .check:is(.good,:not(.bad,.warn)){background:rgba(8,12,20,.3)}.check.alone{grid-column:1/-1}.check.bad .cap,.check.warn .cap{display:grid;grid-template-columns:minmax(0,1fr) auto}
 :is(.check.bad,.check.warn) .cap b{grid-column:1;font-size:16px}:is(.check.bad,.check.warn) .cap i{grid-area:1/2/3/3;align-self:center;font-size:26px;font-weight:720;font-stretch:108%;color:var(--text)}:is(.check.bad,.check.warn) .cap span{grid-column:1;font-weight:600}
 .check.warn .cap span{color:#ffcb73}.check.bad .cap span{color:#ffb3ae}:is(.check.bad,.check.warn) .go{display:block;stroke:rgba(255,255,255,.5)}
-.scene:not(.brief):has(.check:is(.bad,.warn)) #why{display:none}.scene:not(.brief):has(.check:is(.bad,.warn)) #updated{justify-self:start}
+.scene:not(.brief,.lost):has(.check:is(.bad,.warn)) #why{display:none}.scene:not(.brief):has(.check:is(.bad,.warn)) #updated{justify-self:start}
 @media (max-width:360px){.check{gap:0 9px;padding:8px 6px 8px 12px}.check .cap b{font-size:14px}}
 .mach{display:block;padding:14px 0;color:inherit;text-decoration:none}.mach+.mach{border-top:1px solid var(--line)}.mach:first-child{padding-top:0}.mach:last-child{padding-bottom:0}.mach .row{align-items:center;margin-bottom:8px}.mach .row b{font-weight:640}
 .uses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.uses .sub{display:block}.uses .fig{display:block;margin-top:2px}.uses .full .fig{color:#ff8a8a}
@@ -21,7 +21,8 @@
   .check.good{--c:#3ecf6e}.check.warn{--c:#f5b041}.check.bad{--c:#ff5c5c}
   .lamp{display:block;width:100%;height:110px}.lamp .glow{fill:var(--c);opacity:.16}.lamp .face{fill:#101a2c;stroke:var(--c);stroke-width:5}.check>.ic{position:absolute;top:29px;left:50%;width:34px;height:34px;margin-left:-17px;stroke:#f3f5f7}
   .check .cap,.check.bad .cap,.check.warn .cap{display:block;padding:14px 4px 20px}.check .cap i,.check .cap span{display:block;margin:0}.check .cap i,:is(.check.bad,.check.warn) .cap i{font-size:28px;font-weight:720;color:var(--text)}.check .cap b,:is(.check.bad,.check.warn) .cap b{font-size:16px}.check .cap span{font-size:14.5px}
-  .check:hover b{text-decoration:underline;text-underline-offset:4px}.scene:not(.brief):has(.check:is(.bad,.warn)) #why{display:inline}
+  .check:hover b{text-decoration:underline;text-underline-offset:4px}.scene:not(.brief,.lost):has(.check:is(.bad,.warn)) #why{display:block}
+  #part-past .tl{grid-template-columns:330px minmax(0,1fr) 100px}#part-past .runs{margin-left:330px}
   .machines{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px 40px}.mach,.mach+.mach{padding:0;border:0}.mach:hover b:first-child{text-decoration:underline;text-underline-offset:3px}
   .half .items{grid-template-columns:minmax(0,1fr)}.sq{width:22px;height:22px;border-radius:6px}.grid{gap:5px}.sq:hover{outline:2px solid var(--text);outline-offset:1px}a.chart:hover b{text-decoration:underline}.chart .sub{max-width:none;white-space:nowrap}
 }

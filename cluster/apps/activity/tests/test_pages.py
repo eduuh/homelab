@@ -181,7 +181,7 @@ class Pages(unittest.TestCase):
 
     def test_a_broken_page_is_caught(self):
         # One name missing while drawing, and one in a loader, which the page retries.
-        for old, new in [("<${YouTube}/>", "<${YouTubeTypo}/>"), ("getJSON(\"/api/recent\")", "getJSONTypo(\"/api/recent\")")]:
+        for old, new in [("<${Downloads} s=${s}/>", "<${DownloadsTypo} s=${s}/>"), ("getJSON(\"/api/recent\")", "getJSONTypo(\"/api/recent\")")]:
             with self.subTest(new=new):
                 self.assertTrue(problems(run(standalone("media.html"), edit=("media.js", old, new))))
 

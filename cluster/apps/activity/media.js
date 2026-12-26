@@ -64,13 +64,17 @@ async function loadMedia(){
 // ---------- the top ----------
 const FULL_POOL = .9, playing = s => (s.watching || []).filter(w => !w.PlayState?.IsPaused), failures = s => (s.downloads?.done || []).filter(d => d.status === "Failed");
 const itemName = i => i.SeriesName ? `${i.SeriesName}${i.IndexNumber != null ? ` ${episode(i.ParentIndexNumber, i.IndexNumber)}` : ""}` : i.Name;
+// Disks with no figures just now, such as those of a machine that is down.
+const lacks = m => Object.values(POOLS).filter(n => !m.pools.some(p => p.name === n));
 function Top({s}){
   const on = playing(s), d = s.downloads, m = s.media, free = m?.pools.reduce((a, p) => a + p.cap - p.used, 0), bad = failures(s), full = (m?.pools || []).filter(p => p.used / p.cap > FULL_POOL);
   const wrong = [...(bad.length ? [[bad.length === 1 ? `${release(bad[0].name)} failed to download` : `${bad.length} downloads failed`, "now"]] : []), ...(full.length ? [[`${full.map(p => p.name).join(" and ")} ${full.length === 1 ? "is" : "are"} almost full`, "space", "warn"]] : [])];
   const known = s.watching || d, title = !known ? s.errors.Jellyfin && s.errors.SABnzbd ? "Unknown" : "Loading…" : on.length ? "Playing" : d?.moving ? "Downloading" : "Quiet";
-  const why = [on.length === 1 ? `${on[0].UserName || "Someone"} is watching ${itemName(on[0].NowPlayingItem)}` : on.length ? `${on.length} people are watching` : "", d?.moving ? `${d.queue.noofslots} ${d.queue.noofslots === 1 ? "download" : "downloads"} at ${d.queue.speed}B/s` : ""].filter(Boolean);
-  return html`<${Hero} page="Media" from="SABnzbd" cls=${known ? "quiet" : "lost"} title=${title} why=${why.join(" · ") || (known ? "Nobody is watching and nothing is downloading" : "")} wrong=${wrong}>
-    ${m && html`<${Strip} items=${[["Room left", big(free)], ["Downloaded today", m.stats ? big(m.stats.day) : "–"]]}/>`}<//>`;
+  // Says that nothing happens only for what did answer.
+  const idle = [s.watching && !s.errors.Jellyfin && "nobody is watching", d && !s.errors.SABnzbd && "nothing is downloading"].filter(Boolean).join(" and ");
+  const why = [on.length === 1 ? `${on[0].UserName || "Someone"} is watching ${itemName(on[0].NowPlayingItem)}` : on.length ? `${on.length} people are watching` : "", d?.moving ? `${d.queue.noofslots} ${d.queue.noofslots === 1 ? "download" : "downloads"} at ${d.queue.speed}B/s` : ""].filter(Boolean), quiet = idle && idle[0].toUpperCase() + idle.slice(1);
+  return html`<${Hero} page="Media" from="SABnzbd" cls=${known ? "quiet" : "lost"} title=${title} why=${why.join(" · ") || quiet} short=${why[0]} wrong=${wrong}>
+    ${m && html`<${Strip} items=${[["Room left", m.pools.length ? big(free) + (lacks(m).length ? "+" : "") : "–"], ["Downloaded today", m.stats ? big(m.stats.day) : "–"]]}/>`}<//>`;
 }
 
 // ---------- now ----------
@@ -119,7 +123,7 @@ function Space({s}){
   const m = s.media;
   if (!m) return html`<${Card} title="Room left for media"><${Empty}>${waiting(s.errors, "Media traffic")}<//><//>`;
   const max = niceMax(Math.max(1e6, ...[...m.out, ...m.got].map(p => p[1]))), stale = s.errors["Media traffic"];
-  return html`<div class="half"><${Card} title="Room left for media" stale=${stale}><div class="gauges">${m.pools.map(p => html`<${Gauge} key=${p.name} name=${p.name} value="${big(p.cap - p.used)} free" pct=${100 * p.used / p.cap} bad=${p.used / p.cap > FULL_POOL} sub="${Math.round(100 * p.used / p.cap)}% of ${big(p.cap)} used"/>`)}</div><//>
+  return html`<div class="half"><${Card} title="Room left for media" stale=${stale}><div class="gauges">${m.pools.map(p => html`<${Gauge} key=${p.name} name=${p.name} value="${big(p.cap - p.used)} free" pct=${100 * p.used / p.cap} bad=${p.used / p.cap > FULL_POOL} sub="${Math.round(100 * p.used / p.cap)}% of ${big(p.cap)} used"/>`)}</div>${lacks(m).length > 0 && html`<p class="sub foot">No figures for ${lacks(m).join(", ")}.</p>`}<//>
     <${Card} title="Downloaded" stale=${stale}>${m.stats ? html`<${Stats} items=${[[big(m.stats.day), "Today"], [big(m.stats.week), "This week"], [big(m.stats.month), "This month"]]}/>` : html`<${Empty}>${waiting(s.errors, "SABnzbd")}<//>`}
       <h3>Jellyfin</h3><${Stats} items=${[[big(m.sent), "Streamed in 24 hours"], [m.cpu.toFixed(2), "CPU cores now"]]}/><//></div>
     <${Card} title="Traffic in Mbps, last 24 hours" stale=${stale}><${LineChart} id="flow" cls="roomy" from=${now() - DAY} max=${max} text=${mbps} tick=${v => +(v / 1e6).toFixed(1)} label="Streaming and download traffic over the last 24 hours"
@@ -127,11 +131,11 @@ function Space({s}){
 }
 
 function App(){
-  const s = useAll(), soon = s.shows || s.films ? coming(s) : null;
+  const s = useAll(), soon = s.shows || s.films ? coming(s) : null, gap = s.errors.Sonarr || s.errors.Radarr, few = useWide() && !(soon?.length > 3);   // few leave room for another card beside them
   return html`<${Top} s=${s}/><${Views} views=${[
-    {id:"now", name:"Now", bad:failures(s).length > 0, cls:"now", body:html`<${Watching} s=${s}/><${Downloads} s=${s}/><${YouTube}/>`},
+    {id:"now", name:"Now", bad:failures(s).length > 0, cls:"now", body:html`<${Watching} s=${s}/><${Downloads} s=${s}/>${!few && html`<${YouTube}/>`}`},
     {id:"new", name:"New", body:html`<${Wall} title="Recently added" list=${s.recent} none="Nothing added yet" wait=${waiting(s.errors, "Recently added")} stale=${s.recent && s.errors["Recently added"]}/>`},
-    {id:"soon", name:"Coming", body:html`<${Wall} title="Next 30 days" soon list=${soon} none="Nothing due in the next 30 days" wait=${waiting(s.errors, "Sonarr", "Radarr")} stale=${soon && (s.errors.Sonarr || s.errors.Radarr)}/>`},
+    {id:"soon", name:"Coming", cls:few ? "half few" : "", body:html`<${Wall} title="Next 30 days" soon list=${gap && !soon?.length ? null : soon} none="Nothing due in the next 30 days" wait=${waiting(s.errors, "Sonarr", "Radarr")} stale=${soon?.length && gap}/>${few && html`<${YouTube}/>`}`},
     {id:"space", name:"Space", bad:s.media?.pools.some(p => p.used / p.cap > FULL_POOL), body:html`<${Space} s=${s}/>`}]}/>`;
 }
 begin(["now", "new", "soon", "space"], {watching:null, downloads:null, recent:null, shows:null, films:null, media:null});

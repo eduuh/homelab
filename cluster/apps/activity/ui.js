@@ -88,15 +88,16 @@ export const Stats = ({items}) => html`<div class="stats">${items.map(([v, k, ba
 
 // Lines over time: {name, color, pts:[[time, value]], now}. Sliding over it puts that moment's values in the legend,
 // where a finger does not cover them.
-export function LineChart({id, title, cls = "", lines, from, len = DAY, max, text, tick = text, note, label, step = 300}){
+// peak: one line, with its highest value beside its name until a moment is picked.
+export function LineChart({id, title, peak, cls = "", lines, from, len = DAY, max, text, tick = text, note, label, step = 300}){
   const [ref, W] = useWidth(), [at, setAt] = useState(null), H = 200;
   const X = t => (t - from) / len * W, Y = v => H - 6 - v / max * (H - 12), then = l => l.pts.find(p => p[0] === at)?.[1];
   const move = e => { const b = ref.current.getBoundingClientRect(); setAt(Math.round((from + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * len) / step) * step); };
   const value = l => { const v = at ? then(l) : l.now; return v == null ? "–" : text(v); }, said = at && note?.(at);
   const code = [0, max / 2, max].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") +
     lines.map(l => area(l.pts.filter(p => p[0] >= from), X, Y, l.color, .08)).join("") + [max / 2, max].map(v => `<text x="-7" y="${Y(v) + 5}" text-anchor="end">${tick(v)}</text>`).join("");
-  return html`<div class="cpu ${cls}"><div class="tl"><div class="legend"><h3>${title ? html`${title} <span class="sub num">${at ? clock(at) : "now"}</span>` : at ? clock(at) : "Now"}</h3>
-      <div class="values">${lines.map(l => html`<div key=${l.name}><span class="sub"><i class="key" style="background:${l.color}"/>${l.name}</span><b class="fig">${value(l)}</b></div>`)}</div>
+  return html`<div class="cpu ${cls}"><div class="tl"><div class="legend">${peak ? html`<div class="row peak"><h3>${title} <span class="sub">${at ? clock(at) : "highest in 24 hours"}</span></h3><b class="fig">${at ? value(lines[0]) : lines[0].pts.length ? text(Math.max(...lines[0].pts.map(p => p[1]))) : "–"}</b></div>` : html`<h3>${title ? html`${title} <span class="sub num">${at ? clock(at) : "now"}</span>` : at ? clock(at) : "Now"}</h3>
+      <div class="values">${lines.map(l => html`<div key=${l.name}><span class="sub"><i class="key" style="background:${l.color}"/>${l.name}</span><b class="fig">${value(l)}</b></div>`)}</div>`}
       ${note && html`<p class="sub ran">${said || ""}</p>`}</div>
     <div class="plot" ref=${ref}><svg id=${id} class="plotbox tall" viewBox="0 0 ${W || 1} ${H}" role="img" aria-label=${label} onPointerDown=${move} onPointerMove=${move} onPointerLeave=${() => setAt(null)} onPointerCancel=${() => setAt(null)}>
       ${W > 0 && lines.some(l => l.pts.length) && html`<${Raw} code=${code}/>`}${at && html`<line x1=${X(at)} x2=${X(at)} y1="0" y2=${H} stroke="#9aa0a9"/>${lines.map(l => { const v = then(l); return v != null && html`<circle key=${l.name} cx=${X(at)} cy=${Y(v)} r="5" fill=${l.color} stroke="#1d1f23" stroke-width="2"/>`; })}`}</svg></div></div>

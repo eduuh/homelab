@@ -65,7 +65,7 @@ function Internet({s}){
   if (!n) return html`<${Card} title="Internet"><${Empty}>${waiting(s.errors, "Internet use")}<//><//>`;
   const max = niceMax(Math.max(1e6, ...[...n.down, ...n.up].map(p => p[1])));
   return html`<${Card} title="Speed in Mbps, last 24 hours" stale=${s.errors["Internet use"]}><${LineChart} id="wan-c" cls="roomy" from=${now() - DAY} max=${max} text=${mbps} tick=${v => +(v / 1e6).toFixed(1)} label="Internet speed over the last 24 hours"
-      lines=${[{name:"Download", color:"#338ced", pts:n.down, now:n.down.at(-1)?.[1]}, {name:"Upload", color:"#e24d8b", pts:n.up, now:n.up.at(-1)?.[1]}]}/><//>
+      lines=${[{name:"Download", color:"#338ced", pts:n.down, now:n.down.at(-1)?.[1]}, {name:"Upload", color:"#e24d8b", pts:n.up, now:n.up.at(-1)?.[1]}]}/><p class="sub foot">In 24 hours: ${big(n.day)} down${n.sent != null && `, ${big(n.sent)} up`}.</p><//>
     <${Card} title="Downloaded each day, in GB" stale=${s.errors["Internet use"]}><${Days} days=${n.days}/><//>`;
 }
 
@@ -75,7 +75,7 @@ const made = mac => /^.[26ae]/i.test(mac), isNew = d => now() - d.first < NEW;
 const shortMaker = m => m.replace(/\(.*?\)/g, " ").replace(/[,.]? *\b(co|ltd|inc|llc|corporate|corporation|corp|technologies|technology|electronics|limited|gmbh|trading|international|intl)\b\.?/gi, "").replace(/[ ,.]+$/, "").replace(/\s+/g, " ").trim();
 const nice = m => m.length > 4 && m === m.toUpperCase() ? m.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()) : m;
 const called = d => d.name || (d.maker ? `${nice(shortMaker(d.maker))} device` : made(d.mac) ? "Phone or laptop" : "Unknown device");
-const look = d => /iphone|android|galaxy|pixel|phone|s2\d/i.test(d.name) ? "phone" : /laptop|thinkpad|portable|macbook/i.test(d.name) ? "laptop" : /tv|chromecast|roku/i.test(d.name) ? "tv" : d.net === "IOT" ? "wifi" : !d.name && !d.maker && made(d.mac) ? "phone" : "server";
+const look = d => /iphone|android|galaxy|pixel|phone|s2\d/i.test(d.name) ? "phone" : /laptop|thinkpad|portable|macbook/i.test(d.name) ? "laptop" : /tv|chromecast|roku/i.test(d.name) ? "tv" : d.net === "IOT" ? "wifi" : !d.name && !d.maker && made(d.mac) ? "phone" : /minipc|desktop|station|firewall|proxmox|server|nas/i.test(called(d)) ? "server" : "chip";
 function Device({d}){
   const [open, setOpen] = useState(false);
   return html`<div class="device"><button type="button" class="item opens" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Glyph} icon=${look(d)} color=${d.on ? "#3ecf6e" : "#8a929d"} label=${d.on ? "On the network now" : "Away"}/>
@@ -99,9 +99,9 @@ function Devices({s}){
 
 // ---------- page ----------
 function Top({s}){
-  const n = s.internet, d = s.devices, bad = s.errors["Internet use"], down = n?.down.at(-1), old = down && now() - down[0] > 900, here = d?.filter(x => x.on).length, fresh = d?.filter(isNew).length;
+  const n = s.internet, d = s.devices, bad = s.errors["Internet use"], down = n?.down.at(-1), old = n && (!down || now() - down[0] > 900), here = d?.filter(x => x.on).length, fresh = d?.filter(isNew).length;
   const why = [n && !old ? `${mbps(n.up.at(-1)?.[1] || 0)} up` : "", d ? `${here} ${here === 1 ? "device" : "devices"} here` : "", fresh ? `${fresh} new this week` : ""].filter(Boolean).join(" · ");
-  return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${!n ? bad ? "Unknown" : "Loading…" : old ? "No figures" : html`${mbps(down?.[1] || 0)}<small> down</small>`} why=${why} short=${n && !old && d ? `${mbps(n.up.at(-1)?.[1] || 0)} up · ${here} devices` : null}>
+  return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${!n ? bad ? "Unknown" : "Loading…" : old ? "No figures" : html`${mbps(down?.[1] || 0)}<small> down</small>`} why=${why} short=${n && !old && d ? `${mbps(n.up.at(-1)?.[1] || 0)} up · ${here} ${here === 1 ? "device" : "devices"}` : null}>
     ${n && html`<${Strip} items=${[["Down today", big(n.days.at(-1).all || 0)], ["7 days", n.week == null ? "–" : big(n.week)], ["30 days", n.month == null ? "–" : big(n.month)]]}/>`}<//>`;
 }
 const App = () => { const s = useAll();

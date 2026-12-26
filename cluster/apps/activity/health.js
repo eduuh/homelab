@@ -96,13 +96,13 @@ function Top({s}){
   const say = c => c.name === "Alerts" ? `${c.n} ${c.n === 1 ? "alert" : "alerts"} firing` : c.name === "Git" ? `${c.n} ${c.n === 1 ? "change" : "changes"} from git not in sync` : c.name === "Certificates" ? "A certificate is not renewing" : `${c.n} ${c.n === 1 ? c.name.toLowerCase().replace(/s$/, "") : c.name.toLowerCase()} ${c.words}`;
   const why = lost ? d ? "Showing the last data received" : "Some checks did not answer" : !d || !alerts ? "" : [...sick.map(say), ...(unsure.length ? [`no data for ${unsure.map(c => c.name.toLowerCase()).join(", ")}`] : [])].join(" · ") || "No alerts, every app is up and backups are on time";
   const order = wide ? list : [...sick.sort((a, b) => (b.cls === "bad") - (a.cls === "bad")), ...list.filter(c => !sick.includes(c))];
-  return html`<${Hero} page="Health" from="Prometheus" cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? sick.map((c, i) => (i ? c.name.toLowerCase() : c.name) + (i < sick.length - 1 ? "," : "")).join(" ") : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && (order.length - sick.length) % 2 === 1}/>`)}</div>`}<//>`;
+  return html`<${Hero} page="Health" from="Prometheus" cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? `${sick.length} checks need a look` : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && (order.length - sick.length) % 2 === 1}/>`)}</div>`}<//>`;
 }
 
 // ---------- now ----------
 const Alerting = ({s}) => html`<${Card} title="Alerts now" note=${s.alerts?.length > 1 && s.alerts.length} stale=${s.alerts && s.errors.Alertmanager}>${!s.alerts ? html`<${Empty}>${waiting(s.errors, "Alertmanager")}<//>` : html`<div class="items">
   ${s.alerts.map(a => html`<${Row} key=${a.fingerprint} icon="alert" color=${critical(a) ? "#ff5c5c" : "#f5b041"} label=${a.labels.severity} href=${safe(a.generatorURL)} name=${alertTitle(a)}
-    sub=${html`<span class=${critical(a) ? "bad" : "wait"}>${critical(a) ? "Critical" : "Warning"}</span> · started ${ago(Date.parse(a.startsAt) / 1000)} · <span class="clause">${a.labels.alertname}</span>`}/>`)}
+    sub=${html`<span class=${critical(a) ? "bad" : "wait"}>${critical(a) ? "Critical" : "Warning"}</span> · started ${ago(Date.parse(a.startsAt) / 1000)} · <span class="clause">${a.labels.alertname}${a.labels.namespace && ` in ${a.labels.namespace}`}</span>`}/>`)}
   ${!s.alerts.length && html`<${Row} icon="check" color="#3ecf6e" name="No alerts" sub="Nothing is firing"/>`}</div>`}<//>`;
 const small = v => v == null ? "–" : html`${Math.round(v)}<small>%</small>`;
 const Machines = ({s}) => html`<${Card} title="Machines" stale=${s.d && s.errors.Prometheus}>${!s.d ? html`<${Empty}>${waiting(s.errors, "Prometheus")}<//>` : html`<div class="machines">${s.d.nodes.map(n => html`<a class="mach" key=${n.name} href="#${n.name}"><div class="row"><b class=${n.ready ? "" : "bad"}>${machine(n.name)}${n.ready ? "" : ", not ready"}</b><${Icon} name="next" class="ic go"/></div>
@@ -110,7 +110,11 @@ const Machines = ({s}) => html`<${Card} title="Machines" stale=${s.d && s.errors
 
 // ---------- backups, storage and certificates ----------
 const share = (a, b) => Math.max(1, Math.min(100, 100 * a / b));
-const Squares = ({list, label}) => html`<div class="grid" role="img" aria-label=${label}>${list.map(([name, cls, state]) => html`<span key=${name} class="sq ${cls}" data-tip="${name}: ${state}"/>`)}</div>`;
+// With an address a square opens it, where there is a pointer fine enough to hit one.
+function Squares({list, label}){
+  const wide = useWide(), links = wide && list.some(l => l[3]);
+  return html`<div class="grid" role=${links ? "group" : "img"} aria-label=${label}>${list.map(([name, cls, state, url]) => links ? html`<a key=${name} class="sq ${cls}" href=${url} target="_blank" rel="noreferrer" aria-label="${name}: ${state}" data-tip="${name}: ${state}"/>` : html`<span key=${name} class="sq ${cls}" data-tip="${name}: ${state}"/>`)}</div>`;
+}
 const copy = v => v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild" : `Rebuilding, ${Math.round(v.pct)}%`;
 function Safety({s}){
   const d = s.d;
@@ -120,7 +124,7 @@ function Safety({s}){
     <div><${Card} title="Storage volumes" class="view" stale=${stale}>${all ? html`<div class="items">${d.sick.map(v => html`<${Row} key=${v.pvc} icon="db" color=${v.lost ? "#ff5c5c" : "#f5b041"} name=${v.pvc} bad=${v.lost} sub=${v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild its second copy" : "Rebuilding its second copy"} pct=${v.pct == null ? null : +v.pct}/>`)}
         <${Row} icon="check" color="#3ecf6e" name="${d.sick.length ? d.healthy.length : `All ${all}`} volumes healthy" sub="Every copy is in place"/></div>
         <${Squares} label="${all} volumes, ${d.sick.length} short of a copy" list=${[...d.sick.map(v => [v.pvc, v.lost ? "bad" : "warn", copy(v)]), ...d.healthy.map(p => [p, "", "healthy"])]}/>` : html`<p class="bad">No Longhorn metrics</p>`}<//>
-      <${Card} title="Certificates" class="view" stale=${stale}>${d.certs.length ? html`<div class="gauges">${d.certs.map(c => html`<${Gauge} key=${c.name} name=${c.name} value="${c.days} days left" pct=${share(90 - c.days, 90)} bad=${c.days < CERT_DAYS}/>`)}</div>` : html`<p class="bad">No certificate metrics</p>`}<//></div></div>`;   // Let's Encrypt issues for 90 days, so the bar is the share used up
+      <${Card} title="Certificates" class="view" stale=${stale}>${d.certs.length ? html`<div class="gauges">${d.certs.map(c => html`<${Gauge} key=${c.name} name=${c.name} value="${c.days} days left" pct=${share(90 - c.days, 90)} bad=${c.days < CERT_DAYS}/>`)}</div><p class="sub foot">A full bar means the certificate has run out.</p>` : html`<p class="bad">No certificate metrics</p>`}<//></div></div>`;   // Let's Encrypt issues for 90 days, so the bar is the share used up
 }
 
 // ---------- apps, git and releases ----------
@@ -131,7 +135,7 @@ function Parts({s}){
   return html`<div class="half"><${Card} title="Apps" stale=${stale}><div class="items">${d.down.map(a => html`<${Row} key=${a.name} icon="alert" color="#ff5c5c" bad name=${a.name} sub="Down" href="/apps?view=status#${encodeURIComponent(a.name)}"/>`)}
         ${unseen > 0 && html`<${Row} icon="alert" color="#f5b041" name="${unseen} of ${d.total} not checked" sub="No answer from their checks"/>`}
         <${Row} icon=${d.down.length || unseen ? "apps" : "check"} color=${d.down.length || unseen ? "#9aa1ab" : "#3ecf6e"} name=${d.down.length || unseen ? "Every app" : `All ${d.total} apps are up`} sub="Uptime, speed and machine for each" href="/apps?view=status"/></div>
-      <${Squares} label="${d.total} apps, ${d.down.length} down" list=${[...d.apps].sort((a, b) => (b.up === "0") - (a.up === "0")).map(a => [a.name, a.up === "1" ? "" : a.up === "0" ? "bad" : "off", a.up === "1" ? "up" : a.up === "0" ? "down" : "not checked"])}/><//>
+      <${Squares} label="${d.total} apps, ${d.down.length} down" list=${[...d.apps].sort((a, b) => (b.up === "0") - (a.up === "0")).map(a => [a.name, a.up === "1" ? "" : a.up === "0" ? "bad" : "off", a.up === "1" ? "up" : a.up === "0" ? "down" : "not checked", a.url])}/><//>
     <${Card} title="Changes from git" stale=${stale}>${d.flux.length ? html`<div class="items">${wait.map(f => html`<${Row} key=${f.name} icon=${f.busy ? "cycle" : "alert"} color=${f.busy ? "#5aa5f5" : "#ff5c5c"} bad=${!f.busy} name=${f.name} sub=${f.busy ? "Being applied" : "Not ready"}/>`)}
         <${Row} icon="check" color="#3ecf6e" name=${wait.length ? `${d.flux.length - wait.length} parts up to date` : `All ${d.flux.length} parts up to date`} sub="What Flux applies. The changes themselves are on Activity" href="/?view=changes"/></div>
       <${Squares} label="${d.flux.length} parts, ${wait.length} not up to date" list=${d.flux.map(f => [f.name, f.ok ? "" : f.busy ? "busy" : "bad", f.ok ? "up to date" : f.busy ? "being applied" : "not ready"])}/>` : html`<p class="bad">No Flux metrics</p>`}<//></div>
