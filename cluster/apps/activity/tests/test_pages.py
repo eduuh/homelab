@@ -1,14 +1,18 @@
 """Open each activity page in headless Chrome with canned answers and fail on a script error.
 
-The pages are single inline scripts with no build step, so a typo or a name left
+The pages are plain scripts and modules with no build step, so a typo or a name left
 behind by a refactor only shows when a browser runs them.
 """
+import concurrent.futures
+import functools
+import http.server
 import json
 import pathlib
 import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 
 SITE = pathlib.Path(__file__).resolve().parent.parent
@@ -73,27 +77,48 @@ window.fetch = async url => {{
 
 
 def standalone(page):
-    """The page with its stylesheet and scripts inlined and the stub in front."""
+    """The page with the stub in front of its own scripts."""
     html = (SITE / page).read_text()
     stub = STUB % (SITE / "apps.json").read_text()
-    html = re.sub(r'<script src="/([\w.]+)"></script>', lambda m: f"<script>{(SITE / m[1]).read_text()}</script>", html)
-    return html.replace("<script>", stub + "<script>", 1)
+    return html.replace("<script", stub + "<script", 1)
 
 
-def run(html):
-    """Chrome's view of the page after eight seconds of its own clock."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = pathlib.Path(tmp, "page.html")
-        path.write_text(html)
-        return subprocess.run(
-            [CHROME, "--headless", "--no-sandbox", "--disable-gpu", f"--user-data-dir={tmp}/profile",
-             "--virtual-time-budget=8000", "--dump-dom", path.as_uri()],
-            capture_output=True, text=True, timeout=120, check=True).stdout
+# Headless Chrome's window is narrow enough for the phone layout, which shows one part of the page at a time.
+CHANGES = "?view=changes"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class Server(http.server.ThreadingHTTPServer):
+    # The default queue of 5 refuses some of the files when Chrome asks for them all at once.
+    request_queue_size = 64
+
+
+def run(html, query=""):
+    """Chrome's view of the page after eight seconds of its own clock. Served, as a browser loads no module from a file."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        root = pathlib.Path(tmp, "site")
+        shutil.copytree(SITE, root)
+        (root / "page.html").write_text(html)
+        with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=root)) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                return subprocess.run(
+                    [CHROME, "--headless", "--no-sandbox", "--disable-gpu", f"--user-data-dir={tmp}/profile",
+                     "--virtual-time-budget=8000", "--dump-dom", f"http://127.0.0.1:{server.server_port}/page.html{query}"],
+                    capture_output=True, text=True, timeout=120, check=True).stdout
+            finally:
+                server.shutdown()
 
 
 def problems(dom):
     """Script errors: uncaught ones, and names that do not exist caught by a page's own retry."""
     found = re.findall(r'data-jserr="([^"]*)"', dom)
+    if '<nav id="nav"></nav>' in dom:
+        found.append("site.js did not run")
     banner = re.search(r'<div id="err".*?</div>\s*<', dom, re.S)
     # Only missing names: an empty answer makes ".filter is not a function" an honest failure.
     if banner and "is not defined" in banner[0]:
@@ -109,20 +134,30 @@ class Pages(unittest.TestCase):
                 self.assertEqual(problems(run(standalone(page))), [])
 
     def test_deploys_by_hand_are_marked(self):
-        dom = run(with_commits(standalone("index.html")))
+        dom = run(with_commits(standalone("index.html")), CHANGES)
         self.assertEqual(problems(dom), [])
         dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)   # the script holds the row's template
-        rows = re.findall(r'<div class="dep">.*?</div>', dom)
+        rows = re.findall(r'<a class="dep".*?</a>', dom)
         self.assertEqual(["Deployed by hand" in r for r in rows], [True, True, False, False])
         self.assertEqual(len(re.findall(r'<a class="dot [^"]*\blocal\b', dom)), 2)
 
     def test_the_legend_filters_the_dots(self):
         # Of MESSAGES two are by hand, one is upkeep and one is new; the newest, by hand, is live.
-        for clicks, dots in [(["New"], 1), (["New", "Upkeep"], 2), (["Live now"], 1), (["Fix"], 0), (["New", "New"], 4)]:
+        cases = [(["New"], 1), (["New", "Upkeep"], 2), (["Live now"], 1), (["Fix"], 0), (["New", "New"], 4)]
+
+        def after(clicks):
+            # Waits for the legend, then clicks one name at a time so each click sees the last one's redraw.
+            click = f"""<script>{{ const left = {json.dumps(clicks)}, next = () => {{
+              const chip = document.querySelector(`.chips [data-kind="${{left[0]}}"]`);
+              if (chip){{ chip.click(); left.shift(); }}
+              if (left.length) setTimeout(next, 200);
+            }}; next(); }}</script></body>"""
+            return run(with_commits(standalone("index.html")).replace("</body>", click), CHANGES)
+
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            doms = list(pool.map(after, [clicks for clicks, _ in cases]))
+        for (clicks, dots), dom in zip(cases, doms):
             with self.subTest(clicks=clicks):
-                click = f"""<script>setTimeout(() => {json.dumps(clicks)}.forEach(k =>
-                  document.querySelector(`#dots-k [data-kind="${{k}}"]`).click()), 3000);</script></body>"""
-                dom = run(with_commits(standalone("index.html")).replace("</body>", click))
                 self.assertEqual(problems(dom), [])
                 dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
                 self.assertEqual(len(re.findall(r'<a class="dot ', dom)), dots)
@@ -134,16 +169,24 @@ class Pages(unittest.TestCase):
         dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
         self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom),
                          ["CI for atlas · Desktop", "CI for wira360 · ThinkPad", "Release of wira360 · Desktop"])
-        self.assertEqual(len(re.findall(r"Busy for 10 min", dom)), 1)
+        self.assertEqual(len(re.findall(r"Busy for 10&nbsp;min", dom)), 1)
 
     def test_a_broken_page_is_caught(self):
         broken = standalone("media.html").replace("renderWatching);", "renderWatchingTypo);", 1)
         self.assertTrue(problems(run(broken)))
 
 
+class Files(unittest.TestCase):
+    def test_every_file_a_page_asks_for_is_deployed(self):
+        served = set(re.findall(r"- activity/(\S+)", (SITE.parent / "kustomization.yaml").read_text()))
+        for f in [*SITE.glob("*.html"), *SITE.glob("*.js")]:
+            asked = re.findall(r'(?:src|href)="/([\w.]+\.(?:js|css))"|from "\./([\w.]+)"', f.read_text())
+            self.assertLessEqual({f.name} | {a or b for a, b in asked}, served, f.name)
+
+
 class Runners(unittest.TestCase):
     def test_repos_match_the_runner_pods(self):
-        page = re.search(r'CI_REPOS = "([^"]*)"', (SITE / "index.html").read_text())[1]
+        page = re.search(r'CI_REPOS = "([^"]*)"', (SITE / "sources.js").read_text())[1]
         pods = re.search(r"name: REPOS, value: ([^}]*?) }", (SITE.parent / "repo-runners.yaml").read_text())[1]
         self.assertEqual(page, pods)
 
