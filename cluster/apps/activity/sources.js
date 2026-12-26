@@ -24,7 +24,12 @@ const runners = (op, a, b) => `max by (pod, node)(container_processes{${RUNNER},
 const CI_BUSY = `${runners(">", 3, 5)} unless on (pod) (time() - max by (pod)(container_start_time_seconds{${RUNNER}}) < 300)`;
 const CI_IDLE = `max by (pod)(max_over_time(timestamp(${runners("<=", 3, 5)})[6h:1m]))`;
 const CI_REPOS = "workspan workspan homelab mt5 keyflow homelab".split(" ");   // REPOS in repo-runners.yaml
-const ciName = pod => /^wira360-release/.test(pod) ? "Release of wira360" : `CI for ${/^wira360/.test(pod) ? "wira360" : CI_REPOS[pod.split("-").at(-1)] || pod}`;
+const ciRepo = pod => /^wira360/.test(pod) ? "wira360" : CI_REPOS[pod.split("-").at(-1)];
+const ciName = pod => /^wira360-release/.test(pod) ? "Release of wira360" : `CI for ${ciRepo(pod) || pod}`;
+// The name each pod's runner has on GitHub: RUNNER_NAME in ci-runner.yaml, and repo-runners/register.sh.
+const ciRunner = pod => /^wira360/.test(pod) ? pod.replace(/^wira360-(.+)-[^-]+-[^-]+$/, "wira360-cluster-$1") : pod.replace("repo-runner", "cluster");
+// Until the job is known, the repo's running workflows.
+const runsLink = repo => repo && `https://github.com/eduuh/${repo}/actions?query=is%3Ain_progress`;
 
 // ---------- loading ----------
 // Time spent waiting on storage is not work, so it is left out here and shown as its own state.
@@ -223,8 +228,8 @@ export function running(s){
   }
   // Back-to-back jobs look like one, so this is how long the runner has been busy, not one job's time.
   for (const r of p?.ci || []){
-    const job = s.jobs?.[r.pod.replace(/^wira360-(.*)-[^-]+-[^-]+$/, "wira360-cluster-$1")];   // RUNNER_NAME in ci-runner.yaml
-    out.push({id:r.pod, name:`${job?.what || ciName(r.pod)} · ${machine(r.node)}`, right:r.since ? `Busy for ${dur(now() - r.since)}` : "", icon:/release/.test(r.pod) ? "ship" : "code", sub:job ? `wira360 · ${job.step}` : "GitHub Actions"});
+    const job = s.jobs?.[ciRunner(r.pod)];
+    out.push({id:r.pod, name:`${job?.what || ciName(r.pod)} · ${machine(r.node)}`, right:r.since ? `Busy for ${dur(now() - r.since)}` : "", icon:/release/.test(r.pod) ? "ship" : "code", sub:job?.what ? `wira360 · ${job.step}` : "GitHub Actions", href:job?.url || runsLink(ciRepo(r.pod))});
   }
   for (const r of p?.rebuild || []) out.push({name:`Rebuilding ${r.pvc}`, icon:"copy", rebuild:true, pct:r.pct, sub:"Making another copy of this volume"});
   for (const r of p?.restore || []) out.push({name:`Restoring ${r.volume}`, icon:"back", pct:r.pct, sub:"Copying this volume back from its backup"});

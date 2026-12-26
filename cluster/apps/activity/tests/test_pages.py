@@ -70,6 +70,11 @@ window.fetch = async url => {{
       .map(pod => row({{pod, node:pod.includes("thinkpad") ? "intel-w-lenovothinkpad" : "{node}"}}, q.includes("[6h:") ? ago10 : 9))
     : q.includes("kube_node_info") ? [row({{node:"{node}", internal_ip:"10.10.0.201"}}, 1)]
     : q.startsWith("100 * avg") && !q.includes('"iowait"') ? [row({{instance:"10.10.0.201:9100"}}, 40)] : null;
+  const job = (runner_name, status, html_url) => ({{runner_name, status, html_url}});
+  const github = {{"/api/jobs/homelab":{{workflow_runs:[{{id:7}}]}}, "/api/jobs/wira360":{{workflow_runs:[{{id:8, event:"pull_request"}}]}},
+    "/api/jobs/homelab/7":{{jobs:[job("cluster-2", "completed", "https://github.com/old"), job("cluster-2", "in_progress", "https://github.com/homelab-job"), job("cluster-2", "completed", "https://github.com/old")]}},
+    "/api/jobs/wira360/8":{{jobs:[job("wira360-cluster-ci-thinkpad", "in_progress", "https://github.com/thinkpad-job")]}}}}[url];
+  if (github) return {{ok:true, status:200, type:"basic", json:async () => github}};
   return rows ? {{ok:true, status:200, type:"basic", json:async () => ({{status:"success", data:{{result:rows}}}})}} : quiet(url);
 }};
 </script>"""
@@ -178,6 +183,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom),
                          ["CI for homelab · Desktop", "CI for wira360 · ThinkPad", "Release of wira360 · Desktop"])
         self.assertEqual(len(re.findall(r"Busy for 10&nbsp;min", dom)), 1)
+        # The release runner's job is not known yet, so it opens the repo's running workflows.
+        self.assertEqual(re.findall(r'<a class="item opens" href="(https://github[^"]*)" target="_blank"', dom),
+                         ["https://github.com/homelab-job", "https://github.com/thinkpad-job", "https://github.com/eduuh/wira360/actions?query=is%3Ain_progress"])
 
     def test_a_release_says_what_it_releases(self):
         for event, title, name in [("workflow_dispatch", "Promote portfolio-web sha-1234567", "Promote portfolio-web sha-1234567"),
@@ -185,14 +193,15 @@ class Pages(unittest.TestCase):
             with self.subTest(event=event):
                 run_ = {"id": 7, "event": event, "name": "Content Release", "display_title": title,
                         "head_commit": {"message": "Merge pull request #1 from x/y\n\nfeat: call tree"}}
-                job = {"name": "publish (atlas-api)", "status": "in_progress", "runner_name": "wira360-cluster-release"}
+                job = {"name": "publish (atlas-api)", "status": "in_progress", "runner_name": "wira360-cluster-release", "html_url": "https://github.com/release-job"}
                 answers = f"""<script>{{ const quiet = window.fetch, answer = o => ({{ok:true, status:200, type:"basic", json:async () => o}});
-                window.fetch = async url => url === "/api/jobs" ? answer({json.dumps({"workflow_runs": [run_]})})
-                  : url === "/api/jobs/7" ? answer({json.dumps({"jobs": [job]})}) : quiet(url); }}</script>"""
+                window.fetch = async url => url === "/api/jobs/wira360" ? answer({json.dumps({"workflow_runs": [run_]})})
+                  : url === "/api/jobs/wira360/7" ? answer({json.dumps({"jobs": [job]})}) : quiet(url); }}</script>"""
                 dom = run(with_ci(standalone("index.html")).replace("</body>", answers + "</body>"))
                 self.assertEqual(problems(dom), [])
                 self.assertIn(f'title="{name} · Desktop"', dom)
                 self.assertIn('title="CI for wira360 · ThinkPad"', dom)
+                self.assertIn('href="https://github.com/release-job"', dom)
                 self.assertIn("publish (atlas-api)", re.sub(r"<script>.*?</script>", "", dom, flags=re.S))
 
     def test_the_firewall_page_shows_the_last_speed_test(self):
