@@ -21,7 +21,7 @@ metadata:
   namespace: ci-runner
 spec:
   serviceName: repo-runner
-  replicas: 8
+  replicas: 6
   podManagementPolicy: Parallel
   selector:
     matchLabels:
@@ -74,7 +74,7 @@ spec:
             # Position is identity: append, raise `replicas` to match, and update
             # CI_REPOS in activity/index.html. To hand a slot to another repo, run
             # `config.sh remove` in its pod, then register it again.
-            - { name: REPOS, value: workspan workspan atlas mt5 keyflow homelab homelab atlas }
+            - { name: REPOS, value: workspan workspan homelab mt5 keyflow homelab }
             # The gitleaks action fails unless the workspace is inside it.
             - { name: HOME, value: /data }
             - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
