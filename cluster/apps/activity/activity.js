@@ -7,7 +7,8 @@ import {Views} from "./hero.js";
 import {Scene} from "./scene.js";
 
 // ---------- now ----------
-const Item = ({i}) => html`<${Row} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.wait ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"} name=${i.name} title=${i.full} sub=${[i.right, i.sub].filter(Boolean).join(" · ")} bad=${i.bad} pct=${i.pct} guess=${i.guess}/>`;
+// Only work under way gets a ring: a change waiting its turn does not move.
+const Item = ({i}) => html`<${Row} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.wait ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"} name=${i.name} title=${i.full} sub=${[i.right, i.sub].filter(Boolean).join(" · ")} bad=${i.bad} working=${!i.idle && !i.queued} pct=${i.pct} guess=${i.guess}/>`;
 // On a phone the deployments are a tap away, so what went live last is here too.
 function Latest(){
   const s = useAll(), c = lastDeploy(s);

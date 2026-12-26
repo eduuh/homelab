@@ -49,10 +49,18 @@ export const Icon = ({name, class:cls = "ic", ...rest}) => html`<svg class=${cls
 export const Card = ({id, title, note, bad, stale, class:cls = "", children}) => html`<section id=${id} class="card ${cls} ${stale ? "stale" : ""}">
   <h2>${title}${note && html` <span class="note ${bad ? "bad" : "sub"}">${note}</span>`}${stale && html` <span class="tag old">Old data</span>`}</h2>${children}</section>`;
 export const Empty = ({children}) => html`<p class="empty">${children}</p>`;
-export const Meter = ({pct, guess}) => html`<div class="bar ${guess ? "guess" : ""}"><i style="width:${Math.max(0, Math.min(100, pct))}%"/></div>`;
+export const Meter = ({pct}) => html`<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"/></div>`;
 // An icon on a tint of its own colour. With a label it says what the colour means.
 export const Glyph = ({icon, color, label}) => html`<span class="glyph" style="--c:${color}" role=${label && "img"} aria-label=${label}><${Icon} name=${icon}/></span>`;
 
+// Work under way: a turning ring, or one filled to pct. An estimate is dashed and paler, and carries a "~".
+export function Ring({icon, color, pct, guess}){
+  const turning = pct == null, p = Math.max(1, Math.min(100, pct)), about = guess ? "about " : "";
+  const dash = turning ? "22 78" : guess ? "2.8 1.2 ".repeat(Math.max(1, Math.round(p / 4))) + "0 100" : `${p} 100`;
+  return html`<svg class="ring" style="--c:${color}" viewBox="0 0 88 88" role=${turning ? null : "img"} aria-hidden=${turning ? "true" : null} aria-label=${turning ? null : `${about}${Math.round(pct)} percent`}>
+    <circle cx="44" cy="44" r="38"/><g class=${turning ? "spin" : ""}><circle class=${guess ? "guess" : "v"} cx="44" cy="44" r="38" pathLength="100" stroke-dasharray=${dash} transform="rotate(-90 44 44)"/></g>
+    <${Icon} name=${icon} x="32" y=${turning ? 32 : 16} width="24" height="24"/>${!turning && html`<text x="44" y="60">${guess ? "~" : ""}${Math.round(pct)}%</text>`}</svg>`;
+}
 // Parts of a sentence with a dot between them, which never ends a line. Each part stays whole.
 export const Dots = ({text, parts = text.split(" · ")}) => html`<span class="say">${parts.filter(Boolean).map((w, _, all) => html`<span class="clause ${all.length > 1 ? "whole" : ""}">${w}</span> `)}</span>`;
 
@@ -80,11 +88,12 @@ export const Raw = ({as = "g", code, ...rest}) => html`<${as} ...${rest} dangero
 const soft = n => typeof n !== "string" || n.includes(" ") ? n : n.replace(/\./g, ".\u200b");
 const keep = t => typeof t !== "string" ? t : t.replace(/(\d) (?=(?:s|min|h|days|[MGT]B)\b)| (?=ago\b)/g, "$1\u00a0");
 // The row every list is made of: glyph, text, figure. With href or onOpen the whole row opens something.
-export function Row({icon, glyph, color = "#5aa5f5", label, name, title, sub, bad, fig, pct, guess, href, onOpen, children}){
+// working: under way right now, so it has a ring, filled to pct when that is known. What waits its turn does not move.
+export function Row({icon, glyph, color = "#5aa5f5", label, name, title, sub, bad, fig, working, pct, guess, href, onOpen, children}){
   const as = href ? "a" : onOpen ? "button" : "div", away = href && !/^[#/]/.test(href), opens = href || onOpen;
-  return html`<${as} class="item ${opens ? "opens" : ""}" href=${href} type=${onOpen && "button"} onClick=${onOpen} target=${away ? "_blank" : null} rel=${away ? "noreferrer" : null}>${glyph || html`<${Glyph} icon=${icon} color=${color} label=${label}/>`}
-  <div class="txt"><div class="n" title=${title || (typeof name === "string" ? name : null)}>${soft(name)}</div>${sub && html`<div class="sub ${bad ? "bad" : ""}">${typeof sub === "string" && sub.includes(" · ") ? html`<${Dots} text=${keep(sub)}/>` : keep(sub)}</div>`}${pct != null && html`<${Meter} pct=${pct} guess=${guess}/>`}${children}</div>
-  ${pct != null ? html`<b class="fig">${guess ? "~" : ""}${Math.round(pct)}<small>%</small></b>` : fig != null && html`<b class="fig">${fig}</b>`}${opens && html`<${Icon} name=${away ? "out" : "next"} class="ic go"/>`}<//>`;
+  return html`<${as} class="item ${opens ? "opens" : ""}" href=${href} type=${onOpen && "button"} onClick=${onOpen} target=${away ? "_blank" : null} rel=${away ? "noreferrer" : null}>${glyph || (working ? html`<${Ring} icon=${icon} color=${color} pct=${pct} guess=${guess}/>` : html`<${Glyph} icon=${icon} color=${color} label=${label}/>`)}
+  <div class="txt"><div class="n" title=${title || (typeof name === "string" ? name : null)}>${soft(name)}</div>${sub && html`<div class="sub ${bad ? "bad" : ""}">${typeof sub === "string" && sub.includes(" · ") ? html`<${Dots} text=${keep(sub)}/>` : keep(sub)}</div>`}${children}</div>
+  ${fig != null && html`<b class="fig">${fig}</b>`}${opens && html`<${Icon} name=${away ? "out" : "next"} class="ic go"/>`}<//>`;
 }
 // A name and its figure over a bar. Bad turns the bar red.
 export const Gauge = ({name, value, pct, sub, bad}) => html`<div class="gauge ${bad ? "full" : ""}"><div class="row"><span class="n">${name}</span><span class="num ${bad ? "bad" : ""}">${value}</span></div><${Meter} pct=${pct}/>${sub && html`<div class="sub">${sub}</div>`}</div>`;

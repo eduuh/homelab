@@ -11,7 +11,6 @@
 .fig small{font-size:.62em;font-weight:600;color:var(--soft);margin-left:1px}
 .note{font-size:14px;font-weight:500;font-stretch:100%;letter-spacing:0;margin-left:6px}
 #page .bar{height:6px;border-radius:3px;margin:8px 0 0}#page .bar i{border-radius:3px}
-.bar.guess i{background:repeating-linear-gradient(90deg,#8fc3fa 0 6px,transparent 6px 9px)}
 
 /* Every list on the page is glyph, text, figure. */
 .glyph{--c:#5aa5f5;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--c) 17%,transparent)}
@@ -53,7 +52,10 @@
 .wrong{color:#ffb3ae;font-weight:640}
 
 /* ---------- running now ---------- */
-.items .item{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:13px 0}
+.items .ring{width:72px;height:72px}.ring .v{stroke:var(--c)}.ring .guess{stroke:#8fc3fa}
+.ring .ic{width:24px;height:24px;stroke:color-mix(in srgb,var(--c) 72%,#fff)}.ring .ic circle{stroke:inherit;stroke-width:inherit}
+.ring .spin{transform-origin:44px 44px;animation:spin 2s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.items .item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:13px 0}
 .items .item+.item{border-top:1px solid var(--line)}.items .item:first-child{padding-top:0}.items .item:last-child{padding-bottom:0}
 .items .n{font-weight:640;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .items .txt .sub{margin-top:2px;font-variant-numeric:tabular-nums}
@@ -114,7 +116,7 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
 /* ---------- figures along the foot of the hero ---------- */
 .strip{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1px solid rgba(255,255,255,.1)}.strip.off{display:none}
 .strip>div{padding:10px 12px 12px 18px;min-width:0}.strip>div+div{border-left:1px solid rgba(255,255,255,.1)}
-.strip span{display:block;font-size:14px;color:rgba(255,255,255,.72)}.strip .fig{font-size:19px}
+.strip span{display:block;font-size:14px;color:rgba(255,255,255,.72)}.strip .fig{font-size:19px}.strip .past span{color:#ffd58a}.strip .past .fig{opacity:.7}
 /* A chart that has a card to itself: its heading is the card's, and it has two lines. */
 .roomy{margin-top:0}.roomy .values{grid-template-columns:repeat(2,minmax(0,1fr))}.roomy .legend{margin-bottom:14px}.chips+.find{margin-top:0}
 /* ---------- rows that open something ---------- */
@@ -134,7 +136,7 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
 .sheet .head .who{min-width:0}.sheet .shut{padding:0;width:44px;display:grid;place-items:center;margin-left:auto;flex:none}.sheet .shut .ic{width:20px;height:20px;stroke:var(--text)}
 .sheet .btn.wide{display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 18px;text-decoration:none}.sheet .btn.go .ic{stroke:#fff}
 .sheet .specs{font-size:15px}.sheet .pair .legend{margin-bottom:12px}.sheet .cpu{margin-top:0}.sheet .cpu .plot,.sheet .cpu .axis{margin-left:52px}.sheet .values{grid-template-columns:none}
-@media (max-width:360px){#page .long:not(.brief) h1{font-size:29px}#page .brief.long h1{font-size:18px}.brief.long header{column-gap:9px}.scene:not(.brief):not(.home) header{grid-template-columns:minmax(0,1fr)}#page .scene:not(.brief) #updated{order:2;justify-self:start}.items .item{grid-template-columns:32px minmax(0,1fr) auto;gap:0 10px}.items .glyph{width:32px;height:32px;border-radius:10px}.items .fig{font-size:19px}}
+@media (max-width:360px){#page .long:not(.brief) h1{font-size:29px}#page .brief.long h1{font-size:18px}.brief.long header{column-gap:9px}.scene:not(.brief):not(.home) header{grid-template-columns:minmax(0,1fr)}#page .scene:not(.brief) #updated{order:2;justify-self:start}.items .item{gap:0 10px}.items .ring{width:64px;height:64px}.items .glyph{width:32px;height:32px;border-radius:10px}.items .fig{font-size:19px}}
 @media (min-width:861px){
   .view,.card{scroll-margin-top:16px}.view,.top.view,.scene{margin-bottom:16px}.top.view{gap:16px}
   .tabs{display:none}
@@ -145,7 +147,7 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
   .alerts,.alerts.off{display:flex;flex-wrap:wrap;gap:8px;margin:12px 28px 4px;border-radius:0}.alert{min-height:40px;border-radius:12px}.back,.scene.brief .wrong,.scene.brief .rest{display:none}.brief .wrong+span{display:inline}
   .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:22px 32px}
   .more{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:0 32px}
-  .items .item{padding:0;align-items:start}.items .item+.item{border:0}
+  .items .item{padding:0}.items .ring{width:88px;height:88px}.items .item+.item{border:0}
   #page .sub,.job .last,.facts{font-size:15px}
   .chips button{min-height:36px}.chips button:hover{color:var(--text)}
   .btn.wide{width:auto;padding:10px 20px}.chart .when{display:none}

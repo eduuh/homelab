@@ -35,6 +35,10 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
 .stats div{background:var(--panel2);border-radius:12px;padding:12px 14px}
 .stats b{display:block;font-size:25px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
 .stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ring{width:88px;height:88px;flex:none}
+.ring circle{fill:none;stroke-width:9;stroke:var(--panel2)}
+.ring .v{stroke:var(--blue);stroke-linecap:round}
+.ring text{font-size:19px;font-weight:700;fill:var(--text);text-anchor:middle;font-variant-numeric:tabular-nums}
 #err{margin-bottom:16px}
 #err>div{background:rgba(255,92,92,.1);color:#ff9d9d;border:1px solid rgba(255,92,92,.25);padding:10px 14px;border-radius:10px}
 #err>div+div{margin-top:8px}

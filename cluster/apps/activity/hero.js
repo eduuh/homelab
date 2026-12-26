@@ -18,7 +18,7 @@ export function Hero({page, cls, title, unit, why = "", short, wrong = [], from,
     <${Alerts} wrong=${wrong} off=${brief}/>${children}</section>`;
 }
 // Two to four figures along the foot of the hero: [label, value, old when its source has stopped answering].
-export const Strip = ({items}) => { const view = useStore(s => s.view), home = useStore(s => s.home); return html`<div class="strip ${view === home ? "" : "off"}">${items.map(([k, v, old]) => html`<div key=${k}><span>${k}${old && html` <em class="tag old">Old</em>`}</span><b class="fig">${v}</b></div>`)}</div>`; };
+export const Strip = ({items}) => { const view = useStore(s => s.view), home = useStore(s => s.home); return html`<div class="strip ${view === home ? "" : "off"}">${items.map(([k, v, old]) => html`<div key=${k} class=${old ? "past" : ""}><span>${k}${old && html`<em class="unseen">, old data</em>`}</span><b class="fig">${v}</b></div>`)}</div>`; };
 
 // The page below the hero. A phone shows the view that is picked, a wide screen all of them: {id, name, bad, body, cls}.
 export function Views({views}){
