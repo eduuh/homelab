@@ -36,12 +36,13 @@
 .brief header{position:relative;grid-template-columns:auto minmax(0,1fr) auto 16px;align-items:center;min-height:52px;padding:8px 14px 8px 16px}
 #page .brief h1{font-size:20px}.brief #why{order:0;grid-column:auto;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brief #updated{display:none}
 .scene:not(.brief) .wrong,.scene:not(.brief) .rest,.brief .wrong+span{display:none}
+.brief .clause{display:inline}
 .brief .wrong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.3}
 .rest{padding:2px 8px;border-radius:9px;background:#ffd9d6;color:#5c0f14;font-size:13px;font-weight:700}
 /* The whole line is the button. */
 .back{grid-column:4;display:grid;padding:0;border:0;background:none;cursor:pointer}.back::after{content:"";position:absolute;inset:0;border-radius:20px}.back .ic{width:18px;height:18px;stroke:rgba(255,255,255,.7)}
 
-.alerts{display:grid;gap:1px;margin:0 12px 12px;border-radius:12px;overflow:hidden}
+.alerts{position:relative;display:grid;gap:1px;margin:0 12px 12px;border-radius:12px;overflow:hidden}
 .alerts.off{display:none}
 .alert{display:grid;grid-template-columns:20px minmax(0,1fr) 16px;gap:12px;align-items:center;min-height:46px;padding:9px 10px 9px 12px;border:0;background:#ffd9d6;color:#5c0f14;font:inherit;font-size:15px;font-weight:640;line-height:1.3;text-align:left;cursor:pointer}
 .alert .ic{width:20px;height:20px;stroke:#b3222b;stroke-width:2.2}.alert .ic:last-child{width:16px;stroke:#5c0f14}
@@ -102,8 +103,32 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
 .scene.warn{--sky1:#33240f;--sky2:#b97a1c;--hill:#5a431d}.scene.alarm{--sky1:#3a1420;--sky2:#b8433a;--hill:#5f2733}
 .sw{width:12px;height:12px;flex:none;border-radius:4px;background:#2c7bc9}.sw.off{background:#6b737f}
 @media (hover:none){.run{pointer-events:none}}
-/*EXTRA*/
-@media (max-width:360px){.items .item{grid-template-columns:32px minmax(0,1fr) auto;gap:0 10px}.items .glyph{width:32px;height:32px;border-radius:10px}.items .fig{font-size:19px}}
+/* A long title takes the line, and the time goes under it. */
+.long:not(.brief) h1{grid-column:1/-1}#page .long:not(.brief) h1{font-size:37px}.long:not(.brief) header{grid-template-columns:minmax(0,1fr) auto}.long:not(.brief) #why{order:0;grid-column:1}#updated{white-space:nowrap}
+.alert.warn{background:#ffe3ad;color:#4d3000}.alert.warn .ic{stroke:#8a5a00}.wrong.warn{color:#ffd58a}
+/* ---------- figures along the foot of the hero ---------- */
+.strip{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1px solid rgba(255,255,255,.1)}.strip.off{display:none}
+.strip>div{padding:10px 12px 12px 18px;min-width:0}.strip>div+div{border-left:1px solid rgba(255,255,255,.1)}
+.strip span{display:block;font-size:14px;color:rgba(255,255,255,.72)}.strip .fig{font-size:19px}
+/* A chart that has a card to itself: its heading is the card's, and it has two lines. */
+.roomy{margin-top:0}.roomy .values{grid-template-columns:repeat(2,minmax(0,1fr))}.roomy .legend{margin-bottom:14px}.chips+.find{margin-top:0}
+/* ---------- rows that open something ---------- */
+.items .opens{grid-auto-flow:column;grid-auto-columns:auto;width:100%;border-width:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.items .item.opens+.item.opens,.items .item+.item.opens{border-top:1px solid var(--line)}
+.ic.go,.go .ic{width:18px;height:18px;stroke:var(--soft)}
+/* ---------- bars with a name ---------- */
+.gauges{display:grid;gap:16px}.gauge .n{font-weight:560;white-space:normal;overflow-wrap:anywhere}.gauge .num{font-weight:600}.gauge .sub{margin-top:5px}
+#page .full .bar i{background:var(--red)}#page .foot{margin:14px 0 0}
+.tag{display:inline-block;vertical-align:1px;margin-left:4px;padding:1px 7px;border-radius:7px;background:rgba(51,140,237,.22);color:#a9d0fb;font-size:12.5px;font-style:normal;font-weight:650}
+.half{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}.half>div>.view:last-child{margin-bottom:0}
+.view:not(.top)>.card+.card{margin-top:12px}.view>.half:last-child{margin-bottom:0}
+.wait{color:var(--amber)}.run.warned{background:var(--amber)}
+.stats{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}.stats:last-child{margin-bottom:0}.stats div{padding:11px 12px}.stats b{font-size:20px;font-stretch:104%}
+/* ---------- panels ---------- */
+.sheet .head .who{min-width:0}.sheet .shut{padding:0;width:44px;display:grid;place-items:center;margin-left:auto;flex:none}.sheet .shut .ic{width:20px;height:20px;stroke:var(--text)}
+.sheet .btn.wide{display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 18px;text-decoration:none}.sheet .btn.go .ic{stroke:#fff}
+.sheet .specs{font-size:15px}.sheet .pair .legend{margin-bottom:12px}.sheet .cpu{margin-top:0}.sheet .values{grid-template-columns:none}
+@media (max-width:360px){#page .long:not(.brief) h1{font-size:29px}.items .item{grid-template-columns:32px minmax(0,1fr) auto;gap:0 10px}.items .glyph{width:32px;height:32px;border-radius:10px}.items .fig{font-size:19px}}
 @media (min-width:861px){
   .view,.top.view,.scene{margin-bottom:16px}.top.view{gap:16px}
   .tabs{display:none}
@@ -123,7 +148,7 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
   .legend{display:contents}.legend h3,.ran{grid-column:1;align-self:start}.legend h3{grid-row:1}.ran{grid-row:2}.plot{grid-row:1/4}.values{grid-column:3;grid-row:1/3;align-self:start}
   .plot,.tl .axis,.track{grid-column:2}.last{grid-column:3}
   .values{grid-template-columns:none;gap:10px}.values>div{display:flex;justify-content:space-between;align-items:baseline}.ran{white-space:normal}
-  .job>.tl{padding:0}.job>.tl:hover{background:var(--panel2)}
+  .job>.tl{padding:0}.job .name{padding:5px 0;line-height:1.25}.job>.tl:hover{background:var(--panel2)}
   .track{height:40px;margin:0;border-radius:0;background:none}.run{top:9px;bottom:9px}
   .run:hover{filter:brightness(1.35);outline:2px solid var(--text);outline-offset:1px;z-index:2}
   .runs{margin-left:264px;padding-left:16px;max-width:360px}.job.failed .last{padding-right:0}
@@ -131,5 +156,13 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
   .off.view,.hills{display:block}.off.top.view{display:grid}
   .btn{min-height:40px}.items .item:only-child{grid-column:1/-1}.took{display:inline}.last .ic{display:none}.job .last{display:block;text-align:right}
   .sw{background:#1f5f9f}.sw.off{background:#565d68}
-/*EXTRAW*/
+  #page .long:not(.brief) h1{font-size:46px}.scene:has(.strip) .hills{height:104px}
+  .strip,.strip.off{display:flex;gap:36px;padding:16px 28px 22px;border:0}.strip>div,.strip>div+div{padding:0;border:0}.strip .fig{font-size:26px}
+  .items .item.opens+.item.opens,.items .item+.item.opens{border:0}.items .opens:hover .n{text-decoration:underline;text-underline-offset:3px}
+  .half{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}.view:not(.top)>.card+.card{margin-top:16px}
+  .stats b{font-size:24px}
+  .roomy .tl{grid-template-columns:130px minmax(0,1fr) 220px}.roomy .values{grid-template-columns:none}.roomy .values>div{align-items:center}
+  /* A panel is too narrow for the three columns. */
+  .sheet .tl{grid-template-columns:minmax(0,1fr) auto}.sheet .legend{display:block}.sheet :is(.legend,.plot,.axis){grid-column:1/-1;grid-row:auto}.sheet .cpu .plot,.sheet .cpu .axis{margin-left:52px}
+  .sheet .parts,.sheet .gauges{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 30px}.sheet .gauges{gap:16px 30px}
 }

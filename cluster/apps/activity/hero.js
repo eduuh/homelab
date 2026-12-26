@@ -13,8 +13,8 @@ export const Hills = () => html`<${Raw} as="svg" class="hills" viewBox="0 0 1200
 export function Hero({page, cls, title, why = "", wrong = [], from, children}){
   const view = useStore(s => s.view), home = useStore(s => s.home), brief = view !== home;
   useEffect(() => { document.title = title === "Loading…" ? page : `${title} · ${page}`; }, [title]);
-  return html`<section class="scene ${cls} ${brief ? "brief" : ""}"><${Hills}/>
-    <header><h1>${title}</h1><span id="why">${wrong.length > 0 && html`<span class="wrong ${wrong[0][2] || ""}">${wrong[0][0]}</span>`}<span>${why.split(" · ").map((w, i) => html`${i > 0 && " · "}<span class="clause">${w}</span>`)}</span></span>${wrong.length > 1 && html`<b class="rest">+${wrong.length - 1} more</b>`}<span id="updated">${loaded[from] && `Updated ${clock(loaded[from])}`}</span>${brief && html`<button type="button" class="back" aria-label="Show the overview" onClick=${() => showView(home)}><${Icon} name="next"/></button>`}</header>
+  return html`<section class="scene ${cls} ${brief ? "brief" : ""} ${typeof title !== "string" || title.length > 9 ? "long" : ""}"><${Hills}/>
+    <header><h1>${title}</h1><span id="why">${wrong.length > 0 && html`<span class="wrong ${wrong[0][2] || ""}">${wrong[0][0]}</span>`}<span>${why.split(" · ").map((w, i, all) => html`<span class="clause">${w}${i < all.length - 1 && " ·"}</span> `)}</span></span>${wrong.length > 1 && html`<b class="rest">+${wrong.length - 1} more</b>`}<span id="updated">${loaded[from] && `Updated ${clock(loaded[from])}`}</span>${brief && html`<button type="button" class="back" aria-label="Show the overview" onClick=${() => showView(home)}><${Icon} name="next"/></button>`}</header>
     <${Alerts} wrong=${wrong} off=${brief}/>${children}</section>`;
 }
 // Two to four figures along the foot of the hero: [label, value].

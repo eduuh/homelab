@@ -1,0 +1,27 @@
+/* What only the Health page has: its checks, machines and squares. */
+.checks{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.checks.off,.checks .desk{display:none}
+.check{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:0 11px;align-items:center;min-height:58px;padding:8px 10px 8px 14px;border:0;border-top:1px solid rgba(255,255,255,.1);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.check:active{background:rgba(255,255,255,.06)}.check .glyph{width:34px;height:34px;border-radius:10px;background:rgba(8,12,20,.42)}#page .check{color:inherit}.check .glyph .ic{width:19px;height:19px}
+.check .cap{padding:0}.check .cap b{font-size:15px;font-weight:640;line-height:1.25}
+.check .cap i,.check .cap span{display:inline;font-size:14px;font-weight:500;letter-spacing:0;line-height:1.3;color:rgba(255,255,255,.72)}.check .cap i{margin-right:4px}.check .go{display:none}
+/* What is wrong takes the whole width, and its figure. */
+.check.bad,.check.warn{grid-column:1/-1;min-height:62px;padding-right:14px;background:rgba(0,0,0,.2)}.check.bad .cap,.check.warn .cap{display:grid;grid-template-columns:minmax(0,1fr) auto}
+:is(.check.bad,.check.warn) .cap b{grid-column:1;font-size:16px}:is(.check.bad,.check.warn) .cap i{grid-area:1/2/3/3;align-self:center;font-size:26px;font-weight:720;font-stretch:108%;color:var(--text)}:is(.check.bad,.check.warn) .cap span{grid-column:1;font-weight:600}
+.check.warn .cap span{color:#ffcb73}.check.bad .cap span{color:#ffb3ae}:is(.check.bad,.check.warn) .go{display:block;stroke:rgba(255,255,255,.5)}
+.scene:not(.brief):has(.check:is(.bad,.warn)) #why{display:none}.scene:not(.brief):has(.check:is(.bad,.warn)) #updated{justify-self:start}
+@media (max-width:360px){.check{gap:0 9px;padding:8px 6px 8px 12px}.check .cap b{font-size:14px}}
+.mach{display:block;padding:14px 0;color:inherit;text-decoration:none}.mach+.mach{border-top:1px solid var(--line)}.mach:first-child{padding-top:0}.mach:last-child{padding-bottom:0}.mach .row{align-items:center;margin-bottom:8px}.mach .row b{font-weight:640}
+.uses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.uses .sub{display:block}.uses .fig{display:block;margin-top:2px}.uses .full .fig{color:#ff8a8a}
+.grid{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px}.sq{width:16px;height:16px;border-radius:4px;background:#35a55b}
+.sq.warn{background:var(--amber);border-radius:50%}.sq.bad{background:var(--red);border-radius:50%}.sq.busy{background:var(--blue)}.sq.off{background:#565d68}
+.chart{color:inherit;text-decoration:none}.keys .sw{border-radius:4px}
+@media (min-width:861px){
+  .checks,.checks.off{grid-template-columns:repeat(7,minmax(0,1fr));margin-top:2px;padding:0 14px}.checks .desk{display:block;top:108px}
+  .check,.check.bad,.check.warn{position:relative;grid-column:auto;display:block;min-height:0;padding:0;border:0;background:none;text-align:center;--c:#7d8590}.check:active{background:none}
+  .check.good{--c:#3ecf6e}.check.warn{--c:#f5b041}.check.bad{--c:#ff5c5c}
+  .lamp{display:block;width:100%;height:110px}.lamp .glow{fill:var(--c);opacity:.16}.lamp .face{fill:#101a2c;stroke:var(--c);stroke-width:5}.check>.ic{position:absolute;top:29px;left:50%;width:34px;height:34px;margin-left:-17px;stroke:#f3f5f7}
+  .check .cap,.check.bad .cap,.check.warn .cap{display:block;padding:14px 4px 20px}.check .cap i,.check .cap span{display:block;margin:0}.check .cap i,:is(.check.bad,.check.warn) .cap i{font-size:28px;font-weight:720;color:var(--text)}.check .cap b,:is(.check.bad,.check.warn) .cap b{font-size:16px}.check .cap span{font-size:14.5px}
+  .check:hover b{text-decoration:underline;text-underline-offset:4px}.scene:not(.brief):has(.check:is(.bad,.warn)) #why{display:inline}
+  #part-now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}#part-now>.card+.card{margin:0}#part-now .items{grid-template-columns:minmax(0,1fr)}
+  .half .items{grid-template-columns:minmax(0,1fr)}.sq{width:22px;height:22px;border-radius:6px}.grid{gap:5px}.sq:hover{outline:2px solid var(--text);outline-offset:1px}a.chart:hover b{text-decoration:underline}.chart .sub{max-width:none;white-space:nowrap}
+}

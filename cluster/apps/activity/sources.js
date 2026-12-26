@@ -193,10 +193,10 @@ function deploying(s){
 }
 // "longhorn-system" is Longhorn.
 export const app = ns => { const n = ns.replace(/^kube-system$/, "kubernetes").replace(/-system$/, ""); return n[0].toUpperCase() + n.slice(1); };
-// "The.Long.Winter.S02E04.1080p.WEB-DL" is The Long Winter S02E04. Any other name stays as it is.
-const release = n => { const m = n.match(/^(.+?)[. _]\(?(S\d+E\d+|(?:19|20)\d\d)\b/i); return m ? `${m[1].replace(/[._]/g, " ")} ${m[2]}` : n; };
+// "The.Long.Winter.S02E04.1080p.WEB-DL" is The Long Winter S02E04, and a whole season ends at S02. Any other name stays as it is.
+export const release = n => { const m = n.match(/^(.+?)[. _]\(?(S\d+(?:E\d+)?|(?:19|20)\d\d)\b/i); return m ? `${m[1].replace(/[._]/g, " ")} ${m[2]}` : n; };
 // SABnzbd says 0:04:10.
-const left = t => /^\d+:\d+:\d+$/.test(t) ? dur(t.split(":").reduce((a,b) => a * 60 + +b, 0)) : t;
+export const left = t => /^\d+:\d+:\d+$/.test(t) ? dur(t.split(":").reduce((a,b) => a * 60 + +b, 0)) : t;
 // Names the app behind a busy machine, for work that no job, copy or download above accounts for.
 function busyWith(n){
   if (!stuck(n)) return n.cpu >= BUSY && n.cores ? `${app(n.cores.ns)} is using ${n.cores.v.toFixed(1)} CPU cores` : "";

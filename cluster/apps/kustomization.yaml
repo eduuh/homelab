@@ -95,9 +95,17 @@ configMapGenerator:
       - activity/store.js
       - activity/ui.js
       - activity/apps.html
+      - activity/apps.css
+      - activity/apps.js
       - activity/media.html
+      - activity/media.css
+      - activity/media.js
       - activity/health.html
+      - activity/health.css
+      - activity/health.js
       - activity/firewall.html
+      - activity/firewall.css
+      - activity/firewall.js
       - activity/site.css
       - activity/site.js
       - activity/machine.js

@@ -1,4 +1,4 @@
-// Components with no knowledge of the homelab. They take props and draw; site.css and activity.css style them.
+// Components with no knowledge of the homelab. They take props and draw; site.css and page.css style them.
 import {html, useEffect, useRef, useState} from "./preact.js";
 import {useWidth} from "./store.js";
 
@@ -26,6 +26,7 @@ const ICON = {
   cycle:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   hand:'<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
   next:'<path d="m9 18 6-6-6-6"/>',
+  shut:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   check:'<path d="M20 6 9 17l-5-5"/>',
   phone:'<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
   laptop:'<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/>',
@@ -42,7 +43,7 @@ const ICON = {
   info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
 };
 const raw = s => ({__html:s});
-export const Icon = ({name, ...rest}) => html`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" ...${rest} dangerouslySetInnerHTML=${raw(ICON[name])}/>`;
+export const Icon = ({name, class:cls = "ic", ...rest}) => html`<svg class=${cls} viewBox="0 0 24 24" aria-hidden="true" ...${rest} dangerouslySetInnerHTML=${raw(ICON[name])}/>`;
 
 export const Card = ({title, note, bad, stale, class:cls = "", children}) => html`<section class="card ${cls} ${stale ? "stale" : ""}">
   <h2>${title}${note && html` <span class="note ${bad ? "bad" : "sub"}">${note}</span>`}</h2>${children}</section>`;
@@ -57,7 +58,7 @@ export const Tabs = ({items, value, onPick, label}) => html`<div class="tabs" ro
 
 // Switches that filter what is below them. None picked means everything.
 export const Chips = ({items, picked, onPick, label}) => html`<div class="chips" role="group" aria-label=${label}>${items.map(i => html`
-  <button type="button" key=${i.name} data-kind=${i.name} aria-pressed=${picked.includes(i.name)} onClick=${() => onPick(picked.includes(i.name) ? picked.filter(n => n !== i.name) : [...picked, i.name])}><i class="mark ${i.mark}" style="--c:${i.color}"/>${i.label || i.name}${i.count != null && html`<b class="num">${i.count}</b>`}</button>`)}</div>`;
+  <button type="button" key=${i.name} data-kind=${i.name} aria-pressed=${picked.includes(i.name)} onClick=${() => onPick(picked.includes(i.name) ? picked.filter(n => n !== i.name) : [...picked, i.name])}>${(i.mark || i.color) && html`<i class="mark ${i.mark}" style="--c:${i.color}"/>`}${i.label || i.name}${i.count != null && html`<b class="num">${i.count}</b>`}</button>`)}</div>`;
 
 // The first few of a long list, and a button for the rest.
 export function Long({items, first, noun, children:draw}){
@@ -87,14 +88,14 @@ export const Stats = ({items}) => html`<div class="stats">${items.map(([v, k, ba
 
 // Lines over time: {name, color, pts:[[time, value]], now}. Sliding over it puts that moment's values in the legend,
 // where a finger does not cover them.
-export function LineChart({id, title, lines, from, len = DAY, max, text, tick = text, note, label, step = 300}){
+export function LineChart({id, title, cls = "", lines, from, len = DAY, max, text, tick = text, note, label, step = 300}){
   const [ref, W] = useWidth(), [at, setAt] = useState(null), H = 200;
   const X = t => (t - from) / len * W, Y = v => H - 6 - v / max * (H - 12), then = l => l.pts.find(p => p[0] === at)?.[1];
   const move = e => { const b = ref.current.getBoundingClientRect(); setAt(Math.round((from + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * len) / step) * step); };
   const value = l => { const v = at ? then(l) : l.now; return v == null ? "–" : text(v); }, said = at && note?.(at);
   const code = [0, max / 2, max].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") +
     lines.map(l => area(l.pts.filter(p => p[0] >= from), X, Y, l.color, .08)).join("") + [max / 2, max].map(v => `<text x="-7" y="${Y(v) + 5}" text-anchor="end">${tick(v)}</text>`).join("");
-  return html`<div class="cpu"><div class="tl"><div class="legend"><h3>${title} <span class="sub num">${at ? clock(at) : "now"}</span></h3>
+  return html`<div class="cpu ${cls}"><div class="tl"><div class="legend"><h3>${title ? html`${title} <span class="sub num">${at ? clock(at) : "now"}</span>` : at ? clock(at) : "Now"}</h3>
       <div class="values">${lines.map(l => html`<div key=${l.name}><span class="sub"><i class="key" style="background:${l.color}"/>${l.name}</span><b class="fig">${value(l)}</b></div>`)}</div>
       ${note && html`<p class="sub ran">${said || ""}</p>`}</div>
     <div class="plot" ref=${ref}><svg id=${id} class="plotbox tall" viewBox="0 0 ${W || 1} ${H}" role="img" aria-label=${label} onPointerDown=${move} onPointerMove=${move} onPointerLeave=${() => setAt(null)} onPointerCancel=${() => setAt(null)}>
