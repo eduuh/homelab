@@ -5,6 +5,7 @@ import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDe
 import {Card, Chips, Empty, Glyph, Icon, LineChart, Long, Meter, More, Row, TimeAxis, Timeline} from "./ui.js";
 import {Views} from "./hero.js";
 import {Scene} from "./scene.js";
+import {DeployNow, loadRuns} from "./deploy.js";
 
 // ---------- now ----------
 // Only work under way gets a ring: a change waiting its turn does not move.
@@ -154,12 +155,12 @@ function App(){
   const prom = useStore(s => s.prom), flux = useStore(s => s.flux), cache = useStore(s => s.cache);
   const views = [
     {id:"now", name:"Now", cls:"top", body:html`<${Latest}/><${Running}/><${TopCpu}/>`},
-    {id:"changes", name:"Changes", bad:flux && (flux.git.ready === "False" || flux.charts.some(c => c.ready === "False")), body:html`<${Deployments}/>`},
+    {id:"changes", name:"Changes", bad:flux && (flux.git.ready === "False" || flux.charts.some(c => c.ready === "False")), body:html`<${DeployNow}/><${Deployments}/>`},
     {id:"day", name:"24 hours", bad:jobsSince(prom, now() - DAY).some(g => g.runs.at(-1).failed), body:html`<${Day}/>`},
     {id:"images", name:"Images", bad:cache?.missing.length > 0, body:html`<${Images}/>`}];
   return html`<${Scene}/><${Views} views=${views}/>`;
 }
-begin(["now", "changes", "day", "images"], {prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null});
+begin(["now", "changes", "day", "images"], {prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null, runs:null});
 render(html`<${App}/>`, document.getElementById("page"));
 
 source("Prometheus", "prom", loadProm, 15000);
@@ -169,3 +170,4 @@ source("Jellyfin", "watching", loadWatching, 5000);
 source("Flux", "flux", loadFlux, 15000);
 source("GitHub", "commits", loadCommits, 60000);
 source("Image cache", "cache", loadCache, 60000);
+source("GitHub Actions", "runs", loadRuns, 20000);
