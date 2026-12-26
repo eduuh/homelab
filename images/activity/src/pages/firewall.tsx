@@ -3,7 +3,7 @@ import {type PointerEvent, useState} from "react";
 import {type Data, page, source} from "../store";
 import {PageRoot, useData} from "../page";
 import {useWide, useWidth, waiting} from "../hooks";
-import {DAY, type Point, ago, big, clock, getJSON, machine, mbps, niceMax, now, prom} from "../site";
+import {DAY, type Point, ago, big, clock, getJSON, keep, machine, mbps, niceMax, now, prom} from "../site";
 import {Card, Chips, Dots, Empty, Glyph, Icon, LineChart, Long, Raw, Stats, keys} from "../ui";
 import {Hero, Strip, Views} from "../hero";
 import css from "../firewall.css?inline";
@@ -14,21 +14,24 @@ interface Day { t: number; all?: number; films: number }
 interface Internet { down: Point[]; up: Point[]; day: number; week: number | null; month: number | null; sent: number | null; days: Day[] }
 // The firewall's own counters, so this covers every device at home, not just the lab.
 const wan = (dir: string) => `opnsense_interfaces_${dir}_bytes_total{interface="WAN"}`;
-async function loadInternet(): Promise<Internet>{
-  const end = Math.floor(now()/300)*300, range = async (q: string) => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]: [number, string]): Point => [t,+v]);
-  const sum = async (m: string, w: string) => { const x = await prom(`sum(increase(${m}[${w}]))`); return x[0] ? +x[0].value[1] : null; };
+const sum = async (m: string, w: string) => { const x = await prom(`sum(increase(${m}[${w}]))`); return x[0] ? +x[0].value[1] : null; };
+// The weeks behind the figures: up to 30 days of samples, so read less often.
+const loadMonth = keep(300000, async () => {
   // Each bar is one local day, read at the midnight that ends it; the last one is today so far.
   const mid = new Date(); mid.setHours(24,0,0,0); const last = +mid / 1000;
   const daily = async (m: string): Promise<Record<number, number>> => Object.fromEntries(((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(`sum(increase(${m}[1d]))`)}&start=${last - 29*DAY}&end=${last}&step=${DAY}`)).data.result[0]?.values || []).map(([t,v]: [number, string]) => [t,+v]));
   const SAB = 'container_network_receive_bytes_total{namespace="media",pod=~"sabnzbd-.*",interface="eth0"}';
-  const [down, up, day, week, month, sent, all, films] = await Promise.all([
+  const [week, month, all, films] = await Promise.all([sum(wan("received"), "7d"), sum(wan("received"), "30d"), daily(wan("received")), daily(SAB)]);
+  return {week, month, days:Array.from({length:30}, (_, i): Day => { const t = last - (29 - i) * DAY, v: number | undefined = all[t]; return {t:t - DAY, all:v, films:Math.min(films[t] || 0, v || 0)}; })};
+});
+async function loadInternet(): Promise<Internet>{
+  const end = Math.floor(now()/300)*300, range = async (q: string) => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]: [number, string]): Point => [t,+v]);
+  const [down, up, day, sent, past] = await Promise.all([
     range(`sum(rate(${wan("received")}[5m])) * 8`), range(`sum(rate(${wan("transmitted")}[5m])) * 8`),
-    sum(wan("received"), "24h"), sum(wan("received"), "7d"), sum(wan("received"), "30d"), sum(wan("transmitted"), "24h"),
-    daily(wan("received")), daily(SAB)
+    sum(wan("received"), "24h"), sum(wan("transmitted"), "24h"), loadMonth()
   ]);
   if (day == null) throw new Error("the firewall is not reporting");
-  return {down, up, day, week, month, sent,
-    days:Array.from({length:30}, (_, i) => { const t = last - (29 - i) * DAY, v: number | undefined = all[t]; return {t:t - DAY, all:v, films:Math.min(films[t] || 0, v || 0)}; })};
+  return {down, up, day, sent, ...past};
 }
 
 // What the line can carry, measured every hour. The figures above are only what is being used.
@@ -43,11 +46,12 @@ async function loadSpeedtest(): Promise<Speed>{
 // keeps 30 days, so a device away for longer than that comes back as new.
 const ARP = 'opnsense_arp_table_entries{permanent="false",interface_description!="WAN"}', NEW = 7 * DAY;
 interface Device { mac: string; ip: string; net: string; last: number; first: number; name?: string; maker?: string; on: boolean }
+const loadPast = keep(300000, () => Promise.all([
+  prom(`min by (mac)(min_over_time(timestamp(${ARP})[30d:30m]))`),
+  prom(`max by (mac,ip,interface_description)(max_over_time(timestamp(${ARP})[30d:30m]))`),
+  prom("max by (mac,name,maker)(max_over_time(opnsense_device_name_updated_seconds[30d]))")]));
 async function loadDevices(): Promise<Device[]>{
-  const [first, last, live, named] = await Promise.all([
-    prom(`min by (mac)(min_over_time(timestamp(${ARP})[30d:30m]))`),
-    prom(`max by (mac,ip,interface_description)(max_over_time(timestamp(${ARP})[30d:30m]))`), prom(ARP),
-    prom("max by (mac,name,maker)(max_over_time(opnsense_device_name_updated_seconds[30d]))")]);
+  const [[first, last, named], live] = await Promise.all([loadPast(), prom(ARP)]);
   if (!last.length) throw new Error("the firewall is not reporting devices");
   const since = Object.fromEntries(first.map(r => [r.metric.mac, +r.value[1]])), on = new Set(live.map(r => r.metric.mac)), by: Record<string, Device> = {};
   const names: Record<string, Record<string, string> | undefined> = Object.fromEntries(named.sort((a, b) => +a.value[1] - +b.value[1]).map(r => [r.metric.mac, r.metric]));   // the latest name wins
