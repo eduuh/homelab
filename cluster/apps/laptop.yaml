@@ -159,7 +159,7 @@ spec:
   storageClassName: longhorn
   resources:
     requests:
-      storage: 40Gi
+      storage: 100Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
