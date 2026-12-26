@@ -1,11 +1,11 @@
 // The Activity page: its cards, and the sources they are drawn from.
 import {html, render, useState} from "./preact.js";
 import {begin, showView, source, useAll, useStore, useTick, useWide, waiting, useWidth} from "./store.js";
-import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, loadCache, loadCommits, loadCpu, loadDownloads, loadFlux, loadJobs, loadProm, loadWatching, outcome, running, sha} from "./sources.js";
+import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, loadCache, loadCommits, loadCpu, loadDownloads, loadFlux, loadProm, loadWatching, outcome, running, sha} from "./sources.js";
 import {Card, Chips, Empty, Glyph, Icon, LineChart, Long, Meter, More, Row, TimeAxis, Timeline} from "./ui.js";
 import {Views} from "./hero.js";
 import {Scene} from "./scene.js";
-import {DeployNow, Production, loadBuilds, loadRuns} from "./deploy.js";
+import {DeployNow, Production, loadBuilds, loadJobs, loadRuns} from "./deploy.js";
 
 // ---------- now ----------
 // Only work under way gets a ring: a change waiting its turn does not move.
@@ -171,5 +171,5 @@ source("Flux", "flux", loadFlux, 15000);
 source("GitHub", "commits", loadCommits, 60000);
 source("Image cache", "cache", loadCache, 60000);
 source("GitHub Actions", "runs", loadRuns, 20000);
-source("GitHub jobs", "jobs", loadJobs, 20000);
+source("GitHub Actions jobs", "jobs", loadJobs, 15000);
 source("App versions", "builds", loadBuilds, 30000);
