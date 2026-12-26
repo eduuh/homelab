@@ -22,7 +22,7 @@ function titleOf(r){
 }
 export async function loadRuns(){
   const both = await Promise.all(["images", "content", "promote"].map(w => getJSON(`/api/deploys/${w}`)));
-  return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:titleOf(r), url:r.html_url, at:Date.parse(r.created_at) / 1000,
+  return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:titleOf(r), sha:r.head_sha, url:r.html_url, at:Date.parse(r.created_at) / 1000,
     end:Date.parse(r.updated_at) / 1000, status:r.status === "completed" ? r.conclusion : r.status === "in_progress" ? "running" : "queued"})).sort((a,b) => b.at - a.at);
 }
 // mt5 is private and this page has no token for it.
@@ -48,34 +48,59 @@ async function start(url){
 // ---------- production ----------
 // The sites Cloudflare serves to the public only when someone promotes the homelab's build.
 export const PROMOTED = {"personal-web":"work.eduuh.com"};
+// Content Release puts these on Cloudflare right after it pins the same build in the homelab, so a deploy updates both.
+export const RELEASED = {"blog-web":"eduuh.com"};
 const label = p => APPS[p] || SITES[p];
-// Which build of each the homelab runs. Two at once means it is changing over.
+// Which build of each the homelab runs, and wira360's newest commit on main. Two builds at once means it is changing over.
 export async function loadBuilds(){
-  const rows = await prom(`count by (image_spec)(kube_pod_container_info{image_spec=~".*/(${Object.keys(PROMOTED).join("|")}):.+"})`), out = {};
-  for (const {metric} of rows){ const [, host, app, tag] = metric.image_spec.match(/^([^/]+)\/(?:.*\/)?([a-z-]+):([^@]+)/); (out[app] ||= []).push({tag, local:host !== "ghcr.io"}); }
-  return out;
+  // Without main, which the token may not be allowed to read, the card shows every build by its sha.
+  const [rows, main] = await Promise.all([prom(`count by (image_spec)(kube_pod_container_info{image_spec=~".*/(${Object.keys({...RELEASED, ...PROMOTED}).join("|")}):.+"})`),
+    getJSON("/api/main").then(r => r.object.sha).catch(() => null)]), apps = {};
+  for (const {metric} of rows){ const [, host, app, tag] = metric.image_spec.match(/^([^/]+)\/(?:.*\/)?([a-z-]+):([^@]+)/); (apps[app] ||= []).push({tag, local:host !== "ghcr.io"}); }
+  return {apps, main};
 }
-function Promote({app, builds, runs}){
-  const [step, setStep] = useState(""), [note, setNote] = useState(null), url = PROMOTED[app], [build, ...more] = builds?.[app] || [];
-  const past = (runs || []).filter(r => r.title.startsWith(`Promote ${app} `)), open = past.some(r => r.status === "queued" || r.status === "running"), last = past.find(r => r.status === "success");
-  const same = build && last?.title.endsWith(` ${build.tag}`);
-  const why = !build ? "Waiting for data" : more.length ? "The homelab is changing versions" : build.local ? "Deployed by hand: merge it first" : open ? "On its way to production" : same ? "Production has this build" : "";
+const isOpen = r => r.status === "queued" || r.status === "running";
+// "Main" for main's newest commit, else the build's own name.
+function Build({tag, main}){
+  const sha = tag?.match(/^sha-([0-9a-f]{7})$/)?.[1];
+  return sha && main?.startsWith(sha) ? html`<b title=${tag}>Main</b>` : tag || "unknown";
+}
+function promoted(app, build, runs){
+  const past = runs.filter(r => r.title.startsWith(`Promote ${app} `)), last = past.find(r => r.status === "success"), tag = last?.title.split(" ").at(-1);
+  const same = build && tag === build.tag;
+  return {tag, at:last?.end, same, open:past.some(isOpen), why:build?.local ? "Deployed by hand: merge it first" : same ? "Production has this build" : "",
+    ask:`Make ${build?.tag} public at ${PROMOTED[app]}?`, path:`/api/deploy/live/${app}/${build?.tag}`};
+}
+function released(app, build, runs){
+  const own = runs.filter(r => r.title === `Deploy ${app}`), done = own.find(r => !isOpen(r)), last = own.find(r => r.status === "success"), tagOf = r => r && `sha-${r.sha.slice(0, 7)}`;
+  // The homelab's build is the public one, unless it was deployed by hand or its release broke off before Cloudflare.
+  const broke = done && done.status !== "success" && tagOf(done) === build?.tag, tag = !build || build.local || broke ? tagOf(last) : build.tag;
+  // A new post needs no new build, so a site already on main can still be deployed.
+  return {tag, at:tag && tagOf(last) === tag ? last.end : null, same:tag && tag === build?.tag, why:"",
+    open:own.some(isOpen) || runs.some(r => isOpen(r) && /^(Deploy (all sites|changed)|Scheduled deploy of the sites)$/.test(r.title)),
+    ask:`Deploy the latest main to ${RELEASED[app]}? The homelab's copy is updated too.`, path:`/api/deploy/site/${app}`};
+}
+function Live({app, url, state, builds, runs}){
+  const [step, setStep] = useState(""), [note, setNote] = useState(null), [build, ...more] = builds?.apps[app] || [], main = builds?.main;
+  const {tag, at, same, open, ask, path, ...rest} = state(app, build, runs || []);
+  const why = !build || !runs ? "Waiting for data" : more.length ? "The homelab is changing versions" : open ? "On its way to production" : rest.why;
   const go = async () => {
     setStep("sending");
-    try { await start(`/api/deploy/live/${app}/${build.tag}`); setNote({text:"Asked GitHub to deploy it. It shows under Deploy now in a few seconds."}); refresh(); }
+    try { await start(path); setNote({text:"Asked GitHub to deploy it. It shows under Deploy now in a few seconds."}); refresh(); }
     catch (e){ setNote({bad:true, text:`${e.message}.`}); }
     setStep("");
   };
   return html`<div class="live"><${Glyph} icon="web" color=${same ? "#3ecf6e" : "#5aa5f5"}/>
     <span class="txt"><b>${label(app)}</b> <a class="sub" href="https://${url}" target="_blank" rel="noreferrer">${url}</a>
-      <span class="sub">Homelab: ${build?.tag || "unknown"} · Production: ${last ? `${last.title.split(" ").at(-1)}, ${ago(last.end)}` : "not deployed from here yet"}</span></span>
+      <span class="sub">Homelab: <${Build} tag=${build?.tag} main=${main}/> · Production: <${Build} tag=${tag} main=${main}/>${at ? `, ${ago(at)}` : ""}</span></span>
     ${step === "sure" ? html`<span class="ask"><button type="button" class="btn go" disabled=${!!why} onClick=${go}>Yes, make it public</button><button type="button" class="btn" onClick=${() => setStep("")}>Cancel</button></span>`
       : html`<button type="button" class="btn" disabled=${!!why || step === "sending"} onClick=${() => { setNote(null); setStep("sure"); }}>${step === "sending" ? "Starting…" : "Deploy to production"}</button>`}
-    <p class="say ${note?.bad ? "bad" : "sub"}" role="status">${step === "sure" ? `Make ${build?.tag} public at ${url}?` : note?.text || why}</p></div>`;
+    <p class="say ${note?.bad ? "bad" : "sub"}" role="status">${step === "sure" ? ask : note?.text || why}</p></div>`;
 }
 export function Production(){
   const builds = useStore(s => s.builds), runs = useStore(s => s.runs), errors = useStore(s => s.errors);
-  return html`<${Card} title="Production" class="ship" stale=${errors["GitHub Actions"] || errors["App versions"]}>${Object.keys(PROMOTED).map(app => html`<${Promote} key=${app} app=${app} builds=${builds} runs=${runs}/>`)}<//>`;
+  const rows = (sites, state) => Object.entries(sites).map(([app, url]) => html`<${Live} key=${app} app=${app} url=${url} state=${state} builds=${builds} runs=${runs}/>`);
+  return html`<${Card} title="Production" class="ship" stale=${errors["GitHub Actions"] || errors["App versions"]}>${rows(RELEASED, released)}${rows(PROMOTED, promoted)}<//>`;
 }
 
 const refresh = () => setTimeout(() => loadRuns().then(runs => setState({runs})).catch(() => {}), 12000);   // the poll reports errors

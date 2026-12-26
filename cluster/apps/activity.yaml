@@ -292,7 +292,8 @@ spec:
         property: credential
 ---
 # Starts and lists wira360's deploys for the Deploy now card: a fine-grained GitHub
-# token for eduuh/wira360 alone, with Actions read and write.
+# token for eduuh/wira360 alone, with Actions read and write. Contents read lets the
+# Production card say Main for main's newest commit; without it the card shows shas.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

@@ -263,6 +263,32 @@ class Pages(unittest.TestCase):
         self.assertIn('data-asked="0 Make sha-abcdef1 public at work.eduuh.com?"', dom)
         self.assertIn('data-sent="/api/deploy/live/personal-web/sha-abcdef1"', dom)
 
+    def test_production_shows_the_blog_and_calls_the_newest_commit_main(self):
+        page = """<script>{ const sent = [], quiet = window.fetch, answer = o => ({ok:true, status:200, type:"basic", json:async () => o});
+        const spec = image_spec => ({metric:{image_spec}, value:[0, "1"]});
+        const run = {id:1, event:"workflow_dispatch", status:"completed", conclusion:"CONCLUSION", display_title:"Deploy blog-web", head_sha:"abcdef1000", created_at:"2026-01-01T00:00:00Z", updated_at:"2026-01-01T00:05:00Z"};
+        window.fetch = async (url, o) => o?.method === "POST" ? (sent.push(url), {ok:true, status:204, type:"basic"})
+          : url === "/api/main" ? (MAIN ? answer({object:{sha:MAIN}}) : {ok:false, status:403, type:"basic"})
+          : url === "/api/deploys/content" ? answer({workflow_runs:[run]})
+          : decodeURIComponent(url).includes("blog-web") ? answer({status:"success", data:{result:[spec("ghcr.io/eduuh/blog-web:sha-abcdef1@sha256:0")]}}) : quiet(url);
+        const row = () => document.querySelector(".live"), button = () => row()?.querySelector(".btn");
+        const steps = [
+          () => { document.documentElement.dataset.builds = row().querySelector(".txt > .sub:last-child").textContent; button().click(); },
+          () => { document.documentElement.dataset.asked = `${sent.length} ${row().querySelector(".say").textContent}`; button().click(); },
+          () => { document.documentElement.dataset.sent = sent.join(" "); }];
+        const next = () => { if (button() && !button().disabled) steps.shift()(); if (steps.length) setTimeout(next, 200); }; next(); }</script></body>"""
+        cases = [('"abcdef1000"', "success", r"Homelab: Main · Production: Main, "),       # on main's newest commit
+                 ('"1234567000"', "success", r"Homelab: sha-abcdef1 · Production: sha-abcdef1, "),   # main moved on
+                 ("null", "success", r"Homelab: sha-abcdef1 · Production: sha-abcdef1, "),   # the token may not read main
+                 ('"abcdef1000"', "failure", r"Homelab: Main · Production: unknown\"")]      # broke off before Cloudflare
+        for main, conclusion, shown in cases:
+            with self.subTest(main=main, conclusion=conclusion):
+                dom = run(standalone("index.html").replace("</body>", page.replace("MAIN", main).replace("CONCLUSION", conclusion)), CHANGES)
+                self.assertEqual(problems(dom), [])
+                self.assertRegex(dom, r'data-builds="' + shown)
+                self.assertIn('data-asked="0 Deploy the latest main to eduuh.com? The homelab\'s copy is updated too."', dom)
+                self.assertIn('data-sent="/api/deploy/site/blog-web"', dom)
+
     def test_a_broken_page_is_caught(self):
         # One name missing while drawing, and one in a loader, which the page retries.
         for old, new in [("<${Downloads} s=${s}/>", "<${DownloadsTypo} s=${s}/>"), ("getJSON(\"/api/recent\")", "getJSONTypo(\"/api/recent\")")]:
@@ -287,6 +313,8 @@ class Deploys(unittest.TestCase):
             self.assertEqual(sorted([*offered, "changed"]), sorted(allowed))
         promoted = re.findall(r'"([a-z-]+)":"', re.search(r"const PROMOTED = {(.*?)}", page)[1])
         self.assertEqual(promoted, re.search(r"\(\?<live>([^)]*)\)", conf)[1].split("|"))
+        released = re.findall(r'"([a-z-]+)":"', re.search(r"const RELEASED = {(.*?)}", page)[1])
+        self.assertLessEqual(set(released), set(re.search(r"\(\?<site>([^)]*)\)", conf)[1].split("|")))
 
 
 class Runners(unittest.TestCase):
