@@ -39,7 +39,7 @@ async function start(url){
 
 // ---------- production ----------
 // The sites Cloudflare serves to the public only when someone promotes the homelab's build.
-export const PROMOTED = {"portfolio-web":"portfolio.eduuh.com", "personal-web":"work.eduuh.com"};
+export const PROMOTED = {"personal-web":"work.eduuh.com"};
 const label = p => APPS[p] || SITES[p];
 // Which build of each the homelab runs. Two at once means it is changing over.
 export async function loadBuilds(){

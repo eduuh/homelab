@@ -195,6 +195,15 @@ class Pages(unittest.TestCase):
                 self.assertIn('title="CI for wira360 · ThinkPad"', dom)
                 self.assertIn("publish (atlas-api)", re.sub(r"<script>.*?</script>", "", dom, flags=re.S))
 
+    def test_the_firewall_page_shows_the_last_speed_test(self):
+        answer = """<script>{ const quiet = window.fetch;
+        window.fetch = async url => url.endsWith("/api/speedtest") ? {ok:true, status:200, type:"basic", json:async () => ({data:
+          {ping:5.394, download:98.9, upload:125.48, failed:false, server_name:"Test server", created_at:new Date().toISOString()}})} : quiet(url); }</script>"""
+        dom = run(standalone("firewall.html").replace("</script>", "</script>" + answer, 1))
+        self.assertEqual(problems(dom), [])
+        self.assertEqual(re.findall(r'<b class="">([^<]*)</b><span class="sub">(Download|Upload|Ping)<', dom),
+                         [("99 Mbps", "Download"), ("125 Mbps", "Upload"), ("5 ms", "Ping")])
+
     def test_deploy_now_asks_first_then_sends_the_product_and_branch(self):
         page = """<script>{ const sent = [], quiet = window.fetch, $$ = s => document.querySelector(".ship " + s);
         window.fetch = async (url, o) => o?.method === "POST" ? (sent.push(url), {ok:true, status:204, type:"basic"}) : quiet(url);
@@ -214,18 +223,20 @@ class Pages(unittest.TestCase):
         page = """<script>{ const sent = [], quiet = window.fetch, answer = o => ({ok:true, status:200, type:"basic", json:async () => o});
         const spec = image_spec => ({metric:{image_spec}, value:[0, "1"]});
         window.fetch = async (url, o) => o?.method === "POST" ? (sent.push(url), {ok:true, status:204, type:"basic"})
-          : decodeURIComponent(url).includes("personal-web") ? answer({status:"success", data:{result:[spec("ghcr.io/eduuh/portfolio-web:sha-abcdef1@sha256:0"), spec("registry.eduuh.com/personal-web:sha-1234567@sha256:0")]}}) : quiet(url);
+          : decodeURIComponent(url).includes("personal-web") ? answer({status:"success", data:{result:[spec("IMAGE@sha256:0")]}}) : quiet(url);
         const buttons = () => [...document.querySelectorAll(".live .btn")];
         const steps = [
-          () => { document.documentElement.dataset.off = buttons().map(b => b.disabled); buttons()[0].click(); },
+          () => { buttons()[0].click(); },
           () => { document.documentElement.dataset.asked = `${sent.length} ${document.querySelector(".live .say").textContent}`; buttons()[0].click(); },
           () => { document.documentElement.dataset.sent = sent.join(" "); }];
         const next = () => { if (buttons().some(b => !b.disabled)) steps.shift()(); if (steps.length) setTimeout(next, 200); }; next(); }</script></body>"""
-        dom = run(standalone("index.html").replace("</body>", page), CHANGES)
+        by_hand, dom = (run(standalone("index.html").replace("</body>", page.replace("IMAGE", image)), CHANGES)
+                        for image in ("registry.eduuh.com/personal-web:sha-1234567", "ghcr.io/eduuh/personal-web:sha-abcdef1"))
+        self.assertIn("Deployed by hand: merge it first", by_hand)   # that build is not on main
+        self.assertNotIn("data-sent", re.sub(r"<script>.*?</script>", "", by_hand, flags=re.S))
         self.assertEqual(problems(dom), [])
-        self.assertIn('data-off="false,true"', dom)   # a build deployed by hand is not on main
-        self.assertIn('data-asked="0 Make sha-abcdef1 public at portfolio.eduuh.com?"', dom)
-        self.assertIn('data-sent="/api/deploy/live/portfolio-web/sha-abcdef1"', dom)
+        self.assertIn('data-asked="0 Make sha-abcdef1 public at work.eduuh.com?"', dom)
+        self.assertIn('data-sent="/api/deploy/live/personal-web/sha-abcdef1"', dom)
 
     def test_a_broken_page_is_caught(self):
         # One name missing while drawing, and one in a loader, which the page retries.

@@ -68,6 +68,12 @@ server {
     limit_except GET { deny all; }
     proxy_pass http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query_range;
   }
+  # The only result Speedtest Tracker gives without a token.
+  location = /api/speedtest {
+    limit_except GET { deny all; }
+    set $args "";
+    proxy_pass http://speedtest-tracker.speedtest-tracker.svc.cluster.local:80/api/speedtest/latest;
+  }
   # Watchdog always fires, to prove the pipeline works; InfoInhibitor only mutes others.
   location = /api/alerts {
     limit_except GET { deny all; }
@@ -161,7 +167,7 @@ server {
     proxy_pass https://$github/repos/eduuh/wira360/actions/workflows/content-release.yml/dispatches;
   }
   # Deploy to production: puts a build the homelab ran on Cloudflare. release.sh checks that it did, and is on main.
-  location ~ "^/api/deploy/live/(?<live>portfolio-web|personal-web)/(?<build>sha-[0-9a-f]{7})$" {
+  location ~ "^/api/deploy/live/(?<live>personal-web)/(?<build>sha-[0-9a-f]{7})$" {
     limit_except POST { deny all; }
     if ($http_origin != "https://activity.eduuh.com") { return 403; }
     set $github api.github.com;
