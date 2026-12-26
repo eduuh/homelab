@@ -3,6 +3,6 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
-  // The cluster's nginx answers /api; `npm run dev` borrows it.
-  server: {proxy: {"/api": {target: "https://activity.eduuh.com", changeOrigin: true}, "/apps.json": {target: "https://activity.eduuh.com", changeOrigin: true}}},
+  // `npm run dev` borrows the cluster's nginx for /api: kubectl -n glance port-forward svc/activity 8080:80
+  server: {proxy: Object.fromEntries(["/api", "/apps.json"].map(p => [p, "http://127.0.0.1:8080"]))},
 });
