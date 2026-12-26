@@ -393,7 +393,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/personal-web:sha-a584bd6@sha256:c4655a5ef00e12ccf505c8ddcc5378995c322f1c457f81acf3f8a0f92b9c4a04
+          image: ghcr.io/eduuh/personal-web:sha-dccb7f3@sha256:b989dbfcb1cb05f49740eb80632c3dd6067be75deb3205dcdb43f9e88e05329f
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -662,7 +662,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/docs-web:sha-f614018@sha256:fb8a9718dcaae98f8490cdf933dc11e8cc59ee218237f1936c263e43d29c9bdd
+          image: ghcr.io/eduuh/docs-web:sha-dccb7f3@sha256:57e314f64b68d91a381efddd0d17ce7ac329928785c7392d0d87daca2403a052
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
