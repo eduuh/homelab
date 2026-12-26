@@ -1,7 +1,7 @@
 // The Firewall page: what the internet line is doing, and who is on the network.
 import {html, render, useState} from "./preact.js";
 import {begin, source, useAll, useWide, useWidth, waiting} from "./store.js";
-import {Card, Chips, Dots, Empty, Glyph, Icon, LineChart, Long, Raw, keys} from "./ui.js";
+import {Card, Chips, Dots, Empty, Glyph, Icon, LineChart, Long, Raw, Stats, keys} from "./ui.js";
 import {Hero, Strip, Views} from "./hero.js";
 
 // ---------- loading ----------
@@ -22,6 +22,13 @@ async function loadInternet(){
   if (day == null) throw new Error("the firewall is not reporting");
   return {down, up, day, week, month, sent,
     days:Array.from({length:30}, (_, i) => { const t = last - (29 - i) * DAY, v = all[t]; return {t:t - DAY, all:v, films:Math.min(films[t] || 0, v || 0)}; })};
+}
+
+// What the line can carry, measured every hour. The figures above are only what is being used.
+async function loadSpeedtest(){
+  const {data:d} = await getJSON("/api/speedtest");
+  if (!d) throw new Error("no speed test yet");
+  return {failed:d.failed, down:d.download, up:d.upload, ping:d.ping, at:Date.parse(d.created_at) / 1000, server:d.server_name};
 }
 
 // The firewall's address table, without the firewall itself and the ISP's side. Prometheus
@@ -60,11 +67,17 @@ function Days({days}){
     <div class="plot" ref=${ref}><svg id="days" class="plotbox tall" viewBox="0 0 ${W || 1} ${H}" ...${keys({label:"Data downloaded each day over the last 30 days", at, last:29, set:setAt, said:`${date(d.t)}: ${d.all == null ? "no data" : `${big(d.all)}, ${big(d.films)} of it films and shows`}`})} onPointerDown=${move} onPointerMove=${move} onPointerLeave=${() => setAt(null)} onPointerCancel=${() => setAt(null)}>${W > 0 && html`<${Raw} code=${code()}/>`}</svg></div></div>
     <div class="tl"><div class="axis">${[0, 7, 14, 21, 29].map(i => html`<span key=${i} style="left:${i === 29 ? 100 : i ? (i + .5) / 30 * 100 : 0}%">${i === 29 ? "Today" : date(days[i].t)}</span>`)}</div></div></div>`;
 }
+function Speedtest({s}){
+  const t = s.speedtest, speed = v => v == null ? "–" : mbps(v * 1e6);
+  return html`<${Card} title="Speed test" stale=${t && s.errors["Speed test"]}>${!t ? html`<${Empty}>${waiting(s.errors, "Speed test")}<//>` : html`
+    <${Stats} items=${[[speed(t.down), "Download"], [speed(t.up), "Upload"], [t.ping == null ? "–" : `${Math.round(t.ping)} ms`, "Ping"]]}/>
+    <p class="sub foot">${t.failed ? html`<span class="bad">The last test failed</span>, ` : "Measured "}${ago(t.at)}${t.server && ` against ${t.server}`}. <a href="https://speedtest.eduuh.com" target="_blank" rel="noreferrer">All tests</a></p>`}<//>`;
+}
 function Internet({s}){
   const n = s.internet;
-  if (!n) return html`<${Card} title="Internet"><${Empty}>${waiting(s.errors, "Internet use")}<//><//>`;
+  if (!n) return html`<${Speedtest} s=${s}/><${Card} title="Internet"><${Empty}>${waiting(s.errors, "Internet use")}<//><//>`;
   const max = niceMax(Math.max(1e6, ...[...n.down, ...n.up].map(p => p[1])));
-  return html`<${Card} title="Speed in Mbps, last 24 hours" stale=${s.errors["Internet use"]}><${LineChart} id="wan-c" cls="roomy" from=${now() - DAY} max=${max} text=${mbps} tick=${v => +(v / 1e6).toFixed(1)} label="Internet speed over the last 24 hours"
+  return html`<${Speedtest} s=${s}/><${Card} title="Traffic in Mbps, last 24 hours" stale=${s.errors["Internet use"]}><${LineChart} id="wan-c" cls="roomy" from=${now() - DAY} max=${max} text=${mbps} tick=${v => +(v / 1e6).toFixed(1)} label="Internet traffic over the last 24 hours"
       lines=${[{name:"Download", color:"#338ced", pts:n.down, now:n.down.at(-1)?.[1]}, {name:"Upload", color:"#e24d8b", pts:n.up, now:n.up.at(-1)?.[1]}]}/><p class="sub foot">In 24 hours: ${big(n.day)} down${n.sent != null && `, ${big(n.sent)} up`}.</p><//>
     <${Card} title="Downloaded each day, in GB" stale=${s.errors["Internet use"]}><${Days} days=${n.days}/><//>`;
 }
@@ -106,8 +119,9 @@ function Top({s}){
 }
 const App = () => { const s = useAll();
   return html`<${Top} s=${s}/><${Views} views=${[{id:"internet", name:"Internet", body:html`<${Internet} s=${s}/>`}, {id:"devices", name:"Devices", body:html`<${Devices} s=${s}/>`}]}/>`; };
-begin(["internet", "devices"], {internet:null, devices:null});
+begin(["internet", "devices"], {internet:null, speedtest:null, devices:null});
 render(html`<${App}/>`, document.getElementById("page"));
 
 source("Internet use", "internet", loadInternet, 60000);
+source("Speed test", "speedtest", loadSpeedtest, 300000);
 source("Devices", "devices", loadDevices, 60000);
