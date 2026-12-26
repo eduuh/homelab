@@ -5,6 +5,10 @@ machine:
     image: factory.talos.dev/installer/65cf8364cd0de4cf7b851dc7067a2db83d0ba04f11d8635c6cd3334be6ffb825:v1.14.8
   network:
     hostname: amd-w-minipc
+  sysctls:
+    # Talos sets 0. Lets a pod run in a user namespace (hostUsers: false), which
+    # the CI runner needs: cluster/apps/repo-runners.yaml.
+    user.max_user_namespaces: "11255"
   # Without bootTimeout Talos waits forever for NTP, so a power cut during an
   # internet outage would leave the cluster down. After 2m it boots on its own
   # clock and keeps retrying. The IP works when DNS does not. OPNsense is left
