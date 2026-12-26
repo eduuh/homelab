@@ -1,6 +1,14 @@
 # Rendered by the nginx image's envsubst step: only defined env vars are replaced.
 proxy_cache_path /var/cache/nginx/api keys_zone=api:1m max_size=20m inactive=7d use_temp_path=off;
 
+# The branch to deploy, or "!" for one this page may not. Only an app's own web image takes one: a branch's
+# API would run its migrations on the live database. The value goes into JSON, hence the short list of characters.
+map "$product $arg_branch" $deploy_branch {
+  default "!";
+  "~^[a-z-]+ $" "";
+  "~^[a-z]+-web [A-Za-z0-9][A-Za-z0-9._/-]{0,100}$" $arg_branch;
+}
+
 server {
   listen 8080;
   root /usr/share/nginx/html;
@@ -124,6 +132,50 @@ server {
     proxy_cache_valid 200 1m;
     proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
     proxy_pass "https://$github/repos/eduuh/homelab/commits?sha=main&per_page=100";
+  }
+  # Deploy now. The token can start any wira360 workflow, so the workflow, the products and every input but the
+  # branch are fixed here. A browser always sends Origin with a POST, so no other site can press the button.
+  location ~ ^/api/deploy/app/(?<product>changed|forge-web|forge-api-host|sokoni-web|admin-web|typing-web|hotspot-web|portfolio-web)$ {
+    limit_except POST { deny all; }
+    if ($http_origin != "https://activity.eduuh.com") { return 403; }
+    if ($deploy_branch = "!") { return 400; }
+    set $github api.github.com;
+    proxy_pass_request_headers off;
+    proxy_set_header Host $github;
+    proxy_set_header User-Agent homelab-dashboard;
+    proxy_set_header Content-Type application/json;
+    proxy_set_header Authorization "Bearer ${WIRA360_ACTIONS_TOKEN}";
+    proxy_set_body '{"ref":"main","inputs":{"images":"$product","source_ref":"$deploy_branch","deploy_homelab":"true"}}';
+    proxy_pass https://$github/repos/eduuh/wira360/actions/workflows/publish-forge-images.yml/dispatches;
+  }
+  location ~ ^/api/deploy/site/(?<site>changed|blog-web|dsa-web|personal-web|docs-web|trading-web)$ {
+    limit_except POST { deny all; }
+    if ($http_origin != "https://activity.eduuh.com") { return 403; }
+    set $github api.github.com;
+    proxy_pass_request_headers off;
+    proxy_set_header Host $github;
+    proxy_set_header User-Agent homelab-dashboard;
+    proxy_set_header Content-Type application/json;
+    proxy_set_header Authorization "Bearer ${WIRA360_ACTIONS_TOKEN}";
+    proxy_set_body '{"ref":"main","inputs":{"apps":"$site"}}';
+    proxy_pass https://$github/repos/eduuh/wira360/actions/workflows/content-release.yml/dispatches;
+  }
+  # A deploy that matches no list above must not fall through to the page, which answers 200.
+  location /api/deploy/ { return 404; }
+  location ~ ^/api/deploys/(images|content)$ {
+    limit_except GET { deny all; }
+    set $github api.github.com;
+    set $workflow content-release;
+    if ($uri = /api/deploys/images) { set $workflow publish-forge-images; }
+    proxy_pass_request_headers off;
+    proxy_set_header Host $github;
+    proxy_set_header User-Agent homelab-dashboard;
+    proxy_set_header Authorization "Bearer ${WIRA360_ACTIONS_TOKEN}";
+    proxy_cache api;
+    proxy_cache_key $uri;
+    proxy_cache_valid 200 10s;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_pass "https://$github/repos/eduuh/wira360/actions/workflows/$workflow.yml/runs?per_page=10";
   }
   # Nairobi. Open-Meteo needs no key.
   location = /api/weather {
