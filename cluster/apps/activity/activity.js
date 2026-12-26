@@ -12,13 +12,13 @@ const waiting = (errors, ...names) => { const bad = names.filter(n => errors[n])
 const soft = n => n.includes(" ") ? n : n.replace(/\./g, ".\u200b");
 // A figure stays on one line with its unit.
 const keep = t => t.replace(/(\d) (?=(?:s|min|h|days|[MG]B)\b)| (?=ago\b)/g, "$1\u00a0");
-const Item = ({i}) => html`<div class="item"><${Glyph} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.busy ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"}/>
+const Item = ({i}) => html`<div class="item"><${Glyph} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.wait ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"}/>
   <div class="txt"><div class="n" title=${i.full || i.name}>${soft(i.name)}</div><div class="sub ${i.bad ? "bad" : ""}">${keep([i.right, i.sub].filter(Boolean).join(" · "))}</div>${i.pct != null && html`<${Meter} pct=${i.pct} guess=${i.guess}/>`}</div>
   ${i.pct != null && html`<b class="fig">${i.guess ? "~" : ""}${Math.round(i.pct)}<small>%</small></b>`}</div>`;
 // On a phone the deployments are a tap away, so what went live last is here too.
 function Latest(){
   const s = useAll(), c = lastDeploy(s);
-  return c ? html`<button type="button" class="card latest" onClick=${() => showView("changes")}><${Glyph} icon="ship" color="#3ecf6e"/><span class="txt"><span class="sub">${c.since ? `Last deployed ${ago(c.since)}` : `Live now, merged ${ago(c.at)}`}</span><b>${c.text}</b></span><${Icon} name="next"/></button>` : null;
+  return c ? html`<button type="button" class="card latest" onClick=${() => showView("changes")}><${Glyph} icon="ship" color="#3ecf6e"/><span class="txt"><span class="sub">${c.since ? `Last deployed ${ago(c.since)}` : `Live now · merged ${ago(c.at)}`}</span><b>${c.text}</b></span><${Icon} name="next"/></button>` : null;
 }
 const Running = () => {
   useTick();
@@ -56,7 +56,7 @@ function Dots({list, from, len, at, onPick}){
         style="${spot(+s)};bottom:${n * step + 5}px;--c:${c.kind.color}" data-tip="${c.title}. ${c.local ? `${BY_HAND}. ` : ""}${c.note}. ${c.local ? "Pushed" : "Merged"} ${clock(c.at)}"/>`)}`)}
     ${!list.length && html`<${Empty}>No changes match the filter<//>`}</div>`;
 }
-const Change = ({c}) => { const old = /ago$/.test(c.note); return html`<a class="dep" href=${c.url} target="_blank" rel="noreferrer" title="${c.local ? "Pushed" : "Merged"} ${clock(c.at)}"><${Glyph} icon=${c.icon || c.kind.icon} color=${c.kind.color} label=${c.kind.name}/>
+const Change = ({c}) => { const old = /ago$/.test(c.note), bad = c.cls === "bad"; return html`<a class="dep" href=${c.url} target="_blank" rel="noreferrer" title="${c.local ? "Pushed" : "Merged"} ${clock(c.at)}"><${Glyph} icon=${bad ? "alert" : c.icon || c.kind.icon} color=${bad ? "#ff5c5c" : c.kind.color} label=${bad ? "Failed" : c.kind.name}/>
   <span class="txt"><b>${c.text}</b><span class="sub">${[c.about, c.local && !/by hand/.test(c.note) && BY_HAND].filter(Boolean).map(t => `${t} · `)}${!old && html`<span class="merged">${c.local ? "Pushed" : "Merged"} ${ago(c.at)}</span>`}<span class=${c.cls}>${c.note}</span></span></span></a>`; };
 function Changes({s}){
   const [picked, setPicked] = useState([]), [slot, setSlot] = useState(null), wide = useWide(), all = changes(s), {git} = s.flux;
@@ -84,7 +84,7 @@ function Deployments(){
     <${Changes} s=${s}/>
     <h3 class="next">Helm charts <span class=${failed ? "bad" : "sub"}>${f.charts.length ? sum : "None"}</span></h3>
     <div class="charts">${rest.map(c => html`<${Chart} key=${c.name} c=${c}/>`)}</div>
-    ${ready.length > 0 && html`<${More} title="Versions of the ${ready.length} that are ready"><div class="charts">${ready.map(c => html`<${Chart} key=${c.name} c=${c}/>`)}</div><//>`}<//>`;
+    ${ready.length > 0 && html`<${More} title="Show versions"><div class="charts">${ready.map(c => html`<${Chart} key=${c.name} c=${c}/>`)}</div><//>`}<//>`;
 }
 
 // ---------- last 24 hours ----------
@@ -147,14 +147,14 @@ function treemap(items, W, H){
 }
 // Images whose tile would have no room for a name share one.
 function named(images, room){
-  const total = images.reduce((a,i) => a + i.bytes, 0), small = images.filter(i => i.bytes / total * room < 8500), rest = {repo:`${small.length} smaller images`, bytes:small.reduce((a,i) => a + i.bytes, 0), used:true};
-  return small.length < 2 ? images : [...images.filter(i => !small.includes(i)), rest].sort((a,b) => b.bytes - a.bytes);
+  const total = images.reduce((a,i) => a + i.bytes, 0), small = images.filter(i => i.bytes / total * room < 8500), rest = {repo:`${small.length} smaller images`, bytes:small.reduce((a,i) => a + i.bytes, 0), rest:true};
+  return small.length < 2 ? images : [...images.filter(i => !small.includes(i)), rest];
 }
 // Only on a wide screen; a phone has no room for names on the tiles and gets the list alone.
 function Treemap({images}){
   const [ref, W] = useWidth();
-  return html`<div id="map" aria-hidden="true" ref=${ref}>${W > 0 && treemap(named(images, W * 280), W, 280).map(t => { const room = t.w > 60 && t.h > 44;
-    return html`<div key=${t.i.repo} class="tile ${t.i.used ? "" : "off"} ${room ? "" : "bare"}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" data-tip="${t.i.repo}. ${size(t.i.bytes)}. ${t.i.used ? "In use now" : "Not used by a running app"}"><div>${room && html`<b>${short(t.i.repo)}</b>${size(t.i.bytes)}`}</div></div>`; })}</div>`;
+  return html`<div id="map" aria-hidden="true" ref=${ref}>${W > 0 && treemap(named(images, W * 280), W, 280).map(t => { const room = t.w > 60 && t.h > 30;
+    return html`<div key=${t.i.repo} class="tile ${t.i.rest ? "others" : t.i.used ? "" : "off"} ${room ? "" : "bare"}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" data-tip="${t.i.repo}. ${size(t.i.bytes)}. ${t.i.rest ? "All are in the list below" : t.i.used ? "In use now" : "Not used by a running app"}"><div>${room && html`<b>${short(t.i.repo)}</b>${size(t.i.bytes)}`}</div></div>`; })}</div>`;
 }
 const Image = ({i, max}) => html`<div class="image ${i.used ? "" : "idle-image"}"><div class="row"><span class="n">${short(i.repo)}</span><span class="num">${size(i.bytes)}</span></div><${Meter} pct=${100 * i.bytes / max}/>
   <div class="sub">${i.repo}${i.used ? "" : " · not in use"}${i.pulls ? ` · fetched ${i.pulls} ${i.pulls === 1 ? "time" : "times"} today` : ""}</div></div>`;
@@ -164,7 +164,7 @@ function Images(){
   const pct = Math.min(100, 100 * c.total / DISK_BYTES), used = c.images.filter(i => i.used).length, list = c.images.filter(i => i.repo.toLowerCase().includes(q.trim().toLowerCase()));
   return html`<${Card} title="App images on the cache drive" stale=${errors["Image cache"]}><div class="cache"><div class="drive"><b class="num">${size(c.total)}</b><${Meter} pct=${pct}/><span class="sub">${c.images.length} images, about ${Math.round(pct)}% of the drive</span>
     <div class="facts"><span><i class="sw"/>${used} in use now</span><span><i class="sw off"/>${c.images.length - used} not used by a running app</span>
-      ${c.missing.length ? html`<span class="bad">Running but not cached: ${c.missing.join(", ")}</span>` : html`<span>Every running app has its image cached (matched by name)</span>`}</div></div><${Treemap} images=${c.images}/></div>
+      ${c.missing.length ? html`<span class="bad">Running but not cached: ${c.missing.join(", ")}</span>` : html`<span data-tip="Matched by name, not by version">Every running app has its image cached</span>`}</div></div><${Treemap} images=${c.images}/></div>
     <input id="find" type="search" placeholder="Search images" aria-label="Search images" value=${q} onInput=${e => setQ(e.target.value)}/>
     <div class="images"><${Long} items=${list} first=${wide ? 4 : 8} noun="images">${i => html`<${Image} key=${i.repo} i=${i} max=${c.images[0].bytes}/>`}<//></div>${!list.length && html`<${Empty}>No image matches<//>`}<//>`;
 }

@@ -153,7 +153,7 @@ export async function loadCommits(){
     const [, about, text] = o.title.match(/^\w+(?:\(([^)]*)\))?!?: (.+)$/) || [, "", o.title];
     // "deploy sha-b8c4206" about mt5 reads as "Deploy mt5", about b8c4206.
     const ship = text.match(/^deploy (?:(\S+) )?sha-(\w{7})\w*(.*)$/i), what = ship?.[1] || about;
-    out.push({...o, about:ship && what ? ship[2] : about, text:ship && what ? `Deploy ${what}${ship[3]}` : text[0] ? text[0].toUpperCase() + text.slice(1) : o.title, kind:KINDS.find(k => k.is(o)), icon:/^deploy /i.test(text) && !local ? "ship" : ""});
+    out.push({...o, about:ship && what ? ship[2] : about || "homelab", text:ship && what ? `Deploy ${what}${ship[3]}` : text[0] ? text[0].toUpperCase() + text.slice(1) : o.title, kind:KINDS.find(k => k.is(o)), icon:/^deploy /i.test(text) && !local ? "ship" : ""});
   }
   return out;
 }
@@ -186,7 +186,7 @@ export const mood = n => n.cpu == null ? "No data" : stuck(n) ? {network:"Networ
 function deploying(s){
   if (!s.flux) return [];
   const {git, charts} = s.flux, busy = git.ready === "Unknown", next = git.ready === "False" ? [] : (s.commits || []).slice(0, Math.max(0, liveAt(s)));
-  const out = next.map(c => ({name:c.text, right:`${c.local ? `${BY_HAND}, pushed` : "Merged"} ${ago(c.at)}`, icon:"git", queued:!busy, sub:busy ? "Deploying now" : ""}));
+  const out = next.map(c => ({name:c.text, right:`${c.local ? `${BY_HAND}, pushed` : "Merged"} ${ago(c.at)}`, icon:"git", queued:!busy, wait:!busy, sub:busy ? "Deploying now" : ""}));
   if (busy && !out.length) out.push({name:"Changes from git", icon:"git", sub:"Deploying now"});
   for (const c of charts) if (c.ready === "Unknown") out.push({name:`Helm chart ${c.name}`, icon:"box", sub:"Updating now"});
   return out;
@@ -234,7 +234,7 @@ export function running(s){
   for (const n of p?.nodes || []){
     if (!stuck(n) && n.cores?.ns === "ci-runner" && p.ci.some(r => r.node === n.name)) continue;   // listed above by repo
     const sub = busyWith(n) || (!out.length && (stuck(n) || n.cpu >= BUSY) ? "No single app stands out" : "");
-    if (sub) out.push({name:machine(n.name), busy:true, icon:"chip", sub});
+    if (sub) out.push({name:machine(n.name), busy:true, wait:!!stuck(n), icon:{"":"chip", network:"web"}[stuck(n)] || "drive", sub});
   }
   return out;
 }

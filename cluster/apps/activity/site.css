@@ -81,6 +81,7 @@ h3 .sub{font-weight:400;margin-left:6px}
 .axis span{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
 .key{width:18px;height:4px;border-radius:2px;flex:none}
 .keys{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:10px;font-size:14.5px}
+.blocks .key{width:12px;height:12px;border-radius:4px}
 .keys span{display:flex;align-items:center;gap:8px}
 dialog{width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 40px);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text)}
 dialog::backdrop{background:rgba(8,9,12,.72)}
