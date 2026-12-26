@@ -116,6 +116,23 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  name: mt5-web
+  namespace: forge
+spec:
+  podSelector:
+    matchLabels:
+      app: mt5-web
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+          podSelector: {matchLabels: {app.kubernetes.io/component: controller}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: glance}}
+          podSelector: {matchLabels: {app: blackbox}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
   name: docs-web
   namespace: forge
 spec:
