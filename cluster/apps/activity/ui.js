@@ -33,9 +33,18 @@ export const Icon = ({name, ...rest}) => html`<svg class="ic" viewBox="0 0 24 24
 export const Card = ({title, note, bad, stale, class:cls = "", children}) => html`<section class="card ${cls} ${stale ? "stale" : ""}">
   <h2>${title}${note && html` <span class="note ${bad ? "bad" : "sub"}">${note}</span>`}</h2>${children}</section>`;
 export const Empty = ({children}) => html`<p class="empty">${children}</p>`;
-export const Meter = ({pct, guess}) => html`<div class="bar ${guess ? "guess" : ""}"><i style="width:${Math.max(0, Math.min(100, pct))}%"/></div>`;
+export const Meter = ({pct}) => html`<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"/></div>`;
 // An icon on a tint of its own colour. With a label it says what the colour means.
 export const Glyph = ({icon, color, label}) => html`<span class="glyph" style="--c:${color}" role=${label && "img"} aria-label=${label}><${Icon} name=${icon}/></span>`;
+
+// Work under way: a turning ring, or one filled to pct. An estimate is dashed and paler, and carries a "~".
+export function Ring({icon, color, pct, guess}){
+  const turning = pct == null, p = Math.max(1, Math.min(100, pct)), about = guess ? "about " : "";
+  const dash = turning ? "22 78" : guess ? "2.8 1.2 ".repeat(Math.max(1, Math.round(p / 4))) + "0 100" : `${p} 100`;
+  return html`<svg class="ring" style="--c:${color}" viewBox="0 0 88 88" role=${turning ? null : "img"} aria-hidden=${turning ? "true" : null} aria-label=${turning ? null : `${about}${Math.round(pct)} percent`}>
+    <circle cx="44" cy="44" r="38"/><g class=${turning ? "spin" : ""}><circle class=${guess ? "guess" : "v"} cx="44" cy="44" r="38" pathLength="100" stroke-dasharray=${dash} transform="rotate(-90 44 44)"/></g>
+    <${Icon} name=${icon} x="32" y=${turning ? 32 : 16} width="24" height="24"/>${!turning && html`<text x="44" y="60">${guess ? "~" : ""}${Math.round(pct)}%</text>`}</svg>`;
+}
 
 // One of several views. An item with bad set carries a red mark, so trouble shows while its view is closed.
 export const Tabs = ({items, value, onPick, label}) => html`<div class="tabs" role="group" aria-label=${label}>${items.map(i => html`
