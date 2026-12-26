@@ -84,7 +84,9 @@ async function refresh(name){
   let failed; clearTimeout(timer);
   if (!document.hidden) try { last[name] = await load(name); } catch (e){ failed = e.message; }
   if (shown !== name) return;
-  hideTip(); draw(name, last[name], failed); box.querySelector("[data-shut]").focus({preventScroll:true});
+  // Drawing replaces everything in the panel, so the focus goes back to where it was.
+  const all = () => [...box.querySelectorAll("a,button")], had = all().indexOf(document.activeElement);
+  hideTip(); draw(name, last[name], failed); (all()[had] || box.querySelector("[data-shut]")).focus({preventScroll:true});
   timer = setTimeout(refresh, 30000, name);
 }
 function fromUrl(){

@@ -1,7 +1,7 @@
 // The Firewall page: what the internet line is doing, and who is on the network.
 import {html, render, useState} from "./preact.js";
 import {begin, source, useAll, useWide, useWidth, waiting} from "./store.js";
-import {Card, Chips, Dots, Empty, Glyph, Icon, LineChart, Long, Raw} from "./ui.js";
+import {Card, Chips, Dots, Empty, Glyph, Icon, LineChart, Long, Raw, keys} from "./ui.js";
 import {Hero, Strip, Views} from "./hero.js";
 
 // ---------- loading ----------
@@ -57,7 +57,7 @@ function Days({days}){
   const value = v => d.all == null ? "–" : big(v), one = (color, name, v) => html`<div key=${name}><span class="sub"><i class="sw" style="background:${color}"/>${name}</span><b class="fig">${value(v)}</b></div>`;
   return html`<div class="cpu roomy"><div class="tl"><div class="legend"><h3>${at == null || at === 29 ? "Today so far" : date(d.t)}</h3>
       <div class="values">${one(REST, "Everything else", (d.all || 0) - d.films)}${one(FILMS, "Films, shows", d.films)}</div></div>
-    <div class="plot" ref=${ref}><svg id="days" class="plotbox tall" viewBox="0 0 ${W || 1} ${H}" role="img" aria-label="Data downloaded each day over the last 30 days" onPointerDown=${move} onPointerMove=${move} onPointerLeave=${() => setAt(null)} onPointerCancel=${() => setAt(null)}>${W > 0 && html`<${Raw} code=${code()}/>`}</svg></div></div>
+    <div class="plot" ref=${ref}><svg id="days" class="plotbox tall" viewBox="0 0 ${W || 1} ${H}" ...${keys({label:"Data downloaded each day over the last 30 days", at, last:29, set:setAt, said:`${date(d.t)}: ${d.all == null ? "no data" : `${big(d.all)}, ${big(d.films)} of it films and shows`}`})} onPointerDown=${move} onPointerMove=${move} onPointerLeave=${() => setAt(null)} onPointerCancel=${() => setAt(null)}>${W > 0 && html`<${Raw} code=${code()}/>`}</svg></div></div>
     <div class="tl"><div class="axis">${[0, 7, 14, 21, 29].map(i => html`<span key=${i} style="left:${i === 29 ? 100 : i ? (i + .5) / 30 * 100 : 0}%">${i === 29 ? "Today" : date(days[i].t)}</span>`)}</div></div></div>`;
 }
 function Internet({s}){
@@ -74,7 +74,7 @@ function Internet({s}){
 const made = mac => /^.[26ae]/i.test(mac), isNew = d => now() - d.first < NEW;
 const shortMaker = m => m.replace(/\(.*?\)/g, " ").replace(/[,.]? *\b(co|ltd|inc|llc|corporate|corporation|corp|technologies|technology|electronics|limited|gmbh|trading|international|intl)\b\.?/gi, "").replace(/[ ,.]+$/, "").replace(/\s+/g, " ").trim();
 const nice = m => m.length > 4 && m === m.toUpperCase() ? m.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()) : m;
-const called = d => d.name || (d.maker ? `${nice(shortMaker(d.maker))} device` : made(d.mac) ? "Phone or laptop" : "Unknown device");
+const called = d => d.name ? machine(d.name) : (d.maker ? `${nice(shortMaker(d.maker))} device` : made(d.mac) ? "Phone or laptop" : "Unknown device");
 const look = d => /iphone|android|galaxy|pixel|phone|s2\d/i.test(d.name) ? "phone" : /laptop|thinkpad|portable|macbook/i.test(d.name) ? "laptop" : /tv|chromecast|roku/i.test(d.name) ? "tv" : d.net === "IOT" ? "wifi" : !d.name && !d.maker && made(d.mac) ? "phone" : /minipc|desktop|station|firewall|proxmox|server|nas/i.test(called(d)) ? "server" : "chip";
 function Device({d}){
   const [open, setOpen] = useState(false);
@@ -86,12 +86,12 @@ const SHOW = {"Here now":d => d.on, New:isNew};
 function Devices({s}){
   const [q, setQ] = useState(""), [picked, setPicked] = useState([]), wide = useWide(), all = s.devices;
   if (!all) return html`<${Card} title="Devices"><${Empty}>${waiting(s.errors, "Devices")}<//><//>`;
-  const nets = [...new Set(all.map(d => d.net))].sort(), is = (d, p) => SHOW[p] ? SHOW[p](d) : d.net === p, text = q.trim().toLowerCase();
-  const list = all.filter(d => picked.every(p => is(d, p)) && [called(d), d.ip, d.mac, d.maker, d.net].some(t => t?.toLowerCase().includes(text))).sort((a, b) => isNew(b) - isNew(a) || b.on - a.on || b.last - a.last || called(a).localeCompare(called(b)));
+  const nets = [...new Set(all.map(d => d.net))].sort(), nice = {IOT:"IoT"}, is = (d, p) => SHOW[p] ? SHOW[p](d) : d.net === p, text = q.trim().toLowerCase();
+  const list = all.filter(d => picked.every(p => is(d, p)) && [called(d), d.name, d.ip, d.mac, d.maker, d.net].some(t => t?.toLowerCase().includes(text))).sort((a, b) => isNew(b) - isNew(a) || b.on - a.on || b.last - a.last || called(a).localeCompare(called(b)));
   // One network at a time, as a device is on only one.
   const pick = p => { const got = p.find(x => !picked.includes(x)); setPicked(got && !SHOW[got] ? p.filter(x => SHOW[x] || x === got) : p); };
   return html`<${Card} title="Devices" note="seen in 30 days" stale=${s.errors.Devices}>
-    <${Chips} label="Show only these devices" picked=${picked} onPick=${pick} items=${[...Object.keys(SHOW), ...nets].map(name => ({name, count:all.filter(d => is(d, name)).length}))}/>
+    <${Chips} label="Show only these devices" picked=${picked} onPick=${pick} items=${[...Object.keys(SHOW), ...nets].map(name => ({name, label:nice[name], count:all.filter(d => is(d, name)).length}))}/>
     <input class="find" type="search" placeholder="Name, address or maker" aria-label="Search devices" value=${q} onInput=${e => setQ(e.target.value)}/>
     <div class="devices"><${Long} items=${list} first=${wide ? 12 : 8} noun="devices">${d => html`<${Device} key=${d.mac} d=${d}/>`}<//></div>${!list.length && html`<${Empty}>No device matches<//>`}
     <p class="sub foot">A phone with a private Wi-Fi address counts as a new device each time that address changes.</p><//>`;
@@ -100,9 +100,9 @@ function Devices({s}){
 // ---------- page ----------
 function Top({s}){
   const n = s.internet, d = !s.errors.Devices && s.devices, bad = s.errors["Internet use"], down = n?.down.at(-1), old = n && (!down || now() - down[0] > 900), here = d && d.filter(x => x.on).length, fresh = d && d.filter(isNew).length;
-  const why = [n && !old ? `${mbps(n.up.at(-1)?.[1] || 0)} up` : "", d ? `${here} ${here === 1 ? "device" : "devices"} here` : "", fresh ? `${fresh} new this week` : ""].filter(Boolean).join(" · ") || (bad ? "The firewall figures did not answer" : "");
-  return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${!n ? bad ? "Unknown" : "Loading…" : old ? "No figures" : mbps(down[1])} unit=${n && !old && "down"} why=${why} short=${n && !old && d ? `${mbps(n.up.at(-1)?.[1] || 0)} up · ${here} ${here === 1 ? "device" : "devices"}` : null}>
-    ${n && html`<${Strip} items=${[["Down today", n.days.at(-1).all == null ? "–" : big(n.days.at(-1).all)], ["7 days", n.week == null ? "–" : big(n.week)], ["30 days", n.month == null ? "–" : big(n.month)]]}/>`}<//>`;
+  const live = n && !bad && !old, why = [live ? `${mbps(n.up.at(-1)?.[1] || 0)} up` : n && bad && down ? `${mbps(down[1])} down at ${clock(down[0])}` : "", d ? `${here} ${here === 1 ? "device" : "devices"} here` : "", fresh ? `${fresh} new ${fresh === 1 ? "address" : "addresses"} this week` : ""].filter(Boolean).join(" · ") || (bad ? "The firewall figures did not answer" : "");
+  return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${bad ? "Unknown" : !n ? "Loading…" : old ? "No figures" : mbps(down[1])} unit=${live && "down"} why=${why} short=${live && d ? `${mbps(n.up.at(-1)?.[1] || 0)} up · ${here} ${here === 1 ? "device" : "devices"}` : null}>
+    ${n && html`<${Strip} items=${[["Down today", n.days.at(-1).all == null ? "–" : big(n.days.at(-1).all), bad], ["7 days", n.week == null ? "–" : big(n.week), bad], ["30 days", n.month == null ? "–" : big(n.month), bad]]}/>`}<//>`;
 }
 const App = () => { const s = useAll();
   return html`<${Top} s=${s}/><${Views} views=${[{id:"internet", name:"Internet", body:html`<${Internet} s=${s}/>`}, {id:"devices", name:"Devices", body:html`<${Devices} s=${s}/>`}]}/>`; };

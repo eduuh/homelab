@@ -1,6 +1,6 @@
 // The Health page: is anything wrong, and is everything that protects the lab still working?
 import {html, render} from "./preact.js";
-import {begin, setState, showView, source, useAll, useWide, waiting} from "./store.js";
+import {begin, getState, showView, source, useAll, useWide, waiting} from "./store.js";
 import {Card, Empty, Gauge, Glyph, Icon, Long, Raw, Row, Timeline} from "./ui.js";
 import {Hero, Views} from "./hero.js";
 import {alertTitle, words} from "./sources.js";
@@ -57,13 +57,11 @@ async function loadPast(){
   for (const g of Object.values(groups)) if (!g.spans.length) g.spans.push([g.at, g.at]);   // fired only outside the sampled slots
   return {t0, list:Object.values(groups).sort((a,b) => b.at - a.at)};
 }
-// Keeps what did arrive before saying what did not.
+// GitHub allows few questions an hour, so one project may be missing for a while; its last known release stays.
 async function loadReleases(){
-  const got = await Promise.allSettled(REPOS.map(r => getJSON("/api/release/" + r)));
-  const ok = got.flatMap((g,i) => g.status === "fulfilled" ? [{repo:REPOS[i], tag:g.value.tag_name, at:Date.parse(g.value.published_at) / 1000}] : []).sort((a,b) => b.at - a.at);
-  if (ok.length) setState({releases:ok});
-  if (ok.length < REPOS.length) throw new Error(`${REPOS.length - ok.length} of ${REPOS.length} missing`);
-  return ok;
+  const got = await Promise.allSettled(REPOS.map(r => getJSON("/api/release/" + r))), had = getState().releases || [];
+  if (got.every(g => g.status === "rejected")) throw got[0].reason;
+  return got.flatMap((g, i) => g.status === "fulfilled" ? [{repo:REPOS[i], tag:g.value.tag_name, at:Date.parse(g.value.published_at) / 1000}] : had.filter(h => h.repo === REPOS[i])).sort((a,b) => b.at - a.at);
 }
 
 // ---------- the checks ----------
@@ -106,7 +104,7 @@ function Top({s}){
   // On a phone what is fine shrinks to one line as soon as something is not, so the alerts below stay in reach.
   const fine = wide || !sick.length ? [] : list.filter(c => c.cls === "good");
   const order = wide ? list : [...sick.sort((a, b) => (b.cls === "bad") - (a.cls === "bad")), ...list.filter(c => !sick.length && !sick.includes(c))];
-  return html`<${Hero} page="Health" from="Prometheus" cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? `${sick.length} checks need a look` : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && order.length % 2 === 1}/>`)}${fine.length > 0 && html`<p class="fine"><${Icon} name="check"/><span>${names(fine, true)} ${fine.length === 1 && !/s$/.test(fine[0].name) ? "is" : "are"} fine</span></p>`}${!wide && sick.length > 0 && gap && html`<p class="fine none"><${Icon} name="alert"/><span>N${gap}</span></p>`}</div>`}<//>`;
+  return html`<${Hero} page="Health" from=${["Prometheus", "Alertmanager"]} cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? `${sick.length} checks need a look` : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && order.length % 2 === 1}/>`)}${fine.length > 0 && html`<p class="fine"><${Icon} name="check"/><span>${names(fine, true)} ${fine.length === 1 && !/s$/.test(fine[0].name) ? "is" : "are"} fine</span></p>`}${!wide && sick.length > 0 && gap && html`<p class="fine none"><${Icon} name="alert"/><span>N${gap}</span></p>`}</div>`}<//>`;
 }
 
 // ---------- now ----------
@@ -151,8 +149,8 @@ function Parts({s}){
     <div><${Card} id="git" title="Changes from git" class="view" stale=${stale}>${d.flux.length ? html`<div class="items">${wait.map(f => html`<${Row} key=${f.name} icon=${f.busy ? "cycle" : "alert"} color=${f.busy ? "#5aa5f5" : "#ff5c5c"} bad=${!f.busy} name=${f.name} sub=${f.busy ? "Being applied" : "Not ready"}/>`)}
         <${Row} icon="check" color="#3ecf6e" name=${wait.length ? `${d.flux.length - wait.length} parts up to date` : `All ${d.flux.length} parts up to date`} sub="What Flux applies. The changes themselves are on Activity" href="/?view=changes"/></div>
       <${Squares} label="${d.flux.length} parts, ${wait.length} not up to date" list=${d.flux.map(f => [f.name, f.ok ? "" : f.busy ? "busy" : "bad", f.ok ? "up to date" : f.busy ? "being applied" : "not ready"])}/>` : html`<p class="bad">No Flux metrics</p>`}<//>
-    <${Card} title="Latest releases" class="view" note="of what we run" stale=${s.releases && s.errors.releases}>${s.releases ? html`<div class="charts"><${Long} items=${s.releases} first=${wide ? 3 : 6} noun="releases">${r => { const name = r.repo.split("/")[1], fresh = now() - r.at < 7*DAY;
-      return html`<a class="chart ${fresh ? "new" : "old"}" key=${r.repo} href="https://github.com/${r.repo}/releases" target="_blank" rel="noreferrer"><b>${name}${fresh && html` <em class="tag">New</em>`}</b><span class="sub"><span class="num">${r.tag.replace(/^(version\/|controller-|helm-chart-)/, "")}</span> · <span class="clause">${ago(r.at)}</span></span></a>`; }}<//></div>` : html`<${Empty}>${waiting(s.errors, "releases")}<//>`}<//></div></div>`;
+    <${Card} title="Latest releases" class="view" note=${s.releases?.length < REPOS.length ? `${REPOS.length - s.releases.length} not answering` : "of what we run"} stale=${s.releases && s.errors["Latest releases"]}>${s.releases ? html`<div class="charts"><${Long} items=${s.releases} first=${wide ? 3 : 6} noun="releases">${r => { const name = r.repo.split("/")[1], fresh = now() - r.at < 7*DAY;
+      return html`<a class="chart ${fresh ? "new" : "old"}" key=${r.repo} href="https://github.com/${r.repo}/releases" target="_blank" rel="noreferrer"><b>${name}${fresh && html` <em class="tag">New</em>`}</b><span class="sub"><span class="num">${r.tag.replace(/^(version\/|controller-|helm-chart-)/, "")}</span> · <span class="clause">${ago(r.at)}</span></span></a>`; }}<//></div>` : html`<${Empty}>${waiting(s.errors, "Latest releases")}<//>`}<//></div></div>`;
 }
 
 // ---------- past alerts ----------
@@ -168,7 +166,7 @@ function Past({s}){
     ${list.length ? html`<div class="keys"><span><i class="sw" style="background:var(--red)"/>Critical</span><span><i class="sw" style="background:var(--amber)"/>Warning</span></div>
       <div class="tl"><div class="axis">${days.filter(t => x(t) > 6 && x(t) < 86).map(t => html`<span key=${t} style="left:${x(t)}%">${new Date(t*1000).toLocaleDateString("en-GB", {weekday:"short", day:"numeric"})}</span>`)}<span style="left:100%">Now</span></div></div>
       <${Long} items=${list} first=${wide ? 12 : 8} noun="alerts">${g => { const ns = [...new Set(g.ns)].sort().join(", "), grave = g.severity === "critical", full = g.name + (ns ? ` in ${ns}` : ""), shown = words(g.name) + (grave && list.some(o => o !== g && o.name === g.name) ? ", critical" : "");
-        return html`<${Timeline} key="${g.name}/${g.severity}" icon=${grave ? "alert" : "bell"} name=${shown} kind=${/, critical$/.test(shown) ? "" : g.severity} title=${full} about=${full} noun="times" last=${firing(g) ? html`<span class=${grave ? "bad" : "wait"}>Firing</span>` : ago(g.at)}
+        return html`<${Timeline} key="${g.name}/${g.severity}" icon=${grave ? "alert" : "bell"} name=${shown} kind=${/, critical$/.test(shown) ? "" : g.severity} title=${full} about=${full} noun="times" last=${firing(g) ? html`<span class=${grave ? "bad" : "wait"}>${s.errors.Alertmanager ? "Was firing" : "Firing"}</span>` : ago(g.at)}
           runs=${g.spans.map(([a, b]) => ({id:a, from:x(a), to:x(b), cls:grave ? "bad" : "warned", when:at(a), what:span([a, b])}))}/>`; }}<//>`
     : html`<div class="items"><${Row} icon="check" color="#3ecf6e" name="Nothing fired"/></div>`}<//>`;
 }
@@ -187,4 +185,4 @@ render(html`<${App}/>`, document.getElementById("page"));
 source("Prometheus", "d", load, 30000);
 source("Alertmanager", "alerts", loadAlerts, 30000);
 source("past alerts", "past", loadPast, 300000);
-source("releases", "releases", loadReleases, 3600000);
+source("Latest releases", "releases", loadReleases, 3600000);

@@ -1,6 +1,6 @@
 // The Media page: what is playing and downloading, what is new, what is coming, and the room left.
 import {html, render, useState} from "./preact.js";
-import {begin, getState, source, useAll, useWide, waiting} from "./store.js";
+import {begin, source, useAll, useWide, waiting} from "./store.js";
 import {left, loadDownloads, loadWatching, pace, release} from "./sources.js";
 import {Card, Dots, Empty, Gauge, Glyph, Icon, LineChart, Long, Row, Stats} from "./ui.js";
 import {Hero, Strip, Views} from "./hero.js";
@@ -51,12 +51,12 @@ async function loadMedia(){
     vol("used"), vol("capacity"), getJSON("/api/downloaded").catch(() => ({}))   // SABnzbd reports its own failure
   ]);
   const of = (rs, k) => +(rs.find(r => r.metric.persistentvolumeclaim === k)?.value[1] ?? NaN);
-  return {out, got, sent:sent[0] ? +sent[0].value[1] : null, cpu:cpu[0] ? +cpu[0].value[1] : null, stats:stats.day == null ? getState().media?.stats : stats,
+  return {out, got, sent:sent[0] ? +sent[0].value[1] : null, cpu:cpu[0] ? +cpu[0].value[1] : null, stats:stats.day == null ? null : stats,
     pools:Object.entries(POOLS).map(([k,name]) => ({name, used:of(used,k), cap:of(cap,k)})).filter(p => p.cap)};
 }
 
 // ---------- the top ----------
-const FULL_POOL = .9, playing = s => (s.watching || []).filter(w => !w.PlayState?.IsPaused), failures = s => (s.downloads?.done || []).filter(d => d.status === "Failed");
+const FULL_POOL = .9, playing = s => (s.watching || []).filter(w => !w.PlayState?.IsPaused), failures = s => (s.downloads?.done || []).filter(d => d.status === "Failed" && now() - d.completed < 2*DAY);   // an older failure is in the list, but no news
 const itemName = i => i.SeriesName ? `${i.SeriesName}${i.IndexNumber != null ? ` ${episode(i.ParentIndexNumber, i.IndexNumber)}` : ""}` : i.Name;
 // Disks with no figures just now, such as those of a machine that is down.
 const lacks = m => Object.values(POOLS).filter(n => !m.pools.some(p => p.name === n));
@@ -72,7 +72,7 @@ function Top({s}){
     d?.moving ? `${many} at ${pace(d.queue)}` : n ? `${many} ${stopped ? "paused" : "waiting"}` : ""].filter(Boolean);
   const say = [...(why.length ? why : idle ? [idle[0].toUpperCase() + idle.slice(1)] : []), silent.length && `${why.length || idle ? "no" : "No"} answer from ${silent.join(" or ")}`].filter(Boolean).join(" · ");
   return html`<${Hero} page="Media" from=${["Jellyfin", "SABnzbd"]} cls=${/Unknown|Loading/.test(title) ? "lost" : "quiet"} title=${title} why=${say} short=${on.length ? why[0] : d?.moving ? `${n} at ${pace(d.queue)}` : null} wrong=${wrong}>
-    ${m && html`<${Strip} items=${[["Room left", m.pools.length ? big(free) + (lacks(m).length ? "+" : "") : "–"], ["Downloaded today", m.stats ? big(m.stats.day) : "–"]]}/>`}<//>`;
+    ${m && html`<${Strip} items=${[["Room left", m.pools.length ? big(free) + (lacks(m).length ? "+" : "") : "–", s.errors["Media traffic"]], ["Downloaded today", m.stats ? big(m.stats.day) : "–", s.errors["Media traffic"]]]}/>`}<//>`;
 }
 
 // ---------- now ----------
@@ -101,9 +101,9 @@ const Watching = ({s}) => html`<${Card} title="Watching now" note=${s.watching?.
 function Downloads({s}){
   const d = s.downloads;
   if (!d) return html`<${Card} id="downloads" title="Downloads"><${Empty}>${waiting(s.errors, "SABnzbd")}<//><//>`;
-  const {slots, noofslots, status} = d.queue, rest = noofslots - Math.min(4, slots.length), order = [...d.done].sort((a, b) => (b.status === "Failed") - (a.status === "Failed"));
+  const {slots, noofslots, status} = d.queue, rest = noofslots - Math.min(4, slots.length), active = d.moving && (slots.find(x => x.status === "Downloading") || slots[0]), order = [...d.done].sort((a, b) => (b.status === "Failed") - (a.status === "Failed"));
   return html`<${Card} id="downloads" title="Downloads" note=${noofslots > 1 && noofslots} stale=${s.errors.SABnzbd}><div class="items">
-      ${slots.slice(0, 4).map((x, n) => html`<${Row} key=${x.nzo_id || x.filename} icon="down" color=${d.moving && n === 0 ? "#5aa5f5" : "#9aa1ab"} name=${release(x.filename)} title=${x.filename} pct=${+x.percentage || 0} sub=${d.moving && n === 0 ? `${pace(d.queue)} · ${left(x.timeleft)} left` : status === "Paused" ? "Paused" : "Waiting its turn"}/>`)}
+      ${slots.slice(0, 4).map(x => html`<${Row} key=${x.nzo_id || x.filename} icon="down" color=${x === active ? "#5aa5f5" : "#9aa1ab"} name=${release(x.filename)} title=${x.filename} pct=${+x.percentage || 0} sub=${x === active ? `${pace(d.queue)} · ${left(x.timeleft)} left` : status === "Paused" ? "Paused" : "Waiting its turn"}/>`)}
       ${!slots.length && html`<${Row} icon="check" color="#3ecf6e" name="Nothing is downloading" sub=${order.length ? "" : "A finished download leaves this list once Sonarr or Radarr has filed it"}/>`}</div>
     ${rest > 0 && html`<p class="sub">${rest} more in the queue</p>`}
     ${d.unpacking.length > 0 && html`<h3 class="next">Being unpacked</h3><div class="items">${d.unpacking.map(x => html`<${Row} key=${x.nzo_id || x.name} icon="box" name=${release(x.name)} title=${x.name} sub="${x.status} · ${big(x.bytes)}"/>`)}</div>`}

@@ -84,18 +84,21 @@ export function Row({icon, glyph, color = "#5aa5f5", label, name, title, sub, ba
   const as = href ? "a" : onOpen ? "button" : "div", away = href && !/^[#/]/.test(href), opens = href || onOpen;
   return html`<${as} class="item ${opens ? "opens" : ""}" href=${href} type=${onOpen && "button"} onClick=${onOpen} target=${away ? "_blank" : null} rel=${away ? "noreferrer" : null}>${glyph || html`<${Glyph} icon=${icon} color=${color} label=${label}/>`}
   <div class="txt"><div class="n" title=${title || (typeof name === "string" ? name : null)}>${soft(name)}</div>${sub && html`<div class="sub ${bad ? "bad" : ""}">${typeof sub === "string" && sub.includes(" · ") ? html`<${Dots} text=${keep(sub)}/>` : keep(sub)}</div>`}${pct != null && html`<${Meter} pct=${pct} guess=${guess}/>`}${children}</div>
-  ${pct != null ? html`<b class="fig">${guess ? "~" : ""}${Math.round(pct)}<small>%</small></b>` : fig != null && html`<b class="fig">${fig}</b>`}${opens && html`<${Icon} name="next" class="ic go"/>`}<//>`;
+  ${pct != null ? html`<b class="fig">${guess ? "~" : ""}${Math.round(pct)}<small>%</small></b>` : fig != null && html`<b class="fig">${fig}</b>`}${opens && html`<${Icon} name=${away ? "out" : "next"} class="ic go"/>`}<//>`;
 }
 // A name and its figure over a bar. Bad turns the bar red.
 export const Gauge = ({name, value, pct, sub, bad}) => html`<div class="gauge ${bad ? "full" : ""}"><div class="row"><span class="n">${name}</span><span class="num ${bad ? "bad" : ""}">${value}</span></div><${Meter} pct=${pct}/>${sub && html`<div class="sub">${sub}</div>`}</div>`;
 export const Stats = ({items}) => html`<div class="stats">${items.map(([v, k, bad]) => html`<div key=${k}><b class=${bad ? "bad" : ""}>${v}</b><span class="sub">${k}</span></div>`)}</div>`;
 
+// What makes a chart a slider for the keyboard: at is the place picked out of 0 to last, said is what it shows there.
+export const keys = ({label, at, last, step = 1, set, said}) => ({role:"slider", tabindex:0, "aria-label":label, "aria-valuemin":0, "aria-valuemax":last, "aria-valuenow":at ?? last, "aria-valuetext":said, onBlur:() => set(null),
+  onKeyDown:e => { const by = {ArrowLeft:-step, ArrowRight:step, Home:-last, End:last}[e.key]; if (by){ e.preventDefault(); set(Math.max(0, Math.min(last, (at ?? last) + by))); } }});
 // Lines over time: {name, color, pts:[[time, value]], now}. Sliding over it puts that moment's values in the legend,
 // where a finger does not cover them.
 // peak: one line, with its highest value beside its name until a moment is picked.
 export function LineChart({id, title, peak, cls = "", lines, from, len = DAY, max, text, tick = text, note, label, step = 300}){
   const [ref, W] = useWidth(), [at, setAt] = useState(null), H = 200;
-  const X = t => (t - from) / len * W, Y = v => H - 6 - v / max * (H - 12), then = l => l.pts.find(p => p[0] === at)?.[1];
+  const first = Math.ceil(from / step) * step, X = t => (t - from) / len * W, Y = v => H - 6 - v / max * (H - 12), then = l => l.pts.find(p => p[0] === at)?.[1];
   const move = e => { const b = ref.current.getBoundingClientRect(); setAt(Math.round((from + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * len) / step) * step); };
   const value = l => { const v = at ? then(l) : l.now; return v == null ? "–" : text(v); }, said = at && note?.(at);
   const code = [0, max / 2, max].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") +
@@ -103,7 +106,7 @@ export function LineChart({id, title, peak, cls = "", lines, from, len = DAY, ma
   return html`<div class="cpu ${cls}"><div class="tl"><div class="legend">${peak ? html`<div class="row peak"><h3>${title} <span class="sub">${at ? clock(at) : "highest in 24 hours"}</span></h3><b class="fig">${at ? value(lines[0]) : lines[0].pts.length ? text(Math.max(...lines[0].pts.map(p => p[1]))) : "–"}</b></div>` : html`<h3>${title ? html`${title} <span class="sub num">${at ? clock(at) : "now"}</span>` : at ? clock(at) : "Now"}</h3>
       <div class="values">${lines.map(l => html`<div key=${l.name}><span class="sub"><i class="key" style="background:${l.color}"/>${l.name}</span><b class="fig">${value(l)}</b></div>`)}</div>`}
       ${note && html`<p class="sub ran">${said || ""}</p>`}</div>
-    <div class="plot" ref=${ref}><svg id=${id} class="plotbox tall" viewBox="0 0 ${W || 1} ${H}" role="img" aria-label=${label} onPointerDown=${move} onPointerMove=${move} onPointerLeave=${() => setAt(null)} onPointerCancel=${() => setAt(null)}>
+    <div class="plot" ref=${ref}><svg id=${id} class="plotbox tall" viewBox="0 0 ${W || 1} ${H}" ...${keys({label, at:at && Math.round((at - first) / step), last:Math.floor(len / step), step:6, set:n => setAt(n == null ? null : first + n * step), said:`${at ? clock(at) : "Now"}: ${lines.map(l => `${l.name} ${value(l)}`).join(", ")}`})} onPointerDown=${move} onPointerMove=${move} onPointerLeave=${() => setAt(null)} onPointerCancel=${() => setAt(null)}>
       ${W > 0 && lines.some(l => l.pts.length) && html`<${Raw} code=${code}/>`}${at && html`<line x1=${X(at)} x2=${X(at)} y1="0" y2=${H} stroke="#9aa0a9"/>${lines.map(l => { const v = then(l); return v != null && html`<circle key=${l.name} cx=${X(at)} cy=${Y(v)} r="5" fill=${l.color} stroke="#1d1f23" stroke-width="2"/>`; })}`}</svg></div></div>
     <div class="tl"><${TimeAxis} from=${from} len=${len}/></div></div>`;
 }

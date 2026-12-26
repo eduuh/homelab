@@ -161,7 +161,7 @@ function Clock({w}){
 function trouble(s){
   const c = checksOf(s), down = (s.apps || []).filter(a => c?.ok[a.name] === 0), crit = (s.alerts || []).filter(a => a.labels.severity === "critical").length, n = s.alerts?.length;
   return [...(down.length ? [[down.length <= 2 ? `${down.map(a => a.name).join(" and ")} ${down.length === 1 ? "is" : "are"} down` : `${down.length} apps are down`, "status"]] : []),
-    ...(n && !s.errors.Alertmanager ? [[n === 1 ? alertTitle(s.alerts[0]) : `${n}${crit === n ? " critical" : ""} alerts${crit && crit < n ? `, ${crit} critical` : ""}`, "/health", crit ? "" : "warn"]] : [])];
+    ...(n ? [[(s.errors.Alertmanager ? "Earlier: " : "") + (n === 1 ? alertTitle(s.alerts[0]) : `${n}${crit === n ? " critical" : ""} alerts${crit && crit < n ? `, ${crit} critical` : ""}`), "/health", crit ? "" : "warn"]] : [])];
 }
 function calm(s){
   const c = checksOf(s), known = (s.apps || []).filter(a => c?.ok[a.name] != null).length;
@@ -169,10 +169,10 @@ function calm(s){
   return [apps, s.errors.Alertmanager ? "alerts unknown" : s.alerts && !s.alerts.length ? "no alerts" : ""].filter(Boolean).join(" · ").replace(/^./, x => x.toUpperCase());
 }
 function Home({s, q, setQ, pick}){
-  const box = useRef(), wide = useWide(), wrong = trouble(s), ok = calm(s);
+  const box = useRef(), wide = useWide(), wrong = trouble(s), ok = calm(s), blind = s.errors.Prometheus || s.errors.Alertmanager;
   useEffect(() => { if (wide) box.current.focus({preventScroll:true}); }, []);   // on a phone this would open the keyboard
   const submit = e => { e.preventDefault(); if (q.trim()) open(pick ? pick.url : "https://www.google.com/search?q=" + encodeURIComponent(q.trim()), "_blank", "noreferrer"); };
-  return html`<section class="scene home ${wrong.some(w => !w[2]) ? "alarm" : wrong.length ? "warn" : "quiet"} ${s.view === "apps" ? "" : "brief"}"><${Hills}/><${Clock} w=${s.weather}/>
+  return html`<section class="scene home ${wrong.some(w => !w[2]) ? "alarm" : wrong.length ? "warn" : blind ? "lost" : "quiet"} ${blind ? "blind" : ""} ${s.view === "apps" ? "" : "brief"}"><${Hills}/><${Clock} w=${s.weather}/>
     <form class="ask" onSubmit=${submit}><input ref=${box} class="find" type="search" enterkeyhint="go" placeholder="Find an app or search the web" aria-label="Find an app or search the web" autocomplete="off" value=${q} onInput=${e => setQ(e.target.value)}/>
       ${q.trim() && html`<div class="hint" role="status">${pick ? `Enter opens ${pick.name}` : "No app matches. Enter searches Google"}</div>`}</form>
     <${Alerts} wrong=${wide || s.view === "apps" ? wrong : wrong.filter(w => w[1] !== "status")}/>${ok && html`<p class="calm">${ok}</p>`}</section>`;
@@ -199,7 +199,7 @@ function App(){
   if (on) count[on] ||= 0;   // kept when its count drops to none, so the filter in use can always be undone
   const place = m => { const to = m === on ? "" : m, u = new URL(location.href); if (to) u.searchParams.set("on", to); else u.searchParams.delete("on"); history.replaceState(null, "", u); setOn(to); };
   const One = wide ? Tile : rows ? Status : Launch, one = a => html`<${One} key=${a.name} a=${a} st=${state(a, c)} c=${c} on=${places(a)} pick=${a === pick}/>`, cls = wide ? "tiles" : rows ? "items" : "launcher";
-  const down = found.filter(a => state(a, c).down), groups = [...new Set(found.map(a => a.group))], shown = apps.find(a => a.name === hash);
+  const down = named.filter(a => state(a, c).down), groups = [...new Set(found.map(a => a.group))], shown = apps.find(a => a.name === hash);
   const filter = html`<${Chips} label="Show apps by machine" picked=${on ? [on] : []} onPick=${p => place(p.at(-1) || on)} items=${Object.entries(count).sort((a,b) => b[1] - a[1]).map(([m, n]) => ({name:m, count:n}))}/>`;
   return html`<${Home} s=${s} q=${q} setQ=${setQ} pick=${pick}/>
     <${Tabs} label="Part of the page" items=${[{id:"apps", name:"Open"}, {id:"status", name:"Status", bad:apps.some(a => state(a, c).down)}]} value=${s.view} onPick=${showView}/>

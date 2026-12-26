@@ -17,8 +17,8 @@ export function Hero({page, cls, title, unit, why = "", short, wrong = [], from,
     <header><h1>${title}${unit && html`<small> ${unit}</small>`}</h1><span id="why">${wrong.length > 0 && html`<span class="wrong ${wrong[0][2] || ""}">${wrong[0][0]}</span>`}<${Dots} text=${say}/></span>${wrong.length > 1 && html`<b class="rest">+${wrong.length - 1} more</b>`}<span id="updated">${age < Infinity && `Updated ${clock(age)}`}</span>${brief && html`<button type="button" class="back" aria-label="Show the overview" onClick=${() => showView(home)}><${Icon} name="next"/></button>`}</header>
     <${Alerts} wrong=${wrong} off=${brief}/>${children}</section>`;
 }
-// Two to four figures along the foot of the hero: [label, value].
-export const Strip = ({items}) => { const view = useStore(s => s.view), home = useStore(s => s.home); return html`<div class="strip ${view === home ? "" : "off"}">${items.map(([k, v]) => html`<div key=${k}><span>${k}</span><b class="fig">${v}</b></div>`)}</div>`; };
+// Two to four figures along the foot of the hero: [label, value, old when its source has stopped answering].
+export const Strip = ({items}) => { const view = useStore(s => s.view), home = useStore(s => s.home); return html`<div class="strip ${view === home ? "" : "off"}">${items.map(([k, v, old]) => html`<div key=${k}><span>${k}${old && html` <em class="tag old">Old</em>`}</span><b class="fig">${v}</b></div>`)}</div>`; };
 
 // The page below the hero. A phone shows the view that is picked, a wide screen all of them: {id, name, bad, body, cls}.
 export function Views({views}){
