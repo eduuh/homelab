@@ -53,7 +53,7 @@ function Days({days}){
     if (d.all == null) return "";
     const x = i * slot + (slot - w) / 2, gap = d.films > max / 80 ? 2 * max / (H - 8) : 0;   // 2 px between the two parts
     return `<g${at != null && i !== at ? ' opacity=".4"' : ""}>${block(x, 0, d.films, FILMS, d.all - d.films < gap) + block(x, d.films + gap, d.all, REST, true)}</g>`;
-  }).join("") + [max/2, max].map(v => `<text x="-7" y="${Y(v) + 5}" text-anchor="end">${Math.round(v / 1e9)}</text>`).join("");
+  }).join("") + [max/2, max].map(v => `<text x="-7" y="${Y(v) + 5}" text-anchor="end">${+(v / 1e9).toFixed(1)}</text>`).join("");
   const value = v => d.all == null ? "–" : big(v), one = (color, name, v) => html`<div key=${name}><span class="sub"><i class="sw" style="background:${color}"/>${name}</span><b class="fig">${value(v)}</b></div>`;
   return html`<div class="cpu roomy"><div class="tl"><div class="legend"><h3>${at == null || at === 29 ? "Today so far" : date(d.t)}</h3>
       <div class="values">${one(REST, "Everything else", (d.all || 0) - d.films)}${one(FILMS, "Films, shows", d.films)}</div></div>
@@ -102,7 +102,7 @@ function Top({s}){
   const n = s.internet, d = s.devices, bad = s.errors["Internet use"], down = n?.down.at(-1), old = n && (!down || now() - down[0] > 900), here = d?.filter(x => x.on).length, fresh = d?.filter(isNew).length;
   const why = [n && !old ? `${mbps(n.up.at(-1)?.[1] || 0)} up` : "", d ? `${here} ${here === 1 ? "device" : "devices"} here` : "", fresh ? `${fresh} new this week` : ""].filter(Boolean).join(" · ");
   return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${!n ? bad ? "Unknown" : "Loading…" : old ? "No figures" : html`${mbps(down?.[1] || 0)}<small> down</small>`} why=${why} short=${n && !old && d ? `${mbps(n.up.at(-1)?.[1] || 0)} up · ${here} ${here === 1 ? "device" : "devices"}` : null}>
-    ${n && html`<${Strip} items=${[["Down today", big(n.days.at(-1).all || 0)], ["7 days", n.week == null ? "–" : big(n.week)], ["30 days", n.month == null ? "–" : big(n.month)]]}/>`}<//>`;
+    ${n && html`<${Strip} items=${[["Down today", n.days.at(-1).all == null ? "–" : big(n.days.at(-1).all)], ["7 days", n.week == null ? "–" : big(n.week)], ["30 days", n.month == null ? "–" : big(n.month)]]}/>`}<//>`;
 }
 const App = () => { const s = useAll();
   return html`<${Top} s=${s}/><${Views} views=${[{id:"internet", name:"Internet", body:html`<${Internet} s=${s}/>`}, {id:"devices", name:"Devices", body:html`<${Devices} s=${s}/>`}]}/>`; };

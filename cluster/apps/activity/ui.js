@@ -105,12 +105,13 @@ export function LineChart({id, title, peak, cls = "", lines, from, len = DAY, ma
 }
 // Something that happens now and then, as marks on a line: {id, from, to (percent), cls, when, what, bad}. It opens to the
 // marks one by one, since one can be a few pixels wide.
-export function Timeline({icon, name, title, last, bad, going, runs, noun}){
+// kind and about are for what the icon and the colour say, and for what does not fit the row.
+export function Timeline({icon, name, kind, about, title, last, bad, going, runs, noun}){
   const [open, setOpen] = useState(false), clamp = x => Math.min(100, Math.max(0, x));
-  return html`<div class="job ${bad ? "failed" : ""}"><button type="button" class="tl" aria-expanded=${open} onClick=${() => setOpen(!open)}><span class="name" title=${title}><${Icon} name=${bad ? "alert" : icon}/><span>${name}</span></span>
+  return html`<div class="job ${bad ? "failed" : ""}"><button type="button" class="tl" aria-expanded=${open} onClick=${() => setOpen(!open)}><span class="name" title=${title}><${Icon} name=${bad ? "alert" : icon}/><span>${name}${kind && html`<span class="unseen">, ${kind}</span>`}</span></span>
       <span class="last num ${bad ? "bad" : going ? "going" : ""}">${last}<${Icon} name="next"/></span>
       <span class="track">${runs.map(r => html`<i key=${r.id} class="run ${r.cls}" style="left:min(${clamp(r.from)}%, 100% - 6px);width:${clamp(r.to) - clamp(r.from)}%" data-tip="${name}, ${r.when}. ${r.what}"/>`)}</span></button>
-    ${open && html`<div class="runs"><${Long} items=${[...runs].reverse()} first=${5} noun=${noun}>${r => html`<div class="row" key=${r.id}><span class="num">${r.when}</span><span class=${r.bad ? "bad" : "sub"}>${r.what}</span></div>`}<//></div>`}</div>`;
+    ${open && html`<div class="runs">${about && html`<p class="sub">${about}</p>`}<${Long} items=${[...runs].reverse()} first=${5} noun=${noun}>${r => html`<div class="row" key=${r.id}><span class="num">${r.when}</span><span class=${r.bad ? "bad" : "sub"}>${r.what}</span></div>`}<//></div>`}</div>`;
 }
 // A panel over the page; on a phone a sheet that can be pulled down. Always in the page, so it can close itself.
 export function Sheet({open, onClose, label, children}){

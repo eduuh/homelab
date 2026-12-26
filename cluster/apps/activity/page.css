@@ -93,6 +93,7 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
 .run{position:absolute;top:0;bottom:0;min-width:6px;border-radius:3px;background:var(--blue)}
 .run.bad{background:var(--red)}
 .run.going{background:#c4e0ff;box-shadow:0 0 0 3px rgba(51,140,237,.45);animation:going 1.6s ease-in-out infinite}@keyframes going{50%{box-shadow:0 0 0 1px rgba(51,140,237,.45)}}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.runs p{margin:4px 0;overflow-wrap:anywhere}
 .runs{margin:0 0 12px;padding-left:29px;font-size:15px}.runs .row{padding:6px 0}
 .cpu{margin-top:28px}
 

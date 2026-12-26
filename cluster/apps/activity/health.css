@@ -5,11 +5,14 @@
 .check .cap{padding:0}.check .cap b{font-size:15px;font-weight:640;line-height:1.25}
 .check .cap i,.check .cap span{display:inline;font-size:14px;font-weight:500;letter-spacing:0;line-height:1.3;color:rgba(255,255,255,.72)}.check .cap i{margin-right:4px}.check .go{display:none}
 /* What is wrong takes the whole width, and its figure. */
-.check.bad,.check.warn{grid-column:1/-1;min-height:62px;padding-right:14px;background:rgba(255,120,110,.1)}.checks:not(.calm) .check:is(.good,:not(.bad,.warn)){background:rgba(8,12,20,.3)}.check.alone{grid-column:1/-1}.check.bad .cap,.check.warn .cap{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.check.bad,.check.warn{grid-column:1/-1;min-height:62px;padding-right:14px;background:rgba(255,120,110,.1)}.check.alone{grid-column:1/-1}.check.bad .cap,.check.warn .cap{display:grid;grid-template-columns:minmax(0,1fr) auto}
 :is(.check.bad,.check.warn) .cap b{grid-column:1;font-size:16px}:is(.check.bad,.check.warn) .cap i{grid-area:1/2/3/3;align-self:center;font-size:26px;font-weight:720;font-stretch:108%;color:var(--text)}:is(.check.bad,.check.warn) .cap span{grid-column:1;font-weight:600}
 .check.warn .cap span{color:#ffcb73}.check.bad .cap span{color:#ffb3ae}:is(.check.bad,.check.warn) .go{display:block;stroke:rgba(255,255,255,.5)}
 .scene:not(.brief,.lost):has(.check:is(.bad,.warn)) #why{display:none}.scene:not(.brief):has(.check:is(.bad,.warn)) #updated{justify-self:start}
 @media (max-width:360px){.check{gap:0 9px;padding:8px 6px 8px 12px}.check .cap b{font-size:14px}}
+.fine{grid-column:1/-1;display:flex;gap:10px;align-items:center;margin:0;padding:12px 18px;border-top:1px solid rgba(255,255,255,.1);background:rgba(8,12,20,.3);font-size:14px;color:rgba(255,255,255,.82)}.fine .ic{width:18px;height:18px;stroke:#3ecf6e;stroke-width:2.4}
+/* The hero clips what is outside it. */
+.check:focus-visible{outline-offset:-3px}
 .mach{display:block;padding:14px 0;color:inherit;text-decoration:none}.mach+.mach{border-top:1px solid var(--line)}.mach:first-child{padding-top:0}.mach:last-child{padding-bottom:0}.mach .row{align-items:center;margin-bottom:8px}.mach .row b{font-weight:640}
 .uses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.uses .sub{display:block}.uses .fig{display:block;margin-top:2px}.uses .full .fig{color:#ff8a8a}
 .grid{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px}.sq{width:16px;height:16px;border-radius:4px;background:#35a55b}

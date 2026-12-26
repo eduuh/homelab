@@ -91,13 +91,13 @@ function state(a, c){
 const dayText = d => { const v = Object.values(d || {}); return v.length ? `Up ${pct(v.reduce((x, y) => x + y, 0) / v.length)} of the last day` : "Not checked in the last day"; };
 // One block an hour, or for every two where there is no room to tell 24 apart; the worse hour counts.
 const Hours = ({a, c, each = 1}) => c && html`<span class="hours" role="img" aria-label=${dayText(c.day[a.name])}>${Array.from({length:24 / each}, (_, i) => {
-  const got = Array.from({length:each}, (_, k) => c.day[a.name]?.[c.end - (23 - i*each - k)*3600]).filter(v => v != null), v = got.length ? Math.min(...got) : null; return html`<i class=${v == null ? "" : v > .99 ? "up" : v > 0 ? "some" : "out"}/>`; })}</span>`;
+  const got = Array.from({length:each}, (_, k) => c.day[a.name]?.[c.end - (23 - i*each - k)*3600]).filter(v => v != null), last = i === 24 / each - 1, v = last && c.ok[a.name] === 0 ? 0 : got.length ? Math.min(...got) : null; return html`<i class=${v == null ? "" : v > .99 ? "up" : v > 0 ? "some" : "out"}/>`; })}</span>`;
 const Out = ({a, ...rest}) => html`<a href=${a.url} target="_blank" rel="noreferrer" ...${rest}/>`;
 const more = a => () => { location.hash = encodeURIComponent(a.name); };
 // On a phone's launcher a tap opens the app. The status list, and the button on a wide screen's tile, open its details.
 const Launch = ({a, st, pick}) => html`<${Out} a=${a} class="launch ${st.down ? "down" : ""} ${pick ? "pick" : ""}"><${Logo} a=${a}/><span class="n">${a.name}</span>${st.down && html`<span class="off-tag">Down</span>`}<//>`;
 const Status = ({a, st, c, on, pick}) => html`<button type="button" class="item opens app ${st.down ? "down" : ""} ${pick ? "pick" : ""}" onClick=${more(a)}><${Logo} a=${a}/>
-  <span class="txt"><span class="n">${a.name}</span><span class="sub ${st.down ? "bad" : ""}">${[st.text, st.time, on.join(", ")].filter(Boolean).join(" · ")}</span></span><${Hours} a=${a} c=${c} each=${2}/><${Icon} name="next" class="ic go"/></button>`;
+  <span class="txt"><span class="n">${a.name}</span><span class="sub ${st.down ? "bad" : ""}">${[st.text, st.time, on[0] && (on[0] + (on.length > 1 ? ` +${on.length - 1}` : "")).replaceAll(" ", "\u00a0")].filter(Boolean).join(" · ")}</span></span><${Hours} a=${a} c=${c} each=${2}/><${Icon} name="next" class="ic go"/></button>`;
 const Tile = ({a, st, c, on, pick}) => html`<div class="tile ${st.down ? "down" : ""} ${pick ? "pick" : ""}"><${Logo} a=${a}/>
   <div class="txt"><${Out} a=${a} class="n">${a.name}<//><span class="about">${a.about}</span><span class="sub ${st.down ? "bad" : ""}" title=${on.join(", ")}>${[st.text, st.time, on.join(", ")].filter(Boolean).join(" · ")}</span><${Hours} a=${a} c=${c}/></div>
   <button type="button" class="info" aria-label="Details for ${a.name}" title="Details" onClick=${more(a)}><${Icon} name="info"/></button></div>`;
@@ -106,7 +106,7 @@ const Tile = ({a, st, c, on, pick}) => html`<div class="tile ${st.down ? "down" 
 const Part = ({p, twin}) => html`<div class="part"><div class="row"><b class="n">${p.base}${twin && ` · ${p.container}`}</b><span class="num sub">${p.version}</span></div>
   <div class="sub">${[p.copies > 1 && `${p.copies} copies`, `${p.cpu.toFixed(2)} cores`, p.limit ? `${mem(p.ram)} of ${mem(p.limit)}` : mem(p.ram), [...p.on].join(", "), p.since !== Infinity && `running for ${since(p.since)}`].filter(Boolean).join(" · ")}</div>
   ${p.ready < p.copies && html`<div class="bad">${p.copies > 1 ? `${p.copies - p.ready} not ready` : "Not ready"}</div>`}${p.limit && p.ram / p.limit > .9 && html`<div class="bad">Close to its memory limit</div>`}${p.restarts > 0 && html`<div class="wait">Restarted ${p.restarts} ${p.restarts === 1 ? "time" : "times"} in 7 days</div>`}</div>`;
-const Chart = ({id, title, pts, end, text}) => html`<${LineChart} id=${id} peak title=${title} from=${end - DAY} max=${niceMax(Math.max(...pts.map(p => p[1]), 0) || 1)} text=${text} label="${title} over the last 24 hours" lines=${[{name:title, color:"#338ced", pts, now:pts.at(-1)?.[1]}]}/>`;
+const Chart = ({id, title, pts, end, text, tick = text}) => html`<${LineChart} id=${id} peak title=${title} from=${end - DAY} max=${niceMax(Math.max(...pts.map(p => p[1]), 0) || 1)} text=${text} tick=${tick} label="${title} over the last 24 hours" lines=${[{name:title, color:"#338ced", pts, now:pts.at(-1)?.[1]}]}/>`;
 function Details({a, s}){
   const [got, set] = useState({}), c = checksOf(s), st = state(a, c), d = got.name === a.name ? got.d : a.last;
   useEffect(() => {
@@ -117,7 +117,7 @@ function Details({a, s}){
   }, [a.name]);
   const on = s.places?.[a.name] || a.on || [], facts = [];
   // Until the checks have run that long, a figure covers less than its label would say.
-  const up = (days, name) => d.first && now() - d.first >= days*DAY ? `Up, ${name}` : "Up, since checks began";
+  const up = (days, name) => d.first && now() - d.first >= days*DAY ? `Up, ${name}` : "Up since first check";
   if (d){
     if (d.at && d.first && now() - d.first >= 30*DAY) facts.push(["Up, 30 days", pct(d.month)]);
     if (d.got != null) facts.push(["Traffic, 24 hours", `${big(d.got)} in, ${big(d.sent || 0)} out`]);
@@ -130,8 +130,8 @@ function Details({a, s}){
     <p class="about">${a.about}</p><${Out} a=${a} class="btn go wide">Open ${a.name}<${Icon} name="out"/><//>
     ${!d ? html`<${Empty}>${got.failed ? `Could not load the details (${got.failed})` : "Loading details…"}<//>` : html`
       ${(d.alerts || []).map(x => html`<p class="bad"><b>${x.labels.alertname}</b>: ${x.annotations.summary || x.annotations.description || ""}</p>`)}
-      <${Stats} items=${[[pct(d.day), up(1, "24 hours")], ...(d.first && now() - d.first >= 7*DAY ? [[pct(d.week), up(7, "7 days")]] : []), ...(d.at ? [[d.parts.length ? d.cpu.toFixed(2) : "–", "CPU cores now"], [d.parts.length ? mem(d.ram) : "–", "Memory now"]] : d.first && now() - d.first >= 30*DAY ? [[pct(d.month), up(30, "30 days")]] : [])]}/>
-      <div class="pair"><${Chart} id="time-c" title="Time to answer" pts=${d.time} end=${d.end} text=${ms}/>${d.at && html`<${Chart} id="cpu-c" title="CPU cores" pts=${d.cpuDay} end=${d.end} text=${v => v.toFixed(2)}/>`}</div>
+      <${Stats} items=${[[pct(d.day), up(1, "24 hours")], ...(d.first && now() - d.first >= 7*DAY ? [[pct(d.week), up(7, "7 days")]] : []), ...(d.at ? [[d.parts.length ? d.cpu.toFixed(2) : "–", "CPU cores"], [d.parts.length ? mem(d.ram) : "–", "Memory"]] : d.first && now() - d.first >= 30*DAY ? [[pct(d.month), up(30, "30 days")]] : [])]}/>
+      <div class="pair"><${Chart} id="time-c" title="Time to answer" pts=${d.time} end=${d.end} text=${ms}/>${d.at && html`<${Chart} id="cpu-c" title="CPU cores" pts=${d.cpuDay} end=${d.end} text=${v => v.toFixed(2)} tick=${v => +v.toFixed(3)}/>`}</div>
       ${d.at && html`<h3>What it runs</h3>${d.parts.length ? html`<div class="parts">${d.parts.map(p => html`<${Part} p=${p} twin=${d.parts.some(o => o !== p && o.base === p.base)}/>`)}</div>` : html`<p class="bad">Nothing is running for this app right now</p>`}`}
       ${d.disks?.length > 0 && html`<h3>Storage</h3><div class="gauges">${d.disks.map(v => html`<${Gauge} key=${v.name} name=${v.name} value="${big(v.used)} of ${big(v.cap)}" pct=${100 * v.used / v.cap} bad=${v.used / v.cap > .9}/>`)}</div>`}
       <h3>More</h3><dl class="specs">${facts.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>`}`;
@@ -165,7 +165,7 @@ function trouble(s){
 function calm(s){
   const c = checksOf(s), known = (s.apps || []).filter(a => c?.ok[a.name] != null).length;
   const apps = !s.apps ? "" : !c ? "App checks unknown" : c.loading ? "Checking the apps…" : known < s.apps.length ? `${known} of ${s.apps.length} apps checked` : s.apps.some(a => !c.ok[a.name]) ? "" : `All ${known} apps are up`;
-  return [apps, s.errors.Alertmanager ? "alerts unknown" : s.alerts && !s.alerts.length ? "no alerts" : ""].filter(Boolean).join(" · ");
+  return [apps, s.errors.Alertmanager ? "alerts unknown" : s.alerts && !s.alerts.length ? "no alerts" : ""].filter(Boolean).join(" · ").replace(/^./, x => x.toUpperCase());
 }
 function Home({s, q, setQ, pick}){
   const box = useRef(), wide = useWide(), wrong = trouble(s), ok = calm(s);
@@ -202,12 +202,12 @@ function App(){
   const filter = html`<${Chips} label="Show apps by machine" picked=${on ? [on] : []} onPick=${p => place(p.at(-1) || on)} items=${Object.entries(count).sort((a,b) => b[1] - a[1]).map(([m, n]) => ({name:m, count:n}))}/>`;
   return html`<${Home} s=${s} q=${q} setQ=${setQ} pick=${pick}/>
     <${Tabs} label="Part of the page" items=${[{id:"apps", name:"Open"}, {id:"status", name:"Status", bad:apps.some(a => state(a, c).down)}]} value=${s.view} onPick=${showView}/>
-    ${apps.length > 0 && (wide || rows) && html`<div class="places">${wide && html`<h3>Machine</h3>`}${filter}</div>`}
+    ${apps.length > 0 && (wide || rows) && html`<div class="places"><h3>${wide ? "Machine" : "On one machine"}</h3>${filter}</div>`}
     ${apps.length > 0 && (wide || rows) && html`<p class="sub strips">${KEY(wide ? 1 : 2)}</p>`}
     ${!s.apps && html`<${Card}><${Empty}>${waiting(s.errors, "the app list")}<//><//>`}
-    ${rows && down.length > 0 && html`<${Card} title="Down now" class="view"><div class="items">${down.map(one)}</div><//>`}
+    ${(wide || rows) && down.length > 0 && html`<div id="part-status"><${Card} title="Down now" class="view"><div class=${cls}>${down.map(one)}</div><//></div>`}
     ${!text && !(on && wide) && !rows && apps.length > 0 && html`<div class="top view"><${Card} title="Most used"><div class=${cls}>${apps.filter(a => a.top).sort((a,b) => a.top - b.top).map(one)}</div><//>${wide && html`<${Card} title=${month()}><${Calendar}/><//>`}</div>`}
-    ${groups.map(g => { const list = found.filter(a => a.group === g && !(rows && down.includes(a))); return list.length > 0 && html`<${Card} key=${g} title=${g} class="view"><div class=${cls}>${list.map(one)}</div><//>`; })}
+    ${groups.map(g => { const list = found.filter(a => a.group === g && !((wide || rows) && down.includes(a))); return list.length > 0 && html`<${Card} key=${g} title=${g} class="view"><div class=${cls}>${list.map(one)}</div><//>`; })}
     ${s.apps && !found.length && html`<${Card}><${Empty}>No app matches${on && !text ? ` on ${on}` : ""}<//><//>`}
     ${!wide && !rows && !text && apps.length > 0 && html`<${More} title=${month()}><${Calendar}/><//>`}
     <${Sheet} open=${!!shown} label=${shown?.name} onClose=${() => { if (location.hash) history.replaceState(null, "", location.pathname + location.search); setHash(""); }}>${shown && html`<${Details} a=${shown} s=${s}/>`}<//>`;

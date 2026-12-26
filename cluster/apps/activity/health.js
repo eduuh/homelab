@@ -95,14 +95,16 @@ function Top({s}){
   const [cls, title] = lost ? ["lost", "Unknown"] : !d || !alerts ? ["lost", "Loading…"] : grave ? ["alarm", "Needs attention"] : sick.length || unsure.length ? ["warn", "Worth a look"] : ["quiet", "All good"];
   const say = c => c.name === "Alerts" ? `${c.n} ${c.n === 1 ? "alert" : "alerts"} firing` : c.name === "Git" ? `${c.n} ${c.n === 1 ? "change" : "changes"} from git not in sync` : c.name === "Certificates" ? "A certificate is not renewing" : `${c.n} ${c.n === 1 ? c.name.toLowerCase().replace(/s$/, "") : c.name.toLowerCase()} ${c.words}`;
   const why = lost ? d ? "Showing the last data received" : "Some checks did not answer" : !d || !alerts ? "" : [...sick.map(say), ...(unsure.length ? [`no data for ${unsure.map(c => c.name.toLowerCase()).join(", ")}`] : [])].join(" · ") || "No alerts, every app is up and backups are on time";
-  const order = wide ? list : [...sick.sort((a, b) => (b.cls === "bad") - (a.cls === "bad")), ...list.filter(c => !sick.includes(c))];
-  return html`<${Hero} page="Health" from="Prometheus" cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? `${sick.length} checks need a look` : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && (order.length - sick.length) % 2 === 1}/>`)}</div>`}<//>`;
+  // On a phone what is fine shrinks to one line as soon as something is not, so the alerts below stay in reach.
+  const fine = wide || !sick.length ? [] : list.filter(c => c.cls === "good");
+  const order = wide ? list : [...sick.sort((a, b) => (b.cls === "bad") - (a.cls === "bad")), ...list.filter(c => !sick.includes(c) && !fine.includes(c))];
+  return html`<${Hero} page="Health" from="Prometheus" cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? `${sick.length} checks need a look` : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && order.length % 2 === 1}/>`)}${fine.length > 0 && html`<p class="fine"><${Icon} name="check"/><span>${fine.map((c, i) => (i ? c.name.replace(/^[A-Z]/, x => c.name === "Git" ? x : x.toLowerCase()) : c.name) + (i < fine.length - 2 ? ", " : i === fine.length - 2 ? " and " : "")).join("")} ${fine.length === 1 && !/s$/.test(fine[0].name) ? "is" : "are"} fine</span></p>`}</div>`}<//>`;
 }
 
 // ---------- now ----------
 const Alerting = ({s}) => html`<${Card} title="Alerts now" note=${s.alerts?.length > 1 && s.alerts.length} stale=${s.alerts && s.errors.Alertmanager}>${!s.alerts ? html`<${Empty}>${waiting(s.errors, "Alertmanager")}<//>` : html`<div class="items">
-  ${s.alerts.map(a => html`<${Row} key=${a.fingerprint} icon="alert" color=${critical(a) ? "#ff5c5c" : "#f5b041"} label=${a.labels.severity} href=${safe(a.generatorURL)} name=${alertTitle(a)}
-    sub=${html`<span class=${critical(a) ? "bad" : "wait"}>${critical(a) ? "Critical" : "Warning"}</span> · started ${ago(Date.parse(a.startsAt) / 1000)} · <span class="clause">${a.labels.alertname}${a.labels.namespace && ` in ${a.labels.namespace}`}</span>`}/>`)}
+  ${s.alerts.map(a => html`<${Row} key=${a.fingerprint} icon="alert" color=${critical(a) ? "#ff5c5c" : "#f5b041"} label=${a.labels.severity} title=${a.labels.alertname} href=${safe(a.generatorURL)} name=${alertTitle(a)}
+    sub=${html`<span class=${critical(a) ? "bad" : "wait"}>${critical(a) ? "Critical" : "Warning"}</span> · started ${ago(Date.parse(a.startsAt) / 1000)}${a.labels.namespace && html` <span class="clause">in ${a.labels.namespace}</span>`}`}/>`)}
   ${!s.alerts.length && html`<${Row} icon="check" color="#3ecf6e" name="No alerts" sub="Nothing is firing"/>`}</div>`}<//>`;
 const small = v => v == null ? "–" : html`${Math.round(v)}<small>%</small>`;
 const Machines = ({s}) => html`<${Card} title="Machines" stale=${s.d && s.errors.Prometheus}>${!s.d ? html`<${Empty}>${waiting(s.errors, "Prometheus")}<//>` : html`<div class="machines">${s.d.nodes.map(n => html`<a class="mach" key=${n.name} href="#${n.name}"><div class="row"><b class=${n.ready ? "" : "bad"}>${machine(n.name)}${n.ready ? "" : ", not ready"}</b><${Icon} name="next" class="ic go"/></div>
@@ -117,15 +119,17 @@ function Squares({list, label}){
 }
 const copy = v => v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild" : `Rebuilding, ${Math.round(v.pct)}%`;
 function Safety({s}){
-  const d = s.d;
+  const d = s.d, wide = useWide();
   if (!d) return html`<${Card} title="Time since each backup"><${Empty}>${waiting(s.errors, "Prometheus")}<//><//>`;
   const all = d.healthy.length + d.sick.length, stale = s.errors.Prometheus;
   return html`<div class="half"><${Card} title="Time since each backup" stale=${stale}>${d.backups.length ? html`<div class="gauges">${d.backups.map(b => html`<${Gauge} key="${b.ns}/${b.job}" name=${JOB(b)} bad=${b.late} value=${b.last ? `${ago(b.last)}${b.late ? ", overdue" : ""}` : b.late ? "Never" : "Not run yet"} pct=${b.last ? share(now() - b.last, late(b.job)) : b.late ? 100 : 0}/>`)}</div><p class="sub foot">A full bar means the backup is overdue.</p>` : html`<p class="bad">No backup job metrics</p>`}<//>
     <div><${Card} title="Storage volumes" class="view" stale=${stale}>${all ? html`<div class="items">${d.sick.map(v => html`<${Row} key=${v.pvc} icon="db" color=${v.lost ? "#ff5c5c" : "#f5b041"} name=${v.pvc} bad=${v.lost} sub=${v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild its second copy" : "Rebuilding its second copy"} pct=${v.pct == null ? null : +v.pct}/>`)}
         <${Row} icon="check" color="#3ecf6e" name="${d.sick.length ? d.healthy.length : `All ${all}`} volumes healthy" sub="Every copy is in place"/></div>
         <${Squares} label="${all} volumes, ${d.sick.length} short of a copy" list=${[...d.sick.map(v => [v.pvc, v.lost ? "bad" : "warn", copy(v)]), ...d.healthy.map(p => [p, "", "healthy"])]}/>` : html`<p class="bad">No Longhorn metrics</p>`}<//>
-      <${Card} title="Certificates" class="view" stale=${stale}>${d.certs.length ? html`<div class="gauges">${d.certs.map(c => html`<${Gauge} key=${c.name} name=${c.name} value="${c.days} days left" pct=${share(90 - c.days, 90)} bad=${c.days < CERT_DAYS}/>`)}</div><p class="sub foot">A full bar means the certificate has run out.</p>` : html`<p class="bad">No certificate metrics</p>`}<//></div></div>`;   // Let's Encrypt issues for 90 days, so the bar is the share used up
+      ${!wide && html`<${Certs} s=${s}/>`}</div></div>`;
 }
+// Renewed long before they run out, so a bar would say little.
+const Certs = ({s}) => { const d = s.d; return html`<${Card} title="Certificates" class="view" stale=${s.errors.Prometheus}>${d.certs.length ? html`<div class="items">${d.certs.map(c => html`<${Row} key=${c.name} icon="lock" color=${c.days < CERT_DAYS ? "#f5b041" : "#3ecf6e"} name=${c.name} sub=${c.days < CERT_DAYS ? "Should have been renewed by now" : "Renews by itself"} fig=${html`${c.days}<small> days left</small>`}/>`)}</div>` : html`<p class="bad">No certificate metrics</p>`}<//>`; };
 
 // ---------- apps, git and releases ----------
 function Parts({s}){
@@ -136,9 +140,9 @@ function Parts({s}){
         ${unseen > 0 && html`<${Row} icon="alert" color="#f5b041" name="${unseen} of ${d.total} not checked" sub="No answer from their checks"/>`}
         <${Row} icon=${d.down.length || unseen ? "apps" : "check"} color=${d.down.length || unseen ? "#9aa1ab" : "#3ecf6e"} name=${d.down.length || unseen ? "Every app" : `All ${d.total} apps are up`} sub="Uptime, speed and machine for each" href="/apps?view=status"/></div>
       <${Squares} label="${d.total} apps, ${d.down.length} down" list=${[...d.apps].sort((a, b) => (b.up === "0") - (a.up === "0")).map(a => [a.name, a.up === "1" ? "" : a.up === "0" ? "bad" : "off", a.up === "1" ? "up" : a.up === "0" ? "down" : "not checked", a.url])}/><//>
-    <${Card} title="Changes from git" stale=${stale}>${d.flux.length ? html`<div class="items">${wait.map(f => html`<${Row} key=${f.name} icon=${f.busy ? "cycle" : "alert"} color=${f.busy ? "#5aa5f5" : "#ff5c5c"} bad=${!f.busy} name=${f.name} sub=${f.busy ? "Being applied" : "Not ready"}/>`)}
+    <div><${Card} title="Changes from git" class="view" stale=${stale}>${d.flux.length ? html`<div class="items">${wait.map(f => html`<${Row} key=${f.name} icon=${f.busy ? "cycle" : "alert"} color=${f.busy ? "#5aa5f5" : "#ff5c5c"} bad=${!f.busy} name=${f.name} sub=${f.busy ? "Being applied" : "Not ready"}/>`)}
         <${Row} icon="check" color="#3ecf6e" name=${wait.length ? `${d.flux.length - wait.length} parts up to date` : `All ${d.flux.length} parts up to date`} sub="What Flux applies. The changes themselves are on Activity" href="/?view=changes"/></div>
-      <${Squares} label="${d.flux.length} parts, ${wait.length} not up to date" list=${d.flux.map(f => [f.name, f.ok ? "" : f.busy ? "busy" : "bad", f.ok ? "up to date" : f.busy ? "being applied" : "not ready"])}/>` : html`<p class="bad">No Flux metrics</p>`}<//></div>
+      <${Squares} label="${d.flux.length} parts, ${wait.length} not up to date" list=${d.flux.map(f => [f.name, f.ok ? "" : f.busy ? "busy" : "bad", f.ok ? "up to date" : f.busy ? "being applied" : "not ready"])}/>` : html`<p class="bad">No Flux metrics</p>`}<//>${wide && html`<${Certs} s=${s}/>`}</div></div>
     <${Card} title="Latest releases" note="of what we run" stale=${s.releases && s.errors.releases}>${s.releases ? html`<div class="charts"><${Long} items=${s.releases} first=${wide ? 12 : 6} noun="releases">${r => { const name = r.repo.split("/")[1], fresh = now() - r.at < 7*DAY;
       return html`<a class="chart ${fresh ? "new" : "old"}" key=${r.repo} href="https://github.com/${r.repo}/releases" target="_blank" rel="noreferrer"><b>${name}${fresh && html` <em class="tag">New</em>`}</b><span class="sub"><span class="num">${r.tag.replace(/^(version\/|controller-|helm-chart-)/, "")}</span> · <span class="clause">${ago(r.at)}</span></span></a>`; }}<//></div>` : html`<${Empty}>${waiting(s.errors, "releases")}<//>`}<//>`;
 }
@@ -155,8 +159,8 @@ function Past({s}){
   return html`<${Card} title=${t0 === CLEARED ? `Alerts since ${new Date(t0*1000).toLocaleDateString("en-GB", {day:"numeric", month:"long"})}` : "Alerts, last 7 days"} stale=${s.errors["past alerts"]}>
     ${list.length ? html`<div class="keys"><span><i class="sw" style="background:var(--red)"/>Critical</span><span><i class="sw" style="background:var(--amber)"/>Warning</span></div>
       <div class="tl"><div class="axis">${days.filter(t => x(t) > 6 && x(t) < 86).map(t => html`<span key=${t} style="left:${x(t)}%">${new Date(t*1000).toLocaleDateString("en-GB", {weekday:"short", day:"numeric"})}</span>`)}<span style="left:100%">Now</span></div></div>
-      <${Long} items=${list} first=${wide ? 12 : 8} noun="alerts">${g => { const ns = [...new Set(g.ns)].sort().join(", "), grave = g.severity === "critical";
-        return html`<${Timeline} key="${g.name}/${g.severity}" icon=${grave ? "alert" : "bell"} name=${words(g.name) + (grave && list.some(o => o !== g && o.name === g.name) ? ", critical" : "")} title="${g.name}${ns ? ` in ${ns}` : ""}" noun="times" last=${firing(g) ? html`<span class=${grave ? "bad" : "wait"}>Firing</span>` : ago(g.at)}
+      <${Long} items=${list} first=${wide ? 12 : 8} noun="alerts">${g => { const ns = [...new Set(g.ns)].sort().join(", "), grave = g.severity === "critical", full = g.name + (ns ? ` in ${ns}` : ""), shown = words(g.name) + (grave && list.some(o => o !== g && o.name === g.name) ? ", critical" : "");
+        return html`<${Timeline} key="${g.name}/${g.severity}" icon=${grave ? "alert" : "bell"} name=${shown} kind=${/, critical$/.test(shown) ? "" : g.severity} title=${full} about=${full} noun="times" last=${firing(g) ? html`<span class=${grave ? "bad" : "wait"}>Firing</span>` : ago(g.at)}
           runs=${g.spans.map(([a, b]) => ({id:a, from:x(a), to:x(b), cls:grave ? "bad" : "warned", when:at(a), what:span([a, b])}))}/>`; }}<//>`
     : html`<div class="items"><${Row} icon="check" color="#3ecf6e" name="Nothing fired"/></div>`}<//>`;
 }

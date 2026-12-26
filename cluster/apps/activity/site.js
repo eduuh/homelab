@@ -78,7 +78,7 @@ function dayAxis(t0, len = DAY){
   }
   return out.join("") + '<span style="left:100%">Now</span>';
 }
-const niceMax = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1,2,5,10].find(m => m*e >= v) * e; };
+const niceMax = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1,1.5,2,3,4,5,6,8,10].find(m => m*e >= v) * e; };
 // A line over a soft fill. A gap longer than two samples (something was down) breaks both.
 function area(pts, X, Y, color, soft = .2){
   const runs = []; let prev = 0;

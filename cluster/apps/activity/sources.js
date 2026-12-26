@@ -194,6 +194,8 @@ function deploying(s){
 // "longhorn-system" is Longhorn.
 export const app = ns => { const n = ns.replace(/^kube-system$/, "kubernetes").replace(/-system$/, ""); return n[0].toUpperCase() + n.slice(1); };
 // "The.Long.Winter.S02E04.1080p.WEB-DL" is The Long Winter S02E04, and a whole season ends at S02. Any other name stays as it is.
+// SABnzbd counts in KiB a second; the rest of the site shows traffic in Mbps.
+export const pace = q => mbps(q.kbpersec * 1024 * 8);
 export const release = n => { const m = n.match(/^(.+?)[. _]\(?(S\d+(?:E\d+)?|(?:19|20)\d\d)\b/i); return m ? `${m[1].replace(/[._]/g, " ")} ${m[2]}` : n; };
 // SABnzbd says 0:04:10.
 export const left = t => /^\d+:\d+:\d+$/.test(t) ? dur(t.split(":").reduce((a,b) => a * 60 + +b, 0)) : t;
@@ -229,7 +231,7 @@ export function running(s){
   if (d?.moving){
     const x = d.queue.slots.find(x => x.status === "Downloading"), rest = d.queue.noofslots - 1;
     if (x) out.push({name:release(x.filename), full:x.filename, icon:"down", pct:+x.percentage, download:true,
-      sub:`Downloading at ${d.queue.speed}B/s, ${left(x.timeleft)} left${rest > 0 ? `, ${rest} more queued` : ""}`});
+      sub:`Downloading at ${pace(d.queue)}, ${left(x.timeleft)} left${rest > 0 ? `, ${rest} more queued` : ""}`});
   }
   for (const n of p?.nodes || []){
     if (!stuck(n) && n.cores?.ns === "ci-runner" && p.ci.some(r => r.node === n.name)) continue;   // listed above by repo
