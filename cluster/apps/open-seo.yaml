@@ -83,7 +83,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: storage
-          image: rustfs/rustfs:1.0.3@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b
+          image: rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
