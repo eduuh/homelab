@@ -27,7 +27,7 @@ addEventListener("error", e => fail(`${e.message} (line ${e.lineno})`));
 addEventListener("unhandledrejection", e => fail(String(e.reason)));
 window.fetch = async url => {
   const body = url.includes("/api/prom/") ? {status:"success", data:{result:[]}} : url.endsWith("/apps.json") ? APPS
-    : url.includes("/api/deploys/") ? {workflow_runs:[]} : /\/api\/(alerts|commits|watching|upcoming)/.test(url) ? [] : {};
+    : /\/api\/(deploys|jobs)/.test(url) ? {workflow_runs:[]} : /\/api\/(alerts|commits|watching|upcoming)/.test(url) ? [] : {};
   return {ok:true, status:200, type:"basic", json:async () => body};
 };
 const APPS = %s;
@@ -178,6 +178,22 @@ class Pages(unittest.TestCase):
         self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom),
                          ["CI for homelab · Desktop", "CI for wira360 · ThinkPad", "Release of wira360 · Desktop"])
         self.assertEqual(len(re.findall(r"Busy for 10&nbsp;min", dom)), 1)
+
+    def test_a_release_says_what_it_releases(self):
+        for event, title, name in [("workflow_dispatch", "Promote portfolio-web sha-1234567", "Promote portfolio-web sha-1234567"),
+                                   ("push", "Merge pull request #1 from x/y", "Content Release: feat: call tree")]:
+            with self.subTest(event=event):
+                run_ = {"id": 7, "event": event, "name": "Content Release", "display_title": title,
+                        "head_commit": {"message": "Merge pull request #1 from x/y\n\nfeat: call tree"}}
+                job = {"name": "publish (atlas-api)", "status": "in_progress", "runner_name": "wira360-cluster-release"}
+                answers = f"""<script>{{ const quiet = window.fetch, answer = o => ({{ok:true, status:200, type:"basic", json:async () => o}});
+                window.fetch = async url => url === "/api/jobs" ? answer({json.dumps({"workflow_runs": [run_]})})
+                  : url === "/api/jobs/7" ? answer({json.dumps({"jobs": [job]})}) : quiet(url); }}</script>"""
+                dom = run(with_ci(standalone("index.html")).replace("</body>", answers + "</body>"))
+                self.assertEqual(problems(dom), [])
+                self.assertIn(f'title="{name} · Desktop"', dom)
+                self.assertIn('title="CI for wira360 · ThinkPad"', dom)
+                self.assertIn("publish (atlas-api)", re.sub(r"<script>.*?</script>", "", dom, flags=re.S))
 
     def test_deploy_now_asks_first_then_sends_the_product_and_branch(self):
         page = """<script>{ const sent = [], quiet = window.fetch, $$ = s => document.querySelector(".ship " + s);

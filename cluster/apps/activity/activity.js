@@ -5,7 +5,7 @@ import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDe
 import {Card, Chips, Empty, Glyph, Icon, LineChart, Long, Meter, More, Row, TimeAxis, Timeline} from "./ui.js";
 import {Views} from "./hero.js";
 import {Scene} from "./scene.js";
-import {DeployNow, Production, loadBuilds, loadRuns} from "./deploy.js";
+import {DeployNow, Production, loadBuilds, loadJobs, loadRuns} from "./deploy.js";
 
 // ---------- now ----------
 // Only work under way gets a ring: a change waiting its turn does not move.
@@ -160,7 +160,7 @@ function App(){
     {id:"images", name:"Images", bad:cache?.missing.length > 0, body:html`<${Images}/>`}];
   return html`<${Scene}/><${Views} views=${views}/>`;
 }
-begin(["now", "changes", "day", "images"], {prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null, runs:null, builds:null});
+begin(["now", "changes", "day", "images"], {prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null, runs:null, jobs:null, builds:null});
 render(html`<${App}/>`, document.getElementById("page"));
 
 source("Prometheus", "prom", loadProm, 15000);
@@ -171,4 +171,5 @@ source("Flux", "flux", loadFlux, 15000);
 source("GitHub", "commits", loadCommits, 60000);
 source("Image cache", "cache", loadCache, 60000);
 source("GitHub Actions", "runs", loadRuns, 20000);
+source("GitHub Actions jobs", "jobs", loadJobs, 15000);
 source("App versions", "builds", loadBuilds, 30000);
