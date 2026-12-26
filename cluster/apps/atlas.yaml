@@ -135,7 +135,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: azurite
-          image: ghcr.io/eduuh/atlas-azurite:3.38.0
+          image: ghcr.io/eduuh/azurite:3.38.0
           command: [azurite-blob, --blobHost, 0.0.0.0, --location, /data, --disableTelemetry]
           securityContext:
             allowPrivilegeEscalation: false
@@ -205,7 +205,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: api
-          image: ghcr.io/eduuh/atlas-backend:sha-2911001@sha256:1d0bbcbaf53ff432488b552d8f66c6038dd325e95820b7c10e35760f3cbdb80d
+          image: ghcr.io/eduuh/atlas-api:sha-7e4add4@sha256:ff80ae60cafc3cce985b698622d605e38b70ffd47e9cd3497234d970d0a4c7c2
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -306,7 +306,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/eduuh/atlas-frontend:sha-2911001@sha256:d4e62ee0fe350baabc13dc87f6c1fe4eece11f02d77feec88cce4097f635fab6
+          image: ghcr.io/eduuh/atlas-web:sha-7e4add4@sha256:e1ff0c77344c6611d7b3461b40e275944dc9fefe91bf13daf38f189dc3a08c73
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }

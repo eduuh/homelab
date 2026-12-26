@@ -73,6 +73,18 @@ for vol in $(kubectl get pvc -n media -o jsonpath='{range .items[*]}{.spec.volum
 done
 ```
 
+### Volumes Reduced to One Replica
+
+Reduced by hand on 2026-12-26; their PVCs still say `longhorn`. A re-created or
+restored volume may come back with 2, so patch it again as above.
+
+| Volume | Kept on | Why one copy is enough |
+|--------|---------|------------------------|
+| Prometheus | `intel-w-desktop` | Metrics are expendable and not backed up. No metrics or metric alerts while this node is down |
+| `karakeep-meilisearch` | `intel-w-lenovothinkpad` | Search index, rebuilt from Karakeep's own data |
+| `speedtest-tracker-config` | `intel-w-lenovothinkpad` | Speed history, backed up daily |
+| `bazarr`, `jellyfin`, `prowlarr`, `radarr`, `sabnzbd`, `sonarr` (`-config`), `netalertx-data` | `amd-w-minipc` | The pods are pinned to this node, so a second copy gave no failover. Backed up daily to station, a different machine |
+
 ### Verify Replica Count
 
 ```bash

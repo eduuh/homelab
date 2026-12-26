@@ -138,7 +138,21 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
+  # The volume from when the laptop ran on the desktop. Nothing mounts it: delete it
+  # once laptop-home-thinkpad has proved complete.
   name: laptop-home
+  namespace: laptop
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: laptop-home-thinkpad
   namespace: laptop
 spec:
   accessModes: [ReadWriteOnce]
@@ -179,8 +193,7 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
               - matchExpressions:
-                  # The ThinkPad has no room for a 100Gi replica or 60Gi of temporary files.
-                  - {key: kubernetes.io/hostname, operator: In, values: [intel-w-desktop]}
+                  - {key: kubernetes.io/hostname, operator: In, values: [intel-w-lenovothinkpad]}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -219,17 +232,18 @@ spec:
             # ephemeral-storage is everything outside /home/coder, /tmp included. Going
             # over it evicts the pod: 10Gi did, twice, on 2026-12-26. Without a request
             # of its own, the whole limit would be reserved on the node.
-            # The CPU limit is all the desktop can give. Under load the requests decide who gets
+            # The ThinkPad's /var is only 100 GiB, shared with every image and two CI runners.
+            # The CPU limit is all the ThinkPad can give. Under load the requests decide who gets
             # what, so the other apps on it keep their share.
             requests: {cpu: "1", memory: 512Mi, ephemeral-storage: 10Gi}
-            limits: {cpu: 9900m, memory: 16Gi, ephemeral-storage: 60Gi}
+            limits: {cpu: 7900m, memory: 16Gi, ephemeral-storage: 25Gi}
           volumeMounts:
             - {name: home, mountPath: /home/coder}
             - {name: scripts, mountPath: /scripts}
       volumes:
         - name: home
           persistentVolumeClaim:
-            claimName: laptop-home
+            claimName: laptop-home-thinkpad
         - name: scripts
           configMap:
             name: laptop-scripts
