@@ -72,7 +72,7 @@ spec:
             runAsUser: 0
           env:
             # Position is identity: append, raise `replicas` to match, and update
-            # CI_REPOS in activity/index.html. To hand a slot to another repo, run
+            # CI_REPOS in images/activity/src/sources.ts. To hand a slot to another repo, run
             # `config.sh remove` in its pod, then register it again.
             - { name: REPOS, value: workspan workspan homelab mt5 keyflow homelab }
             # The gitleaks action fails unless the workspace is inside it.
