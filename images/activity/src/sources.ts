@@ -1,6 +1,6 @@
 // What the Activity page reads, and what it concludes from it. No drawing here.
 import {DAY, FULL, type Point, type Sample, ago, big, dur, getJSON, ip, machine, mbps, now, prom} from "./site";
-import {type Data, page, source} from "./store";
+import {type Data, known, need, page, source} from "./store";
 import type {IconName} from "./ui";
 
 export const BUSY = 50, VERY_BUSY = 80, STORAGE_WAIT = 20;   // percent of one node, over 5 minutes
@@ -159,13 +159,12 @@ export const sha = (r?: string) => (r || "").split(":").at(-1)!;
 // git and each chart are the labels of gotk_resource_info.
 export interface Flux { git: Record<string, string>; seen: Record<string, number>; charts: Record<string, string>[] }
 export async function loadFlux(): Promise<Flux>{
-  const [parts, seen] = await Promise.all([
-    prom("gotk_resource_info"),
-    prom('min by (revision)(min_over_time(timestamp(gotk_resource_info{customresource_kind="Kustomization",revision!=""})[7d:1m]))')
-  ]);
-  const git = parts.find(r => r.metric.customresource_kind === "Kustomization")?.metric;
+  const parts = await prom("gotk_resource_info"), git = parts.find(r => r.metric.customresource_kind === "Kustomization")?.metric;
   if (!git) throw new Error("No Flux metrics");
-  return {git, seen:Object.fromEntries(seen.map(r => [sha(r.metric.revision), +r.value[1]])),
+  // A week of history is slow to read, and only changes when a new revision goes live.
+  let seen = known(flux)?.seen;
+  if (!seen || !(sha(git.revision) in seen)) seen = Object.fromEntries((await prom('min by (revision)(min_over_time(timestamp(gotk_resource_info{customresource_kind="Kustomization",revision!=""})[7d:1m]))')).map(r => [sha(r.metric.revision), +r.value[1]]));
+  return {git, seen,
     charts:parts.map(r => r.metric).filter(m => m.customresource_kind === "HelmRelease").sort((a,b) => +(a.ready === "True") - +(b.ready === "True") || (b.deployed || "").localeCompare(a.deployed || ""))};
 }
 export const BY_HAND = "Deployed by hand";
@@ -247,10 +246,10 @@ export async function loadRuns(): Promise<Deploy[]>{
 const JOB_REPOS = ["homelab", "keyflow", "workspan", "wira360"];
 export interface RunnerJob { what: string; step: string; url: string }
 // The job each busy runner is on, by the runner's name, which no two repos share. A release also says what it
-// releases; pull requests never run on a release runner.
+// releases; pull requests never run on a release runner. Only the repos of busy runners are asked.
 export async function loadJobs(): Promise<Record<string, RunnerJob>>{
-  const out: Record<string, RunnerJob> = {};
-  await Promise.all(JOB_REPOS.map(async repo => Promise.all((await getJSON<{workflow_runs: WorkflowRun[]}>(`/api/jobs/${repo}`)).workflow_runs.map(async r => {
+  const out: Record<string, RunnerJob> = {}, busy = new Set((await need(cluster).then(p => p.ci, (): Prom["ci"] => [])).map(r => ciRepo(r.pod)));
+  await Promise.all(JOB_REPOS.filter(r => busy.has(r)).map(async repo => Promise.all((await getJSON<{workflow_runs: WorkflowRun[]}>(`/api/jobs/${repo}`)).workflow_runs.map(async r => {
     const what = repo !== "wira360" || r.event === "pull_request" ? "" : titleOf(r);
     for (const j of (await getJSON<{jobs: {status: string; runner_name: string; name: string; html_url: string}[]}>(`/api/jobs/${repo}/${r.id}`)).jobs) if (j.status === "in_progress") out[j.runner_name] = {what, step:j.name, url:j.html_url};
   }))));
@@ -394,20 +393,23 @@ export const words = (n: string) => n.replace(/([a-z0-9])([A-Z])/g, "$1 $2").rep
 export const alertTitle = (a: {annotations: {summary?: string; description?: string}; labels: {alertname: string; pvc?: string}}) => (a.annotations.summary || a.annotations.description || words(a.labels.alertname)).replace(/\b(pvc-[0-9a-f]{8})-[0-9a-f-]{27}\b/g, (_, short) => a.labels.pvc || short);
 
 // ---------- sources ----------
-// Jellyfin and SABnzbd are the Media page's too, so each is asked once for both.
-export const jellyfin = source("jellyfin", "Jellyfin", loadWatching, 5000);
-export const sabnzbd = source("sabnzbd", "SABnzbd", loadDownloads, 5000);
+// Jellyfin and SABnzbd are the Media page's too, so each is asked once for both, and often only while it is busy.
+const LIVELY = 5000, IDLE = 15000;
+export const jellyfin = source("jellyfin", "Jellyfin", loadWatching, s => s?.length ? LIVELY : IDLE);
+export const sabnzbd = source("sabnzbd", "SABnzbd", loadDownloads, d => d?.moving || d?.unpacking.length ? LIVELY : IDLE);
+// Prometheus reads its targets every 30 s, so asking more often gives the same figures.
+const cluster = source("activity-prom", "Prometheus", loadProm, 30000), flux = source("activity-flux", "Flux", loadFlux, 30000);
 export const activity = page(["now", "changes", "day", "images"], {
-  prom: source("activity-prom", "Prometheus", loadProm, 15000),
+  prom: cluster,
   cpu: source("activity-cpu", "CPU history", loadCpu, 60000),
   downloads: sabnzbd,
   watching: jellyfin,
-  flux: source("activity-flux", "Flux", loadFlux, 15000),
+  flux,
   commits: source("activity-commits", "GitHub", loadCommits, 60000),
   merged: source("activity-merged", "GitHub pull requests", loadMerged, 120000),
   cache: source("activity-cache", "Image cache", loadCache, 60000),
-  runs: source("activity-runs", "GitHub Actions", loadRuns, 20000),
+  runs: source("activity-runs", "GitHub Actions", loadRuns, 30000),
   jobs: source("activity-jobs", "GitHub Actions jobs", loadJobs, 15000),
-  builds: source("activity-builds", "App versions", loadBuilds, 30000),
-});
+  builds: source("activity-builds", "App versions", loadBuilds, 60000),
+}, {cpu: "day", merged: "changes", runs: "changes", builds: "changes"});
 export type ActivityState = Data<typeof activity["sources"]>;

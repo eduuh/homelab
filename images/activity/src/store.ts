@@ -3,27 +3,26 @@
 import {configureStore, createListenerMiddleware, createSelector, createSlice, type PayloadAction} from "@reduxjs/toolkit";
 import {createApi, fakeBaseQuery, setupListeners} from "@reduxjs/toolkit/query/react";
 import {useDispatch, useSelector} from "react-redux";
-import {LOGIN, now} from "./site";
+import {LOGIN, apart, now} from "./site";
 
 export const api = createApi({
   baseQuery: fakeBaseQuery<string>(),
   endpoints: () => ({}),
   keepUnusedDataFor: 600,            // seconds a source stays known after its last page is left
-  refetchOnMountOrArgChange: true,   // a page that is opened again asks again
-  refetchOnFocus: true,              // a hidden tab loads nothing, then catches up as soon as it is shown
 });
 
-// A source: something asked again every `every` ms for as long as a page that shows it is open.
+// A source: something asked again every `every` ms for as long as a page that shows it is open. every can depend on
+// what was last answered, to ask often only while something is happening.
 // name is what the page calls it when it does not answer. A source two pages share is defined once.
-export interface Source<T> { id: string; name: string; every: number; load: () => Promise<T> }
-const all = new Map<string, Source<unknown>>(), watched = new Map<string, number>();
+export interface Source<T> { id: string; name: string; every: number | ((last: T | null) => number); load: () => Promise<T> }
+const all = new Map<string, Source<any>>(), watched = new Map<string, number>();
 // The endpoints are added by name as pages are loaded, so their types live in Source<T>, not in the api.
 const endpoint = (id: string) => (api.endpoints as any)[id];
-export function source<T>(id: string, name: string, load: () => Promise<T>, every: number): Source<T>{
+export function source<T>(id: string, name: string, load: () => Promise<T>, every: Source<T>["every"]): Source<T>{
   const s = {id, name, every, load};
   all.set(id, s);
   api.injectEndpoints({overrideExisting: true, endpoints: b => ({[id]: b.query<T, void>({
-    queryFn: async () => { try { return {data: await load()}; } catch (e){ return {error: (e as Error).message}; } }})})});
+    queryFn: async () => { try { apart(); return {data: await load()}; } catch (e){ return {error: (e as Error).message}; } }})})});
   return s;
 }
 
@@ -54,7 +53,7 @@ listener.startListening({
     if (!a.type.endsWith("/rejected")) return;
     dispatch(sources.actions.failed({name: s.name, message: String(a.payload ?? a.error?.message), at: now()}));
     const wait = Math.min(5000 * 2 ** ((getState() as RootState).sources.failing[s.name].tries - 1), 60000);
-    if (wait >= s.every) return;
+    if (wait >= turn(s)) return;
     await delay(wait);
     if (watched.get(s.id) && !document.hidden) dispatch(endpoint(s.id).initiate(undefined, {subscribe: false, forceRefetch: true}));
   },
@@ -69,12 +68,20 @@ export type RootState = ReturnType<typeof store.getState>;
 export const useAppSelector = useSelector.withTypes<RootState>();
 export const useAppDispatch = useDispatch.withTypes<typeof store.dispatch>();
 
-// Keeps a source loading until the returned function is called.
-export function watch(s: Source<unknown>){
+const turn = (s: Source<any>): number => typeof s.every === "function" ? s.every(known(s)) : s.every;
+// Keeps a source loading until the returned function is called. An answer still within its turn is not asked for again.
+export function watch(s: Source<any>){
   watched.set(s.id, (watched.get(s.id) || 0) + 1);
-  const sub = store.dispatch(endpoint(s.id).initiate(undefined, {subscriptionOptions: {pollingInterval: s.every, skipPollingIfUnfocused: true}}));
+  const sub = store.dispatch(endpoint(s.id).initiate(undefined, {forceRefetch: turn(s) / 1000, subscriptionOptions: {pollingInterval: () => turn(s), skipPollingIfUnfocused: true}}));
   return () => { watched.set(s.id, watched.get(s.id)! - 1); sub.unsubscribe(); };
 }
+// A hidden tab loads nothing. Shown again, it asks at once for what is past its turn.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) for (const [id, n] of watched){
+    const s = all.get(id)!, at = endpoint(id).select()(store.getState()).fulfilledTimeStamp ?? 0;
+    if (n && Date.now() - at >= turn(s)) refresh(s);
+  }
+});
 // What a source last answered, or null. For a loader that builds on another source.
 export const known = <T>(s: Source<T>): T | null => endpoint(s.id).select()(store.getState()).data ?? null;
 // The same, asking first when nothing is known yet.
@@ -84,12 +91,14 @@ export const need = async <T>(s: Source<T>): Promise<T> => known(s) ?? await sto
 // select gives them as one object, null where nothing has answered yet, with the page's own errors.
 export type Defs = Record<string, Source<any>>;
 export type Data<D extends Defs> = {[K in keyof D]: D[K] extends Source<infer T> ? T | null : never} & {errors: Record<string, string>};
-export interface Page<D extends Defs> { views: string[]; sources: D; select: (s: RootState) => Data<D> }
-export function page<D extends Defs>(views: string[], defs: D): Page<D>{
+// only: the view a source is for, when no other shows it. A phone loads it with that view.
+export type Only<D> = Partial<Record<keyof D, string>>;
+export interface Page<D extends Defs> { views: string[]; sources: D; only: Only<D>; select: (s: RootState) => Data<D> }
+export function page<D extends Defs>(views: string[], defs: D, only: Only<D> = {}): Page<D>{
   const keys = Object.keys(defs), names = new Set(keys.map(k => defs[k].name)), picks = keys.map(k => endpoint(defs[k].id).select());
   const data = createSelector(picks.map(p => (s: RootState) => p(s).data ?? null), (...got: unknown[]) => Object.fromEntries(keys.map((k, i) => [k, got[i]])));
   const errors = createSelector((s: RootState) => s.sources.errors, e => Object.fromEntries(Object.entries(e).filter(([n]) => names.has(n))));
-  return {views, sources: defs, select: createSelector(data, errors, (d, e) => ({...d, errors: e}) as Data<D>)};
+  return {views, sources: defs, only, select: createSelector(data, errors, (d, e) => ({...d, errors: e}) as Data<D>)};
 }
 // Asks a source again now, without waiting for its turn.
-export const refresh = (s: Source<unknown>) => store.dispatch(endpoint(s.id).initiate(undefined, {subscribe: false, forceRefetch: true}));
+export const refresh = (s: Source<any>) => store.dispatch(endpoint(s.id).initiate(undefined, {subscribe: false, forceRefetch: true}));

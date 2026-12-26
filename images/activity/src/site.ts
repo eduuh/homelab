@@ -31,7 +31,44 @@ export async function getJSON<T = any>(url: string): Promise<T>{
 }
 // One row of a Prometheus instant query; a range query's rows have values instead of value.
 export interface Sample { metric: Record<string, string>; value: [number, string]; values: [number, string][] }
-export const prom = async (q: string): Promise<Sample[]> => (await getJSON("/api/prom/query?query=" + encodeURIComponent(q))).data.result;
+const askProm = async (q: string): Promise<Sample[]> => (await getJSON("/api/prom/query?query=" + encodeURIComponent(q))).data.result;
+// Every request is checked with the login server, so the queries a loader asks together go as one: each marks its rows
+// with its number, and `or` joins them.
+const NTH = "nth_query", LONGEST = 6000;   // nginx refuses an address over 8 KB
+interface Ask { q: string; done: (rs: Sample[]) => void; fail: (e: unknown) => void }
+let open: Ask[] | null = null;
+const marked = (a: Ask, i: number) => `label_replace(${a.q}, "${NTH}", "${i}", "", "")`;
+async function send(asks: Ask[]){
+  try {
+    if (asks.length === 1) return asks[0].done(await askProm(asks[0].q));
+    const got: Sample[][] = asks.map(() => []);
+    for (const r of await askProm(asks.map(marked).join(" or "))){ const {[NTH]: n, ...metric} = r.metric; got[+n].push({...r, metric}); }
+    asks.forEach((a, i) => a.done(got[i]));
+  } catch (e){ for (const a of asks) a.fail(e); }
+}
+function sendAll(asks: Ask[]){
+  let part: Ask[] = [], size = 0;
+  for (const a of asks){
+    const more = encodeURIComponent(marked(a, 99) + " or ").length;
+    if (part.length && size + more > LONGEST){ send(part); part = []; size = 0; }
+    part.push(a); size += more;
+  }
+  send(part);
+}
+export const prom = (q: string) => new Promise<Sample[]>((done, fail) => {
+  if (!open){ const asks: Ask[] = open = []; queueMicrotask(() => { if (open === asks) open = null; sendAll(asks); }); }
+  open.push({q, done, fail});
+});
+// Called before each source loads, so that one source's slow or failing query does not hold up another's.
+export const apart = () => { open = null; };
+// Keeps an answer for ms: for history that is slow to read and hardly changes.
+export function keep<T>(ms: number, load: () => Promise<T>): () => Promise<T>{
+  let got: Promise<T> | null = null, at = 0;
+  return () => {
+    if (!got || Date.now() - at >= ms){ const mine = got = load(); at = Date.now(); mine.catch(() => { if (got === mine) got = null; }); }
+    return got;
+  };
+}
 export const ip = (m: Record<string, string>) => m.instance.split(":")[0];
 export const machine = (n: string) => /thinkpad|w-portable/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
 export const big = (b: number) => b >= 1e12 ? `${(b/1e12).toFixed(2)} TB` : b >= 1e9 ? `${Math.round(b/1e9)} GB` : `${Math.round(b/1e6)} MB`;

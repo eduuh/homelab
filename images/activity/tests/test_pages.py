@@ -27,6 +27,16 @@ STUB = r"""<script>
 const fail = m => { document.documentElement.dataset.jserr = (document.documentElement.dataset.jserr || "") + m + " | "; };
 addEventListener("error", e => fail(`${e.message} (line ${e.lineno})`));
 addEventListener("unhandledrejection", e => fail(String(e.reason)));
+// The page joins the queries it asks together (prom in site.ts). They are taken apart here, so that every stub, also
+// one set later, answers a query at a time.
+const SENT = [];
+let stub;
+Object.defineProperty(window, "fetch", {set:f => { stub = f; }, get:() => { const answer = stub; return async (url, o) => {
+  const parts = decodeURIComponent(String(url).split("/api/prom/query?query=")[1] || "").split(/ or (?=label_replace\()/).map(p => p.match(/^label_replace\((.*), "nth_query", "(\d+)", "", ""\)$/s));
+  if (!parts[0]) return answer(url, o);
+  const rows = await Promise.all(parts.map(async ([, q, n]) => (await (await answer("/api/prom/query?query=" + encodeURIComponent(q))).json()).data.result.map(r => ({...r, metric:{...r.metric, nth_query:n}}))));
+  return {ok:true, status:200, type:"basic", json:async () => ({status:"success", data:{result:rows.flat()}})};
+}; }});
 window.fetch = async url => {
   const body = url.includes("/api/prom/") ? {status:"success", data:{result:[]}} : url.endsWith("/apps.json") ? APPS
     : /\/api\/(deploys|jobs)/.test(url) ? {workflow_runs:[]} : url.includes("/api/merged/") ? {total_count:0, items:[]} : /\/api\/(alerts|commits|watching|upcoming)/.test(url) ? [] : {};
@@ -110,8 +120,8 @@ class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 64
 
 
-def run(html, query="", page="/"):
-    """Chrome's view of the page after eight seconds of its own clock. Served, as a browser loads no module from a file."""
+def run(html, query="", page="/", budget=8000):
+    """Chrome's view of the page after eight seconds, or budget ms, of its own clock. Served, as a browser loads no module from a file."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         root = pathlib.Path(tmp, "site")
         shutil.copytree(SITE, root)
@@ -121,7 +131,7 @@ def run(html, query="", page="/"):
             try:
                 return subprocess.run(
                     [CHROME, "--headless", "--no-sandbox", "--disable-gpu", f"--user-data-dir={tmp}/profile",
-                     "--virtual-time-budget=8000", "--dump-dom", f"http://127.0.0.1:{server.server_port}{page}{query}"],
+                     f"--virtual-time-budget={budget}", "--dump-dom", f"http://127.0.0.1:{server.server_port}{page}{query}"],
                     capture_output=True, text=True, timeout=120, check=True).stdout
             finally:
                 server.shutdown()
@@ -194,13 +204,41 @@ class Pages(unittest.TestCase):
                 window.fetch = async url => url === "/api/jobs/wira360" ? answer({json.dumps({"workflow_runs": [run_]})})
                   : url === "/api/jobs/wira360/7" ? answer({json.dumps({"jobs": [job]})})
                   : url === "/api/deploys/content" ? answer({json.dumps({"workflow_runs": [run_]})}) : quiet(url); }}</script>"""
-                dom = run(with_ci(standalone()).replace("</body>", answers + "</body>"))
+                dom = run(with_ci(standalone()).replace("</body>", answers + "</body>"), CHANGES)
                 self.assertEqual(problems(dom), [])
                 self.assertIn(f'title="{name} · Desktop"', dom)
                 self.assertIn(f"<b>{name}</b>", dom)
                 self.assertIn('title="CI for wira360 · ThinkPad"', dom)
                 self.assertIn('href="https://github.com/release-job"', dom)
                 self.assertIn("publish (atlas-api)", re.sub(r"<script>.*?</script>", "", dom, flags=re.S))
+
+    def asked(self, html, query=""):
+        """The addresses the page asked for in its first eight seconds."""
+        spy = """<script>{ const inner = window.fetch;
+        Object.defineProperty(window, "fetch", {value:async (url, o) => { SENT.push(url); document.documentElement.dataset.asked = SENT.join(" "); return inner(url, o); }}); }</script></body>"""
+        dom = run(html.replace("</body>", spy), query)
+        self.assertEqual(problems(dom), [])
+        return re.search(r'data-asked="([^"]*)"', dom)[1].split()
+
+    def test_an_idle_page_asks_for_little(self):
+        asked = self.asked(standalone())
+        # 27 queries: the figures, Flux and its history, and the image cache.
+        self.assertLessEqual(len([u for u in asked if u.startswith("/api/prom/")]), 6)
+        # No runner has a job, and these cards are in another view.
+        self.assertEqual([u for u in asked if re.match("/api/(jobs|deploys|merged|main)", u)], [])
+        self.assertLess(max(map(len, asked)), 7000)
+        self.assertIn("/api/deploys/images", self.asked(standalone(), CHANGES))
+
+    def test_only_the_repos_of_busy_runners_are_asked_for_jobs(self):
+        asked = self.asked(with_ci(standalone()))
+        self.assertEqual({u for u in asked if u.startswith("/api/jobs/")}, {"/api/jobs/homelab", "/api/jobs/homelab/7", "/api/jobs/wira360", "/api/jobs/wira360/8"})
+
+    def test_an_expired_login_opens_the_page_again_once(self):
+        expired = """<script>sessionStorage.loads = +(sessionStorage.loads || 0) + 1; document.documentElement.dataset.loads = sessionStorage.loads;
+        window.fetch = async () => ({ok:false, status:0, type:"opaqueredirect"});</script></body>"""
+        dom = run(standalone().replace("</body>", expired), budget=20000)
+        self.assertIn('data-loads="2"', dom)
+        self.assertIn('Your login has expired. <a href="">Log in again</a>', dom)   # it did not help, so now it waits
 
     def test_the_firewall_page_shows_the_last_speed_test(self):
         answer = """<script>{ const quiet = window.fetch;
