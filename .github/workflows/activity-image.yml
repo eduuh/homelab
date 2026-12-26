@@ -1,0 +1,57 @@
+name: Activity image
+
+# Builds images/activity, the app behind activity.eduuh.com, on any branch that changes it and
+# pushes it to ghcr.io/eduuh/activity. On main it then writes the new tag and digest into
+# cluster/apps/activity.yaml, which Flux deploys within a minute. On another branch nothing
+# deploys it: to try one, put the tag and digest from the run's summary in that file by hand.
+on:
+  push:
+    paths:
+      - images/activity/**
+      - .github/workflows/activity-image.yml
+
+permissions:
+  contents: write   # the deploy commit on main
+  packages: write
+
+# Two merges close together must not deploy out of order.
+concurrency:
+  group: activity-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # GitHub's machine, not CI_RUNNER: the image would go up over the home connection.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # The build type-checks the app first, so a page that does not compile stops here.
+      - name: Build
+        run: docker build --pull -t "ghcr.io/eduuh/activity:sha-${GITHUB_SHA::7}" images/activity
+
+      - name: Push
+        id: push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/eduuh/activity:sha-${GITHUB_SHA::7}"
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          docker push "$image"
+          digest=$(docker inspect -f '{{index .RepoDigests 0}}' "$image")
+          echo "image=$image@${digest#*@}" | tee -a "$GITHUB_OUTPUT"
+          echo "$image@${digest#*@}" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy
+        if: github.ref == 'refs/heads/main'
+        env:
+          IMAGE: ${{ steps.push.outputs.image }}
+        run: |
+          git pull --ff-only
+          sed -i -E "s|^( +image: )ghcr\.io/eduuh/activity:.*|\1$IMAGE|" cluster/apps/activity.yaml
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "chore(activity): deploy sha-${GITHUB_SHA::7}"
+          git push

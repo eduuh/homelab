@@ -27,9 +27,14 @@ server {
 
   location = /healthz { return 200 "ok\n"; }
 
+  # One page for every address: the app draws the one that was asked for.
   location / {
-    try_files $uri $uri.html /index.html;
+    try_files $uri /index.html;
     add_header Cache-Control "no-cache";
+  }
+  # Named after their contents, so a new build is a new file.
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
   }
 
   # Read-only proxies. SABnzbd has one key for everything, so each request to it

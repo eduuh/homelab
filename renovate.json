@@ -19,6 +19,12 @@
       "minimumReleaseAge": "2 days"
     },
     {
+      "description": "The activity app's npm packages wait out a bad release, and always for review.",
+      "matchManagers": ["npm"],
+      "minimumReleaseAge": "3 days",
+      "automerge": false
+    },
+    {
       "description": "The *arr apps and Jellyfin move together.",
       "matchPackageNames": ["/sonarr/", "/radarr/", "/prowlarr/", "/jellyfin/"],
       "groupName": "media-stack"
