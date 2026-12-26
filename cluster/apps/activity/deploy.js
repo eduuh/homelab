@@ -6,7 +6,7 @@ import {Card, Empty, Glyph, Long} from "./ui.js";
 
 const CHANGED = "changed";
 export const APPS = {"forge-web":"Forge", "forge-api-host":"Forge API", "sokoni-web":"Sokoni", "admin-web":"Admin", "typing-web":"Typing", "hotspot-web":"Hotspot", "portfolio-web":"Portfolio"};
-export const SITES = {"blog-web":"Blog", "dsa-web":"Byte Safari", "personal-web":"Work", "docs-web":"Docs", "trading-web":"Money"};
+export const SITES = {"blog-web":"Blog", "dsa-web":"Byte Safari", "personal-web":"Work", "docs-web":"Docs"};
 // Content Release also uploads these to Cloudflare, where the public reads them.
 const PUBLIC = ["blog-web", "dsa-web"];
 const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,100}$/;

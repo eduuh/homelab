@@ -31,7 +31,6 @@ check hotspot.eduuh.com hotspot-web no
 check portfolio.eduuh.com portfolio-web no
 check work.eduuh.com personal-web no
 check dsa.eduuh.com dsa-web no
-check money.eduuh.com trading-web yes
 check docs.eduuh.com docs-web yes
 check eduuh.com blog-web no
 
