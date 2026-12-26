@@ -179,6 +179,15 @@ class Pages(unittest.TestCase):
                          ["CI for homelab · Desktop", "CI for wira360 · ThinkPad", "Release of wira360 · Desktop"])
         self.assertEqual(len(re.findall(r"Busy for 10&nbsp;min", dom)), 1)
 
+    def test_the_firewall_page_shows_the_last_speed_test(self):
+        answer = """<script>{ const quiet = window.fetch;
+        window.fetch = async url => url.endsWith("/api/speedtest") ? {ok:true, status:200, type:"basic", json:async () => ({data:
+          {ping:5.394, download:98.9, upload:125.48, failed:false, server_name:"Test server", created_at:new Date().toISOString()}})} : quiet(url); }</script>"""
+        dom = run(standalone("firewall.html").replace("</script>", "</script>" + answer, 1))
+        self.assertEqual(problems(dom), [])
+        self.assertEqual(re.findall(r'<b class="">([^<]*)</b><span class="sub">(Download|Upload|Ping)<', dom),
+                         [("99 Mbps", "Download"), ("125 Mbps", "Upload"), ("5 ms", "Ping")])
+
     def test_deploy_now_asks_first_then_sends_the_product_and_branch(self):
         page = """<script>{ const sent = [], quiet = window.fetch, $$ = s => document.querySelector(".ship " + s);
         window.fetch = async (url, o) => o?.method === "POST" ? (sent.push(url), {ok:true, status:204, type:"basic"}) : quiet(url);

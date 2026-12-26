@@ -6,7 +6,7 @@
 # or put an executable script in ~/entrypoint.d, which runs at every start.
 #
 # `coder` has passwordless sudo. hostUsers: false makes root in here an
-# unprivileged user on the node; only the workers allow it (ci-runner.yaml).
+# unprivileged user on the node (ci-runner.yaml).
 # There is no Docker.
 #
 # T3 Code runs here too, so agents can work on the laptop. T3 Connect reaches it
