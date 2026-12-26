@@ -164,6 +164,8 @@ data:
     # once one here is stale.
     for disk in /dev/bsg/* /dev/longhorn/* /dev/sd* /dev/sg*; do
       [ -e "$disk" ] || continue
+      # umount also takes a mounted filesystem's device, which would detach /data.
+      if grep -q "^$disk " /proc/mounts; then continue; fi
       if umount "$disk"; then rm "$disk"; fi
     done
     exec su -s /bin/sh rootless -c "
