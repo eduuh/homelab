@@ -1,10 +1,12 @@
+/* Archivo 5.2.8 from Fontsource (OFL): one file holds every weight and width. Figures line up in columns with .num. */
+@font-face{font-family:Archivo;src:url(/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 :root{
   color-scheme:dark;
   --bg:#141518;--panel:#1d1f23;--panel2:#24272c;--line:#2e3137;--text:#f3f5f7;--mute:#b4bac3;
   --blue:#338ced;--green:#3ecf6e;--amber:#f5b041;--red:#ff5c5c;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:1280px;margin:0 auto;padding:26px 28px 48px}
 .scene{--sky1:#152744;--sky2:#3d6791;--hill:#263f61;position:relative;border-radius:18px;overflow:hidden;margin-bottom:16px;
   background:linear-gradient(var(--sky1),var(--sky2) 78%)}
@@ -45,6 +47,7 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
 #err a{color:inherit;font-weight:600}
 .stale{opacity:.55}
 nav{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto}
+nav svg{display:none}
 nav a{padding:9px 16px;border-radius:10px;color:var(--mute);text-decoration:none;font-weight:600}
 nav a:hover{color:var(--text);background:var(--panel)}
 nav a[aria-current]{color:var(--text);background:var(--panel2)}
@@ -106,9 +109,17 @@ a.open:hover b,a.open:hover h3{text-decoration-color:currentColor}
 @media (max-width:860px){
   .pair{grid-template-columns:minmax(0,1fr)}.in{padding:16px}.head{flex-wrap:wrap}.head .act{margin-left:0;width:100%}
   .axis span:nth-child(even):not(:last-child){display:none}
-  main{padding:18px 16px 40px}.top{grid-template-columns:minmax(0,1fr)}
+  .top{grid-template-columns:minmax(0,1fr)}
   .stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}.stats b{font-size:20px}.stats div{padding:10px}
   header{padding:18px 18px 0}h1{font-size:38px;width:100%}#updated{margin-left:0}
-  nav a{padding:9px 13px}
+  /* Pages within reach of a thumb. */
+  nav{position:fixed;z-index:5;inset:auto 0 0;margin:0;gap:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel);border-top:1px solid var(--line)}
+  nav a{display:grid;justify-items:center;gap:3px;padding:0;font-size:12px;line-height:1.3}
+  nav svg{display:block;width:56px;height:30px;padding:4px 0;border-radius:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  nav a[aria-current],nav a:hover{background:none}nav a[aria-current] svg{background:rgba(51,140,237,.22);color:#8fc3fa}
+  main{padding:12px 12px 96px}.card{padding:16px}
+  /* A panel comes up from the bottom edge. */
+  dialog{width:100%;max-width:100%;max-height:92dvh;margin:auto 0 0;border-width:1px 0 0;border-radius:18px 18px 0 0}
+  #machine .head{position:sticky;top:0;z-index:1;flex-wrap:nowrap;margin:-16px -16px 16px;padding:14px 16px;background:var(--panel);border-bottom:1px solid var(--line)}#machine .act{width:auto;margin-left:auto}
 }
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}

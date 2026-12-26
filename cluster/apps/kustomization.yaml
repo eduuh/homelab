@@ -84,6 +84,14 @@ configMapGenerator:
     namespace: glance
     files:
       - activity/index.html
+      - activity/activity.css
+      - activity/activity.js
+      - activity/archivo.woff2
+      - activity/preact.js
+      - activity/scene.js
+      - activity/sources.js
+      - activity/store.js
+      - activity/ui.js
       - activity/apps.html
       - activity/media.html
       - activity/health.html
