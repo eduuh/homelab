@@ -2,7 +2,7 @@
 @font-face{font-family:Archivo;src:url(/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 :root{
   color-scheme:dark;
-  --bg:#141518;--panel:#1d1f23;--panel2:#24272c;--line:#2e3137;--text:#f3f5f7;--mute:#b4bac3;
+  --bg:#141518;--panel:#1d1f23;--panel2:#24272c;--line:#2e3137;--text:#f3f5f7;--mute:#b4bac3;--soft:#9aa1ab;
   --blue:#338ced;--green:#3ecf6e;--amber:#f5b041;--red:#ff5c5c;
 }
 *{box-sizing:border-box}
@@ -59,7 +59,7 @@ nav a[aria-current]{color:var(--text);background:var(--panel2)}
 .cap b{display:block;font-size:16px;line-height:1.3}
 .cap i{display:block;font-style:normal;font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .cap span{font-size:14.5px;line-height:1.35;color:#d3cdd8;display:block}
-.flow::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 7px 7px,#ffe9a8 5px,transparent 5.6px) 0 0/28px 14px;animation:flow .7s linear infinite}
+.flow::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 7px 7px,#8fc3fa 2.5px,transparent 3.1px) 0 0/28px 14px;animation:flow 1.2s linear infinite}
 @keyframes flow{to{background-position:28px 0}}
 .ring{width:88px;height:88px;flex:none}
 .ring circle{fill:none;stroke-width:9;stroke:var(--panel2)}
@@ -74,7 +74,7 @@ h3 .sub{font-weight:400;margin-left:6px}
 .chart.wait i{background:var(--amber)}.chart.fail i{background:var(--red)}
 .axis{position:relative;height:24px}
 .axis span{position:absolute;top:6px;transform:translateX(-50%);white-space:nowrap}
-.axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
+.axis span:last-child{transform:translateX(-100%)}
 #tip{position:fixed;pointer-events:none;background:#0f1012;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14.5px;z-index:9;max-width:320px;display:none}
 #tip div{display:flex;align-items:center;gap:8px}
 #tip{overflow-wrap:anywhere}
@@ -108,7 +108,6 @@ a.open b,a.open h3{text-decoration:underline;text-decoration-color:rgba(255,255,
 a.open:hover b,a.open:hover h3{text-decoration-color:currentColor}
 @media (max-width:860px){
   .pair{grid-template-columns:minmax(0,1fr)}.in{padding:16px}.head{flex-wrap:wrap}.head .act{margin-left:0;width:100%}
-  .axis span:nth-child(even):not(:last-child){display:none}
   .top{grid-template-columns:minmax(0,1fr)}
   .stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}.stats b{font-size:20px}.stats div{padding:10px}
   header{padding:18px 18px 0}h1{font-size:38px;width:100%}#updated{margin-left:0}
@@ -119,7 +118,10 @@ a.open:hover b,a.open:hover h3{text-decoration-color:currentColor}
   nav a[aria-current],nav a:hover{background:none}nav a[aria-current] svg{background:rgba(51,140,237,.22);color:#8fc3fa}
   main{padding:12px 12px 96px}.card{padding:16px}
   /* A panel comes up from the bottom edge. */
-  dialog{width:100%;max-width:100%;max-height:92dvh;margin:auto 0 0;border-width:1px 0 0;border-radius:18px 18px 0 0}
+  dialog{width:100%;max-width:100%;max-height:92dvh;margin:auto 0 0;overscroll-behavior:contain;border-width:1px 0 0;border-radius:18px 18px 0 0}
+  dialog .in::before{content:"";display:block;width:36px;height:4px;margin:-6px auto 10px;border-radius:2px;background:#565d68}
   #machine .head{position:sticky;top:0;z-index:1;flex-wrap:nowrap;margin:-16px -16px 16px;padding:14px 16px;background:var(--panel);border-bottom:1px solid var(--line)}#machine .act{width:auto;margin-left:auto}
+  /* This one can be pulled down, so its handle stays in sight. */
+  #machine{height:92dvh}#machine .in::before{display:none}#machine .head{padding-top:22px}#machine .head::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#7a828e}
 }
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}

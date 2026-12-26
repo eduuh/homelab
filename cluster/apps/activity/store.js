@@ -29,7 +29,8 @@ export const source = (name, key, load, every) =>
 export function showView(view){
   const u = new URL(location.href);
   if (view === "now") u.searchParams.delete("view"); else u.searchParams.set("view", view);
-  history.replaceState(null, "", u); setState({view}); scrollTo(0, 0);
+  history.replaceState(null, "", u); setState({view});
+  if (WIDE.matches) document.getElementById(`part-${view}`).scrollIntoView({behavior:"smooth"}); else scrollTo(0, 0);
 }
 
 // True on a wide screen, where the page shows everything at once. The width is activity.css's too.

@@ -50,7 +50,7 @@ const bars = (title, list, text) => `<div><h3>${title}</h3>${list.map(t => `<div
 
 function draw(name, d, failed){
   const top = box.scrollTop;
-  let html = `<div class="in"><div class="head"><div><h2 id="machine-n">${esc(machine(name))}</h2><div>${d ? `${esc(d.model)}. ${d.ready ? '<span class="good">Ready</span>' : '<span class="bad">Not ready</span>'}` : "&nbsp;"}</div></div>
+  let html = `<div class="in"><div class="head"><div><h2 id="machine-n">${esc(machine(name))}</h2><div>${d ? `${d.model ? `${esc(d.model)} · ` : ""}${d.ready ? '<span class="good">Ready</span>' : '<span class="bad">Not ready</span>'}` : "&nbsp;"}</div></div>
     <div class="act"><button class="btn" type="button" data-shut>Close</button></div></div>`;
   if (!d) html += `<p class="empty">${failed ? `Could not load the details (${esc(failed)})` : "Loading details…"}</p>`;
   else {
@@ -58,10 +58,11 @@ function draw(name, d, failed){
     const used = d.total - d.avail, cache = d.avail - d.free, busy = d.threads.reduce((a,t) => a + t.v, 0) / d.threads.length;
     const chips = d.vm ? `${d.threads.length} virtual CPUs` : `${d.cores ? `${d.cores} cores, ` : ""}${d.threads.length} threads`;
     const parts = [["Used by apps", used, "#338ced"], ["File cache, freed when needed", cache, "#1b4f86"], ["Free", d.free, "#3a3f47"]];
-    html += `<div class="stats four">${[[d.threads.length ? `${Math.round(busy)}%` : "–", chips], [d.total ? gb(used) : "–", d.total ? `memory used of ${gb(d.total)}` : "memory"],
-        [d.temps.length ? `${Math.round(Math.max(...d.temps.map(t => t.v)))}°C` : "–", d.temps.length ? `hottest part, ${d.temps.reduce((a,b) => a.v > b.v ? a : b).name}` : d.vm ? "a virtual machine has no sensors" : "no temperature"], [d.boot ? since(d.boot) : "–", "since it started"]]
+    html += `<div class="stats ${d.temps.length ? "four" : ""}">${[[d.threads.length ? `${Math.round(busy)}%` : "–", `CPU, ${chips}`], [d.total ? gb(used) : "–", d.total ? `memory used of ${gb(d.total)}` : "memory"],
+        // A virtual machine has no sensors.
+        ...(d.temps.length ? [[`${Math.round(Math.max(...d.temps.map(t => t.v)))}°C`, `hottest part, ${d.temps.reduce((a,b) => a.v > b.v ? a : b).name}`]] : []), [d.boot ? since(d.boot) : "–", "since it started"]]
         .map(([v,k]) => `<div><b>${v}</b><span class="sub">${k}</span></div>`).join("")}</div>
-      <h3>Load on each ${d.vm ? "virtual CPU" : "thread"}</h3><div class="threads">${d.threads.map(t => `<div data-tip="${d.vm ? "CPU" : "Thread"} ${t.n + 1}: ${Math.round(t.v)}% busy"><i style="height:${Math.max(2, t.v)}%"></i></div>`).join("")}</div>
+      <h3>Load on each ${d.vm ? "virtual CPU" : "thread"}${d.threads.length ? ` <span class="sub">busiest ${Math.round(Math.max(...d.threads.map(t => t.v)))}%</span>` : ""}</h3><div class="threads">${d.threads.map(t => `<div data-tip="${d.vm ? "CPU" : "Thread"} ${t.n + 1}: ${Math.round(t.v)}% busy"><i style="height:${Math.max(2, t.v)}%"></i></div>`).join("")}</div>
       ${d.total ? `<h3>Memory</h3><div class="split">${parts.map(([k,v,c]) => `<i style="flex:${v};background:${c}" data-tip="${k}: ${gb(v)}"></i>`).join("")}</div><div class="keys">${parts.map(([k,v,c]) => `<span><i class="key" style="background:${c}"></i>${k}<b class="num">${gb(v)}</b></span>`).join("")}</div>` : ""}
       <div class="pair" style="margin-top:22px">${graph("cpu", "CPU, last 24 hours", d)}${graph("ram", "Memory, last 24 hours", d)}${d.graphs.heat.length ? graph("heat", "Temperature, last 24 hours", d) : ""}${graph("net", "Network, last 24 hours", d)}</div>
       <div class="pair">${bars("Using the most CPU here", d.cpuTop, v => `${v.toFixed(2)} cores`)}${bars("Using the most memory here", d.ramTop, v => v >= 2**30 ? gb(v) : `${Math.round(v / 2**20)} MB`)}</div>
@@ -96,6 +97,16 @@ function fromUrl(){
 addEventListener("hashchange", fromUrl);
 addEventListener("resize", () => { const d = last[shown]; if (d) for (const id of Object.keys(d.graphs)) plot(id, d.graphs[id], d.end); });
 box.addEventListener("click", e => { if (e.target === box || e.target.closest("[data-shut]")) box.close(); });
+// On a phone the panel is a sheet, which a finger can pull down and away.
+let pull = null;
+box.addEventListener("touchstart", e => { const t = e.touches[0]; pull = innerWidth <= 860 && box.scrollTop <= 0 && e.touches.length === 1 ? {x:t.clientX, y:t.clientY, d:0} : null; }, {passive:true});
+box.addEventListener("touchmove", e => {
+  if (!pull) return;
+  const dx = Math.abs(e.touches[0].clientX - pull.x), dy = e.touches[0].clientY - pull.y;
+  if (!pull.d && (dy < 0 || dx > dy)) return void (dx + Math.abs(dy) > 8 && (pull = null));
+  pull.d = Math.max(0, dy); box.style.translate = `0 ${pull.d}px`;
+}, {passive:true});
+for (const ev of ["touchend", "touchcancel"]) box.addEventListener(ev, () => { box.style.translate = ""; if (ev === "touchend" && pull?.d > 90) box.close(); pull = null; });
 box.addEventListener("close", () => { shown = ""; clearTimeout(timer); hideTip(); if (location.hash) history.replaceState(null, "", location.pathname + location.search); });
 box.addEventListener("pointermove", e => {
   const svg = e.target.closest("[data-plot]"), g = svg && GRAPHS[svg.dataset.plot]; if (!g) return;

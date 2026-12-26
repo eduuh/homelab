@@ -43,7 +43,7 @@ export async function loadProm(){
     // Every node has a gigabit link; the desktop's VM does not report its speed.
     prom(`100 / 125e6 * (${nic("receive")} > ${nic("transmit")} or ${nic("transmit")})`),
     prom('100 * max by (instance)(rate(node_disk_io_time_seconds_total{device=~"nvme.*|vd.*"}[5m]))'),
-    prom('topk(5, sum by (namespace)(rate(container_cpu_usage_seconds_total{container!=""}[5m])))'),
+    prom('topk(8, sum by (namespace)(rate(container_cpu_usage_seconds_total{container!=""}[5m])))'),
     prom("max by (namespace, job_name)(kube_job_status_active) > 0"),
     prom("max by (namespace, job_name, owner_name)(last_over_time(kube_job_owner[24h]))"),
     perJob("kube_job_status_start_time"), perJob("kube_job_status_completion_time"),
@@ -136,7 +136,7 @@ export async function loadFlux(){
 }
 export const BY_HAND = "Deployed by hand";
 // Checked in this order. By hand wins, whatever the title says.
-export const KINDS = [[BY_HAND, "#b57bee", "hand", c => c.local], ["New", "#338ced", "spark", c => /^feat/.test(c.title)], ["Fix", "#e76624", "wrench", c => /^fix/.test(c.title)], ["Upkeep", "#00a888", "cycle", () => true]]
+export const KINDS = [[BY_HAND, "#b57bee", "hand", c => c.local], ["New", "#338ced", "spark", c => /^feat/.test(c.title)], ["Fix", "#e76624", "wrench", c => /^fix/.test(c.title)], ["Upkeep", "#8a94a3", "cycle", () => true]]
   .map(([name, color, icon, is]) => ({name, color, icon, is}));
 // wira360's scripts/deploy-local.sh skips the pull request and CI, but still commits here and names itself
 // in the message, for a rollback too. A kubectl apply leaves no commit, so it cannot be shown.
@@ -151,25 +151,27 @@ export async function loadCommits(){
     const o = {sha:c.sha, title:local ? title.replace(/ \(local\)$/, "") : title, local, at:Date.parse(c.commit.committer.date) / 1000, url:`https://github.com/eduuh/homelab/${pr ? `pull/${pr}` : `commit/${c.sha}`}`};
     // "feat(activity): filter the dots" reads as "Filter the dots", about activity.
     const [, about, text] = o.title.match(/^\w+(?:\(([^)]*)\))?!?: (.+)$/) || [, "", o.title];
-    out.push({...o, about, text:text[0] ? text[0].toUpperCase() + text.slice(1) : o.title, kind:KINDS.find(k => k.is(o))});
+    out.push({...o, about, text:text[0] ? text[0].toUpperCase() + text.slice(1) : o.title, kind:KINDS.find(k => k.is(o)), icon:/^deploy /i.test(text) && !local ? "ship" : ""});
   }
   return out;
 }
 const liveAt = s => s.commits ? s.commits.findIndex(c => c.sha === sha(s.flux.git.revision)) : -1;
-export const stuckChange = git => git.ready === "False" ? `Next change not applied: ${git.reason || "unknown reason"}` : "";
+// Kubernetes' reasons are single words, like BuildFailed.
+const plain = r => (r || "unknown reason").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+export const stuckChange = git => git.ready === "False" ? `The latest change is not applied: ${plain(git.reason)}` : "";
 // Every change with where it stands: [note, class].
 export function changes(s){
   if (!s.flux || !s.commits) return [];
   const {git, seen} = s.flux, live = liveAt(s);
   const stand = (c, i) => {
     if (i === live) return [`Live${seen[c.sha] ? `, ${ago(seen[c.sha])}` : ""}`, "good"];
-    if (i < live) return git.ready === "False" ? [`Not applied: ${git.reason || "unknown reason"}`, "bad"] : git.ready === "Unknown" ? ["Deploying now", "good"] : ["Waiting to deploy", ""];
-    return [seen[c.sha] ? `Deployed ${ago(seen[c.sha])}` : live < 0 ? `${c.local ? "Pushed" : "Merged"} ${ago(c.at)}` : "Deployed", ""];
+    if (i < live) return git.ready === "False" ? [`Not applied: ${plain(git.reason)}`, "bad"] : git.ready === "Unknown" ? ["Deploying now", "good"] : ["Waiting to deploy", ""];
+    return [seen[c.sha] ? `Deployed${c.local ? " by hand" : ""} ${ago(seen[c.sha])}` : live < 0 ? `${c.local ? "Pushed" : "Merged"} ${ago(c.at)}` : "Deployed", ""];
   };
   return s.commits.map((c, i) => { const [note, cls] = stand(c, i); return {...c, live:i === live, note, cls}; });
 }
 export function chartState(c){
-  return c.ready === "False" ? ["fail", `Failed: ${c.reason || "unknown reason"}`] : c.ready !== "True" ? ["wait", "Deploying now"] : ["", c.deployed ? `Updated ${ago(Date.parse(c.deployed) / 1000)}` : "Ready"];
+  return c.ready === "False" ? ["fail", `Failed: ${plain(c.reason)}`] : c.ready !== "True" ? ["wait", "Deploying now"] : ["", c.deployed ? `Updated ${ago(Date.parse(c.deployed) / 1000)}` : "Ready"];
 }
 
 // ---------- running now ----------
@@ -182,17 +184,22 @@ export const mood = n => n.cpu == null ? "No data" : stuck(n) ? {network:"Networ
 function deploying(s){
   if (!s.flux) return [];
   const {git, charts} = s.flux, busy = git.ready === "Unknown", next = git.ready === "False" ? [] : (s.commits || []).slice(0, Math.max(0, liveAt(s)));
-  const out = next.map(c => ({name:c.text, right:`${c.local ? `${BY_HAND}, pushed` : "Merged"} ${ago(c.at)}`, icon:"git", sub:busy ? "Deploying now" : "Waiting to deploy"}));
+  const out = next.map(c => ({name:c.text, right:`${c.local ? `${BY_HAND}, pushed` : "Merged"} ${ago(c.at)}`, icon:"git", queued:!busy, sub:busy ? "Deploying now" : ""}));
   if (busy && !out.length) out.push({name:"Changes from git", icon:"git", sub:"Deploying now"});
   for (const c of charts) if (c.ready === "Unknown") out.push({name:`Helm chart ${c.name}`, icon:"box", sub:"Updating now"});
   return out;
 }
+// "longhorn-system" is Longhorn.
+export const app = ns => { const n = ns.replace(/^kube-system$/, "kubernetes").replace(/-system$/, ""); return n[0].toUpperCase() + n.slice(1); };
+// "The.Long.Winter.S02E04.1080p.WEB-DL" is The Long Winter S02E04. Any other name stays as it is.
+const release = n => { const m = n.match(/^(.+?)[. _]\(?(S\d+E\d+|(?:19|20)\d\d)\b/i); return m ? `${m[1].replace(/[._]/g, " ")} ${m[2]}` : n; };
+// SABnzbd says 0:04:10.
+const left = t => /^\d+:\d+:\d+$/.test(t) ? dur(t.split(":").reduce((a,b) => a * 60 + +b, 0)) : t;
 // Names the app behind a busy machine, for work that no job, copy or download above accounts for.
 function busyWith(n){
-  const app = l => l.ns[0].toUpperCase() + l.ns.slice(1);
-  if (!stuck(n)) return n.cpu >= BUSY && n.cores ? `${app(n.cores)} is using ${n.cores.v.toFixed(1)} CPU cores` : "";
+  if (!stuck(n)) return n.cpu >= BUSY && n.cores ? `${app(n.cores.ns)} is using ${n.cores.v.toFixed(1)} CPU cores` : "";
   const [l, verb] = (n.reads?.v || 0) >= (n.writes?.v || 0) ? [n.reads, "reading"] : [n.writes, "writing"];
-  return l?.v >= 10e6 ? `${app(l)} is ${verb} ${big(l.v)} a second` : "";
+  return l?.v >= 10e6 ? `${app(l.ns)} is ${verb} ${big(l.v)} a second` : "";
 }
 export function running(s){
   const out = [], p = s.prom, d = s.downloads;
@@ -216,16 +223,16 @@ export function running(s){
   for (const r of p?.restore || []) out.push({name:`Restoring ${r.volume}`, icon:"back", pct:r.pct, sub:"Copying this volume back from its backup"});
   out.push(...deploying(s));
   for (const r of p?.rollout || []) out.push({name:`Updating ${r.name}`, icon:/-web$/.test(r.name) ? "web" : "box", bad:r.stuck, sub:r.stuck ? "The new version is not starting" : "Starting the new version"});
-  for (const x of d?.unpacking || []) out.push({name:x.name, right:x.status, icon:"box", sub:x.action_line || "Download finished, processing"});
+  for (const x of d?.unpacking || []) out.push({name:release(x.name), full:x.name, right:x.status, icon:"box", sub:x.action_line || "Download finished, processing"});
   if (d?.moving){
     const x = d.queue.slots.find(x => x.status === "Downloading"), rest = d.queue.noofslots - 1;
-    if (x) out.push({name:x.filename, icon:"down", pct:+x.percentage, download:true,
-      sub:`Downloading at ${d.queue.speed}B/s, ${x.timeleft} left${rest > 0 ? `, ${rest} more queued` : ""}`});
+    if (x) out.push({name:release(x.filename), full:x.filename, icon:"down", pct:+x.percentage, download:true,
+      sub:`Downloading at ${d.queue.speed}B/s, ${left(x.timeleft)} left${rest > 0 ? `, ${rest} more queued` : ""}`});
   }
   for (const n of p?.nodes || []){
     if (!stuck(n) && n.cores?.ns === "ci-runner" && p.ci.some(r => r.node === n.name)) continue;   // listed above by repo
     const sub = busyWith(n) || (!out.length && (stuck(n) || n.cpu >= BUSY) ? "No single app stands out" : "");
-    if (sub) out.push({name:`${machine(n.name)} is busy`, busy:true, icon:"chip", sub});
+    if (sub) out.push({name:machine(n.name), busy:true, icon:"chip", sub});
   }
   return out;
 }
@@ -233,29 +240,43 @@ export function lastDone(p){
   const l = p.groups.filter(g => !g.routine).flatMap(g => g.runs.filter(r => r.end).map(r => ({label:g.label, end:r.end}))).sort((a,b) => b.end - a.end)[0];
   return l ? `Last to finish: ${l.label}, ${ago(l.end)}` : "";
 }
+// The change that is live now, and since when.
 export function lastDeploy(s){
-  const c = s.flux && s.commits?.[liveAt(s)], t = c && s.flux.seen[c.sha];
-  return c ? `Last deployed${c.local ? " by hand" : ""}: ${c.text}${t ? `, ${ago(t)}` : ""}` : "";
+  const c = s.flux && s.commits?.[liveAt(s)];
+  return c && {...c, since:s.flux.seen[c.sha]};
 }
+// What went wrong and has not been put right since: [text, the view that explains it]. The page leads with these.
+export function trouble(s){
+  const out = [];
+  if (s.flux){
+    if (stuckChange(s.flux.git)) out.push([stuckChange(s.flux.git), "changes"]);
+    for (const c of s.flux.charts) if (c.ready === "False") out.push([`Helm chart ${c.name} failed`, "changes"]);
+  }
+  for (const r of s.prom?.rollout || []) if (r.stuck) out.push([`The new version of ${r.name} is not starting`, "now"]);
+  for (const g of jobsSince(s.prom, now() - DAY)) if (g.runs.at(-1).failed) out.push([`${g.label} failed, ${ago(g.runs.at(-1).start)}`, "day"]);
+  return out;
+}
+// The colour of the sky follows the load only. What went wrong is said by the alerts, in red.
 export function headline(s, items){
   const p = s.prom;
   if (s.errors.Prometheus) return {cls:"lost", title:"Unknown", why:p ? "Showing the last data received" : ""};
   if (!p) return {cls:"lost", title:"Loading…", why:""};
-  const hot = p.nodes.filter(n => n.cpu != null).sort((a,b) => b.cpu - a.cpu)[0], slow = p.nodes.find(stuck), why = [];
-  const playing = (s.watching || []).filter(w => !w.PlayState?.IsPaused), people = new Set(playing.map(w => w.UserName || w.DeviceName)).size;
-  const [cls, title] = hot?.cpu >= VERY_BUSY ? ["very","Very busy"] : hot?.cpu >= BUSY || slow ? ["busy","Busy"] : items.length || playing.length ? ["working","Working"] : ["quiet","Quiet"];
-  const jobs = items.filter(i => !i.busy);
-  if (jobs.length) why.push(jobs.length === 1 ? jobs[0].name : `${jobs.length} things running`);
-  if (people) why.push(`${people} ${people === 1 ? "person" : "people"} watching`);
-  // The machines are listed below with their figures, so this is only for when there is nothing else to say.
-  if (hot && !why.length && !slow) why.push(`${machine(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
+  const hot = p.nodes.filter(n => n.cpu != null).sort((a,b) => b.cpu - a.cpu)[0], slow = p.nodes.find(stuck), why = [], jobs = items.filter(i => !i.busy && !i.queued);
   if (slow) why.push(`${machine(slow.name)} ${{network:"is using its whole network link", disk:"is waiting on its disk", storage:"is waiting on storage"}[stuck(slow)]}`);
+  const playing = (s.watching || []).filter(w => !w.PlayState?.IsPaused), people = new Set(playing.map(w => w.UserName || w.DeviceName)).size;
+  const [cls, title] = hot?.cpu >= VERY_BUSY ? ["very","Very busy"] : hot?.cpu >= BUSY || slow ? ["busy","Busy"] : jobs.length || playing.length ? ["working","Working"] : ["quiet","Quiet"];
+  if (jobs.length) why.push(jobs.length === 1 ? jobs[0].name : `${jobs.length} things running`);
+  if (people) why.push(`${people} ${people === 1 ? "person" : "people"} watching Jellyfin`);
+  // The machines are listed below with their figures, so this is only for when there is nothing else to say.
+  if (hot && !why.length) why.push(hot.cpu < 25 ? `No machine is above ${Math.ceil(hot.cpu)}% CPU` : `${machine(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
   return {cls, title, why:why.join(" · ")};
 }
 
 // ---------- last 24 hours ----------
+// Failed first, then running, then the latest.
+const rank = g => g.runs.at(-1).failed ? 2 : g.runs.at(-1).active ? 1 : 0;
 export const jobsSince = (p, t0) => (p?.groups || []).filter(g => !g.routine)
   .map(g => ({...g, runs:g.runs.filter(r => r.start > t0)})).filter(g => g.runs.length)
-  .sort((a,b) => b.runs.at(-1).start - a.runs.at(-1).start);
+  .sort((a,b) => rank(b) - rank(a) || b.runs.at(-1).start - a.runs.at(-1).start);
 export const endOf = r => r.end || (r.active ? now() : r.start);
 export const outcome = r => r.failed ? "Failed" : r.active ? `Running for ${dur(now() - r.start)}` : r.end ? `Took ${dur(r.end - r.start)}` : "Outcome unknown";

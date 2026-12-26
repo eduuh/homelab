@@ -1,11 +1,11 @@
 // The top of the Activity page: how busy it is, and the machines. A list on a phone, a desk on a wide screen;
 // it is the same markup, arranged by activity.css.
 import {html, useRef, useLayoutEffect, useEffect} from "./preact.js";
-import {useAll, useStore, useWide} from "./store.js";
-import {BUSY, VERY_BUSY, headline, mood, running, stuck} from "./sources.js";
-import {Icon, Raw} from "./ui.js";
+import {showView, useAll, useStore, useWide} from "./store.js";
+import {BUSY, VERY_BUSY, headline, mood, running, stuck, trouble} from "./sources.js";
+import {Alert, Icon, Raw} from "./ui.js";
 
-export const COLORS = ["#338ced", "#e76624", "#00a888"];
+const CALM = "#5aa5f5", HOT = "#f5b041";   // a machine's lights say how it is doing, not which one it is
 // Drawn to stand on y=150. Ten segments light up with CPU use, one per 10%.
 const segs = (x, y, dx, dy, w, h) => Array.from({length:10}, (_, i) => `<rect class="seg" x="${x + i*dx}" y="${y + i*dy}" width="${w}" height="${h}" rx="1.500"/>`).join("");
 const fan = y => `<circle cx="93" cy="${y}" r="21" fill="#0f1828" stroke="#54678a" stroke-width="2"/><g class="fan"><circle cx="93" cy="${y}" r="18" fill="none"/>${[0,72,144,216,288].map(a => `<path transform="rotate(${a} 93 ${y})" d="M93 ${y}C86 ${y-6} 86 ${y-15} 95 ${y-17}C101 ${y-12} 98 ${y-5} 93 ${y}Z" fill="#7f95b8"/>`).join("")}</g><circle cx="93" cy="${y}" r="4" fill="#c5d2e4"/>`;
@@ -36,8 +36,8 @@ const Drawing = ({name, close, ...rest}) => html`<${Raw} as="svg" viewBox=${clos
 const Caption = ({name, value, text, warn}) => html`<div class="cap"><b>${name}</b><i>${value}</i><span class=${warn ? "warn" : ""}>${text}</span></div>`;
 
 // Opens the panel in machine.js.
-function Machine({node:n, color}){
-  const ref = useRef(), wide = useWide(), history = useStore(s => s.cpu?.[n.ip]), v = n.cpu ?? 0, text = n.cpu == null ? "–" : `${Math.round(v)}%`;
+function Machine({node:n}){
+  const ref = useRef(), wide = useWide(), history = useStore(s => s.cpu?.[n.ip]), v = n.cpu ?? 0, text = n.cpu == null ? "–" : `${Math.round(v)}%`, warn = stuck(n) || v >= VERY_BUSY, color = warn ? HOT : CALM;
   // The drawing is set once and then only touched up, so the lights fade and the fans keep turning.
   useLayoutEffect(() => {
     const el = ref.current, lit = v > 0 ? Math.max(1, Math.round(v / 10)) : 0, speed = `${v >= BUSY ? .6 : v >= 25 ? 2 : 6}s`;
@@ -49,23 +49,24 @@ function Machine({node:n, color}){
       hist.setAttribute("d", `M40,102${history.map(([t,c]) => `L${(40 + 120 * (t - t0) / (t1 - t0)).toFixed(1)},${(102 - c * .5).toFixed(1)}`).join("")}L160,102Z`); }
   });
   return html`<a class="machine open" href="#${n.name}" ref=${ref}><${Drawing} name=${shape(n.name)} close=${!wide} role="img" aria-label="${n.name} CPU ${text}"/>
-    <${Caption} name=${machine(n.name)} value=${text} text=${mood(n)} warn=${stuck(n) || v >= VERY_BUSY}/><div class="load"><i style="width:${v}%;background:${color}"/></div><${Icon} name="next"/></a>`;
+    <${Caption} name=${machine(n.name)} value=${text} text=${mood(n)} warn=${warn}/><div class="load"><i style="width:${v}%;background:${color}"/></div><${Icon} name="next"/></a>`;
 }
 const End = ({id, on, shape, ...cap}) => html`<div class="end ${on ? "on" : ""}" id=${id}><${Drawing} name=${shape} aria-hidden="true"/><${Caption} ...${cap}/></div>`;
 
 export function Scene(){
-  const s = useAll(), p = s.prom, items = running(s), {cls, title, why} = headline(s, items);
+  const s = useAll(), p = s.prom, items = running(s), wrong = trouble(s), {cls, title, why} = headline(s, items), brief = s.view !== "now";
   useEffect(() => { document.title = title === "Loading…" ? "Activity" : `${title} · Activity`; }, [title]);
   const down = p?.wan >= 10e6 || items.some(i => i.download), backup = items.find(i => i.backup), last = p?.backups.length && Math.max(...p.backups);
   const pipe = (id, on) => html`<div class="pipe ${on ? "flow" : ""}" id=${id}/>`;
-  return html`<section class="scene ${cls} ${s.view === "now" ? "" : "brief"}">
+  return html`<section class="scene ${cls} ${brief ? "brief" : ""}">
     <${Raw} as="svg" class="hills" viewBox="0 0 1200 190" preserveAspectRatio="none" aria-hidden="true" code=${HILLS}/>
-    <header><h1>${title}</h1><span id="why">${why}</span><span id="updated">${loaded.Prometheus && `Updated ${new Date(loaded.Prometheus * 1000).toLocaleTimeString()}`}</span></header>
+    <header><h1>${title}</h1><span id="why">${wrong.length > 0 && html`<span class="wrong">${wrong[0][0]}</span>`}<span>${why}</span></span>${wrong.length > 1 && html`<b class="rest">+${wrong.length - 1}</b>`}<span id="updated">${loaded.Prometheus && `Updated ${clock(loaded.Prometheus)}`}</span>${brief && html`<button type="button" class="back" aria-label="Show what is happening now" onClick=${() => showView("now")}><${Icon} name="next"/></button>`}</header>
+    ${wrong.length > 0 && html`<div class="alerts ${brief ? "off" : ""}">${wrong.map(([text, view]) => html`<${Alert} key=${text} text=${text} onOpen=${() => showView(view)}/>`)}</div>`}
     ${p && html`<div class="lab ${s.view === "now" ? "" : "off"}">
       <div class="desk"/><div class="cable"/>
       ${pipe("net-p", down)}${pipe("copy-p", items.some(i => i.rebuild))}${pipe("disk-p", backup)}
       <${End} id="net" shape="cloud" on=${down} name="Internet" value=${p.wan == null ? "–" : mbps(p.wan)} text="coming in"/>
-      ${p.nodes.map((n, i) => html`<${Machine} key=${n.name} node=${n} color=${COLORS[i % 3]}/>`)}
-      <${End} id="disk" shape="drive" on=${backup} name="Backup disk" value=${backup ? `${Math.round(backup.pct)}%` : last ? since(last) : "–"} text=${backup ? backup.backup : last ? "since last backup" : "No backups"}/>
+      ${p.nodes.map(n => html`<${Machine} key=${n.name} node=${n}/>`)}
+      <${End} id="disk" shape="drive" on=${backup} name=${backup ? "Backing up" : "Last backup"} value=${backup ? `${Math.round(backup.pct)}%` : last ? ago(last) : "None"} text=${backup ? backup.backup : "to the backup disk"}/>
     </div>`}</section>`;
 }

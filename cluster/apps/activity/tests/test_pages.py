@@ -3,6 +3,7 @@
 The pages are plain scripts and modules with no build step, so a typo or a name left
 behind by a refactor only shows when a browser runs them.
 """
+import concurrent.futures
 import functools
 import http.server
 import json
@@ -91,13 +92,18 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # The default queue of 5 refuses some of the files when Chrome asks for them all at once.
+    request_queue_size = 64
+
+
 def run(html, query=""):
     """Chrome's view of the page after eight seconds of its own clock. Served, as a browser loads no module from a file."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         root = pathlib.Path(tmp, "site")
         shutil.copytree(SITE, root)
         (root / "page.html").write_text(html)
-        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=root)) as server:
+        with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=root)) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
                 return subprocess.run(
@@ -111,6 +117,8 @@ def run(html, query=""):
 def problems(dom):
     """Script errors: uncaught ones, and names that do not exist caught by a page's own retry."""
     found = re.findall(r'data-jserr="([^"]*)"', dom)
+    if '<nav id="nav"></nav>' in dom:
+        found.append("site.js did not run")
     banner = re.search(r'<div id="err".*?</div>\s*<', dom, re.S)
     # Only missing names: an empty answer makes ".filter is not a function" an honest failure.
     if banner and "is not defined" in banner[0]:
@@ -135,11 +143,21 @@ class Pages(unittest.TestCase):
 
     def test_the_legend_filters_the_dots(self):
         # Of MESSAGES two are by hand, one is upkeep and one is new; the newest, by hand, is live.
-        for clicks, dots in [(["New"], 1), (["New", "Upkeep"], 2), (["Live now"], 1), (["Fix"], 0), (["New", "New"], 4)]:
+        cases = [(["New"], 1), (["New", "Upkeep"], 2), (["Live now"], 1), (["Fix"], 0), (["New", "New"], 4)]
+
+        def after(clicks):
+            # Waits for the legend, then clicks one name at a time so each click sees the last one's redraw.
+            click = f"""<script>{{ const left = {json.dumps(clicks)}, next = () => {{
+              const chip = document.querySelector(`.chips [data-kind="${{left[0]}}"]`);
+              if (chip){{ chip.click(); left.shift(); }}
+              if (left.length) setTimeout(next, 200);
+            }}; next(); }}</script></body>"""
+            return run(with_commits(standalone("index.html")).replace("</body>", click), CHANGES)
+
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            doms = list(pool.map(after, [clicks for clicks, _ in cases]))
+        for (clicks, dots), dom in zip(cases, doms):
             with self.subTest(clicks=clicks):
-                click = f"""<script>setTimeout(() => {json.dumps(clicks)}.forEach((k, i) => setTimeout(() =>
-                  document.querySelector(`.chips [data-kind="${{k}}"]`).click(), i * 500)), 3000);</script></body>"""
-                dom = run(with_commits(standalone("index.html")).replace("</body>", click), CHANGES)
                 self.assertEqual(problems(dom), [])
                 dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
                 self.assertEqual(len(re.findall(r'<a class="dot ', dom)), dots)
@@ -152,7 +170,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom), ["CI for atlas", "CI for wira360", "Release of wira360"])
         self.assertEqual(re.findall(r"GitHub Actions on the \w+", dom),
                          ["GitHub Actions on the Desktop", "GitHub Actions on the ThinkPad", "GitHub Actions on the Desktop"])
-        self.assertEqual(len(re.findall(r"Busy for 10 min", dom)), 1)
+        self.assertEqual(len(re.findall(r"Busy for 10&nbsp;min", dom)), 1)
 
     def test_a_broken_page_is_caught(self):
         broken = standalone("media.html").replace("renderWatching);", "renderWatchingTypo);", 1)

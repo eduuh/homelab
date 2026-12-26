@@ -3,6 +3,7 @@ import {html, useState} from "./preact.js";
 
 // From Lucide 0.468.0 (ISC), so every icon has the same grid and line.
 const ICON = {
+  alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   backup:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 12a9 3 0 0 0 5 2.69"/><path d="M21 9.3V5"/><path d="M3 5v14a9 3 0 0 0 6.47 2.88"/><path d="M12 12v4h4"/><path d="M13 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L12 16"/>',
   db:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
   camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
@@ -41,7 +42,7 @@ export const Tabs = ({items, value, onPick, label}) => html`<div class="tabs" ro
 
 // Switches that filter what is below them. None picked means everything.
 export const Chips = ({items, picked, onPick, label}) => html`<div class="chips" role="group" aria-label=${label}>${items.map(i => html`
-  <button type="button" key=${i.name} data-kind=${i.name} aria-pressed=${picked.includes(i.name)} onClick=${() => onPick(picked.includes(i.name) ? picked.filter(n => n !== i.name) : [...picked, i.name])}><i class="sw" style=${i.swatch}/>${i.name}${i.count != null && html`<b class="num">${i.count}</b>`}</button>`)}</div>`;
+  <button type="button" key=${i.name} data-kind=${i.name} aria-pressed=${picked.includes(i.name)} onClick=${() => onPick(picked.includes(i.name) ? picked.filter(n => n !== i.name) : [...picked, i.name])}><i class="mark ${i.mark}" style="--c:${i.color}"/>${i.label || i.name}${i.count != null && html`<b class="num">${i.count}</b>`}</button>`)}</div>`;
 
 // The first few of a long list, and a button for the rest.
 export function Long({items, first, noun, children:draw}){
@@ -49,6 +50,8 @@ export function Long({items, first, noun, children:draw}){
   return html`${(all ? items : items.slice(0, first)).map(draw)}
     ${items.length > first && html`<button type="button" class="btn wide" onClick=${() => setAll(!all)}>${all ? "Show fewer" : `Show all ${items.length} ${noun}`}</button>`}`;
 }
-export const More = ({title, open, children}) => html`<details open=${open}><summary>${title}</summary>${children}</details>`;
+// Something is wrong, in a line that opens where it is explained.
+export const Alert = ({text, onOpen}) => html`<button type="button" class="alert" onClick=${onOpen}><${Icon} name="alert"/><span>${text}</span><${Icon} name="next"/></button>`;
+export const More = ({title, open, children}) => html`<details open=${open}><summary>${title}<${Icon} name="next"/></summary>${children}</details>`;
 export const TimeAxis = ({from, len = DAY}) => html`<div class="axis" dangerouslySetInnerHTML=${raw(dayAxis(from, len))}/>`;
 export const Raw = ({as = "g", code, ...rest}) => html`<${as} ...${rest} dangerouslySetInnerHTML=${raw(code)}/>`;
