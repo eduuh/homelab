@@ -44,6 +44,9 @@
 .ship{margin-bottom:16px}.ship form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.ship label{display:grid;gap:4px;flex:1 1 200px;max-width:320px}
 .ship select,.ship input{font:inherit;font-size:16px;min-height:44px;width:100%;padding:8px 12px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px}
 .ship .say{margin:10px 0 0}.ship .say:empty{display:none}.ships{margin-top:10px}
+.live{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 0}.live+.live{border-top:1px solid var(--line)}
+.live .txt>span{display:block}.live a{color:inherit}.live .say{grid-column:2/-1;margin:0}.ask{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:600px){.live>.btn,.live>.ask{grid-column:2/-1;justify-self:start}}
 
 /* ---------- images ---------- */
 #map{display:none}
