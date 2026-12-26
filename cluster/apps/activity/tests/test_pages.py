@@ -56,14 +56,14 @@ window.fetch = async url => {{
 
 
 def with_ci(html):
-    """The page with an idle-looking desktop where atlas's runner and wira360's release runner have a job."""
+    """The page with an idle-looking desktop where atlas's runner and wira360's release runner have a job, and one on the ThinkPad."""
     node = "intel-w-desktop"
     answers = f"""<script>
 const quiet = window.fetch, row = (metric, v) => ({{metric, value:[0, String(v)]}}), ago10 = Date.now() / 1000 - 600;
 window.fetch = async url => {{
   const q = decodeURIComponent(url.split("query=")[1] || "");
-  const rows = q.includes("container_processes") ? (q.includes("[6h:") ? ["repo-runner-2"] : ["repo-runner-2", "wira360-release-5947f9b46f-7wmgw"])
-      .map(pod => row({{pod, node:"{node}"}}, q.includes("[6h:") ? ago10 : 9))
+  const rows = q.includes("container_processes") ? (q.includes("[6h:") ? ["repo-runner-2"] : ["repo-runner-2", "wira360-ci-thinkpad-549bc76595-c5nts", "wira360-release-5947f9b46f-7wmgw"])
+      .map(pod => row({{pod, node:pod.includes("thinkpad") ? "intel-w-lenovothinkpad" : "{node}"}}, q.includes("[6h:") ? ago10 : 9))
     : q.includes("kube_node_info") ? [row({{node:"{node}", internal_ip:"10.10.0.201"}}, 1)]
     : q.startsWith("100 * avg") && !q.includes('"iowait"') ? [row({{instance:"10.10.0.201:9100"}}, 40)] : null;
   return rows ? {{ok:true, status:200, type:"basic", json:async () => ({{status:"success", data:{{result:rows}}}})}} : quiet(url);
@@ -120,7 +120,9 @@ class Pages(unittest.TestCase):
         dom = run(with_ci(standalone("index.html")))
         self.assertEqual(problems(dom), [])
         dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
-        self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom), ["CI for atlas", "Release of wira360"])
+        self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom), ["CI for atlas", "CI for wira360", "Release of wira360"])
+        self.assertEqual(re.findall(r"GitHub Actions on the \w+", dom),
+                         ["GitHub Actions on the Desktop", "GitHub Actions on the ThinkPad", "GitHub Actions on the Desktop"])
         self.assertEqual(len(re.findall(r"Busy for 10 min", dom)), 1)
 
     def test_a_broken_page_is_caught(self):
