@@ -200,7 +200,7 @@ spec:
             syncthing-permissions:
               image:
                 repository: busybox
-                tag: "1.37"
+                tag: "1.38"
               # The library is at /data in every container of this pod (the chart
               # mounts it globally). As its own pod Syncthing saw it at /data/immich,
               # so repoint its folders - idempotent - and chown only what it writes.
