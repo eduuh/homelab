@@ -2,7 +2,7 @@
 import {html, render, useState} from "./preact.js";
 import {showView, source, useAll, useStore, useTick, useWide, useWidth} from "./store.js";
 import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, loadCache, loadCommits, loadCpu, loadDownloads, loadFlux, loadProm, loadWatching, outcome, running, sha} from "./sources.js";
-import {Card, Chips, Empty, Glyph, Icon, Long, Meter, More, Raw, Tabs, TimeAxis} from "./ui.js";
+import {Card, Chips, Empty, Glyph, Icon, Long, Meter, More, Raw, Ring, Tabs, TimeAxis} from "./ui.js";
 import {Scene} from "./scene.js";
 
 const waiting = (errors, ...names) => { const bad = names.filter(n => errors[n]); return bad.length ? `No data: ${bad.join(", ")} did not answer` : "Waiting for data"; };
@@ -12,9 +12,9 @@ const waiting = (errors, ...names) => { const bad = names.filter(n => errors[n])
 const soft = n => n.includes(" ") ? n : n.replace(/\./g, ".\u200b");
 // A figure stays on one line with its unit.
 const keep = t => t.replace(/(\d) (?=(?:s|min|h|days|[MG]B)\b)| (?=ago\b)/g, "$1\u00a0");
-const Item = ({i}) => html`<div class="item"><${Glyph} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.wait ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"}/>
-  <div class="txt"><div class="n" title=${i.full || i.name}>${soft(i.name)}</div><div class="sub ${i.bad ? "bad" : ""}">${keep([i.right, i.sub].filter(Boolean).join(" · "))}</div>${i.pct != null && html`<${Meter} pct=${i.pct} guess=${i.guess}/>`}</div>
-  ${i.pct != null && html`<b class="fig">${i.guess ? "~" : ""}${Math.round(i.pct)}<small>%</small></b>`}</div>`;
+// Only work under way gets a ring: a change waiting its turn does not move.
+const Item = ({i}) => html`<div class="item"><${i.idle || i.queued ? Glyph : Ring} pct=${i.pct} guess=${i.guess} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.wait ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"}/>
+  <div class="txt"><div class="n" title=${i.full || i.name}>${soft(i.name)}</div><div class="sub ${i.bad ? "bad" : ""}">${keep([i.right, i.sub].filter(Boolean).join(" · "))}</div></div></div>`;
 // On a phone the deployments are a tap away, so what went live last is here too.
 function Latest(){
   const s = useAll(), c = lastDeploy(s);
