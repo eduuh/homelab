@@ -10,7 +10,7 @@
 .check.warn .cap span{color:#ffcb73}.check.bad .cap span{color:#ffb3ae}:is(.check.bad,.check.warn) .go{display:block;stroke:rgba(255,255,255,.5)}
 .scene:not(.brief,.lost):has(.check:is(.bad,.warn)) #why{display:none}.scene:not(.brief):has(.check:is(.bad,.warn)) #updated{justify-self:start}
 @media (max-width:360px){.check{gap:0 9px;padding:8px 6px 8px 12px}.check .cap b{font-size:14px}}
-.fine{grid-column:1/-1;display:flex;gap:10px;align-items:center;margin:0;padding:12px 18px;border-top:1px solid rgba(255,255,255,.1);background:rgba(8,12,20,.3);font-size:14px;color:rgba(255,255,255,.82)}.fine .ic{width:18px;height:18px;stroke:#3ecf6e;stroke-width:2.4}
+.fine{grid-column:1/-1;display:flex;gap:10px;align-items:center;margin:0;padding:12px 18px;border-top:1px solid rgba(255,255,255,.1);background:rgba(8,12,20,.3);font-size:14px;color:rgba(255,255,255,.82)}.fine .ic{width:18px;height:18px;stroke:#3ecf6e;stroke-width:2.4;flex:none}.fine.none .ic{stroke:#aab2bd;stroke-width:2}
 /* The hero clips what is outside it. */
 .check:focus-visible{outline-offset:-3px}
 .mach{display:block;padding:14px 0;color:inherit;text-decoration:none}.mach+.mach{border-top:1px solid var(--line)}.mach:first-child{padding-top:0}.mach:last-child{padding-bottom:0}.mach .row{align-items:center;margin-bottom:8px}.mach .row b{font-weight:640}

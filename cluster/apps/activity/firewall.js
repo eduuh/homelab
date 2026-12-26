@@ -100,7 +100,7 @@ function Devices({s}){
 // ---------- page ----------
 function Top({s}){
   const n = s.internet, d = s.devices, bad = s.errors["Internet use"], down = n?.down.at(-1), old = n && (!down || now() - down[0] > 900), here = d?.filter(x => x.on).length, fresh = d?.filter(isNew).length;
-  const why = [n && !old ? `${mbps(n.up.at(-1)?.[1] || 0)} up` : "", d ? `${here} ${here === 1 ? "device" : "devices"} here` : "", fresh ? `${fresh} new this week` : ""].filter(Boolean).join(" · ");
+  const why = [n && !old ? `${mbps(n.up.at(-1)?.[1] || 0)} up` : "", d ? `${here} ${here === 1 ? "device" : "devices"} here` : "", fresh ? `${fresh} new this week` : ""].filter(Boolean).join(" · ") || (bad ? "The firewall figures did not answer" : "");
   return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${!n ? bad ? "Unknown" : "Loading…" : old ? "No figures" : html`${mbps(down?.[1] || 0)}<small> down</small>`} why=${why} short=${n && !old && d ? `${mbps(n.up.at(-1)?.[1] || 0)} up · ${here} ${here === 1 ? "device" : "devices"}` : null}>
     ${n && html`<${Strip} items=${[["Down today", n.days.at(-1).all == null ? "–" : big(n.days.at(-1).all)], ["7 days", n.week == null ? "–" : big(n.week)], ["30 days", n.month == null ? "–" : big(n.month)]]}/>`}<//>`;
 }

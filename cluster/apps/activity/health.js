@@ -84,6 +84,8 @@ function checks({d, alerts}){
     cert == null ? one("Certificates", "lock", "backups") : {name:"Certificates", icon:"lock", view:"backups", n:cert, words:cert < CERT_DAYS ? "days left, not renewing" : "days left", cls:cert < CERT_DAYS ? "warn" : "good"}];
 }
 const HUE = {good:"#3ecf6e", warn:"#f5b041", bad:"#ff5c5c", "":"#7d8590"};
+// "Machines, Git and certificates": Git is a name, the others are words.
+const names = (list, start) => list.map((c, i) => (c.name === "Git" || start && !i ? c.name : c.name.toLowerCase()) + (i < list.length - 2 ? ", " : i === list.length - 2 ? " and " : "")).join("");
 // On a phone what is wrong comes first, one line each, and what is fine is a small grid below. On a wide screen they are lamps on a desk.
 function Check({c, alone}){
   const wide = useWide();
@@ -92,13 +94,16 @@ function Check({c, alone}){
 }
 function Top({s}){
   const {d, alerts, errors, view} = s, lost = errors.Prometheus || errors.Alertmanager, list = checks(s), wide = useWide(), sick = list.filter(c => c.cls === "bad" || c.cls === "warn"), grave = sick.some(c => c.cls === "bad"), unsure = list.filter(c => !c.cls);
-  const [cls, title] = lost ? ["lost", "Unknown"] : !d || !alerts ? ["lost", "Loading…"] : grave ? ["alarm", "Needs attention"] : sick.length || unsure.length ? ["warn", "Worth a look"] : ["quiet", "All good"];
+  // One source not answering does not hide what the other one says is broken right now.
+  const known = lost && sick.some(c => c.cls === "bad" && !errors[c.name === "Alerts" ? "Alertmanager" : "Prometheus"]);
+  const [cls, title] = known ? ["alarm", "Needs attention"] : lost ? ["lost", "Unknown"] : !d || !alerts ? ["lost", "Loading…"] : grave ? ["alarm", "Needs attention"] : sick.length || unsure.length ? ["warn", "Worth a look"] : ["quiet", "All good"];
   const say = c => c.name === "Alerts" ? `${c.n} ${c.n === 1 ? "alert" : "alerts"} firing` : c.name === "Git" ? `${c.n} ${c.n === 1 ? "change" : "changes"} from git not in sync` : c.name === "Certificates" ? "A certificate is not renewing" : `${c.n} ${c.n === 1 ? c.name.toLowerCase().replace(/s$/, "") : c.name.toLowerCase()} ${c.words}`;
-  const why = lost ? d ? "Showing the last data received" : "Some checks did not answer" : !d || !alerts ? "" : [...sick.map(say), ...(unsure.length ? [`no data for ${unsure.map(c => c.name.toLowerCase()).join(", ")}`] : [])].join(" · ") || "No alerts, every app is up and backups are on time";
+  const old = known && lost && d;
+  const why = lost && !known ? d ? "Showing the last data received" : "Some checks did not answer" : !known && (!d || !alerts) ? "" : [...sick.map(say), ...(unsure.length ? [`no data for ${names(unsure)}`] : old ? ["showing the last data received"] : [])].join(" · ") || "No alerts, every app is up and backups are on time";
   // On a phone what is fine shrinks to one line as soon as something is not, so the alerts below stay in reach.
   const fine = wide || !sick.length ? [] : list.filter(c => c.cls === "good");
-  const order = wide ? list : [...sick.sort((a, b) => (b.cls === "bad") - (a.cls === "bad")), ...list.filter(c => !sick.includes(c) && !fine.includes(c))];
-  return html`<${Hero} page="Health" from="Prometheus" cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? `${sick.length} checks need a look` : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && order.length % 2 === 1}/>`)}${fine.length > 0 && html`<p class="fine"><${Icon} name="check"/><span>${fine.map((c, i) => (i ? c.name.replace(/^[A-Z]/, x => c.name === "Git" ? x : x.toLowerCase()) : c.name) + (i < fine.length - 2 ? ", " : i === fine.length - 2 ? " and " : "")).join("")} ${fine.length === 1 && !/s$/.test(fine[0].name) ? "is" : "are"} fine</span></p>`}</div>`}<//>`;
+  const order = wide ? list : [...sick.sort((a, b) => (b.cls === "bad") - (a.cls === "bad")), ...list.filter(c => !sick.length && !sick.includes(c))];
+  return html`<${Hero} page="Health" from="Prometheus" cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? `${sick.length} checks need a look` : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && order.length % 2 === 1}/>`)}${fine.length > 0 && html`<p class="fine"><${Icon} name="check"/><span>${names(fine, true)} ${fine.length === 1 && !/s$/.test(fine[0].name) ? "is" : "are"} fine</span></p>`}${!wide && sick.length > 0 && (unsure.length > 0 || old) && html`<p class="fine none"><${Icon} name="alert"/><span>${unsure.length ? `No data for ${names(unsure)}` : "Showing the last data received"}</span></p>`}</div>`}<//>`;
 }
 
 // ---------- now ----------
