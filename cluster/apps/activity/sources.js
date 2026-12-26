@@ -15,7 +15,7 @@ const LABELS = {
 };
 const label = (ns, name) => LABELS[`${ns}/${name}`] ||
   (name === "postgres-backup" ? `${ns[0].toUpperCase()}${ns.slice(1)} database backup` : `${name} (${ns})`);
-export const kind = n => /snapshot/.test(n) ? "camera" : /postgres/.test(n) ? "db" : /backup/.test(n) ? "backup" : /image-cache/.test(n) ? "box" : /recyclarr|media|portable/.test(n) ? "film" : /scout/.test(n) ? "search" : "cog";
+export const kind = n => /postgres|etcd/.test(n) ? "db" : /snapshot/.test(n) ? "camera" : /backup/.test(n) ? "backup" : /image-cache/.test(n) ? "box" : /recyclarr|media|portable/.test(n) ? "film" : /scout/.test(n) ? "search" : "cog";
 
 // A GitHub Actions runner's pod runs all the time, with or without a job. A job shows as extra processes: an idle
 // runner has 3, and wira360's CI ones keep 2 of Nx's afterwards. The first 5 minutes are the pod installing its tools.
@@ -151,7 +151,9 @@ export async function loadCommits(){
     const o = {sha:c.sha, title:local ? title.replace(/ \(local\)$/, "") : title, local, at:Date.parse(c.commit.committer.date) / 1000, url:`https://github.com/eduuh/homelab/${pr ? `pull/${pr}` : `commit/${c.sha}`}`};
     // "feat(activity): filter the dots" reads as "Filter the dots", about activity.
     const [, about, text] = o.title.match(/^\w+(?:\(([^)]*)\))?!?: (.+)$/) || [, "", o.title];
-    out.push({...o, about, text:text[0] ? text[0].toUpperCase() + text.slice(1) : o.title, kind:KINDS.find(k => k.is(o)), icon:/^deploy /i.test(text) && !local ? "ship" : ""});
+    // "deploy sha-b8c4206" about mt5 reads as "Deploy mt5", about b8c4206.
+    const ship = text.match(/^deploy (?:(\S+) )?sha-(\w{7})\w*(.*)$/i), what = ship?.[1] || about;
+    out.push({...o, about:ship && what ? ship[2] : about, text:ship && what ? `Deploy ${what}${ship[3]}` : text[0] ? text[0].toUpperCase() + text.slice(1) : o.title, kind:KINDS.find(k => k.is(o)), icon:/^deploy /i.test(text) && !local ? "ship" : ""});
   }
   return out;
 }
@@ -165,7 +167,7 @@ export function changes(s){
   const {git, seen} = s.flux, live = liveAt(s);
   const stand = (c, i) => {
     if (i === live) return [`Live${seen[c.sha] ? `, ${ago(seen[c.sha])}` : ""}`, "good"];
-    if (i < live) return git.ready === "False" ? [`Not applied: ${plain(git.reason)}`, "bad"] : git.ready === "Unknown" ? ["Deploying now", "good"] : ["Waiting to deploy", ""];
+    if (i < live) return git.ready === "False" ? [`Not applied: ${plain(git.reason)}`, "bad"] : git.ready === "Unknown" ? ["Deploying now", "good"] : ["Waiting to deploy", "wait"];
     return [seen[c.sha] ? `Deployed${c.local ? " by hand" : ""} ${ago(seen[c.sha])}` : live < 0 ? `${c.local ? "Pushed" : "Merged"} ${ago(c.at)}` : "Deployed", ""];
   };
   return s.commits.map((c, i) => { const [note, cls] = stand(c, i); return {...c, live:i === live, note, cls}; });
@@ -262,13 +264,13 @@ export function headline(s, items){
   if (s.errors.Prometheus) return {cls:"lost", title:"Unknown", why:p ? "Showing the last data received" : ""};
   if (!p) return {cls:"lost", title:"Loading…", why:""};
   const hot = p.nodes.filter(n => n.cpu != null).sort((a,b) => b.cpu - a.cpu)[0], slow = p.nodes.find(stuck), why = [], jobs = items.filter(i => !i.busy && !i.queued);
-  if (slow) why.push(`${machine(slow.name)} ${{network:"is using its whole network link", disk:"is waiting on its disk", storage:"is waiting on storage"}[stuck(slow)]}`);
+  const stuckOn = slow && `${machine(slow.name)} ${{network:"is using its whole network link", disk:"is waiting on its disk", storage:"is waiting on storage"}[stuck(slow)]}`;
   const playing = (s.watching || []).filter(w => !w.PlayState?.IsPaused), people = new Set(playing.map(w => w.UserName || w.DeviceName)).size;
   const [cls, title] = hot?.cpu >= VERY_BUSY ? ["very","Very busy"] : hot?.cpu >= BUSY || slow ? ["busy","Busy"] : jobs.length || playing.length ? ["working","Working"] : ["quiet","Quiet"];
   if (jobs.length) why.push(jobs.length === 1 ? jobs[0].name : `${jobs.length} things running`);
   if (people) why.push(`${people} ${people === 1 ? "person" : "people"} watching Jellyfin`);
   // The machines are listed below with their figures, so this is only for when there is nothing else to say.
-  if (hot && !why.length) why.push(hot.cpu < 25 ? `No machine is above ${Math.ceil(hot.cpu)}% CPU` : `${machine(hot.name)} is at ${Math.round(hot.cpu)}% CPU`);
+  if (hot && !why.length) why.push(stuckOn || (hot.cpu < 25 ? `No machine is above ${Math.ceil(hot.cpu)}% CPU` : `${machine(hot.name)} is at ${Math.round(hot.cpu)}% CPU`));
   return {cls, title, why:why.join(" · ")};
 }
 

@@ -60,7 +60,7 @@ export function Scene(){
   const pipe = (id, on) => html`<div class="pipe ${on ? "flow" : ""}" id=${id}/>`;
   return html`<section class="scene ${cls} ${brief ? "brief" : ""}">
     <${Raw} as="svg" class="hills" viewBox="0 0 1200 190" preserveAspectRatio="none" aria-hidden="true" code=${HILLS}/>
-    <header><h1>${title}</h1><span id="why">${wrong.length > 0 && html`<span class="wrong">${wrong[0][0]}</span>`}<span>${why}</span></span>${wrong.length > 1 && html`<b class="rest">+${wrong.length - 1}</b>`}<span id="updated">${loaded.Prometheus && `Updated ${clock(loaded.Prometheus)}`}</span>${brief && html`<button type="button" class="back" aria-label="Show what is happening now" onClick=${() => showView("now")}><${Icon} name="next"/></button>`}</header>
+    <header><h1>${title}</h1><span id="why">${wrong.length > 0 && html`<span class="wrong">${wrong[0][0]}</span>`}<span>${why}</span></span>${wrong.length > 1 && html`<b class="rest">+${wrong.length - 1} more</b>`}<span id="updated">${loaded.Prometheus && `Updated ${clock(loaded.Prometheus)}`}</span>${brief && html`<button type="button" class="back" aria-label="Show what is happening now" onClick=${() => showView("now")}><${Icon} name="next"/></button>`}</header>
     ${wrong.length > 0 && html`<div class="alerts ${brief ? "off" : ""}">${wrong.map(([text, view]) => html`<${Alert} key=${text} text=${text} onOpen=${() => showView(view)}/>`)}</div>`}
     ${p && html`<div class="lab ${s.view === "now" ? "" : "off"}">
       <div class="desk"/><div class="cable"/>

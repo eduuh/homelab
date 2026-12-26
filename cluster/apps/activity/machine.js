@@ -57,10 +57,10 @@ function draw(name, d, failed){
     if (failed) html += `<p class="bad">Showing the last figures received (${esc(failed)})</p>`;
     const used = d.total - d.avail, cache = d.avail - d.free, busy = d.threads.reduce((a,t) => a + t.v, 0) / d.threads.length;
     const chips = d.vm ? `${d.threads.length} virtual CPUs` : `${d.cores ? `${d.cores} cores, ` : ""}${d.threads.length} threads`;
-    const parts = [["Used by apps", used, "#338ced"], ["File cache, freed when needed", cache, "#1b4f86"], ["Free", d.free, "#3a3f47"]];
+    const parts = [["Used by apps", used, "#338ced"], ["File cache, freed when needed", cache, "#1b4f86"], ["Free", d.free, "#626a76"]];
     html += `<div class="stats ${d.temps.length ? "four" : ""}">${[[d.threads.length ? `${Math.round(busy)}%` : "–", `CPU, ${chips}`], [d.total ? gb(used) : "–", d.total ? `memory used of ${gb(d.total)}` : "memory"],
         // A virtual machine has no sensors.
-        ...(d.temps.length ? [[`${Math.round(Math.max(...d.temps.map(t => t.v)))}°C`, `hottest part, ${d.temps.reduce((a,b) => a.v > b.v ? a : b).name}`]] : []), [d.boot ? since(d.boot) : "–", "since it started"]]
+        ...(d.temps.length ? [[`${Math.round(Math.max(...d.temps.map(t => t.v)))}°C`, `${d.temps.reduce((a,b) => a.v > b.v ? a : b).name}, hottest part`]] : []), [d.boot ? since(d.boot) : "–", "since it started"]]
         .map(([v,k]) => `<div><b>${v}</b><span class="sub">${k}</span></div>`).join("")}</div>
       <h3>Load on each ${d.vm ? "virtual CPU" : "thread"}${d.threads.length ? ` <span class="sub">busiest ${Math.round(Math.max(...d.threads.map(t => t.v)))}%</span>` : ""}</h3><div class="threads">${d.threads.map(t => `<div data-tip="${d.vm ? "CPU" : "Thread"} ${t.n + 1}: ${Math.round(t.v)}% busy"><i style="height:${Math.max(2, t.v)}%"></i></div>`).join("")}</div>
       ${d.total ? `<h3>Memory</h3><div class="split">${parts.map(([k,v,c]) => `<i style="flex:${v};background:${c}" data-tip="${k}: ${gb(v)}"></i>`).join("")}</div><div class="keys">${parts.map(([k,v,c]) => `<span><i class="key" style="background:${c}"></i>${k}<b class="num">${gb(v)}</b></span>`).join("")}</div>` : ""}

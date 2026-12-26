@@ -23,10 +23,10 @@ function Latest(){
 const Running = () => {
   useTick();
   const s = useAll(), all = running(s), items = all.filter(i => !i.busy && !i.queued);
-  const more = (title, list) => list.length > 0 && html`<h3 class="next">${title}</h3><div class="items">${list.map(i => html`<${Item} key=${i.name} i=${i}/>`)}</div>`;
+  const more = (title, list) => list.length > 0 && html`<div><h3 class="next">${title}</h3><div class="items">${list.map(i => html`<${Item} key=${i.name} i=${i}/>`)}</div></div>`;
   return html`<${Card} title="Running now" note=${items.length > 1 && items.length}>
     <div class="items">${items.map(i => html`<${Item} key=${i.name} i=${i}/>`)}${!items.length && (s.prom ? html`<${Item} i=${{name:"Nothing is running", icon:"check", idle:true, sub:lastDone(s.prom)}}/>` : html`<${Empty}>${waiting(s.errors, "Prometheus")}<//>`)}</div>
-    ${more("Waiting to deploy", all.filter(i => i.queued))}${more("Why machines are busy", all.filter(i => i.busy))}<//>`;
+    <div class="more">${more("Waiting to deploy", all.filter(i => i.queued))}${more("Why machines are busy", all.filter(i => i.busy))}</div><//>`;
 };
 const TopCpu = () => {
   const top = useStore(s => s.prom?.top), wide = useWide();
@@ -56,8 +56,8 @@ function Dots({list, from, len, at, onPick}){
         style="${spot(+s)};bottom:${n * step + 5}px;--c:${c.kind.color}" data-tip="${c.title}. ${c.local ? `${BY_HAND}. ` : ""}${c.note}. ${c.local ? "Pushed" : "Merged"} ${clock(c.at)}"/>`)}`)}
     ${!list.length && html`<${Empty}>No changes match the filter<//>`}</div>`;
 }
-const Change = ({c}) => { const old = /ago$/.test(c.note); return html`<a class="dep" href=${c.url} target="_blank" rel="noreferrer"><${Glyph} icon=${c.icon || c.kind.icon} color=${c.kind.color} label=${c.kind.name}/>
-  <span class="txt"><b>${c.text}</b><span class="sub">${[c.about, c.local && !/by hand/.test(c.note) && BY_HAND].filter(Boolean).map(t => `${t} · `)}${!old && html`<span class="merged">${c.local ? "pushed" : "merged"} ${ago(c.at)}</span>`}<span class=${c.cls}>${c.note}</span></span></span><span class="sub num at">${clock(c.at)}</span></a>`; };
+const Change = ({c}) => { const old = /ago$/.test(c.note); return html`<a class="dep" href=${c.url} target="_blank" rel="noreferrer" title="${c.local ? "Pushed" : "Merged"} ${clock(c.at)}"><${Glyph} icon=${c.icon || c.kind.icon} color=${c.kind.color} label=${c.kind.name}/>
+  <span class="txt"><b>${c.text}</b><span class="sub">${[c.about, c.local && !/by hand/.test(c.note) && BY_HAND].filter(Boolean).map(t => `${t} · `)}${!old && html`<span class="merged">${c.local ? "Pushed" : "Merged"} ${ago(c.at)}</span>`}<span class=${c.cls}>${c.note}</span></span></span></a>`; };
 function Changes({s}){
   const [picked, setPicked] = useState([]), [slot, setSlot] = useState(null), wide = useWide(), all = changes(s), {git} = s.flux;
   if (!all.length) return html`<${Empty}>${waiting(s.errors, "GitHub")}<//>`;
@@ -75,7 +75,7 @@ function Changes({s}){
 const Chart = ({c}) => { const [cls, text] = chartState(c);
   return html`<div class="chart ${cls}" data-tip="${c.name} ${c.version || ""}. ${text}"><i/><b>${c.name}</b><span class="sub ${cls === "fail" ? "bad" : ""}">${cls ? text : html`<span class="num">${c.version}</span><span class="when"><br/>${text}</span>`}</span></div>`; };
 function Deployments(){
-  const s = useAll(), f = s.flux, wide = useWide();
+  const s = useAll(), f = s.flux;
   if (!f) return html`<${Card} title="Deployments"><${Empty}>${waiting(s.errors, "Flux")}<//><//>`;
   const ready = f.charts.filter(c => c.ready === "True"), rest = f.charts.filter(c => c.ready !== "True"), failed = rest.filter(c => c.ready === "False").length;
   const sum = failed ? `${failed} failed` : rest.length ? `${rest.length} deploying now` : `All ${f.charts.length} ready`;
@@ -84,7 +84,7 @@ function Deployments(){
     <${Changes} s=${s}/>
     <h3 class="next">Helm charts <span class=${failed ? "bad" : "sub"}>${f.charts.length ? sum : "None"}</span></h3>
     <div class="charts">${rest.map(c => html`<${Chart} key=${c.name} c=${c}/>`)}</div>
-    ${ready.length > 0 && html`<${More} title="Versions of the ${ready.length} that are ready" open=${wide}><div class="charts">${ready.map(c => html`<${Chart} key=${c.name} c=${c}/>`)}</div><//>`}<//>`;
+    ${ready.length > 0 && html`<${More} title="Versions of the ${ready.length} that are ready"><div class="charts">${ready.map(c => html`<${Chart} key=${c.name} c=${c}/>`)}</div><//>`}<//>`;
 }
 
 // ---------- last 24 hours ----------
@@ -107,7 +107,7 @@ function CpuChart({s, from}){
 // Opens to the runs one by one, since a run on the line can be a few pixels wide.
 function Job({g, from}){
   const [open, setOpen] = useState(false), l = g.runs.at(-1), x = t => Math.min(100, Math.max(0, (t - from) / DAY * 100));
-  return html`<div class="job ${l.failed ? "failed" : ""}"><button type="button" class="tl" aria-expanded=${open} onClick=${() => setOpen(!open)}><span class="name"><${Icon} name=${kind(g.name)}/><span>${g.label}</span></span>
+  return html`<div class="job ${l.failed ? "failed" : ""}"><button type="button" class="tl" aria-expanded=${open} onClick=${() => setOpen(!open)}><span class="name"><${Icon} name=${l.failed ? "alert" : kind(g.name)}/><span>${g.label}</span></span>
       <span class="last num ${l.failed ? "bad" : l.active ? "going" : ""}">${l.active ? "Running" : html`${l.failed ? "Failed, " : l.end ? html`<span class="took">${dur(l.end - l.start)}, </span>` : "Unknown, "}${ago(l.start)}`}<${Icon} name="next"/></span>
       <span class="track">${g.runs.map(r => html`<i key=${r.start} class="run ${r.failed ? "bad" : r.active ? "going" : ""}" style="left:min(${x(r.start)}%, 100% - 6px);width:${x(endOf(r)) - x(r.start)}%" data-tip="${g.label}, ${clock(r.start)}. ${outcome(r)}"/>`)}</span></button>
     ${open && html`<div class="runs"><${Long} items=${[...g.runs].reverse()} first=${5} noun="runs">${r => html`<div class="row" key=${r.start}><span class="num">${clock(r.start)}</span><span class=${r.failed ? "bad" : "sub"}>${outcome(r)}</span></div>`}<//></div>`}</div>`;
@@ -124,7 +124,8 @@ function Day(){
 // ---------- image cache ----------
 const DISK_BYTES = 100 * 2**30;   // the container's disk, set in network/deploy-image-cache.sh
 const size = b => b >= 1e9 ? `${(b/1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b/1e6)} MB` : "under 1 MB";
-const short = r => r.startsWith("factory.talos.dev/") ? "Talos" : r.split("/").at(-1);
+// "server" says nothing, its maker does.
+const short = r => { const [name, org] = r.split("/").reverse(); return r.startsWith("factory.talos.dev/") ? "Talos" : /^(server|code|controller)$/.test(name) ? org : name; };
 // Squarified treemap: fill the shorter side row by row while tiles get squarer.
 function treemap(items, W, H){
   const out = [], total = items.reduce((a,i) => a + i.bytes, 0), k = W * H / total;
@@ -146,13 +147,13 @@ function treemap(items, W, H){
 }
 // Images whose tile would have no room for a name share one.
 function named(images, room){
-  const total = images.reduce((a,i) => a + i.bytes, 0), small = images.filter(i => i.bytes / total * room < 7500), rest = {repo:`${small.length} smaller images`, bytes:small.reduce((a,i) => a + i.bytes, 0), used:true};
+  const total = images.reduce((a,i) => a + i.bytes, 0), small = images.filter(i => i.bytes / total * room < 8500), rest = {repo:`${small.length} smaller images`, bytes:small.reduce((a,i) => a + i.bytes, 0), used:true};
   return small.length < 2 ? images : [...images.filter(i => !small.includes(i)), rest].sort((a,b) => b.bytes - a.bytes);
 }
 // Only on a wide screen; a phone has no room for names on the tiles and gets the list alone.
 function Treemap({images}){
   const [ref, W] = useWidth();
-  return html`<div id="map" aria-hidden="true" ref=${ref}>${W > 0 && treemap(named(images, W * 380), W, 380).map(t => { const room = t.w > 60 && t.h > 44;
+  return html`<div id="map" aria-hidden="true" ref=${ref}>${W > 0 && treemap(named(images, W * 280), W, 280).map(t => { const room = t.w > 60 && t.h > 44;
     return html`<div key=${t.i.repo} class="tile ${t.i.used ? "" : "off"} ${room ? "" : "bare"}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" data-tip="${t.i.repo}. ${size(t.i.bytes)}. ${t.i.used ? "In use now" : "Not used by a running app"}"><div>${room && html`<b>${short(t.i.repo)}</b>${size(t.i.bytes)}`}</div></div>`; })}</div>`;
 }
 const Image = ({i, max}) => html`<div class="image ${i.used ? "" : "idle-image"}"><div class="row"><span class="n">${short(i.repo)}</span><span class="num">${size(i.bytes)}</span></div><${Meter} pct=${100 * i.bytes / max}/>
@@ -163,7 +164,7 @@ function Images(){
   const pct = Math.min(100, 100 * c.total / DISK_BYTES), used = c.images.filter(i => i.used).length, list = c.images.filter(i => i.repo.toLowerCase().includes(q.trim().toLowerCase()));
   return html`<${Card} title="App images on the cache drive" stale=${errors["Image cache"]}><div class="cache"><div class="drive"><b class="num">${size(c.total)}</b><${Meter} pct=${pct}/><span class="sub">${c.images.length} images, about ${Math.round(pct)}% of the drive</span>
     <div class="facts"><span><i class="sw"/>${used} in use now</span><span><i class="sw off"/>${c.images.length - used} not used by a running app</span>
-      ${c.missing.length ? html`<span class="bad">Running but not cached: ${c.missing.join(", ")}</span>` : html`<span>Every running app is cached, going by name</span>`}</div></div><${Treemap} images=${c.images}/></div>
+      ${c.missing.length ? html`<span class="bad">Running but not cached: ${c.missing.join(", ")}</span>` : html`<span>Every running app has its image cached (matched by name)</span>`}</div></div><${Treemap} images=${c.images}/></div>
     <input id="find" type="search" placeholder="Search images" aria-label="Search images" value=${q} onInput=${e => setQ(e.target.value)}/>
     <div class="images"><${Long} items=${list} first=${wide ? 4 : 8} noun="images">${i => html`<${Image} key=${i.repo} i=${i} max=${c.images[0].bytes}/>`}<//></div>${!list.length && html`<${Empty}>No image matches<//>`}<//>`;
 }
