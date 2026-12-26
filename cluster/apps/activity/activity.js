@@ -97,7 +97,7 @@ function CpuChart({s, from}){
   const value = n => { const v = at ? cpu?.[n.ip]?.find(p => p[0] === at)?.[1] : n.cpu; return v == null ? "–" : `${Math.round(v)}%`; };
   const ran = at ? jobsSince(s.prom, from).filter(g => g.runs.some(r => r.start <= at + 150 && endOf(r) >= at - 150)).map(g => g.label) : [];
   const lines = [0,50,100].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") +
-    nodes.map((n, i) => area((cpu?.[n.ip] || []).filter(p => p[0] >= from), X, Y, LINES[i % 3], .08)).join("") + [50,100].map(v => `<text x="2" y="${v === 100 ? Y(v) + 15 : Y(v) - 5}">${v}%</text>`).join("");
+    nodes.map((n, i) => area((cpu?.[n.ip] || []).filter(p => p[0] >= from), X, Y, LINES[i % 3], .08)).join("") + [50,100].map(v => `<text x="-7" y="${Y(v) + 5}" text-anchor="end">${v}%</text>`).join("");
   return html`<div class="tl"><div class="legend"><h3>CPU by machine <span class="sub num">${at ? clock(at) : "now"}</span></h3>
       <div class="values">${nodes.map((n, i) => html`<div key=${n.name}><span class="sub"><i class="key" style="background:${LINES[i % 3]}"/>${machine(n.name)}</span><b class="fig">${value(n)}</b></div>`)}</div>
       <p class="sub ran">${ran.length ? `Ran then: ${ran.join(", ")}` : ""}</p></div>
@@ -108,7 +108,7 @@ function CpuChart({s, from}){
 function Job({g, from}){
   const [open, setOpen] = useState(false), l = g.runs.at(-1), x = t => Math.min(100, Math.max(0, (t - from) / DAY * 100));
   return html`<div class="job ${l.failed ? "failed" : ""}"><button type="button" class="tl" aria-expanded=${open} onClick=${() => setOpen(!open)}><span class="name"><${Icon} name=${l.failed ? "alert" : kind(g.name)}/><span>${g.label}</span></span>
-      <span class="last num ${l.failed ? "bad" : l.active ? "going" : ""}">${l.active ? "Running" : html`${l.failed ? "Failed, " : l.end ? html`<span class="took">${dur(l.end - l.start)}, </span>` : "Unknown, "}${ago(l.start)}`}<${Icon} name="next"/></span>
+      <span class="last num ${l.failed ? "bad" : l.active ? "going" : ""}">${l.active ? "Running" : html`${l.failed ? "Failed, " : l.end ? html`<span class="took">${dur(l.end - l.start)} · </span>` : "Unknown, "}${ago(l.start)}`}<${Icon} name="next"/></span>
       <span class="track">${g.runs.map(r => html`<i key=${r.start} class="run ${r.failed ? "bad" : r.active ? "going" : ""}" style="left:min(${x(r.start)}%, 100% - 6px);width:${x(endOf(r)) - x(r.start)}%" data-tip="${g.label}, ${clock(r.start)}. ${outcome(r)}"/>`)}</span></button>
     ${open && html`<div class="runs"><${Long} items=${[...g.runs].reverse()} first=${5} noun="runs">${r => html`<div class="row" key=${r.start}><span class="num">${clock(r.start)}</span><span class=${r.failed ? "bad" : "sub"}>${outcome(r)}</span></div>`}<//></div>`}</div>`;
 }

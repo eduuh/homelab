@@ -120,7 +120,8 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
 .values .sub{display:flex;align-items:center;gap:7px}.values .key{width:12px}.values .fig{display:block;margin-top:3px}
 /* Keeps its line while empty, so the chart does not jump under the finger. */
 .ran{margin:6px 0 2px;min-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cpu{height:200px}
+/* Room for the percentages, clear of the lines. */
+.cpu .plot,.cpu .axis{margin-left:40px}#cpu{height:200px}
 .job{border-bottom:1px solid var(--line)}
 .job>.tl{width:100%;padding:12px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .job .name{display:flex;align-items:center;gap:10px;min-width:0;font-weight:560}
@@ -186,6 +187,7 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
   .btn.wide{width:auto;padding:10px 20px}.chart .when{display:none}
 
   .tl{grid-template-columns:264px minmax(0,1fr) 184px;gap:0 16px;grid-auto-flow:dense}
+  .cpu .plot,.cpu .axis{margin-left:0}summary{width:fit-content;min-height:40px}
   .legend{display:contents}.legend h3,.ran{grid-column:1;align-self:start}.legend h3{grid-row:1}.ran{grid-row:2}.plot{grid-row:1/4}.values{grid-column:3;grid-row:1/3;align-self:start}
   .plot,.tl .axis,.track{grid-column:2}.last{grid-column:3}
   .values{grid-template-columns:none;gap:10px}.values>div{display:flex;justify-content:space-between;align-items:baseline}.ran{white-space:normal}
