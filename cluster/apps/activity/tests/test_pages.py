@@ -189,17 +189,19 @@ class Pages(unittest.TestCase):
 
     def test_a_release_says_what_it_releases(self):
         for event, title, name in [("workflow_dispatch", "Promote portfolio-web sha-1234567", "Promote portfolio-web sha-1234567"),
-                                   ("push", "Merge pull request #1 from x/y", "Content Release: feat: call tree")]:
+                                   ("push", "Merge pull request #1 from x/y", "Content Release: feat: call tree (#1)")]:
             with self.subTest(event=event):
-                run_ = {"id": 7, "event": event, "name": "Content Release", "display_title": title,
+                run_ = {"id": 7, "event": event, "status": "completed", "conclusion": "success", "name": "Content Release", "display_title": title,
                         "head_commit": {"message": "Merge pull request #1 from x/y\n\nfeat: call tree"}}
                 job = {"name": "publish (atlas-api)", "status": "in_progress", "runner_name": "wira360-cluster-release", "html_url": "https://github.com/release-job"}
                 answers = f"""<script>{{ const quiet = window.fetch, answer = o => ({{ok:true, status:200, type:"basic", json:async () => o}});
                 window.fetch = async url => url === "/api/jobs/wira360" ? answer({json.dumps({"workflow_runs": [run_]})})
-                  : url === "/api/jobs/wira360/7" ? answer({json.dumps({"jobs": [job]})}) : quiet(url); }}</script>"""
+                  : url === "/api/jobs/wira360/7" ? answer({json.dumps({"jobs": [job]})})
+                  : url === "/api/deploys/content" ? answer({json.dumps({"workflow_runs": [run_]})}) : quiet(url); }}</script>"""
                 dom = run(with_ci(standalone("index.html")).replace("</body>", answers + "</body>"))
                 self.assertEqual(problems(dom), [])
                 self.assertIn(f'title="{name} · Desktop"', dom)
+                self.assertIn(f"<b>{name}</b>", dom)
                 self.assertIn('title="CI for wira360 · ThinkPad"', dom)
                 self.assertIn('href="https://github.com/release-job"', dom)
                 self.assertIn("publish (atlas-api)", re.sub(r"<script>.*?</script>", "", dom, flags=re.S))
