@@ -1,7 +1,7 @@
-"""Open each activity page in headless Chrome with canned answers and fail on a script error.
+"""Open each activity page in headless Chrome with canned answers and check what it draws.
 
-The pages are plain scripts and modules with no build step, so a typo or a name left
-behind by a refactor only shows when a browser runs them.
+Runs the built app: `npm run build` in images/activity first. The compiler catches a
+missing name; only a browser shows what a page does with the answers it gets.
 """
 import concurrent.futures
 import functools
@@ -15,9 +15,11 @@ import tempfile
 import threading
 import unittest
 
-SITE = pathlib.Path(__file__).resolve().parent.parent
-PAGES = ["index.html", "apps.html", "media.html", "firewall.html", "health.html"]
-CHROME = next((p for p in map(shutil.which, ["google-chrome", "chromium", "chromium-browser"]) if p), None)
+APP = pathlib.Path(__file__).resolve().parent.parent
+SITE, SRC = APP / "dist", APP / "src"
+CLUSTER = APP.parent.parent / "cluster" / "apps"
+PAGES = ["/", "/apps", "/media", "/firewall", "/health"]
+CHROME = next((p for p in map(shutil.which, ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]) if p), None)
 
 # Runs before the page's own scripts. Every request gets an empty answer of the right
 # kind, so loaders run to the end or fail the way they do when a source is down.
@@ -81,10 +83,10 @@ window.fetch = async url => {{
     return html.replace("</script>", "</script>" + answers, 1)
 
 
-def standalone(page):
-    """The page with the stub in front of its own scripts."""
-    html = (SITE / page).read_text()
-    stub = STUB % (SITE / "apps.json").read_text()
+def standalone():
+    """The app with the stub in front of its own script. Which page it shows is the address run() opens."""
+    html = (SITE / "index.html").read_text()
+    stub = STUB % (CLUSTER / "activity" / "apps.json").read_text()
     return html.replace("<script", stub + "<script", 1)
 
 
@@ -96,46 +98,40 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def send_head(self):
+        # Every address without a file is the app's, as in nginx.
+        if not pathlib.Path(self.translate_path(self.path)).is_file():
+            self.path = "/page.html"
+        return super().send_head()
+
 
 class Server(http.server.ThreadingHTTPServer):
     # The default queue of 5 refuses some of the files when Chrome asks for them all at once.
     request_queue_size = 64
 
 
-def run(html, query="", edit=None):
-    """Chrome's view of the page after eight seconds of its own clock. Served, as a browser loads no module from a file.
-
-    edit is (file, old, new), a change to one of the page's files.
-    """
+def run(html, query="", page="/"):
+    """Chrome's view of the page after eight seconds of its own clock. Served, as a browser loads no module from a file."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         root = pathlib.Path(tmp, "site")
         shutil.copytree(SITE, root)
         (root / "page.html").write_text(html)
-        if edit:
-            name, old, new = edit
-            text = (root / name).read_text()
-            assert old in text, f"{old} is not in {name}"
-            (root / name).write_text(text.replace(old, new, 1))
         with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=root)) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
                 return subprocess.run(
                     [CHROME, "--headless", "--no-sandbox", "--disable-gpu", f"--user-data-dir={tmp}/profile",
-                     "--virtual-time-budget=8000", "--dump-dom", f"http://127.0.0.1:{server.server_port}/page.html{query}"],
+                     "--virtual-time-budget=8000", "--dump-dom", f"http://127.0.0.1:{server.server_port}{page}{query}"],
                     capture_output=True, text=True, timeout=120, check=True).stdout
             finally:
                 server.shutdown()
 
 
 def problems(dom):
-    """Script errors: uncaught ones, and names that do not exist caught by a page's own retry."""
+    """Script errors, and a page that drew nothing."""
     found = re.findall(r'data-jserr="([^"]*)"', dom)
-    if '<nav id="nav"></nav>' in dom:
-        found.append("site.js did not run")
-    banner = re.search(r'<div id="err".*?</div>\s*<', dom, re.S)
-    # Only missing names: an empty answer makes ".filter is not a function" an honest failure.
-    if banner and "is not defined" in banner[0]:
-        found.append(re.sub(r"<[^>]+>", " ", banner[0]).strip())
+    if '<div id="page">' not in dom or '<div id="page"></div>' in dom:
+        found.append("the page did not draw")
     return found
 
 
@@ -144,10 +140,10 @@ class Pages(unittest.TestCase):
     def test_pages_run_without_script_errors(self):
         for page in PAGES:
             with self.subTest(page=page):
-                self.assertEqual(problems(run(standalone(page))), [])
+                self.assertEqual(problems(run(standalone(), page=page)), [])
 
     def test_deploys_by_hand_are_marked(self):
-        dom = run(with_commits(standalone("index.html")), CHANGES)
+        dom = run(with_commits(standalone()), CHANGES)
         self.assertEqual(problems(dom), [])
         dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)   # the script holds the row's template
         rows = re.findall(r'<a class="dep".*?</a>', dom)
@@ -165,7 +161,7 @@ class Pages(unittest.TestCase):
               if (chip){{ chip.click(); left.shift(); }}
               if (left.length) setTimeout(next, 200);
             }}; next(); }}</script></body>"""
-            return run(with_commits(standalone("index.html")).replace("</body>", click), CHANGES)
+            return run(with_commits(standalone()).replace("</body>", click), CHANGES)
 
         with concurrent.futures.ThreadPoolExecutor(3) as pool:
             doms = list(pool.map(after, [clicks for clicks, _ in cases]))
@@ -177,7 +173,7 @@ class Pages(unittest.TestCase):
                 self.assertEqual(re.findall(r'<b class="num">(\d+)</b></button>', dom), ["2", "1", "0", "1"])
 
     def test_ci_jobs_show_while_the_machine_is_not_busy(self):
-        dom = run(with_ci(standalone("index.html")))
+        dom = run(with_ci(standalone()))
         self.assertEqual(problems(dom), [])
         dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
         self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom),
@@ -198,7 +194,7 @@ class Pages(unittest.TestCase):
                 window.fetch = async url => url === "/api/jobs/wira360" ? answer({json.dumps({"workflow_runs": [run_]})})
                   : url === "/api/jobs/wira360/7" ? answer({json.dumps({"jobs": [job]})})
                   : url === "/api/deploys/content" ? answer({json.dumps({"workflow_runs": [run_]})}) : quiet(url); }}</script>"""
-                dom = run(with_ci(standalone("index.html")).replace("</body>", answers + "</body>"))
+                dom = run(with_ci(standalone()).replace("</body>", answers + "</body>"))
                 self.assertEqual(problems(dom), [])
                 self.assertIn(f'title="{name} · Desktop"', dom)
                 self.assertIn(f"<b>{name}</b>", dom)
@@ -210,7 +206,7 @@ class Pages(unittest.TestCase):
         answer = """<script>{ const quiet = window.fetch;
         window.fetch = async url => url.endsWith("/api/speedtest") ? {ok:true, status:200, type:"basic", json:async () => ({data:
           {ping:5.394, download:98.9, upload:125.48, failed:false, server_name:"Test server", created_at:new Date().toISOString()}})} : quiet(url); }</script>"""
-        dom = run(standalone("firewall.html").replace("</script>", "</script>" + answer, 1))
+        dom = run(standalone().replace("</script>", "</script>" + answer, 1), page="/firewall")
         self.assertEqual(problems(dom), [])
         self.assertEqual(re.findall(r'<b class="">([^<]*)</b><span class="sub">(Download|Upload|Ping)<', dom),
                          [("99 Mbps", "Download"), ("125 Mbps", "Upload"), ("5 ms", "Ping")])
@@ -223,7 +219,7 @@ class Pages(unittest.TestCase):
           [`${day(Date.now() - 864e5)}/1`]:[101, pr("homelab", 100)], [`${day(Date.now() - 864e5)}/2`]:[101, pr("byte_s", 1)]};
         window.fetch = async url => { const p = url.startsWith("/api/merged/") && pages[url.slice(12)];
           return p ? {ok:true, status:200, type:"basic", json:async () => ({total_count:p[0], items:p[1]})} : quiet(url); }; }</script>"""
-        dom = run(standalone("index.html").replace("</script>", "</script>" + answer, 1), CHANGES)
+        dom = run(standalone().replace("</script>", "</script>" + answer, 1), CHANGES)
         self.assertEqual(problems(dom), [])
         self.assertEqual(re.findall(r'<b class="">(\d+)</b><span class="sub">(Today|Yesterday)<', dom), [("3", "Today"), ("101", "Yesterday")])
         self.assertEqual(re.findall(r'<span class="n">([\w-]+)</span><span class="num ">(\d+) today · (\d+) yesterday<', dom),
@@ -234,12 +230,13 @@ class Pages(unittest.TestCase):
         window.fetch = async (url, o) => o?.method === "POST" ? (sent.push(url), {ok:true, status:204, type:"basic"}) : quiet(url);
         const steps = [
           () => { $$("select").value = "forge-web"; $$("select").dispatchEvent(new Event("change", {bubbles:true})); },
-          () => { $$("input").value = "feat/x"; $$("input").dispatchEvent(new Event("input", {bubbles:true})); },
+          // React only hears a value set the way typing sets it.
+          () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call($$("input"), "feat/x"); $$("input").dispatchEvent(new Event("input", {bubbles:true})); },
           () => $$(".go").click(),
           () => { document.documentElement.dataset.asked = `${sent.length} ${$$(".say").textContent}`; $$(".go").click(); },
           () => { document.documentElement.dataset.sent = sent.join(" "); }];
         const next = () => { if ($$("form")) steps.shift()(); if (steps.length) setTimeout(next, 200); }; next(); }</script></body>"""
-        dom = run(standalone("index.html").replace("</body>", page), CHANGES)
+        dom = run(standalone().replace("</body>", page), CHANGES)
         self.assertEqual(problems(dom), [])
         self.assertIn('data-asked="0 Deploy Forge from feat/x to the homelab?"', dom)
         self.assertIn('data-sent="/api/deploy/app/forge-web?branch=feat/x"', dom)
@@ -255,7 +252,7 @@ class Pages(unittest.TestCase):
           () => { document.documentElement.dataset.asked = `${sent.length} ${document.querySelector(".live .say").textContent}`; buttons()[0].click(); },
           () => { document.documentElement.dataset.sent = sent.join(" "); }];
         const next = () => { if (buttons().some(b => !b.disabled)) steps.shift()(); if (steps.length) setTimeout(next, 200); }; next(); }</script></body>"""
-        by_hand, dom = (run(standalone("index.html").replace("</body>", page.replace("IMAGE", image)), CHANGES)
+        by_hand, dom = (run(standalone().replace("</body>", page.replace("IMAGE", image)), CHANGES)
                         for image in ("registry.eduuh.com/personal-web:sha-1234567", "ghcr.io/eduuh/personal-web:sha-abcdef1"))
         self.assertIn("Deployed by hand: merge it first", by_hand)   # that build is not on main
         self.assertNotIn("data-sent", re.sub(r"<script>.*?</script>", "", by_hand, flags=re.S))
@@ -263,36 +260,22 @@ class Pages(unittest.TestCase):
         self.assertIn('data-asked="0 Make sha-abcdef1 public at work.eduuh.com?"', dom)
         self.assertIn('data-sent="/api/deploy/live/personal-web/sha-abcdef1"', dom)
 
-    def test_a_broken_page_is_caught(self):
-        # One name missing while drawing, and one in a loader, which the page retries.
-        for old, new in [("<${Downloads} s=${s}/>", "<${DownloadsTypo} s=${s}/>"), ("getJSON(\"/api/recent\")", "getJSONTypo(\"/api/recent\")")]:
-            with self.subTest(new=new):
-                self.assertTrue(problems(run(standalone("media.html"), edit=("media.js", old, new))))
-
-
-class Files(unittest.TestCase):
-    def test_every_file_a_page_asks_for_is_deployed(self):
-        served = set(re.findall(r"- activity/(\S+)", (SITE.parent / "kustomization.yaml").read_text()))
-        for f in [*SITE.glob("*.html"), *SITE.glob("*.js")]:
-            asked = re.findall(r'(?:src|href)="/([\w.]+\.(?:js|css))"|from "\./([\w.]+)"', f.read_text())
-            self.assertLessEqual({f.name} | {a or b for a, b in asked}, served, f.name)
-
 
 class Deploys(unittest.TestCase):
     def test_nginx_lets_through_what_the_page_offers(self):
-        page, conf = (SITE / "deploy.js").read_text(), (SITE / "default.conf.template").read_text()
+        page, conf = (SRC / "deploy.tsx").read_text() + (SRC / "sources.ts").read_text(), (CLUSTER / "activity" / "default.conf.template").read_text()
         for name, path in ("APPS", "app"), ("SITES", "site"):
-            offered = re.findall(r'"([a-z-]+)":"', re.search(rf"const {name} = {{(.*?)}}", page)[1])
+            offered = re.findall(r'"([a-z-]+)":"', re.search(rf"const {name}[^=]*= {{(.*?)}}", page)[1])
             allowed = re.search(rf"/api/deploy/{path}/\(\?<\w+>([^)]*)\)", conf)[1].split("|")
             self.assertEqual(sorted([*offered, "changed"]), sorted(allowed))
-        promoted = re.findall(r'"([a-z-]+)":"', re.search(r"const PROMOTED = {(.*?)}", page)[1])
+        promoted = re.findall(r'"([a-z-]+)":"', re.search(r"const PROMOTED[^=]*= {(.*?)}", page)[1])
         self.assertEqual(promoted, re.search(r"\(\?<live>([^)]*)\)", conf)[1].split("|"))
 
 
 class Runners(unittest.TestCase):
     def test_repos_match_the_runner_pods(self):
-        page = re.search(r'CI_REPOS = "([^"]*)"', (SITE / "sources.js").read_text())[1]
-        pods = re.search(r"name: REPOS, value: ([^}]*?) }", (SITE.parent / "repo-runners.yaml").read_text())[1]
+        page = re.search(r'CI_REPOS = "([^"]*)"', (SRC / "sources.ts").read_text())[1]
+        pods = re.search(r"name: REPOS, value: ([^}]*?) }", (CLUSTER / "repo-runners.yaml").read_text())[1]
         self.assertEqual(page, pods)
 
 

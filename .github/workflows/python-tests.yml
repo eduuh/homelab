@@ -16,5 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s network/tests -v
-      # Runs each activity page in the runner's own Chrome.
-      - run: python3 -m unittest discover -s cluster/apps/activity/tests -v
+
+  # GitHub's machine, never CI_RUNNER: the build runs npm packages' code, which must not reach the cluster's runner.
+  activity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: images/activity/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: images/activity
+      # Runs each page of the built app in the runner's own Chrome.
+      - run: python3 -m unittest discover -s images/activity/tests -v

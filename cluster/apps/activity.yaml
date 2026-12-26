@@ -1,6 +1,7 @@
 # Activity: what the homelab is doing now (jobs, streaming, downloads, volume
 # rebuilds) and what ran in the last 24 hours, plus /apps, /media, /firewall and /health.
-# Static pages (cluster/apps/activity/) whose nginx proxies a few fixed
+# A React app (images/activity, built into the image by .github/workflows/activity-image.yml,
+# which also writes the image line below on main) whose nginx proxies a few fixed
 # requests, like network-view.yaml. All only read, except /api/deploy/, which starts wira360's deploys.
 # apps.json lists every app once: /apps draws it, and Prometheus reads it as its
 # list of checks (ScrapeConfig below), so a new app is one line there.
@@ -42,7 +43,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: nginx:1.30-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3
+          # A public package, like this repo: it holds only the built pages.
+          image: ghcr.io/eduuh/activity:sha-860323d@sha256:f149d4c68fef62c2df4f4829bf2619ed7287129f3d2e327fc996eab83a71b537
           env:
             - name: SABNZBD_API_KEY
               valueFrom:
@@ -87,7 +89,7 @@ spec:
             capabilities:
               drop: ["ALL"]
           volumeMounts:
-            - { name: web, mountPath: /usr/share/nginx/html, readOnly: true }
+            - { name: web, mountPath: /usr/share/nginx/html/apps.json, subPath: apps.json, readOnly: true }
             - { name: nginx-template, mountPath: /etc/nginx/templates, readOnly: true }
             - { name: conf, mountPath: /etc/nginx/conf.d }
             - { name: cache, mountPath: /var/cache/nginx }
