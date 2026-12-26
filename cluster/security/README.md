@@ -45,7 +45,7 @@ pod could go around Authentik through the Service.
 | `monitoring/prometheus` | `monitoring`, ingress-nginx, glance, netalertx, `forge/forge-api`, `n8n/n8n` |
 | `monitoring/alertmanager` | `monitoring`, ingress-nginx, glance |
 | `media/sonarr` | pods in `media` labelled `sonarr-client: "true"`, the ingress-nginx controller, `glance/{activity,blackbox}` |
-| `forge/trading-web`, `forge/docs-web` | ingress-nginx, glance |
+| `forge/docs-web` | ingress-nginx, glance |
 | `forge/dsa-runner` | the ingress-nginx controller, `glance/blackbox`; no egress at all, because it runs submitted code |
 | `laptop/laptop` (in `apps/laptop.yaml`) | the ingress-nginx controller, `glance/blackbox`; egress to DNS and the internet only |
 

@@ -186,22 +186,6 @@ data:
         attrs:
           user: !Find [authentik_core.user, [username, akadmin]]
       - model: authentik_providers_proxy.proxyprovider
-        id: money
-        identifiers: {name: Money}
-        attrs:
-          mode: forward_single
-          external_host: https://money.eduuh.com
-          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
-          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
-      - model: authentik_core.application
-        id: money-app
-        identifiers: {slug: money}
-        attrs: {name: Money, provider: !KeyOf money}
-      - model: authentik_policies.policybinding
-        identifiers: {target: !KeyOf money-app, order: 0}
-        attrs:
-          user: !Find [authentik_core.user, [username, akadmin]]
-      - model: authentik_providers_proxy.proxyprovider
         id: docs
         identifiers: {name: Docs}
         attrs:
@@ -303,11 +287,17 @@ data:
         attrs:
           name: authentik Embedded Outpost
           type: proxy
-          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr, !KeyOf bazarr, !KeyOf postiz, !KeyOf scriberr, !KeyOf open-seo, !KeyOf money, !KeyOf docs, !KeyOf metube, !KeyOf dsa-runner, !KeyOf activity, !KeyOf laptop, !KeyOf mt5]
+          providers: [!KeyOf longhorn, !KeyOf prometheus, !KeyOf alertmanager, !KeyOf netalertx, !KeyOf network, !KeyOf paperless-gpt, !KeyOf sonarr, !KeyOf bazarr, !KeyOf postiz, !KeyOf scriberr, !KeyOf open-seo, !KeyOf docs, !KeyOf metube, !KeyOf dsa-runner, !KeyOf activity, !KeyOf laptop, !KeyOf mt5]
           config:
             authentik_host: https://auth.eduuh.com
-      # Retired with wira360.com. Blueprints keep what they stop listing, so
-      # these entries delete it; drop them once applied.
+      # Retired: money moved into MT5, the others with wira360.com. Blueprints keep
+      # what they stop listing, so these entries delete it; drop them once applied.
+      - model: authentik_core.application
+        state: absent
+        identifiers: {slug: money}
+      - model: authentik_providers_proxy.proxyprovider
+        state: absent
+        identifiers: {name: Money}
       - model: authentik_core.application
         state: absent
         identifiers: {slug: money-wira360}
@@ -330,7 +320,7 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com, bazarr.eduuh.com, postiz.eduuh.com, scriberr.eduuh.com, seo.eduuh.com, money.eduuh.com, docs.eduuh.com, metube.eduuh.com, dsa.eduuh.com, activity.eduuh.com, laptop.eduuh.com, mt5.eduuh.com]
+    - hosts: [longhorn.eduuh.com, prometheus.eduuh.com, alertmanager.eduuh.com, netalertx.eduuh.com, network.eduuh.com, paperless-gpt.eduuh.com, sonarr.eduuh.com, bazarr.eduuh.com, postiz.eduuh.com, scriberr.eduuh.com, seo.eduuh.com, docs.eduuh.com, metube.eduuh.com, dsa.eduuh.com, activity.eduuh.com, laptop.eduuh.com, mt5.eduuh.com]
       secretName: eduuh-wildcard-tls
   rules:
     - host: longhorn.eduuh.com
@@ -361,8 +351,6 @@ spec:
     - host: scriberr.eduuh.com
       http: *outpost
     - host: seo.eduuh.com
-      http: *outpost
-    - host: money.eduuh.com
       http: *outpost
     - host: docs.eduuh.com
       http: *outpost

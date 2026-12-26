@@ -610,69 +610,15 @@ spec:
                 name: dsa-runner
                 port: { name: http }
 ---
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: trading-web
-  namespace: forge
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: trading-web
-  template:
-    metadata:
-      labels:
-        app: trading-web
-    spec:
-      imagePullSecrets:
-        - name: forge-registry-secret
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 101
-        runAsGroup: 101
-        seccompProfile:
-          type: RuntimeDefault
-      containers:
-        - name: web
-          image: ghcr.io/eduuh/trading-web:sha-f614018@sha256:5fe434d5665e865ed0a95a8d8bab012bef16db3f7f5e6334a5946e73e4014721
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities: { drop: [ALL] }
-          ports:
-            - { name: http, containerPort: 8080 }
-          resources:
-            requests: { cpu: 25m, memory: 32Mi }
-            limits: { memory: 128Mi }
-          readinessProbe:
-            httpGet: { path: /, port: http }
-            periodSeconds: 10
-          livenessProbe:
-            httpGet: { path: /, port: http }
-            periodSeconds: 30
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: trading-web
-  namespace: forge
-spec:
-  selector:
-    app: trading-web
-  ports:
-    - { name: http, port: 80, targetPort: http }
----
-# The trading journal is private: Authentik guards it.
+# The trading journal moved into MT5's notes, so old links go there. No login
+# here: a redirect shows nothing, and mt5.eduuh.com asks Authentik itself.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: trading-web
+  name: money-redirect
   namespace: forge
   annotations:
-    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
-    nginx.ingress.kubernetes.io/auth-proxy-set-headers: forge/authentik-headers
-    nginx.ingress.kubernetes.io/auth-signin: https://$host/outpost.goauthentik.io/start?rd=$escaped_request_uri
-    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+    nginx.ingress.kubernetes.io/temporal-redirect: https://mt5.eduuh.com/markets/notes
 spec:
   ingressClassName: nginx
   tls:
@@ -686,7 +632,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: trading-web
+                name: mt5-web
                 port: { name: http }
 ---
 apiVersion: apps/v1

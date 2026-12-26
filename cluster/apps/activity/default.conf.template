@@ -148,7 +148,7 @@ server {
     proxy_set_body '{"ref":"main","inputs":{"images":"$product","source_ref":"$deploy_branch","deploy_homelab":"true"}}';
     proxy_pass https://$github/repos/eduuh/wira360/actions/workflows/publish-forge-images.yml/dispatches;
   }
-  location ~ ^/api/deploy/site/(?<site>changed|blog-web|dsa-web|personal-web|docs-web|trading-web)$ {
+  location ~ ^/api/deploy/site/(?<site>changed|blog-web|dsa-web|personal-web|docs-web)$ {
     limit_except POST { deny all; }
     if ($http_origin != "https://activity.eduuh.com") { return 403; }
     set $github api.github.com;
