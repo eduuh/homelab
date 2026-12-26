@@ -25,13 +25,16 @@ export async function loadRuns(){
   return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:titleOf(r), url:r.html_url, at:Date.parse(r.created_at) / 1000,
     end:Date.parse(r.updated_at) / 1000, status:r.status === "completed" ? r.conclusion : r.status === "in_progress" ? "running" : "queued"})).sort((a,b) => b.at - a.at);
 }
-// What each release runner is working on, by the runner's name. Pull requests never run on one.
+// mt5 is private and this page has no token for it.
+const JOB_REPOS = ["homelab", "keyflow", "workspan", "wira360"];
+// The job each busy runner is on, by the runner's name, which no two repos share. A release also says what it
+// releases; pull requests never run on a release runner.
 export async function loadJobs(){
-  const runs = (await getJSON("/api/jobs")).workflow_runs.filter(r => r.event !== "pull_request"), out = {};
-  await Promise.all(runs.map(async r => {
-    const what = titleOf(r);
-    for (const j of (await getJSON(`/api/jobs/${r.id}`)).jobs) if (j.status === "in_progress") out[j.runner_name] = {what, step:j.name};
-  }));
+  const out = {};
+  await Promise.all(JOB_REPOS.map(async repo => Promise.all((await getJSON(`/api/jobs/${repo}`)).workflow_runs.map(async r => {
+    const what = repo !== "wira360" || r.event === "pull_request" ? "" : titleOf(r);
+    for (const j of (await getJSON(`/api/jobs/${repo}/${r.id}`)).jobs) if (j.status === "in_progress") out[j.runner_name] = {what, step:j.name, url:j.html_url};
+  }))));
   return out;
 }
 async function start(url){
