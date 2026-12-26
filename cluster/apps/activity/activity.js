@@ -1,8 +1,8 @@
 // The Activity page: its cards, and the sources they are drawn from.
 import {html, render, useState} from "./preact.js";
 import {begin, showView, source, useAll, useStore, useTick, useWide, waiting, useWidth} from "./store.js";
-import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, loadCache, loadCommits, loadCpu, loadDownloads, loadFlux, loadProm, loadWatching, outcome, running, sha} from "./sources.js";
-import {Card, Chips, Empty, Glyph, Icon, LineChart, Long, Meter, More, Row, TimeAxis, Timeline} from "./ui.js";
+import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, loadCache, loadCommits, loadCpu, loadDownloads, loadFlux, loadMerged, loadProm, loadWatching, outcome, running, sha} from "./sources.js";
+import {Card, Chips, Empty, Gauge, Glyph, Icon, LineChart, Long, Meter, More, Row, Stats, TimeAxis, Timeline} from "./ui.js";
 import {Views} from "./hero.js";
 import {Scene} from "./scene.js";
 import {DeployNow, Production, loadBuilds, loadJobs, loadRuns} from "./deploy.js";
@@ -82,6 +82,14 @@ function Deployments(){
     ${ready.length > 0 && html`<${More} title="Show versions"><div class="charts">${ready.map(c => html`<${Chart} key=${c.name} c=${c}/>`)}</div><//>`}<//>`;
 }
 
+// ---------- pull requests ----------
+function Merged(){
+  const m = useStore(s => s.merged), errors = useStore(s => s.errors), most = Math.max(1, ...(m?.repos || []).map(r => r.today + r.yesterday));
+  return html`<${Card} title="Pull requests merged" class="prs" stale=${m && errors["GitHub pull requests"]}>${m ? html`<${Stats} items=${[[m.today, "Today"], [m.yesterday, "Yesterday"]]}/>
+    <div class="gauges">${m.repos.map(r => html`<${Gauge} key=${r.name} name=${r.name} value=${`${r.today} today · ${r.yesterday} yesterday`} pct=${100 * (r.today + r.yesterday) / most}/>`)}</div>
+    <p class="sub foot">In the repos this page's GitHub token can read</p>` : html`<${Empty}>${waiting(errors, "GitHub pull requests")}<//>`}<//>`;
+}
+
 // ---------- last 24 hours ----------
 const LINES = ["#338ced", "#e24d8b", "#c3cad4"];   // told apart by lightness too, for colour-blind eyes; none of them means good or bad
 const CpuChart = ({s, from}) => {
@@ -155,12 +163,12 @@ function App(){
   const prom = useStore(s => s.prom), flux = useStore(s => s.flux), cache = useStore(s => s.cache);
   const views = [
     {id:"now", name:"Now", cls:"top", body:html`<${Latest}/><${Running}/><${TopCpu}/>`},
-    {id:"changes", name:"Changes", bad:flux && (flux.git.ready === "False" || flux.charts.some(c => c.ready === "False")), body:html`<${DeployNow}/><${Production}/><${Deployments}/>`},
+    {id:"changes", name:"Changes", bad:flux && (flux.git.ready === "False" || flux.charts.some(c => c.ready === "False")), body:html`<${DeployNow}/><${Production}/><${Deployments}/><${Merged}/>`},
     {id:"day", name:"24 hours", bad:jobsSince(prom, now() - DAY).some(g => g.runs.at(-1).failed), body:html`<${Day}/>`},
     {id:"images", name:"Images", bad:cache?.missing.length > 0, body:html`<${Images}/>`}];
   return html`<${Scene}/><${Views} views=${views}/>`;
 }
-begin(["now", "changes", "day", "images"], {prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null, runs:null, jobs:null, builds:null});
+begin(["now", "changes", "day", "images"], {prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null, merged:null, runs:null, jobs:null, builds:null});
 render(html`<${App}/>`, document.getElementById("page"));
 
 source("Prometheus", "prom", loadProm, 15000);
@@ -169,6 +177,7 @@ source("SABnzbd", "downloads", loadDownloads, 5000);
 source("Jellyfin", "watching", loadWatching, 5000);
 source("Flux", "flux", loadFlux, 15000);
 source("GitHub", "commits", loadCommits, 60000);
+source("GitHub pull requests", "merged", loadMerged, 120000);
 source("Image cache", "cache", loadCache, 60000);
 source("GitHub Actions", "runs", loadRuns, 20000);
 source("GitHub Actions jobs", "jobs", loadJobs, 15000);

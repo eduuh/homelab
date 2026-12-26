@@ -27,7 +27,7 @@ addEventListener("error", e => fail(`${e.message} (line ${e.lineno})`));
 addEventListener("unhandledrejection", e => fail(String(e.reason)));
 window.fetch = async url => {
   const body = url.includes("/api/prom/") ? {status:"success", data:{result:[]}} : url.endsWith("/apps.json") ? APPS
-    : /\/api\/(deploys|jobs)/.test(url) ? {workflow_runs:[]} : /\/api\/(alerts|commits|watching|upcoming)/.test(url) ? [] : {};
+    : /\/api\/(deploys|jobs)/.test(url) ? {workflow_runs:[]} : url.includes("/api/merged/") ? {total_count:0, items:[]} : /\/api\/(alerts|commits|watching|upcoming)/.test(url) ? [] : {};
   return {ok:true, status:200, type:"basic", json:async () => body};
 };
 const APPS = %s;
@@ -214,6 +214,20 @@ class Pages(unittest.TestCase):
         self.assertEqual(problems(dom), [])
         self.assertEqual(re.findall(r'<b class="">([^<]*)</b><span class="sub">(Download|Upload|Ping)<', dom),
                          [("99 Mbps", "Download"), ("125 Mbps", "Upload"), ("5 ms", "Ping")])
+
+    def test_merged_pull_requests_are_counted_by_day_and_repo(self):
+        # Yesterday has 101, one more than GitHub puts on a page.
+        answer = """<script>{ const quiet = window.fetch, day = t => new Date(t + 3 * 36e5).toISOString().slice(0, 10);
+        const pr = (repo, n) => Array(n).fill({repository_url:`https://api.github.com/repos/eduuh/${repo}`});
+        const pages = {[`${day(Date.now())}/1`]:[3, [...pr("homelab", 2), ...pr("mt5", 1)]],
+          [`${day(Date.now() - 864e5)}/1`]:[101, pr("homelab", 100)], [`${day(Date.now() - 864e5)}/2`]:[101, pr("byte_s", 1)]};
+        window.fetch = async url => { const p = url.startsWith("/api/merged/") && pages[url.slice(12)];
+          return p ? {ok:true, status:200, type:"basic", json:async () => ({total_count:p[0], items:p[1]})} : quiet(url); }; }</script>"""
+        dom = run(standalone("index.html").replace("</script>", "</script>" + answer, 1), CHANGES)
+        self.assertEqual(problems(dom), [])
+        self.assertEqual(re.findall(r'<b class="">(\d+)</b><span class="sub">(Today|Yesterday)<', dom), [("3", "Today"), ("101", "Yesterday")])
+        self.assertEqual(re.findall(r'<span class="n">([\w-]+)</span><span class="num ">(\d+) today · (\d+) yesterday<', dom),
+                         [("homelab", "2", "100"), ("mt5", "1", "0"), ("byte_s", "0", "1")])
 
     def test_deploy_now_asks_first_then_sends_the_product_and_branch(self):
         page = """<script>{ const sent = [], quiet = window.fetch, $$ = s => document.querySelector(".ship " + s);
