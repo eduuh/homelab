@@ -4,7 +4,7 @@ import {DAY, ago, clock, dur, machine, now} from "../site";
 import {useTick, useWide, useWidth, waiting} from "../hooks";
 import {PageRoot, useData, usePick, useView} from "../page";
 import {BY_HAND, KINDS, activity, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, outcome, running, sha, type ActivityState, type CachedImage, type Change as Changed, type Group, type Item as Work, type Kind} from "../sources";
-import {Card, Chips, Empty, Glyph, Icon, LineChart, Long, Meter, More, Row, TimeAxis, Timeline, type IconName} from "../ui";
+import {Card, Chips, Empty, Gauge, Glyph, Icon, LineChart, Long, Meter, More, Row, Stats, TimeAxis, Timeline, type IconName} from "../ui";
 import {Views} from "../hero";
 import {Scene} from "../scene";
 import {DeployNow, Production} from "../deploy";
@@ -88,6 +88,14 @@ function Deployments(){
     {ready.length > 0 && <More title="Show versions"><div className="charts">{ready.map(c => <Chart key={c.name} c={c}/>)}</div></More>}</Card>;
 }
 
+// ---------- pull requests ----------
+function Merged(){
+  const m = usePick(activity, s => s.merged), errors = usePick(activity, s => s.errors), most = Math.max(1, ...(m?.repos || []).map(r => r.today + r.yesterday));
+  return <Card title="Pull requests merged" className="prs" stale={m && errors["GitHub pull requests"]}>{m ? <><Stats items={[[m.today, "Today"], [m.yesterday, "Yesterday"]]}/>
+    <div className="gauges">{m.repos.map(r => <Gauge key={r.name} name={r.name} value={`${r.today} today · ${r.yesterday} yesterday`} pct={100 * (r.today + r.yesterday) / most}/>)}</div>
+    <p className="sub foot">In the repos this page's GitHub token can read</p></> : <Empty>{waiting(errors, "GitHub pull requests")}</Empty>}</Card>;
+}
+
 // ---------- last 24 hours ----------
 const LINES = ["#338ced", "#e24d8b", "#c3cad4"];   // told apart by lightness too, for colour-blind eyes; none of them means good or bad
 const CpuChart = ({s, from}: {s: ActivityState; from: number}) => {
@@ -164,7 +172,7 @@ function App(){
   const prom = usePick(activity, s => s.prom), flux = usePick(activity, s => s.flux), cache = usePick(activity, s => s.cache);
   const views = [
     {id:"now", name:"Now", cls:"top", body:<><Latest/><Running/><TopCpu/></>},
-    {id:"changes", name:"Changes", bad:flux && (flux.git.ready === "False" || flux.charts.some(c => c.ready === "False")), body:<><DeployNow/><Production/><Deployments/></>},
+    {id:"changes", name:"Changes", bad:flux && (flux.git.ready === "False" || flux.charts.some(c => c.ready === "False")), body:<><DeployNow/><Production/><Deployments/><Merged/></>},
     {id:"day", name:"24 hours", bad:jobsSince(prom, now() - DAY).some(g => g.runs.at(-1)!.failed), body:<Day/>},
     {id:"images", name:"Images", bad:(cache?.missing.length ?? 0) > 0, body:<Images/>}];
   return <><Scene/><Views views={views}/></>;

@@ -196,6 +196,20 @@ export async function loadCommits(): Promise<Commit[]>{
   }
   return out;
 }
+// How many pull requests were merged today and yesterday, by repo. A day is Nairobi's, as in nginx. GitHub gives 100
+// at a time and at most 1000, so past that the repos add up to less than the total.
+export interface Merged { today: number; yesterday: number; repos: {name: string; today: number; yesterday: number}[] }
+const nairobi = (t: number) => new Date((t + 3 * 3600) * 1000).toISOString().slice(0, 10);
+async function mergedOn(day: string){
+  const first = await getJSON(`/api/merged/${day}/1`), pages = Math.min(10, Math.ceil(first.total_count / 100));
+  const rest = await Promise.all(Array.from({length:Math.max(0, pages - 1)}, (_, i) => getJSON(`/api/merged/${day}/${i + 2}`)));
+  return {total:first.total_count as number, repos:[first, ...rest].flatMap(p => p.items).map((i: {repository_url: string}) => i.repository_url.split("/").at(-1)!)};
+}
+export async function loadMerged(): Promise<Merged>{
+  const [today, yesterday] = await Promise.all([now(), now() - DAY].map(t => mergedOn(nairobi(t)))), by: Record<string, Merged["repos"][number]> = {};
+  for (const [key, day] of [["today", today], ["yesterday", yesterday]] as const) for (const r of day.repos) (by[r] ||= {name:r, today:0, yesterday:0})[key]++;
+  return {today:today.total, yesterday:yesterday.total, repos:Object.values(by).sort((a,b) => b.today - a.today || b.yesterday - a.yesterday || a.name.localeCompare(b.name))};
+}
 const liveAt = (s: ActivityState) => s.commits ? s.commits.findIndex(c => c.sha === sha(s.flux!.git.revision)) : -1;
 // Kubernetes' reasons are single words, like BuildFailed.
 const plain = (r?: string) => (r || "unknown reason").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
@@ -385,6 +399,7 @@ export const activity = page(["now", "changes", "day", "images"], {
   watching: jellyfin,
   flux: source("activity-flux", "Flux", loadFlux, 15000),
   commits: source("activity-commits", "GitHub", loadCommits, 60000),
+  merged: source("activity-merged", "GitHub pull requests", loadMerged, 120000),
   cache: source("activity-cache", "Image cache", loadCache, 60000),
   runs: source("activity-runs", "GitHub Actions", loadRuns, 20000),
   jobs: source("activity-jobs", "GitHub Actions jobs", loadJobs, 15000),
