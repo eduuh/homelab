@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/mt5-web:sha-b8c4206@sha256:a9c8c4c49f4b38d62d913a95c3e0bd4aceddb85b21f9c27101f382779cfbd315
+          image: ghcr.io/eduuh/mt5-web:sha-4cc116a@sha256:37d162f297f17a5ed445cea6b6ff430dca895246cf7e39250a4cd4f53d1e2867
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
