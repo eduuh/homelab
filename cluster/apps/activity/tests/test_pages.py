@@ -60,7 +60,7 @@ window.fetch = async url => {{
 
 
 def with_ci(html):
-    """The page with an idle-looking desktop where atlas's runner and wira360's release runner have a job, and one on the ThinkPad."""
+    """The page with an idle-looking desktop where homelab's runner and wira360's release runner have a job, and one on the ThinkPad."""
     node = "intel-w-desktop"
     answers = f"""<script>
 const quiet = window.fetch, row = (metric, v) => ({{metric, value:[0, String(v)]}}), ago10 = Date.now() / 1000 - 600;
@@ -176,7 +176,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(problems(dom), [])
         dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
         self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom),
-                         ["CI for atlas · Desktop", "CI for wira360 · ThinkPad", "Release of wira360 · Desktop"])
+                         ["CI for homelab · Desktop", "CI for wira360 · ThinkPad", "Release of wira360 · Desktop"])
         self.assertEqual(len(re.findall(r"Busy for 10&nbsp;min", dom)), 1)
 
     def test_deploy_now_asks_first_then_sends_the_product_and_branch(self):
