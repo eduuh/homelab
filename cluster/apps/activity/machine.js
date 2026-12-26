@@ -97,7 +97,7 @@ function fromUrl(){
 addEventListener("hashchange", fromUrl);
 addEventListener("resize", () => { const d = last[shown]; if (d) for (const id of Object.keys(d.graphs)) plot(id, d.graphs[id], d.end); });
 sheet(box);
-box.addEventListener("close", () => { shown = ""; clearTimeout(timer); hideTip(); if (location.hash) history.replaceState(null, "", location.pathname + location.search); });
+box.addEventListener("close", () => { shown = ""; clearTimeout(timer); hideTip(); dropHash(); });
 box.addEventListener("pointermove", e => {
   const svg = e.target.closest("[data-plot]"), g = svg && GRAPHS[svg.dataset.plot]; if (!g) return;
   const r = svg.getBoundingClientRect(), t = Math.round((g.t0 + (e.clientX - r.left) / r.width * DAY) / STEP) * STEP, x = (t - g.t0) / DAY * r.width, c = svg.querySelector(".cross");

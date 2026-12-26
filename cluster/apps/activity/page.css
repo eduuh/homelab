@@ -19,8 +19,9 @@
 
 .clause{display:inline-block}
 /* Parts of a sentence with a dot between them. The dot belongs to the part after it, and is out of sight at the start of a line. */
-.say{display:block;margin-left:-.75em}.say .clause{position:relative;padding-left:.75em}.say .whole::before{content:"·";position:absolute;left:.12em}
-.view{margin-bottom:12px}.top.view{gap:12px}
+.say{display:block;margin-left:-.75em}.say .clause{position:relative;padding-left:.75em}.say .whole::before{content:"·";position:absolute;left:.12em}.sub>.say{clip-path:inset(0 0 0 .75em)}
+/* Clear of the tabs, which stay at the top, when a card is brought into view. */
+.view,.card{scroll-margin-top:72px}.view{margin-bottom:12px}.top.view{gap:12px}
 
 /* ---------- parts of the page ---------- */
 .tabs{position:sticky;top:0;z-index:4;margin:0 -12px;padding:10px 12px;background:var(--bg);display:grid;grid-auto-flow:column;grid-auto-columns:auto}
@@ -28,7 +29,7 @@
 .tabs button:first-child{border-radius:13px 0 0 13px}.tabs button:last-child{border-radius:0 13px 13px 0}
 .tabs [aria-pressed=true]{color:var(--text);z-index:0}
 .tabs [aria-pressed=true]::before{content:"";position:absolute;z-index:-1;inset:4px;border-radius:10px;background:#383d45}
-.tabs i{display:inline-block;width:7px;height:7px;margin:0 0 9px 3px;border-radius:50%;background:var(--red);vertical-align:middle}
+.tabs i{display:inline-block;width:7px;height:7px;margin:0 0 9px 3px;border-radius:50%;background:var(--red);vertical-align:middle}.tabs i.warn{background:var(--amber)}
 
 .scene{margin-bottom:2px;border-radius:20px;background:linear-gradient(var(--sky1),color-mix(in srgb,var(--sky2) 42%,var(--sky1)))}
 .scene header{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:baseline;padding:18px 18px 14px}
@@ -41,7 +42,7 @@
 .brief .clause:not(.whole){display:inline;padding:0}.brief .say:not(:has(.whole)){margin:0}
 .rest{padding:2px 8px;border-radius:9px;background:#ffd9d6;color:#5c0f14;font-size:13px;font-weight:700}
 /* The whole line is the button. */
-.back{grid-column:4;display:grid;padding:0;border:0;background:none;cursor:pointer}.back::after{content:"";position:absolute;inset:0;border-radius:20px}.back .ic{width:18px;height:18px;stroke:rgba(255,255,255,.7)}
+.back{grid-column:4;display:grid;padding:0;border:0;background:none;cursor:pointer}.back::after{content:"";position:absolute;inset:0;border-radius:20px}.back .ic{width:18px;height:18px;stroke:rgba(255,255,255,.7);transform:rotate(90deg)}
 
 .alerts{position:relative;display:grid;gap:1px;margin:0 12px 12px;border-radius:12px;overflow:hidden}
 .alerts.off{display:none}
@@ -67,7 +68,7 @@
 .chips [aria-pressed=true]{background:#383d45;border-color:var(--mute);color:var(--text)}
 .btn{font-size:15px;min-height:44px}
 .btn.wide{width:100%;min-height:46px;margin-top:14px;border-radius:12px}
-.chart{padding:10px 0}.chart b{font-weight:560}.chart i{width:8px;height:8px}
+.chart{min-height:44px;padding:11px 0}.chart b{font-weight:560}.chart i{width:8px;height:8px}
 summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:0 12px 0 14px;border-radius:12px;background:var(--panel2);font-size:15px;font-weight:600;list-style:none;cursor:pointer}
 summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;height:16px;stroke:var(--soft);transition:transform .2s}details[open]>summary .ic,[aria-expanded=true] .last .ic{transform:rotate(90deg)}
 .axis span{font-size:13px;color:var(--soft)}
@@ -123,7 +124,7 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
 /* ---------- bars with a name ---------- */
 .gauges{display:grid;gap:16px}.gauge .n{font-weight:560;white-space:normal;overflow-wrap:anywhere}.gauge .num{font-weight:600}.gauge .sub{margin-top:5px}
 #page .full .bar i{background:var(--red)}#page .foot{margin:14px 0 0}
-.tag{display:inline-block;vertical-align:1px;margin-left:4px;padding:1px 7px;border-radius:7px;background:rgba(51,140,237,.22);color:#a9d0fb;font-size:12.5px;font-style:normal;font-weight:650}
+.tag{display:inline-block;vertical-align:1px;margin-left:4px;padding:1px 7px;border-radius:7px;background:rgba(51,140,237,.22);color:#a9d0fb;font-size:12.5px;font-style:normal;font-weight:650}.tag.old{background:rgba(245,176,65,.18);color:#ffd58a;font-stretch:100%;letter-spacing:0;vertical-align:3px}.lead{margin:-6px 0 14px}
 .half{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}.half>div>.view:last-child{margin-bottom:0}
 .view:not(.top)>.card+.card{margin-top:12px}.view>.half:last-child{margin-bottom:0}
 .wait{color:var(--amber)}.run.warned{background:var(--amber)}
@@ -133,9 +134,9 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
 .sheet .head .who{min-width:0}.sheet .shut{padding:0;width:44px;display:grid;place-items:center;margin-left:auto;flex:none}.sheet .shut .ic{width:20px;height:20px;stroke:var(--text)}
 .sheet .btn.wide{display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 18px;text-decoration:none}.sheet .btn.go .ic{stroke:#fff}
 .sheet .specs{font-size:15px}.sheet .pair .legend{margin-bottom:12px}.sheet .cpu{margin-top:0}.sheet .cpu .plot,.sheet .cpu .axis{margin-left:52px}.sheet .values{grid-template-columns:none}
-@media (max-width:360px){#page .long:not(.brief) h1{font-size:29px}.scene:not(.brief):not(.home) header{grid-template-columns:minmax(0,1fr)}#page .scene:not(.brief) #updated{order:2;justify-self:start}.items .item{grid-template-columns:32px minmax(0,1fr) auto;gap:0 10px}.items .glyph{width:32px;height:32px;border-radius:10px}.items .fig{font-size:19px}}
+@media (max-width:360px){#page .long:not(.brief) h1{font-size:29px}#page .brief.long h1{font-size:18px}.brief.long header{column-gap:9px}.scene:not(.brief):not(.home) header{grid-template-columns:minmax(0,1fr)}#page .scene:not(.brief) #updated{order:2;justify-self:start}.items .item{grid-template-columns:32px minmax(0,1fr) auto;gap:0 10px}.items .glyph{width:32px;height:32px;border-radius:10px}.items .fig{font-size:19px}}
 @media (min-width:861px){
-  .view,.top.view,.scene{margin-bottom:16px}.top.view{gap:16px}
+  .view,.card{scroll-margin-top:16px}.view,.top.view,.scene{margin-bottom:16px}.top.view{gap:16px}
   .tabs{display:none}
   .scene{background:linear-gradient(var(--sky1),var(--sky2) 78%)}
   .scene header,.brief header{display:flex;min-height:0;flex-wrap:wrap;gap:2px 18px;padding:24px 28px 0;align-items:baseline}
@@ -165,6 +166,7 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
   .strip,.strip.off{display:flex;gap:36px;padding:16px 28px 22px;border:0}.strip>div,.strip>div+div{padding:0;border:0}.strip .fig{font-size:26px}
   .items .item.opens+.item.opens,.items .item+.item.opens{border:0}.items .opens:hover .n{text-decoration:underline;text-underline-offset:3px}
   .half{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}.view:not(.top)>.card+.card{margin-top:16px}
+  .half>div{display:flex;flex-direction:column}.half>div>.card:last-child{flex:1}
   .stats b{font-size:24px}
   .roomy .tl{grid-template-columns:minmax(0,1fr) 220px}.roomy :is(.plot,.axis){grid-column:1;margin-left:40px}.roomy .legend h3{grid-column:2}.roomy .values{grid-column:2;grid-row:2}.roomy .values{grid-template-columns:none}.roomy .values>div{align-items:center}
   /* A panel is too narrow for the three columns. */

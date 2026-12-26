@@ -70,49 +70,52 @@ async function loadReleases(){
 const safe = u => /^https?:/.test(u) ? u : "https://alertmanager.eduuh.com";
 const critical = a => a.labels.severity === "critical";
 const JOB = b => b.job === "postgres-backup" ? `${b.ns[0].toUpperCase()}${b.ns.slice(1)} database` : {"daily-backup":"Volumes, daily", "weekly-backup":"Volumes, weekly", "etcd-snapshot":"Cluster state (etcd)"}[b.job] || b.job;
-// One line per check: name, icon, figure, words, state, the view that explains it. No answer is grey, never green.
-function checks({d, alerts}){
+// One line per check: name, icon, figure, words, state, the view and card that explain it. No answer is grey, never green,
+// and neither is an old one: what was wrong stays wrong until something says otherwise.
+function checks({d, alerts, errors}){
   const one = (name, icon, view, n, bad, badText, okText, grave) => n ? {name, icon, view, n:bad || n, words:bad ? badText : okText, cls:bad ? grave ? "bad" : "warn" : "good"} : {name, icon, view, n:"–", words:"No data", cls:""};
-  const lost = d?.sick.filter(v => v.lost).length, stuck = d?.flux.filter(f => !f.ok && !f.busy).length, off = d?.nodes.filter(n => !n.ready).length, late = d?.backups.filter(b => b.late).length, cert = d?.certs[0]?.days;
+  const lost = d?.sick.filter(v => v.lost).length, stuck = d?.flux.filter(f => !f.ok && !f.busy).length, off = d?.nodes.filter(n => !n.ready).length, late = d?.backups.filter(b => b.late).length, cert = d?.certs[0]?.days, full = d?.nodes.filter(isFull).length;
   return [
     alerts ? {name:"Alerts", icon:"bell", view:"now", n:alerts.length, words:"firing", cls:!alerts.length ? "good" : alerts.some(critical) ? "bad" : "warn"} : one("Alerts", "bell", "now"),
     d && d.checked < d.total && !d.down.length ? {name:"Apps", icon:"apps", view:"apps", n:d.total - d.checked, words:"not checked", cls:"warn"} : one("Apps", "apps", "apps", d?.checked, d?.down.length, "down", "up", true),
-    one("Machines", "server", "now", d?.nodes.length, off, "not ready", "ready", true),
+    one("Machines", "server", "now", d?.nodes.length, off || full, off ? "not ready" : "almost full", "ready", off),
     one("Backups", "clock", "backups", d?.backups.length, late, "overdue", "on time", true),
     one("Volumes", "db", "backups", d && d.healthy.length + d.sick.length, d?.sick.length, lost ? "without a good copy" : "short of a copy", "healthy", lost),
     one("Git", "git", "apps", d?.flux.length, stuck, "not in sync", "in sync", true),
-    cert == null ? one("Certificates", "lock", "backups") : {name:"Certificates", icon:"lock", view:"backups", n:cert, words:cert < CERT_DAYS ? "days left, not renewing" : "days left", cls:cert < CERT_DAYS ? "warn" : "good"}];
+    cert == null ? one("Certificates", "lock", "backups") : {name:"Certificates", icon:"lock", view:"backups", n:cert, words:cert < CERT_DAYS ? "days left, not renewing" : "days left", cls:cert < CERT_DAYS ? "warn" : "good"}]
+    .map(c => ({...c, source:c.name === "Alerts" ? "Alertmanager" : "Prometheus"})).map(c => errors[c.source] && c.cls === "good" ? {...c, cls:"", words:c.name === "Certificates" ? c.words : `${c.words} earlier`} : c);
 }
+const isFull = n => ["Memory", "Disk"].some(k => n[k] >= FULL);
 const HUE = {good:"#3ecf6e", warn:"#f5b041", bad:"#ff5c5c", "":"#7d8590"};
 // "Machines, Git and certificates": Git is a name, the others are words.
 const names = (list, start) => list.map((c, i) => (c.name === "Git" || start && !i ? c.name : c.name.toLowerCase()) + (i < list.length - 2 ? ", " : i === list.length - 2 ? " and " : "")).join("");
 // On a phone what is wrong comes first, one line each, and what is fine is a small grid below. On a wide screen they are lamps on a desk.
 function Check({c, alone}){
   const wide = useWide();
-  return html`<button type="button" class="check ${c.cls} ${alone ? "alone" : ""}" onClick=${() => showView(c.view)}>${wide ? html`<${Raw} as="svg" class="lamp" viewBox="0 0 120 110" aria-hidden="true" code='<path d="M60 80v26M44 108h32" stroke="#0c1422" stroke-width="6" stroke-linecap="round"/><circle class="glow" cx="60" cy="46" r="45"/><circle class="face" cx="60" cy="46" r="34"/>'/><${Icon} name=${c.icon}/>` : html`<${Glyph} icon=${c.icon} color=${HUE[c.cls]}/>`}
+  return html`<button type="button" class="check ${c.cls} ${alone ? "alone" : ""}" onClick=${() => showView(c.view, c.name.toLowerCase())}>${wide ? html`<${Raw} as="svg" class="lamp" viewBox="0 0 120 110" aria-hidden="true" code='<path d="M60 80v26M44 108h32" stroke="#0c1422" stroke-width="6" stroke-linecap="round"/><circle class="glow" cx="60" cy="46" r="45"/><circle class="face" cx="60" cy="46" r="34"/>'/><${Icon} name=${c.icon}/>` : html`<${Glyph} icon=${c.icon} color=${HUE[c.cls]}/>`}
     <span class="cap"><b>${c.name}</b><i>${c.n}</i><span>${c.words}</span></span>${!wide && html`<${Icon} name="next" class="ic go"/>`}</button>`;
 }
 function Top({s}){
   const {d, alerts, errors, view} = s, lost = errors.Prometheus || errors.Alertmanager, list = checks(s), wide = useWide(), sick = list.filter(c => c.cls === "bad" || c.cls === "warn"), grave = sick.some(c => c.cls === "bad"), unsure = list.filter(c => !c.cls);
   // One source not answering does not hide what the other one says is broken right now.
-  const known = lost && sick.some(c => c.cls === "bad" && !errors[c.name === "Alerts" ? "Alertmanager" : "Prometheus"]);
+  const known = lost && sick.some(c => c.cls === "bad" && !errors[c.source]);
   const [cls, title] = known ? ["alarm", "Needs attention"] : lost ? ["lost", "Unknown"] : !d || !alerts ? ["lost", "Loading…"] : grave ? ["alarm", "Needs attention"] : sick.length || unsure.length ? ["warn", "Worth a look"] : ["quiet", "All good"];
   const say = c => c.name === "Alerts" ? `${c.n} ${c.n === 1 ? "alert" : "alerts"} firing` : c.name === "Git" ? `${c.n} ${c.n === 1 ? "change" : "changes"} from git not in sync` : c.name === "Certificates" ? "A certificate is not renewing" : `${c.n} ${c.n === 1 ? c.name.toLowerCase().replace(/s$/, "") : c.name.toLowerCase()} ${c.words}`;
-  const old = known && lost && d;
-  const why = lost && !known ? d ? "Showing the last data received" : "Some checks did not answer" : !known && (!d || !alerts) ? "" : [...sick.map(say), ...(unsure.length ? [`no data for ${names(unsure)}`] : old ? ["showing the last data received"] : [])].join(" · ") || "No alerts, every app is up and backups are on time";
+  const gap = unsure.length > 0 && `o ${unsure.some(c => c.n === "–") ? "" : "new "}data for ${names(unsure)}`;
+  const why = lost && !known ? d ? "Showing the last data received" : "Some checks did not answer" : !known && (!d || !alerts) ? "" : [...sick.map(say), ...(gap ? ["n" + gap] : [])].join(" · ") || "No alerts, every app is up and backups are on time";
   // On a phone what is fine shrinks to one line as soon as something is not, so the alerts below stay in reach.
   const fine = wide || !sick.length ? [] : list.filter(c => c.cls === "good");
   const order = wide ? list : [...sick.sort((a, b) => (b.cls === "bad") - (a.cls === "bad")), ...list.filter(c => !sick.length && !sick.includes(c))];
-  return html`<${Hero} page="Health" from="Prometheus" cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? `${sick.length} checks need a look` : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && order.length % 2 === 1}/>`)}${fine.length > 0 && html`<p class="fine"><${Icon} name="check"/><span>${names(fine, true)} ${fine.length === 1 && !/s$/.test(fine[0].name) ? "is" : "are"} fine</span></p>`}${!wide && sick.length > 0 && (unsure.length > 0 || old) && html`<p class="fine none"><${Icon} name="alert"/><span>${unsure.length ? `No data for ${names(unsure)}` : "Showing the last data received"}</span></p>`}</div>`}<//>`;
+  return html`<${Hero} page="Health" from="Prometheus" cls=${cls} title=${title} why=${why} short=${sick.length > 1 ? `${sick.length} checks need a look` : null}>${(d || alerts) && html`<div class="checks ${view === "now" ? "" : "off"} ${sick.length ? "" : "calm"}"><div class="desk"/>${order.map(c => html`<${Check} key=${c.name} c=${c} alone=${c === order.at(-1) && order.length % 2 === 1}/>`)}${fine.length > 0 && html`<p class="fine"><${Icon} name="check"/><span>${names(fine, true)} ${fine.length === 1 && !/s$/.test(fine[0].name) ? "is" : "are"} fine</span></p>`}${!wide && sick.length > 0 && gap && html`<p class="fine none"><${Icon} name="alert"/><span>N${gap}</span></p>`}</div>`}<//>`;
 }
 
 // ---------- now ----------
-const Alerting = ({s}) => html`<${Card} title="Alerts now" note=${s.alerts?.length > 1 && s.alerts.length} stale=${s.alerts && s.errors.Alertmanager}>${!s.alerts ? html`<${Empty}>${waiting(s.errors, "Alertmanager")}<//>` : html`<div class="items">
+const Alerting = ({s}) => html`<${Card} id="alerts" title="Alerts now" note=${s.alerts?.length > 1 && s.alerts.length} stale=${s.alerts && s.errors.Alertmanager}>${!s.alerts ? html`<${Empty}>${waiting(s.errors, "Alertmanager")}<//>` : html`<div class="items">
   ${s.alerts.map(a => html`<${Row} key=${a.fingerprint} icon="alert" color=${critical(a) ? "#ff5c5c" : "#f5b041"} label=${a.labels.severity} title=${a.labels.alertname} href=${safe(a.generatorURL)} name=${alertTitle(a)}
     sub=${html`<span class=${critical(a) ? "bad" : "wait"}>${critical(a) ? "Critical" : "Warning"}</span> · started ${ago(Date.parse(a.startsAt) / 1000)}${a.labels.namespace && html` <span class="clause">in ${a.labels.namespace}</span>`}`}/>`)}
   ${!s.alerts.length && html`<${Row} icon="check" color="#3ecf6e" name="No alerts" sub="Nothing is firing"/>`}</div>`}<//>`;
 const small = v => v == null ? "–" : html`${Math.round(v)}<small>%</small>`;
-const Machines = ({s}) => html`<${Card} title="Machines" stale=${s.d && s.errors.Prometheus}>${!s.d ? html`<${Empty}>${waiting(s.errors, "Prometheus")}<//>` : html`<div class="machines">${s.d.nodes.map(n => html`<a class="mach" key=${n.name} href="#${n.name}"><div class="row"><b class=${n.ready ? "" : "bad"}>${machine(n.name)}${n.ready ? "" : ", not ready"}</b><${Icon} name="next" class="ic go"/></div>
+const Machines = ({s}) => html`<${Card} id="machines" title="Machines" stale=${s.d && s.errors.Prometheus}>${!s.d ? html`<${Empty}>${waiting(s.errors, "Prometheus")}<//>` : html`<div class="machines">${s.d.nodes.map(n => html`<a class="mach" key=${n.name} href="#${n.name}"><div class="row"><b class=${n.ready ? "" : "bad"}>${machine(n.name)}${n.ready ? "" : ", not ready"}</b><${Icon} name="next" class="ic go"/></div>
   <div class="uses">${["CPU","Memory","Disk"].map(k => html`<div key=${k} class=${k !== "CPU" && n[k] >= FULL ? "full" : ""}><span class="sub">${k}</span><b class="fig">${small(n[k])}</b><div class="bar"><i style="width:${n[k] || 0}%"/></div></div>`)}</div></a>`)}</div>`}<//>`;
 
 // ---------- backups, storage and certificates ----------
@@ -124,32 +127,32 @@ function Squares({list, label}){
 }
 const copy = v => v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild" : `Rebuilding, ${Math.round(v.pct)}%`;
 function Safety({s}){
-  const d = s.d, wide = useWide();
+  const d = s.d;
   if (!d) return html`<${Card} title="Time since each backup"><${Empty}>${waiting(s.errors, "Prometheus")}<//><//>`;
   const all = d.healthy.length + d.sick.length, stale = s.errors.Prometheus;
-  return html`<div class="half"><${Card} title="Time since each backup" stale=${stale}>${d.backups.length ? html`<div class="gauges">${d.backups.map(b => html`<${Gauge} key="${b.ns}/${b.job}" name=${JOB(b)} bad=${b.late} value=${b.last ? `${ago(b.last)}${b.late ? ", overdue" : ""}` : b.late ? "Never" : "Not run yet"} pct=${b.last ? share(now() - b.last, late(b.job)) : b.late ? 100 : 0}/>`)}</div><p class="sub foot">A full bar means the backup is overdue.</p>` : html`<p class="bad">No backup job metrics</p>`}<//>
-    <div><${Card} title="Storage volumes" class="view" stale=${stale}>${all ? html`<div class="items">${d.sick.map(v => html`<${Row} key=${v.pvc} icon="db" color=${v.lost ? "#ff5c5c" : "#f5b041"} name=${v.pvc} bad=${v.lost} sub=${v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild its second copy" : "Rebuilding its second copy"} pct=${v.pct == null ? null : +v.pct}/>`)}
+  return html`<div class="half"><${Card} id="backups" title="Time since each backup" stale=${stale}>${d.backups.length ? html`<p class="sub lead">A full bar means it is overdue</p><div class="gauges">${d.backups.map(b => html`<${Gauge} key="${b.ns}/${b.job}" name=${JOB(b)} bad=${b.late} value=${b.last ? `${ago(b.last)}${b.late ? ", overdue" : ""}` : b.late ? "Never" : "Not run yet"} pct=${b.last ? share(now() - b.last, late(b.job)) : b.late ? 100 : 0}/>`)}</div>` : html`<p class="bad">No backup job metrics</p>`}<//>
+    <div><${Card} id="volumes" title="Storage volumes" class="view" stale=${stale}>${all ? html`<div class="items">${d.sick.map(v => html`<${Row} key=${v.pvc} icon="db" color=${v.lost ? "#ff5c5c" : "#f5b041"} name=${v.pvc} bad=${v.lost} sub=${v.lost ? "No good copy" : v.pct == null ? "Waiting to rebuild its second copy" : "Rebuilding its second copy"} pct=${v.pct == null ? null : +v.pct}/>`)}
         <${Row} icon="check" color="#3ecf6e" name="${d.sick.length ? d.healthy.length : `All ${all}`} volumes healthy" sub="Every copy is in place"/></div>
         <${Squares} label="${all} volumes, ${d.sick.length} short of a copy" list=${[...d.sick.map(v => [v.pvc, v.lost ? "bad" : "warn", copy(v)]), ...d.healthy.map(p => [p, "", "healthy"])]}/>` : html`<p class="bad">No Longhorn metrics</p>`}<//>
-      ${!wide && html`<${Certs} s=${s}/>`}</div></div>`;
+      <${Certs} s=${s}/></div></div>`;
 }
 // Renewed long before they run out, so a bar would say little.
-const Certs = ({s}) => { const d = s.d; return html`<${Card} title="Certificates" class="view" stale=${s.errors.Prometheus}>${d.certs.length ? html`<div class="items">${d.certs.map(c => html`<${Row} key=${c.name} icon="lock" color=${c.days < CERT_DAYS ? "#f5b041" : "#3ecf6e"} name=${c.name} sub=${c.days < CERT_DAYS ? "Should have been renewed by now" : "Renews by itself"} fig=${html`${c.days}<small> days left</small>`}/>`)}</div>` : html`<p class="bad">No certificate metrics</p>`}<//>`; };
+const Certs = ({s}) => { const d = s.d; return html`<${Card} id="certificates" title="Certificates" class="view" stale=${s.errors.Prometheus}>${d.certs.length ? html`<div class="items">${d.certs.map(c => html`<${Row} key=${c.name} icon="lock" color=${c.days < CERT_DAYS ? "#f5b041" : "#3ecf6e"} name=${c.name} sub=${c.days < CERT_DAYS ? "Should have been renewed by now" : "Renews by itself"} fig=${html`${c.days}<small> days left</small>`}/>`)}</div>` : html`<p class="bad">No certificate metrics</p>`}<//>`; };
 
 // ---------- apps, git and releases ----------
 function Parts({s}){
   const d = s.d, wide = useWide();
   if (!d) return html`<${Card} title="Apps"><${Empty}>${waiting(s.errors, "Prometheus")}<//><//>`;
   const wait = d.flux.filter(f => !f.ok), unseen = d.total - d.checked, stale = s.errors.Prometheus;
-  return html`<div class="half"><${Card} title="Apps" stale=${stale}><div class="items">${d.down.map(a => html`<${Row} key=${a.name} icon="alert" color="#ff5c5c" bad name=${a.name} sub="Down" href="/apps?view=status#${encodeURIComponent(a.name)}"/>`)}
+  return html`<div class="half"><${Card} id="apps" title="Apps" stale=${stale}><div class="items">${d.down.map(a => html`<${Row} key=${a.name} icon="alert" color="#ff5c5c" bad name=${a.name} sub="Down" href="/apps?view=status#${encodeURIComponent(a.name)}"/>`)}
         ${unseen > 0 && html`<${Row} icon="alert" color="#f5b041" name="${unseen} of ${d.total} not checked" sub="No answer from their checks"/>`}
         <${Row} icon=${d.down.length || unseen ? "apps" : "check"} color=${d.down.length || unseen ? "#9aa1ab" : "#3ecf6e"} name=${d.down.length || unseen ? "Every app" : `All ${d.total} apps are up`} sub="Uptime, speed and machine for each" href="/apps?view=status"/></div>
       <${Squares} label="${d.total} apps, ${d.down.length} down" list=${[...d.apps].sort((a, b) => (b.up === "0") - (a.up === "0")).map(a => [a.name, a.up === "1" ? "" : a.up === "0" ? "bad" : "off", a.up === "1" ? "up" : a.up === "0" ? "down" : "not checked", a.url])}/><//>
-    <div><${Card} title="Changes from git" class="view" stale=${stale}>${d.flux.length ? html`<div class="items">${wait.map(f => html`<${Row} key=${f.name} icon=${f.busy ? "cycle" : "alert"} color=${f.busy ? "#5aa5f5" : "#ff5c5c"} bad=${!f.busy} name=${f.name} sub=${f.busy ? "Being applied" : "Not ready"}/>`)}
+    <div><${Card} id="git" title="Changes from git" class="view" stale=${stale}>${d.flux.length ? html`<div class="items">${wait.map(f => html`<${Row} key=${f.name} icon=${f.busy ? "cycle" : "alert"} color=${f.busy ? "#5aa5f5" : "#ff5c5c"} bad=${!f.busy} name=${f.name} sub=${f.busy ? "Being applied" : "Not ready"}/>`)}
         <${Row} icon="check" color="#3ecf6e" name=${wait.length ? `${d.flux.length - wait.length} parts up to date` : `All ${d.flux.length} parts up to date`} sub="What Flux applies. The changes themselves are on Activity" href="/?view=changes"/></div>
-      <${Squares} label="${d.flux.length} parts, ${wait.length} not up to date" list=${d.flux.map(f => [f.name, f.ok ? "" : f.busy ? "busy" : "bad", f.ok ? "up to date" : f.busy ? "being applied" : "not ready"])}/>` : html`<p class="bad">No Flux metrics</p>`}<//>${wide && html`<${Certs} s=${s}/>`}</div></div>
-    <${Card} title="Latest releases" note="of what we run" stale=${s.releases && s.errors.releases}>${s.releases ? html`<div class="charts"><${Long} items=${s.releases} first=${wide ? 12 : 6} noun="releases">${r => { const name = r.repo.split("/")[1], fresh = now() - r.at < 7*DAY;
-      return html`<a class="chart ${fresh ? "new" : "old"}" key=${r.repo} href="https://github.com/${r.repo}/releases" target="_blank" rel="noreferrer"><b>${name}${fresh && html` <em class="tag">New</em>`}</b><span class="sub"><span class="num">${r.tag.replace(/^(version\/|controller-|helm-chart-)/, "")}</span> · <span class="clause">${ago(r.at)}</span></span></a>`; }}<//></div>` : html`<${Empty}>${waiting(s.errors, "releases")}<//>`}<//>`;
+      <${Squares} label="${d.flux.length} parts, ${wait.length} not up to date" list=${d.flux.map(f => [f.name, f.ok ? "" : f.busy ? "busy" : "bad", f.ok ? "up to date" : f.busy ? "being applied" : "not ready"])}/>` : html`<p class="bad">No Flux metrics</p>`}<//>
+    <${Card} title="Latest releases" class="view" note="of what we run" stale=${s.releases && s.errors.releases}>${s.releases ? html`<div class="charts"><${Long} items=${s.releases} first=${wide ? 3 : 6} noun="releases">${r => { const name = r.repo.split("/")[1], fresh = now() - r.at < 7*DAY;
+      return html`<a class="chart ${fresh ? "new" : "old"}" key=${r.repo} href="https://github.com/${r.repo}/releases" target="_blank" rel="noreferrer"><b>${name}${fresh && html` <em class="tag">New</em>`}</b><span class="sub"><span class="num">${r.tag.replace(/^(version\/|controller-|helm-chart-)/, "")}</span> · <span class="clause">${ago(r.at)}</span></span></a>`; }}<//></div>` : html`<${Empty}>${waiting(s.errors, "releases")}<//>`}<//></div></div>`;
 }
 
 // ---------- past alerts ----------
@@ -171,7 +174,7 @@ function Past({s}){
 }
 
 function App(){
-  const s = useAll(), d = s.d, by = Object.fromEntries(checks(s).map(c => [c.name, c.cls])), bad = (...n) => n.some(x => by[x] === "bad" || by[x] === "warn");
+  const s = useAll(), d = s.d, by = Object.fromEntries(checks(s).map(c => [c.name, c.cls])), bad = (...n) => ["bad", "warn"].find(c => n.some(x => by[x] === c));
   return html`<${Top} s=${s}/><${Views} views=${[
     {id:"now", name:"Now", bad:bad("Alerts", "Machines"), body:html`<${Alerting} s=${s}/><${Machines} s=${s}/>`},
     {id:"backups", name:"Backups", bad:bad("Backups", "Volumes", "Certificates"), body:html`<${Safety} s=${s}/>`},

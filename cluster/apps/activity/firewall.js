@@ -1,7 +1,7 @@
 // The Firewall page: what the internet line is doing, and who is on the network.
 import {html, render, useState} from "./preact.js";
 import {begin, source, useAll, useWide, useWidth, waiting} from "./store.js";
-import {Card, Chips, Empty, Glyph, Icon, LineChart, Long, Raw} from "./ui.js";
+import {Card, Chips, Dots, Empty, Glyph, Icon, LineChart, Long, Raw} from "./ui.js";
 import {Hero, Strip, Views} from "./hero.js";
 
 // ---------- loading ----------
@@ -79,7 +79,7 @@ const look = d => /iphone|android|galaxy|pixel|phone|s2\d/i.test(d.name) ? "phon
 function Device({d}){
   const [open, setOpen] = useState(false);
   return html`<div class="device"><button type="button" class="item opens" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Glyph} icon=${look(d)} color=${d.on ? "#3ecf6e" : "#8a929d"} label=${d.on ? "On the network now" : "Away"}/>
-      <span class="txt"><span class="n">${called(d)}${isNew(d) && html` <em class="tag">New</em>`}</span><span class="sub">${d.on ? html`<span class="good">Here now</span>` : `Last seen ${ago(d.last)}`} · ${d.ip}</span></span><${Icon} name="next" class="ic go"/></button>
+      <span class="txt"><span class="n">${called(d)}${isNew(d) && html` <em class="tag">New</em>`}</span><span class="sub"><${Dots} parts=${[d.on ? html`<span class="good">Here now</span>` : `Last seen ${ago(d.last)}`, d.ip]}/></span></span><${Icon} name="next" class="ic go"/></button>
     ${open && html`<dl class="specs"><dt>First seen</dt><dd>${ago(d.first)}</dd><dt>Network</dt><dd>${d.net}</dd><dt>Maker</dt><dd>${d.maker || (made(d.mac) ? "Hidden by a private address" : "Unknown")}</dd><dt>MAC address</dt><dd class="num">${d.mac}</dd></dl>`}</div>`;
 }
 const SHOW = {"Here now":d => d.on, New:isNew};
@@ -99,9 +99,9 @@ function Devices({s}){
 
 // ---------- page ----------
 function Top({s}){
-  const n = s.internet, d = s.devices, bad = s.errors["Internet use"], down = n?.down.at(-1), old = n && (!down || now() - down[0] > 900), here = d?.filter(x => x.on).length, fresh = d?.filter(isNew).length;
+  const n = s.internet, d = !s.errors.Devices && s.devices, bad = s.errors["Internet use"], down = n?.down.at(-1), old = n && (!down || now() - down[0] > 900), here = d && d.filter(x => x.on).length, fresh = d && d.filter(isNew).length;
   const why = [n && !old ? `${mbps(n.up.at(-1)?.[1] || 0)} up` : "", d ? `${here} ${here === 1 ? "device" : "devices"} here` : "", fresh ? `${fresh} new this week` : ""].filter(Boolean).join(" · ") || (bad ? "The firewall figures did not answer" : "");
-  return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${!n ? bad ? "Unknown" : "Loading…" : old ? "No figures" : html`${mbps(down?.[1] || 0)}<small> down</small>`} why=${why} short=${n && !old && d ? `${mbps(n.up.at(-1)?.[1] || 0)} up · ${here} ${here === 1 ? "device" : "devices"}` : null}>
+  return html`<${Hero} page="Firewall" from="Internet use" cls=${!n || bad || old ? "lost" : "quiet"} title=${!n ? bad ? "Unknown" : "Loading…" : old ? "No figures" : mbps(down[1])} unit=${n && !old && "down"} why=${why} short=${n && !old && d ? `${mbps(n.up.at(-1)?.[1] || 0)} up · ${here} ${here === 1 ? "device" : "devices"}` : null}>
     ${n && html`<${Strip} items=${[["Down today", n.days.at(-1).all == null ? "–" : big(n.days.at(-1).all)], ["7 days", n.week == null ? "–" : big(n.week)], ["30 days", n.month == null ? "–" : big(n.month)]]}/>`}<//>`;
 }
 const App = () => { const s = useAll();

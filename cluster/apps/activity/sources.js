@@ -96,7 +96,7 @@ export async function loadCpu(){
 export async function loadDownloads(){
   const [q, h] = await Promise.all([getJSON("/api/downloads"), getJSON("/api/unpacking")]);
   if (!q.queue || !h.history) throw new Error(q.error || h.error || "unexpected answer");
-  return {queue:q.queue, moving:q.queue.status === "Downloading", unpacking:h.history.slots.filter(s => !["Completed","Failed"].includes(s.status))};
+  return {queue:q.queue, moving:q.queue.status === "Downloading", done:h.history.slots.filter(s => ["Completed","Failed"].includes(s.status)), unpacking:h.history.slots.filter(s => !["Completed","Failed"].includes(s.status))};
 }
 export const loadWatching = async () => (await getJSON("/api/watching")).filter(s => s.NowPlayingItem);
 

@@ -45,16 +45,20 @@ const ICON = {
 const raw = s => ({__html:s});
 export const Icon = ({name, class:cls = "ic", ...rest}) => html`<svg class=${cls} viewBox="0 0 24 24" aria-hidden="true" ...${rest} dangerouslySetInnerHTML=${raw(ICON[name])}/>`;
 
-export const Card = ({title, note, bad, stale, class:cls = "", children}) => html`<section class="card ${cls} ${stale ? "stale" : ""}">
-  <h2>${title}${note && html` <span class="note ${bad ? "bad" : "sub"}">${note}</span>`}</h2>${children}</section>`;
+// stale: the last answer is still shown, but the source has stopped answering.
+export const Card = ({id, title, note, bad, stale, class:cls = "", children}) => html`<section id=${id} class="card ${cls} ${stale ? "stale" : ""}">
+  <h2>${title}${note && html` <span class="note ${bad ? "bad" : "sub"}">${note}</span>`}${stale && html` <span class="tag old">Old data</span>`}</h2>${children}</section>`;
 export const Empty = ({children}) => html`<p class="empty">${children}</p>`;
 export const Meter = ({pct, guess}) => html`<div class="bar ${guess ? "guess" : ""}"><i style="width:${Math.max(0, Math.min(100, pct))}%"/></div>`;
 // An icon on a tint of its own colour. With a label it says what the colour means.
 export const Glyph = ({icon, color, label}) => html`<span class="glyph" style="--c:${color}" role=${label && "img"} aria-label=${label}><${Icon} name=${icon}/></span>`;
 
-// One of several views. An item with bad set carries a red mark, so trouble shows while its view is closed.
+// Parts of a sentence with a dot between them, which never ends a line. Each part stays whole.
+export const Dots = ({text, parts = text.split(" · ")}) => html`<span class="say">${parts.filter(Boolean).map((w, _, all) => html`<span class="clause ${all.length > 1 ? "whole" : ""}">${w}</span> `)}</span>`;
+
+// One of several views. An item with bad set carries a red mark, amber for "warn", so trouble shows while its view is closed.
 export const Tabs = ({items, value, onPick, label}) => html`<div class="tabs" role="group" aria-label=${label}>${items.map(i => html`
-  <button type="button" key=${i.id} aria-pressed=${i.id === value} onClick=${() => onPick(i.id)}>${i.name}${i.bad && html`<i role="img" aria-label="needs a look"/>`}</button>`)}</div>`;
+  <button type="button" key=${i.id} aria-pressed=${i.id === value} onClick=${() => onPick(i.id)}>${i.name}${i.bad && html`<i class=${i.bad === "warn" ? "warn" : ""} role="img" aria-label="needs a look"/>`}</button>`)}</div>`;
 
 // Switches that filter what is below them. None picked means everything.
 export const Chips = ({items, picked, onPick, label}) => html`<div class="chips" role="group" aria-label=${label}>${items.map(i => html`
@@ -79,7 +83,7 @@ const keep = t => typeof t !== "string" ? t : t.replace(/(\d) (?=(?:s|min|h|days
 export function Row({icon, glyph, color = "#5aa5f5", label, name, title, sub, bad, fig, pct, guess, href, onOpen, children}){
   const as = href ? "a" : onOpen ? "button" : "div", away = href && !/^[#/]/.test(href), opens = href || onOpen;
   return html`<${as} class="item ${opens ? "opens" : ""}" href=${href} type=${onOpen && "button"} onClick=${onOpen} target=${away ? "_blank" : null} rel=${away ? "noreferrer" : null}>${glyph || html`<${Glyph} icon=${icon} color=${color} label=${label}/>`}
-  <div class="txt"><div class="n" title=${title || (typeof name === "string" ? name : null)}>${soft(name)}</div>${sub && html`<div class="sub ${bad ? "bad" : ""}">${keep(sub)}</div>`}${pct != null && html`<${Meter} pct=${pct} guess=${guess}/>`}${children}</div>
+  <div class="txt"><div class="n" title=${title || (typeof name === "string" ? name : null)}>${soft(name)}</div>${sub && html`<div class="sub ${bad ? "bad" : ""}">${typeof sub === "string" && sub.includes(" · ") ? html`<${Dots} text=${keep(sub)}/>` : keep(sub)}</div>`}${pct != null && html`<${Meter} pct=${pct} guess=${guess}/>`}${children}</div>
   ${pct != null ? html`<b class="fig">${guess ? "~" : ""}${Math.round(pct)}<small>%</small></b>` : fig != null && html`<b class="fig">${fig}</b>`}${opens && html`<${Icon} name="next" class="ic go"/>`}<//>`;
 }
 // A name and its figure over a bar. Bad turns the bar red.

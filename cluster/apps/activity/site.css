@@ -43,7 +43,7 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
 #err .soft i{width:9px;height:9px;border-radius:50%;background:var(--amber);flex:none;animation:waiting 1.6s ease-in-out infinite}
 @keyframes waiting{50%{opacity:.3}}
 #err a{color:inherit;font-weight:600}
-.stale{opacity:.55}
+.stale>:not(h2){opacity:.82}
 nav{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto}
 nav svg{display:none}
 nav a{padding:9px 16px;border-radius:10px;color:var(--mute);text-decoration:none;font-weight:600}

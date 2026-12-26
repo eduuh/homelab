@@ -29,11 +29,14 @@ export const useAll = () => useStore(whole);
 export const source = (name, key, load, every) =>
   poll(name, async () => setState({[key]:await load()}), every, () => setState({errors:{...errors}}));
 
-export function showView(view){
+// at: the card to bring into view. Without one a view opens at its top, and the view that is open already moves to its own start.
+export function showView(view, at){
   const u = new URL(location.href);
   if (view === views[0]) u.searchParams.delete("view"); else u.searchParams.set("view", view);
+  const same = view === state.view && !WIDE.matches;
   history.replaceState(null, "", u); setState({view});
-  if (WIDE.matches) document.getElementById(`part-${view}`)?.scrollIntoView({behavior:"smooth"}); else scrollTo(0, 0);
+  if (WIDE.matches || at || same) setTimeout(() => document.getElementById(at || `part-${view}`)?.scrollIntoView({behavior:"smooth"}), 50);   // once the view is drawn
+  else scrollTo(0, 0);
 }
 
 // True on a wide screen, where the page shows everything at once. The width is page.css's too.

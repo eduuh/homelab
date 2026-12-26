@@ -107,6 +107,14 @@ for (const ev of ["pointerover", "focusin"]) document.addEventListener(ev, e => 
 for (const ev of ["pointerout", "focusout"]) document.addEventListener(ev, e => { if (e.target.closest?.("[data-tip]")) hideTip(); });
 
 // ---------- panels ----------
+// A panel is an address with a # in it. Opened by a tap, that is a step in the history, which closing takes back; an
+// address opened as it is has no step before it.
+let stepped = false;
+addEventListener("hashchange", () => { stepped = !!location.hash; });
+function dropHash(){
+  if (location.hash) stepped ? history.back() : history.replaceState(null, "", location.pathname + location.search);
+  stepped = false;
+}
 function sheet(box){
   box.addEventListener("click", e => { if (e.target === box || e.target.closest("[data-shut]")) box.close(); });
   // On a phone a panel is a sheet, which a finger can pull down and away.
