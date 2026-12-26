@@ -1,5 +1,5 @@
 // The Media page: what is playing and downloading, what is new, what is coming, and the room left.
-import {html, render} from "./preact.js";
+import {html, render, useState} from "./preact.js";
 import {begin, getState, source, useAll, useWide, waiting} from "./store.js";
 import {left, release} from "./sources.js";
 import {Card, Empty, Gauge, Glyph, Icon, LineChart, Long, Row, Stats} from "./ui.js";
@@ -82,7 +82,11 @@ function streamInfo(s){
   return [w && i.Type !== "Audio" ? quality(w) : "", rate ? `about ${mbps(rate)}` : "",
     video && i.Type !== "Audio" ? "converting video, extra work" : conv && !t.IsAudioDirect ? "converting sound" : "playing as is"].filter(Boolean).join(" · ");
 }
-const Poster = ({img, name}) => html`<div class="poster"><${Icon} name="film"/>${img && html`<img alt="" loading="lazy" referrerpolicy="no-referrer" src=${img} onError=${e => e.target.remove()}/>`}</div>`;
+// Remembers which picture failed, so a new one in the same place gets its own try.
+function Poster({img}){
+  const [lost, setLost] = useState();
+  return html`<div class="poster"><${Icon} name="film"/>${img && img !== lost && html`<img alt="" loading="lazy" referrerpolicy="no-referrer" src=${img} onError=${() => setLost(img)}/>`}</div>`;
+}
 function Show({s}){
   const i = s.NowPlayingItem, len = i.RunTimeTicks, pos = s.PlayState?.PositionTicks || 0;
   return html`<div class="show"><${Poster} img="https://jellyfin.eduuh.com/Items/${encodeURIComponent(i.SeriesId || i.AlbumId || i.Id)}/Images/Primary?maxWidth=250"/>
@@ -107,7 +111,7 @@ const YouTube = () => html`<${Card} title="YouTube"><div class="items"><${Row} i
   <p class="sub where">Saved on station's 2TB hard drive, owned by <b>dush</b>: <code>/srv/k8s-bulk/metube-metube-videos</code></p><//>`;
 
 // ---------- posters ----------
-const Film = ({f, soon}) => html`<a class="film" href=${f.url} target="_blank" rel="noreferrer" title=${f.title}><${Poster} img=${f.img} name=${f.name}/>${soon && html`<span class="when">${f.when}</span>`}<span class="n">${f.name}</span><span class="sub">${f.sub}${!soon && html`<span class="clause">${f.when}</span>`}</span></a>`;
+const Film = ({f, soon}) => html`<a class="film" href=${f.url} target="_blank" rel="noreferrer" title=${f.title}><${Poster} img=${f.img}/>${soon && html`<span class="when">${f.when}</span>`}<span class="n">${f.name}</span><span class="sub">${f.sub}${!soon && html`<span class="clause">${f.when}</span>`}</span></a>`;
 const Wall = ({title, list, soon, none, wait, stale}) => { const first = useWide() ? 14 : 12; return html`<${Card} title=${title} stale=${stale}>${!list ? html`<${Empty}>${wait}<//>` : list.length ? html`<div class="wall">${list.slice(0, first).map(f => html`<${Film} key=${f.id} f=${f} soon=${soon}/>`)}</div>` : html`<${Empty}>${none}<//>`}<//>`; };
 
 // ---------- room ----------
@@ -126,7 +130,7 @@ function App(){
   const s = useAll(), soon = s.shows || s.films ? coming(s) : null;
   return html`<${Top} s=${s}/><${Views} views=${[
     {id:"now", name:"Now", bad:failures(s).length > 0, cls:"now", body:html`<${Watching} s=${s}/><${Downloads} s=${s}/><${YouTube}/>`},
-    {id:"new", name:"New", body:html`<${Wall} title="Recently added" list=${s.recent} none="Nothing added yet" wait=${waiting(s.errors, "Jellyfin")} stale=${s.recent && s.errors.Jellyfin}/>`},
+    {id:"new", name:"New", body:html`<${Wall} title="Recently added" list=${s.recent} none="Nothing added yet" wait=${waiting(s.errors, "Recently added")} stale=${s.recent && s.errors["Recently added"]}/>`},
     {id:"soon", name:"Coming", body:html`<${Wall} title="Next 30 days" soon list=${soon} none="Nothing due in the next 30 days" wait=${waiting(s.errors, "Sonarr", "Radarr")} stale=${soon && (s.errors.Sonarr || s.errors.Radarr)}/>`},
     {id:"space", name:"Space", bad:s.media?.pools.some(p => p.used / p.cap > FULL_POOL), body:html`<${Space} s=${s}/>`}]}/>`;
 }
@@ -135,7 +139,8 @@ render(html`<${App}/>`, document.getElementById("page"));
 
 source("Jellyfin", "watching", loadWatching, 5000);
 source("SABnzbd", "downloads", loadDownloads, 5000);
-source("Jellyfin", "recent", loadRecent, 300000);
+// Its own name, or the list of who is watching would clear its errors.
+source("Recently added", "recent", loadRecent, 300000);
 source("Sonarr", "shows", () => loadDue("shows"), 900000);
 source("Radarr", "films", () => loadDue("films"), 900000);
 source("Media traffic", "media", loadMedia, 60000);

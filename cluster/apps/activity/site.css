@@ -75,6 +75,7 @@ h3 .sub{font-weight:400;margin-left:6px}
 .axis span{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
 .key{width:18px;height:4px;border-radius:2px;flex:none}
 .keys{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:10px;font-size:14.5px}
+.blocks .key{width:12px;height:12px;border-radius:4px}
 .keys span{display:flex;align-items:center;gap:8px}
 dialog{width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 40px);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text)}
 dialog::backdrop{background:rgba(8,9,12,.72)}
@@ -88,6 +89,7 @@ dialog::backdrop{background:rgba(8,9,12,.72)}
 .plotbox{width:100%;height:180px;display:block;overflow:visible;touch-action:pan-y}
 .plotbox text{fill:var(--mute);font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-variant-numeric:tabular-nums}
 .plotbox .g{stroke:var(--line)}
+.fresh{margin-bottom:14px}.fresh .bar{margin-bottom:0}.fresh.bad .bar i{background:var(--red)}
 .plotbox.small{height:120px}
 .threads{display:flex;gap:4px;height:84px;margin-bottom:22px}
 .threads div{flex:1;max-width:44px;background:var(--panel2);border-radius:5px;overflow:hidden;display:flex;align-items:flex-end}
@@ -96,6 +98,9 @@ dialog::backdrop{background:rgba(8,9,12,.72)}
 .split i{border-radius:6px;min-width:4px}
 .specs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 20px;margin:0}
 .specs dt{color:var(--mute)}.specs dd{margin:0;overflow-wrap:anywhere}
+a.open{color:inherit;text-decoration:none;border-radius:12px}
+a.open b,a.open h3{text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:4px}
+a.open:hover b,a.open:hover h3{text-decoration-color:currentColor}
 @media (max-width:860px){
   .pair{grid-template-columns:minmax(0,1fr)}.in{padding:16px}.head{flex-wrap:wrap}.head .act{margin-left:0;width:100%}
   .top{grid-template-columns:minmax(0,1fr)}
