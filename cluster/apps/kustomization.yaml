@@ -89,6 +89,7 @@ configMapGenerator:
       - activity/archivo.woff2
       - activity/preact.js
       - activity/scene.js
+      - activity/deploy.js
       - activity/sources.js
       - activity/store.js
       - activity/ui.js

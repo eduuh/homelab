@@ -27,7 +27,7 @@ addEventListener("error", e => fail(`${e.message} (line ${e.lineno})`));
 addEventListener("unhandledrejection", e => fail(String(e.reason)));
 window.fetch = async url => {
   const body = url.includes("/api/prom/") ? {status:"success", data:{result:[]}} : url.endsWith("/apps.json") ? APPS
-    : /\/api\/(alerts|commits|watching|upcoming)/.test(url) ? [] : {};
+    : url.includes("/api/deploys/") ? {workflow_runs:[]} : /\/api\/(alerts|commits|watching|upcoming)/.test(url) ? [] : {};
   return {ok:true, status:200, type:"basic", json:async () => body};
 };
 const APPS = %s;
@@ -171,6 +171,21 @@ class Pages(unittest.TestCase):
                          ["CI for atlas · Desktop", "CI for wira360 · ThinkPad", "Release of wira360 · Desktop"])
         self.assertEqual(len(re.findall(r"Busy for 10&nbsp;min", dom)), 1)
 
+    def test_deploy_now_asks_first_then_sends_the_product_and_branch(self):
+        page = """<script>{ const sent = [], quiet = window.fetch, $$ = s => document.querySelector(".ship " + s);
+        window.fetch = async (url, o) => o?.method === "POST" ? (sent.push(url), {ok:true, status:204, type:"basic"}) : quiet(url);
+        const steps = [
+          () => { $$("select").value = "forge-web"; $$("select").dispatchEvent(new Event("change", {bubbles:true})); },
+          () => { $$("input").value = "feat/x"; $$("input").dispatchEvent(new Event("input", {bubbles:true})); },
+          () => $$(".go").click(),
+          () => { document.documentElement.dataset.asked = `${sent.length} ${$$(".say").textContent}`; $$(".go").click(); },
+          () => { document.documentElement.dataset.sent = sent.join(" "); }];
+        const next = () => { if ($$("form")) steps.shift()(); if (steps.length) setTimeout(next, 200); }; next(); }</script></body>"""
+        dom = run(standalone("index.html").replace("</body>", page), CHANGES)
+        self.assertEqual(problems(dom), [])
+        self.assertIn('data-asked="0 Deploy Forge from feat/x to the homelab?"', dom)
+        self.assertIn('data-sent="/api/deploy/app/forge-web?branch=feat/x"', dom)
+
     def test_a_broken_page_is_caught(self):
         broken = standalone("media.html").replace("renderWatching);", "renderWatchingTypo);", 1)
         self.assertTrue(problems(run(broken)))
@@ -182,6 +197,15 @@ class Files(unittest.TestCase):
         for f in [*SITE.glob("*.html"), *SITE.glob("*.js")]:
             asked = re.findall(r'(?:src|href)="/([\w.]+\.(?:js|css))"|from "\./([\w.]+)"', f.read_text())
             self.assertLessEqual({f.name} | {a or b for a, b in asked}, served, f.name)
+
+
+class Deploys(unittest.TestCase):
+    def test_nginx_lets_through_what_the_page_offers(self):
+        page, conf = (SITE / "deploy.js").read_text(), (SITE / "default.conf.template").read_text()
+        for name, path in ("APPS", "app"), ("SITES", "site"):
+            offered = re.findall(r'"([a-z-]+)":"', re.search(rf"const {name} = {{(.*?)}}", page)[1])
+            allowed = re.search(rf"/api/deploy/{path}/\(\?<\w+>([^)]*)\)", conf)[1].split("|")
+            self.assertEqual(sorted([*offered, "changed"]), sorted(allowed))
 
 
 class Runners(unittest.TestCase):

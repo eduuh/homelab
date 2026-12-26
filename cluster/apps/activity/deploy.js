@@ -1,0 +1,57 @@
+// The Deploy now card: starts wira360's deploy workflows on GitHub, and shows how the last ones went.
+// nginx (default.conf.template) holds the token and the list of what may be deployed.
+import {html, useState} from "./preact.js";
+import {setState, useStore} from "./store.js";
+import {Card, Empty, Glyph, Long} from "./ui.js";
+
+const CHANGED = "changed";
+export const APPS = {"forge-web":"Forge", "forge-api-host":"Forge API", "sokoni-web":"Sokoni", "admin-web":"Admin", "typing-web":"Typing", "hotspot-web":"Hotspot", "portfolio-web":"Portfolio"};
+export const SITES = {"blog-web":"Blog", "dsa-web":"Byte Safari", "personal-web":"Work", "docs-web":"Docs", "trading-web":"Money"};
+// Content Release also uploads these to Cloudflare, where the public reads them.
+const PUBLIC = ["blog-web", "dsa-web"];
+const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,100}$/;
+// Only main's sites can ship. A branch's API would run its migrations on the live database, so that is left to
+// npm run deploy, which backs the database up first.
+const takesBranch = p => p in APPS && p.endsWith("-web");
+
+export async function loadRuns(){
+  const both = await Promise.all(["images", "content"].map(w => getJSON(`/api/deploys/${w}`)));
+  return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:r.display_title, url:r.html_url, at:Date.parse(r.created_at) / 1000,
+    end:Date.parse(r.updated_at) / 1000, status:r.status === "completed" ? r.conclusion : r.status === "in_progress" ? "running" : "queued"})).sort((a,b) => b.at - a.at);
+}
+async function start(url){
+  let r;
+  try { r = await fetch(url, {method:"POST", credentials:"same-origin", redirect:"manual", signal:AbortSignal.timeout(20000)}); }
+  catch { throw new Error("No answer, so it may have started. Look below before trying again"); }
+  if (r.type === "opaqueredirect") throw new Error(`${LOGIN}. Reload the page`);
+  if (!r.ok) throw new Error([401, 403].includes(r.status) ? "GitHub refused this page's token" : `Not started: error ${r.status}`);
+}
+const STATUS = {queued:["Waiting for the runner", "#f5b041", "cycle"], running:["Deploying", "#5aa5f5", "ship"], success:["Finished", "#3ecf6e", "check"], cancelled:["Cancelled", "#8a94a3", "back"]};
+function Run({r}){
+  const [text, color, icon] = STATUS[r.status] || ["Failed", "#ff5c5c", "alert"], open = r.status === "queued" || r.status === "running";
+  return html`<a class="dep" href=${r.url} target="_blank" rel="noreferrer"><${Glyph} icon=${icon} color=${color}/>
+    <span class="txt"><b>${r.title}</b><span class="sub"><span class=${text === "Failed" ? "bad" : ""}>${text}</span> · ${open ? `started ${ago(r.at)}` : `${ago(r.end)}, took ${dur(r.end - r.at)}`}</span></span></a>`;
+}
+export function DeployNow(){
+  const runs = useStore(s => s.runs), errors = useStore(s => s.errors);
+  const [product, setProduct] = useState(CHANGED), [branch, setBranch] = useState(""), [step, setStep] = useState(""), [note, setNote] = useState(null);
+  const name = product === CHANGED ? "everything that changed" : APPS[product] || SITES[product], from = takesBranch(product) && branch.trim() || "main", valid = BRANCH.test(from);
+  const change = set => e => { set(e.target.value); setStep(""); setNote(null); };
+  const go = async () => {
+    setStep("sending"); setNote(null);
+    const urls = product === CHANGED ? ["/api/deploy/app/changed", "/api/deploy/site/changed"] : product in SITES ? [`/api/deploy/site/${product}`] : [`/api/deploy/app/${product}${from === "main" ? "" : `?branch=${from}`}`];
+    const bad = (await Promise.allSettled(urls.map(start))).flatMap((r, i) => r.status === "rejected" ? [`${urls.length > 1 ? `${["Apps", "Sites"][i]}: ` : ""}${r.reason.message}.`] : []);
+    setNote(bad.length ? {bad:true, text:bad.join(" ")} : {text:`Asked GitHub to deploy ${name} from ${from}. It shows below in a few seconds.`}); setStep("");
+    setTimeout(() => loadRuns().then(runs => setState({runs})).catch(() => {}), 12000);   // the poll reports errors
+  };
+  const options = list => Object.entries(list).map(([id, label]) => html`<option key=${id} value=${id} selected=${id === product}>${label}</option>`);
+  return html`<${Card} title="Deploy now" class="ship" stale=${errors["GitHub Actions"]}>
+    <form onSubmit=${e => { e.preventDefault(); if (valid) step === "sure" ? go() : setStep("sure"); }}>
+      <label><span class="sub">What</span><select onChange=${change(setProduct)}><option value=${CHANGED} selected=${product === CHANGED}>Everything that changed</option><optgroup label="Apps">${options(APPS)}</optgroup><optgroup label="Sites">${options(SITES)}</optgroup></select></label>
+      ${takesBranch(product) && html`<label><span class="sub">Branch</span><input type="text" placeholder="main" autocapitalize="off" autocomplete="off" spellcheck=${false} value=${branch} onInput=${change(setBranch)}/></label>`}
+      ${step === "sure" ? html`<button type="submit" class="btn go">Yes, deploy</button><button type="button" class="btn" onClick=${() => setStep("")}>Cancel</button>`
+        : html`<button type="submit" class="btn go" disabled=${!valid || step === "sending"}>${step === "sending" ? "Starting…" : "Deploy"}</button>`}
+    </form>
+    <p class="say ${note?.bad ? "bad" : "sub"}" role="status">${!valid ? "That is not a branch name" : step === "sure" ? `Deploy ${name} from ${from} to the homelab?${product === CHANGED ? " If the blog or Byte Safari changed, their public sites are updated too." : PUBLIC.includes(product) ? " Its public site is updated too." : ""}` : note?.text}</p>
+    ${runs ? html`<div class="ships"><${Long} items=${runs} first=${4} noun="deploys">${r => html`<${Run} key=${r.id} r=${r}/>`}<//></div>` : html`<${Empty}>${errors["GitHub Actions"] ? "No data: GitHub Actions did not answer" : "Waiting for data"}<//>`}<//>`;
+}

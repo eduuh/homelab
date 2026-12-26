@@ -1,7 +1,7 @@
 # Activity: what the homelab is doing now (jobs, streaming, downloads, volume
 # rebuilds) and what ran in the last 24 hours, plus /apps, /media, /firewall and /health.
-# Static pages (cluster/apps/activity/) whose nginx proxies a few fixed,
-# read-only requests, like network-view.yaml.
+# Static pages (cluster/apps/activity/) whose nginx proxies a few fixed
+# requests, like network-view.yaml. All only read, except /api/deploy/, which starts wira360's deploys.
 # apps.json lists every app once: /apps draws it, and Prometheus reads it as its
 # list of checks (ScrapeConfig below), so a new app is one line there.
 # The namespace and the glance-* Secrets keep the name of the dashboard this
@@ -69,6 +69,11 @@ spec:
                 secretKeyRef:
                   name: glance-github-token
                   key: GITHUB_TOKEN
+            - name: WIRA360_ACTIONS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: activity-deploy-token
+                  key: WIRA360_ACTIONS_TOKEN
             # Fills NGINX_LOCAL_RESOLVERS in the template from /etc/resolv.conf.
             - { name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS, value: "1" }
           ports:
@@ -284,6 +289,26 @@ spec:
     - secretKey: GITHUB_TOKEN
       remoteRef:
         key: homelab-glance-releases
+        property: credential
+---
+# Starts and lists wira360's deploys for the Deploy now card: a fine-grained GitHub
+# token for eduuh/wira360 alone, with Actions read and write.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: activity-deploy-token
+  namespace: glance
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: activity-deploy-token
+  data:
+    - secretKey: WIRA360_ACTIONS_TOKEN
+      remoteRef:
+        key: homelab-activity-deploy
         property: credential
 ---
 # The media stack's own keys, read from the 1Password items it already uses

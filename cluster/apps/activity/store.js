@@ -5,7 +5,7 @@ import {useState, useEffect, useLayoutEffect, useRef} from "./preact.js";
 const VIEWS = ["now", "changes", "day", "images"], asked = new URLSearchParams(location.search).get("view");
 let state = {
   view:VIEWS.includes(asked) ? asked : "now",   // what a phone shows; a wide screen shows everything
-  errors:{}, prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null
+  errors:{}, prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null, runs:null
 };
 const watchers = new Set();
 export function setState(patch){ state = {...state, ...patch}; for (const w of [...watchers]) w(); }
