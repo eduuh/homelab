@@ -81,6 +81,12 @@ configMapGenerator:
       - ci-runner/docker.sh
       - ci-runner/register.sh
       - ci-runner/run.sh
+  - name: repo-runner-scripts
+    namespace: ci-runner
+    files:
+      - repo-runners/register.sh
+      - repo-runners/repo.sh
+      - repo-runners/run.sh
   - name: sabnzbd-scripts
     namespace: media
     files:
