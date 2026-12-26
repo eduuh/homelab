@@ -163,6 +163,12 @@ spec:
         retentionSize: 45GB
         storageSpec:
           volumeClaimTemplate:
+            # No backups: metrics were most of each daily upload (up to 4.5 GiB)
+            # and losing 30 days of them is acceptable.
+            metadata:
+              labels:
+                recurring-job.longhorn.io/source: enabled
+                recurring-job-group.longhorn.io/no-backup: enabled
             spec:
               storageClassName: longhorn
               accessModes:
