@@ -186,6 +186,23 @@ class Pages(unittest.TestCase):
         self.assertIn('data-asked="0 Deploy Forge from feat/x to the homelab?"', dom)
         self.assertIn('data-sent="/api/deploy/app/forge-web?branch=feat/x"', dom)
 
+    def test_production_asks_first_then_promotes_the_homelab_build(self):
+        page = """<script>{ const sent = [], quiet = window.fetch, answer = o => ({ok:true, status:200, type:"basic", json:async () => o});
+        const spec = image_spec => ({metric:{image_spec}, value:[0, "1"]});
+        window.fetch = async (url, o) => o?.method === "POST" ? (sent.push(url), {ok:true, status:204, type:"basic"})
+          : decodeURIComponent(url).includes("personal-web") ? answer({status:"success", data:{result:[spec("ghcr.io/eduuh/portfolio-web:sha-abcdef1@sha256:0"), spec("registry.eduuh.com/personal-web:sha-1234567@sha256:0")]}}) : quiet(url);
+        const buttons = () => [...document.querySelectorAll(".live .btn")];
+        const steps = [
+          () => { document.documentElement.dataset.off = buttons().map(b => b.disabled); buttons()[0].click(); },
+          () => { document.documentElement.dataset.asked = `${sent.length} ${document.querySelector(".live .say").textContent}`; buttons()[0].click(); },
+          () => { document.documentElement.dataset.sent = sent.join(" "); }];
+        const next = () => { if (buttons().some(b => !b.disabled)) steps.shift()(); if (steps.length) setTimeout(next, 200); }; next(); }</script></body>"""
+        dom = run(standalone("index.html").replace("</body>", page), CHANGES)
+        self.assertEqual(problems(dom), [])
+        self.assertIn('data-off="false,true"', dom)   # a build deployed by hand is not on main
+        self.assertIn('data-asked="0 Make sha-abcdef1 public at portfolio.eduuh.com?"', dom)
+        self.assertIn('data-sent="/api/deploy/live/portfolio-web/sha-abcdef1"', dom)
+
     def test_a_broken_page_is_caught(self):
         broken = standalone("media.html").replace("renderWatching);", "renderWatchingTypo);", 1)
         self.assertTrue(problems(run(broken)))
@@ -206,6 +223,8 @@ class Deploys(unittest.TestCase):
             offered = re.findall(r'"([a-z-]+)":"', re.search(rf"const {name} = {{(.*?)}}", page)[1])
             allowed = re.search(rf"/api/deploy/{path}/\(\?<\w+>([^)]*)\)", conf)[1].split("|")
             self.assertEqual(sorted([*offered, "changed"]), sorted(allowed))
+        promoted = re.findall(r'"([a-z-]+)":"', re.search(r"const PROMOTED = {(.*?)}", page)[1])
+        self.assertEqual(promoted, re.search(r"\(\?<live>([^)]*)\)", conf)[1].split("|"))
 
 
 class Runners(unittest.TestCase):

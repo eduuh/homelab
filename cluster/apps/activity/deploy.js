@@ -15,7 +15,7 @@ const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,100}$/;
 const takesBranch = p => p in APPS && p.endsWith("-web");
 
 export async function loadRuns(){
-  const both = await Promise.all(["images", "content"].map(w => getJSON(`/api/deploys/${w}`)));
+  const both = await Promise.all(["images", "content", "promote"].map(w => getJSON(`/api/deploys/${w}`)));
   return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:r.display_title, url:r.html_url, at:Date.parse(r.created_at) / 1000,
     end:Date.parse(r.updated_at) / 1000, status:r.status === "completed" ? r.conclusion : r.status === "in_progress" ? "running" : "queued"})).sort((a,b) => b.at - a.at);
 }
@@ -26,6 +26,41 @@ async function start(url){
   if (r.type === "opaqueredirect") throw new Error(`${LOGIN}. Reload the page`);
   if (!r.ok) throw new Error([401, 403].includes(r.status) ? "GitHub refused this page's token" : `Not started: error ${r.status}`);
 }
+
+// ---------- production ----------
+// The sites Cloudflare serves to the public only when someone promotes the homelab's build.
+export const PROMOTED = {"portfolio-web":"portfolio.eduuh.com", "personal-web":"work.eduuh.com"};
+const label = p => APPS[p] || SITES[p];
+// Which build of each the homelab runs. Two at once means it is changing over.
+export async function loadBuilds(){
+  const rows = await prom(`count by (image_spec)(kube_pod_container_info{image_spec=~".*/(${Object.keys(PROMOTED).join("|")}):.+"})`), out = {};
+  for (const {metric} of rows){ const [, host, app, tag] = metric.image_spec.match(/^([^/]+)\/(?:.*\/)?([a-z-]+):([^@]+)/); (out[app] ||= []).push({tag, local:host !== "ghcr.io"}); }
+  return out;
+}
+function Promote({app, builds, runs}){
+  const [step, setStep] = useState(""), [note, setNote] = useState(null), url = PROMOTED[app], [build, ...more] = builds?.[app] || [];
+  const past = (runs || []).filter(r => r.title.startsWith(`Promote ${app} `)), open = past.some(r => r.status === "queued" || r.status === "running"), last = past.find(r => r.status === "success");
+  const same = build && last?.title.endsWith(` ${build.tag}`);
+  const why = !build ? "Waiting for data" : more.length ? "The homelab is changing versions" : build.local ? "Deployed by hand: merge it first" : open ? "On its way to production" : same ? "Production has this build" : "";
+  const go = async () => {
+    setStep("sending");
+    try { await start(`/api/deploy/live/${app}/${build.tag}`); setNote({text:"Asked GitHub to deploy it. It shows under Deploy now in a few seconds."}); refresh(); }
+    catch (e){ setNote({bad:true, text:`${e.message}.`}); }
+    setStep("");
+  };
+  return html`<div class="live"><${Glyph} icon="web" color=${same ? "#3ecf6e" : "#5aa5f5"}/>
+    <span class="txt"><b>${label(app)}</b> <a class="sub" href="https://${url}" target="_blank" rel="noreferrer">${url}</a>
+      <span class="sub">Homelab: ${build?.tag || "unknown"} · Production: ${last ? `${last.title.split(" ").at(-1)}, ${ago(last.end)}` : "not deployed from here yet"}</span></span>
+    ${step === "sure" ? html`<span class="ask"><button type="button" class="btn go" disabled=${!!why} onClick=${go}>Yes, make it public</button><button type="button" class="btn" onClick=${() => setStep("")}>Cancel</button></span>`
+      : html`<button type="button" class="btn" disabled=${!!why || step === "sending"} onClick=${() => { setNote(null); setStep("sure"); }}>${step === "sending" ? "Starting…" : "Deploy to production"}</button>`}
+    <p class="say ${note?.bad ? "bad" : "sub"}" role="status">${step === "sure" ? `Make ${build?.tag} public at ${url}?` : note?.text || why}</p></div>`;
+}
+export function Production(){
+  const builds = useStore(s => s.builds), runs = useStore(s => s.runs), errors = useStore(s => s.errors);
+  return html`<${Card} title="Production" class="ship" stale=${errors["GitHub Actions"] || errors["App versions"]}>${Object.keys(PROMOTED).map(app => html`<${Promote} key=${app} app=${app} builds=${builds} runs=${runs}/>`)}<//>`;
+}
+
+const refresh = () => setTimeout(() => loadRuns().then(runs => setState({runs})).catch(() => {}), 12000);   // the poll reports errors
 const STATUS = {queued:["Waiting for the runner", "#f5b041", "cycle"], running:["Deploying", "#5aa5f5", "ship"], success:["Finished", "#3ecf6e", "check"], cancelled:["Cancelled", "#8a94a3", "back"]};
 function Run({r}){
   const [text, color, icon] = STATUS[r.status] || ["Failed", "#ff5c5c", "alert"], open = r.status === "queued" || r.status === "running";
@@ -42,7 +77,7 @@ export function DeployNow(){
     const urls = product === CHANGED ? ["/api/deploy/app/changed", "/api/deploy/site/changed"] : product in SITES ? [`/api/deploy/site/${product}`] : [`/api/deploy/app/${product}${from === "main" ? "" : `?branch=${from}`}`];
     const bad = (await Promise.allSettled(urls.map(start))).flatMap((r, i) => r.status === "rejected" ? [`${urls.length > 1 ? `${["Apps", "Sites"][i]}: ` : ""}${r.reason.message}.`] : []);
     setNote(bad.length ? {bad:true, text:bad.join(" ")} : {text:`Asked GitHub to deploy ${name} from ${from}. It shows below in a few seconds.`}); setStep("");
-    setTimeout(() => loadRuns().then(runs => setState({runs})).catch(() => {}), 12000);   // the poll reports errors
+    refresh();
   };
   const options = list => Object.entries(list).map(([id, label]) => html`<option key=${id} value=${id} selected=${id === product}>${label}</option>`);
   return html`<${Card} title="Deploy now" class="ship" stale=${errors["GitHub Actions"]}>
