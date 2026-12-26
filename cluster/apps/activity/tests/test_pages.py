@@ -97,12 +97,20 @@ class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 64
 
 
-def run(html, query=""):
-    """Chrome's view of the page after eight seconds of its own clock. Served, as a browser loads no module from a file."""
+def run(html, query="", edit=None):
+    """Chrome's view of the page after eight seconds of its own clock. Served, as a browser loads no module from a file.
+
+    edit is (file, old, new), a change to one of the page's files.
+    """
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         root = pathlib.Path(tmp, "site")
         shutil.copytree(SITE, root)
         (root / "page.html").write_text(html)
+        if edit:
+            name, old, new = edit
+            text = (root / name).read_text()
+            assert old in text, f"{old} is not in {name}"
+            (root / name).write_text(text.replace(old, new, 1))
         with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=root)) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
@@ -187,8 +195,10 @@ class Pages(unittest.TestCase):
         self.assertIn('data-sent="/api/deploy/app/forge-web?branch=feat/x"', dom)
 
     def test_a_broken_page_is_caught(self):
-        broken = standalone("media.html").replace("renderWatching);", "renderWatchingTypo);", 1)
-        self.assertTrue(problems(run(broken)))
+        # One name missing while drawing, and one in a loader, which the page retries.
+        for old, new in [("<${Downloads} s=${s}/>", "<${DownloadsTypo} s=${s}/>"), ("getJSON(\"/api/recent\")", "getJSONTypo(\"/api/recent\")")]:
+            with self.subTest(new=new):
+                self.assertTrue(problems(run(standalone("media.html"), edit=("media.js", old, new))))
 
 
 class Files(unittest.TestCase):

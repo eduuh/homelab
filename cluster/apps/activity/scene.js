@@ -1,9 +1,10 @@
 // The top of the Activity page: how busy it is, and the machines. A list on a phone, a desk on a wide screen;
 // it is the same markup, arranged by activity.css.
-import {html, useRef, useLayoutEffect, useEffect} from "./preact.js";
-import {showView, useAll, useStore, useWide} from "./store.js";
+import {html, useRef, useLayoutEffect} from "./preact.js";
+import {useAll, useStore, useWide} from "./store.js";
 import {BUSY, VERY_BUSY, headline, mood, running, stuck, trouble} from "./sources.js";
-import {Alert, Icon, Raw} from "./ui.js";
+import {Icon, Raw} from "./ui.js";
+import {Hero} from "./hero.js";
 
 const CALM = "#5aa5f5", HOT = "#f5b041";   // a machine's lights say how it is doing, not which one it is
 // Drawn to stand on y=150. Ten segments light up with CPU use, one per 10%.
@@ -30,7 +31,6 @@ const SHAPES = {
 };
 // Cut close for a phone's list; on the desk they need the room above to stand on one line.
 const CLOSE = {mini:"18 80 164 74", tower:"50 2 102 150", laptop:"12 32 176 122"};
-const HILLS = '<path d="M0 70C170 20 330 80 520 50S860 20 1000 56 1140 60 1200 44V190H0Z" fill="var(--hill)"/><path d="M0 116C260 100 520 122 780 110S1100 104 1200 112V190H0Z" fill="#111c30"/>';
 const shape = n => /thinkpad|laptop/.test(n) ? "laptop" : /minipc/.test(n) ? "mini" : "tower";
 const Drawing = ({name, close, ...rest}) => html`<${Raw} as="svg" viewBox=${close && CLOSE[name] || "0 0 200 152"} code=${SHAPES[name]} ...${rest}/>`;
 const Caption = ({name, value, text, warn}) => html`<div class="cap"><b>${name}</b><i>${value}</i><span class=${warn ? "warn" : ""}>${text}</span></div>`;
@@ -54,19 +54,15 @@ function Machine({node:n}){
 const End = ({id, on, shape, ...cap}) => html`<div class="end ${on ? "on" : ""}" id=${id}><${Drawing} name=${shape} aria-hidden="true"/><${Caption} ...${cap}/></div>`;
 
 export function Scene(){
-  const s = useAll(), p = s.prom, items = running(s), wrong = trouble(s), {cls, title, why} = headline(s, items), brief = s.view !== "now";
-  useEffect(() => { document.title = title === "Loading…" ? "Activity" : `${title} · Activity`; }, [title]);
+  const s = useAll(), p = s.prom, items = running(s), brief = s.view !== "now";
   const down = p?.wan >= 10e6 || items.some(i => i.download), backup = items.find(i => i.backup), last = p?.backups.length && Math.max(...p.backups);
   const pipe = (id, on) => html`<div class="pipe ${on ? "flow" : ""}" id=${id}/>`;
-  return html`<section class="scene ${cls} ${brief ? "brief" : ""}">
-    <${Raw} as="svg" class="hills" viewBox="0 0 1200 190" preserveAspectRatio="none" aria-hidden="true" code=${HILLS}/>
-    <header><h1>${title}</h1><span id="why">${wrong.length > 0 && html`<span class="wrong">${wrong[0][0]}</span>`}<span>${why.split(" · ").map((w, i) => html`${i > 0 && " · "}<span class="clause">${w}</span>`)}</span></span>${wrong.length > 1 && html`<b class="rest">+${wrong.length - 1} more</b>`}<span id="updated">${loaded.Prometheus && `Updated ${clock(loaded.Prometheus)}`}</span>${brief && html`<button type="button" class="back" aria-label="Show what is happening now" onClick=${() => showView("now")}><${Icon} name="next"/></button>`}</header>
-    ${wrong.length > 0 && html`<div class="alerts ${brief ? "off" : ""}">${wrong.map(([text, view]) => html`<${Alert} key=${text} text=${text} onOpen=${() => showView(view)}/>`)}</div>`}
-    ${p && html`<div class="lab ${s.view === "now" ? "" : "off"}">
+  return html`<${Hero} page="Activity" from="Prometheus" ...${headline(s, items)} wrong=${trouble(s)}>
+    ${p && html`<div class="lab ${brief ? "off" : ""}">
       <div class="desk"/><div class="cable"/>
       ${pipe("net-p", down)}${pipe("copy-p", items.some(i => i.rebuild))}${pipe("disk-p", backup)}
       <${End} id="net" shape="cloud" on=${down} name="Internet" value=${p.wan == null ? "–" : mbps(p.wan)} text="coming in"/>
       ${p.nodes.map(n => html`<${Machine} key=${n.name} node=${n}/>`)}
       <${End} id="disk" shape="drive" on=${backup} name=${backup ? "Backing up" : "Last backup"} value=${backup ? `${Math.round(backup.pct)}%` : last ? ago(last) : "None"} text=${backup ? backup.backup : "to the backup disk"}/>
-    </div>`}</section>`;
+    </div>`}<//>`;
 }

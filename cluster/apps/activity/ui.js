@@ -1,5 +1,6 @@
-// Components with no knowledge of the homelab. They take props and draw; site.css and activity.css style them.
-import {html, useState} from "./preact.js";
+// Components with no knowledge of the homelab. They take props and draw; site.css and page.css style them.
+import {html, useEffect, useRef, useState} from "./preact.js";
+import {useWidth} from "./store.js";
 
 // From Lucide 0.468.0 (ISC), so every icon has the same grid and line.
 const ICON = {
@@ -25,13 +26,28 @@ const ICON = {
   cycle:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   hand:'<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
   next:'<path d="m9 18 6-6-6-6"/>',
-  check:'<path d="M20 6 9 17l-5-5"/>'
+  shut:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  phone:'<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  laptop:'<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/>',
+  lock:'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  bell:'<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+  server:'<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+  apps:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  clock:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  router:'<rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6.01 18H6"/><path d="M10.01 18H10"/><path d="M15 10v4"/><path d="M17.84 7.17a4 4 0 0 0-5.66 0"/><path d="M20.66 4.34a8 8 0 0 0-11.31 0"/>',
+  out:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  tv:'<rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/>',
+  calendar:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>',
+  wifi:'<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+  info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
 };
 const raw = s => ({__html:s});
-export const Icon = ({name, ...rest}) => html`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" ...${rest} dangerouslySetInnerHTML=${raw(ICON[name])}/>`;
+export const Icon = ({name, class:cls = "ic", ...rest}) => html`<svg class=${cls} viewBox="0 0 24 24" aria-hidden="true" ...${rest} dangerouslySetInnerHTML=${raw(ICON[name])}/>`;
 
-export const Card = ({title, note, bad, stale, class:cls = "", children}) => html`<section class="card ${cls} ${stale ? "stale" : ""}">
-  <h2>${title}${note && html` <span class="note ${bad ? "bad" : "sub"}">${note}</span>`}</h2>${children}</section>`;
+// stale: the last answer is still shown, but the source has stopped answering.
+export const Card = ({id, title, note, bad, stale, class:cls = "", children}) => html`<section id=${id} class="card ${cls} ${stale ? "stale" : ""}">
+  <h2>${title}${note && html` <span class="note ${bad ? "bad" : "sub"}">${note}</span>`}${stale && html` <span class="tag old">Old data</span>`}</h2>${children}</section>`;
 export const Empty = ({children}) => html`<p class="empty">${children}</p>`;
 export const Meter = ({pct}) => html`<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"/></div>`;
 // An icon on a tint of its own colour. With a label it says what the colour means.
@@ -45,14 +61,16 @@ export function Ring({icon, color, pct, guess}){
     <circle cx="44" cy="44" r="38"/><g class=${turning ? "spin" : ""}><circle class=${guess ? "guess" : "v"} cx="44" cy="44" r="38" pathLength="100" stroke-dasharray=${dash} transform="rotate(-90 44 44)"/></g>
     <${Icon} name=${icon} x="32" y=${turning ? 32 : 16} width="24" height="24"/>${!turning && html`<text x="44" y="60">${guess ? "~" : ""}${Math.round(pct)}%</text>`}</svg>`;
 }
+// Parts of a sentence with a dot between them, which never ends a line. Each part stays whole.
+export const Dots = ({text, parts = text.split(" · ")}) => html`<span class="say">${parts.filter(Boolean).map((w, _, all) => html`<span class="clause ${all.length > 1 ? "whole" : ""}">${w}</span> `)}</span>`;
 
-// One of several views. An item with bad set carries a red mark, so trouble shows while its view is closed.
+// One of several views. An item with bad set carries a red mark, amber for "warn", so trouble shows while its view is closed.
 export const Tabs = ({items, value, onPick, label}) => html`<div class="tabs" role="group" aria-label=${label}>${items.map(i => html`
-  <button type="button" key=${i.id} aria-pressed=${i.id === value} onClick=${() => onPick(i.id)}>${i.name}${i.bad && html`<i role="img" aria-label="needs a look"/>`}</button>`)}</div>`;
+  <button type="button" key=${i.id} aria-pressed=${i.id === value} onClick=${() => onPick(i.id)}>${i.name}${i.bad && html`<i class=${i.bad === "warn" ? "warn" : ""} role="img" aria-label="needs a look"/>`}</button>`)}</div>`;
 
 // Switches that filter what is below them. None picked means everything.
 export const Chips = ({items, picked, onPick, label}) => html`<div class="chips" role="group" aria-label=${label}>${items.map(i => html`
-  <button type="button" key=${i.name} data-kind=${i.name} aria-pressed=${picked.includes(i.name)} onClick=${() => onPick(picked.includes(i.name) ? picked.filter(n => n !== i.name) : [...picked, i.name])}><i class="mark ${i.mark}" style="--c:${i.color}"/>${i.label || i.name}${i.count != null && html`<b class="num">${i.count}</b>`}</button>`)}</div>`;
+  <button type="button" key=${i.name} data-kind=${i.name} aria-pressed=${picked.includes(i.name)} onClick=${() => onPick(picked.includes(i.name) ? picked.filter(n => n !== i.name) : [...picked, i.name])}>${(i.mark || i.color) && html`<i class="mark ${i.mark}" style="--c:${i.color}"/>`}${i.label || i.name}${i.count != null && html`<b class="num">${i.count}</b>`}</button>`)}</div>`;
 
 // The first few of a long list, and a button for the rest.
 export function Long({items, first, noun, children:draw}){
@@ -61,7 +79,60 @@ export function Long({items, first, noun, children:draw}){
     ${items.length > first && html`<button type="button" class="btn wide" onClick=${() => setAll(!all)}>${all ? "Show fewer" : `Show all ${items.length} ${noun}`}</button>`}`;
 }
 // Something is wrong, in a line that opens where it is explained.
-export const Alert = ({text, onOpen}) => html`<button type="button" class="alert" onClick=${onOpen}><${Icon} name="alert"/><span>${text}</span><${Icon} name="next"/></button>`;
+export const Alert = ({text, cls = "", onOpen}) => html`<button type="button" class="alert ${cls}" onClick=${onOpen}><${Icon} name="alert"/><span>${text}</span><${Icon} name="next"/></button>`;
 export const More = ({title, open, children}) => html`<details open=${open}><summary>${title}<${Icon} name="next"/></summary>${children}</details>`;
 export const TimeAxis = ({from, len = DAY}) => html`<div class="axis" dangerouslySetInnerHTML=${raw(dayAxis(from, len))}/>`;
 export const Raw = ({as = "g", code, ...rest}) => html`<${as} ...${rest} dangerouslySetInnerHTML=${raw(code)}/>`;
+
+// A name without spaces, like a file's, may break after its dots; a figure stays on one line with its unit.
+const soft = n => typeof n !== "string" || n.includes(" ") ? n : n.replace(/\./g, ".\u200b");
+const keep = t => typeof t !== "string" ? t : t.replace(/(\d) (?=(?:s|min|h|days|[MGT]B)\b)| (?=ago\b)/g, "$1\u00a0");
+// The row every list is made of: glyph, text, figure. With href or onOpen the whole row opens something.
+// working: under way right now, so it has a ring, filled to pct when that is known. What waits its turn does not move.
+export function Row({icon, glyph, color = "#5aa5f5", label, name, title, sub, bad, fig, working, pct, guess, href, onOpen, children}){
+  const as = href ? "a" : onOpen ? "button" : "div", away = href && !/^[#/]/.test(href), opens = href || onOpen;
+  return html`<${as} class="item ${opens ? "opens" : ""}" href=${href} type=${onOpen && "button"} onClick=${onOpen} target=${away ? "_blank" : null} rel=${away ? "noreferrer" : null}>${glyph || (working ? html`<${Ring} icon=${icon} color=${color} pct=${pct} guess=${guess}/>` : html`<${Glyph} icon=${icon} color=${color} label=${label}/>`)}
+  <div class="txt"><div class="n" title=${title || (typeof name === "string" ? name : null)}>${soft(name)}</div>${sub && html`<div class="sub ${bad ? "bad" : ""}">${typeof sub === "string" && sub.includes(" · ") ? html`<${Dots} text=${keep(sub)}/>` : keep(sub)}</div>`}${children}</div>
+  ${fig != null && html`<b class="fig">${fig}</b>`}${opens && html`<${Icon} name=${away ? "out" : "next"} class="ic go"/>`}<//>`;
+}
+// A name and its figure over a bar. Bad turns the bar red.
+export const Gauge = ({name, value, pct, sub, bad}) => html`<div class="gauge ${bad ? "full" : ""}"><div class="row"><span class="n">${name}</span><span class="num ${bad ? "bad" : ""}">${value}</span></div><${Meter} pct=${pct}/>${sub && html`<div class="sub">${sub}</div>`}</div>`;
+export const Stats = ({items}) => html`<div class="stats">${items.map(([v, k, bad]) => html`<div key=${k}><b class=${bad ? "bad" : ""}>${v}</b><span class="sub">${k}</span></div>`)}</div>`;
+
+// What makes a chart a slider for the keyboard: at is the place picked out of 0 to last, said is what it shows there.
+export const keys = ({label, at, last, step = 1, set, said}) => ({role:"slider", tabindex:0, "aria-label":label, "aria-valuemin":0, "aria-valuemax":last, "aria-valuenow":at ?? last, "aria-valuetext":said, onBlur:() => set(null),
+  onKeyDown:e => { const by = {ArrowLeft:-step, ArrowRight:step, Home:-last, End:last}[e.key]; if (by){ e.preventDefault(); set(Math.max(0, Math.min(last, (at ?? last) + by))); } }});
+// Lines over time: {name, color, pts:[[time, value]], now}. Sliding over it puts that moment's values in the legend,
+// where a finger does not cover them.
+// peak: one line, with its highest value beside its name until a moment is picked.
+export function LineChart({id, title, peak, cls = "", lines, from, len = DAY, max, text, tick = text, note, label, step = 300}){
+  const [ref, W] = useWidth(), [at, setAt] = useState(null), H = 200;
+  const first = Math.ceil(from / step) * step, X = t => (t - from) / len * W, Y = v => H - 6 - v / max * (H - 12), then = l => l.pts.find(p => p[0] === at)?.[1];
+  const move = e => { const b = ref.current.getBoundingClientRect(); setAt(Math.round((from + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * len) / step) * step); };
+  const value = l => { const v = at ? then(l) : l.now; return v == null ? "–" : text(v); }, said = at && note?.(at);
+  const code = [0, max / 2, max].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") +
+    lines.map(l => area(l.pts.filter(p => p[0] >= from), X, Y, l.color, .08)).join("") + [max / 2, max].map(v => `<text x="-7" y="${Y(v) + 5}" text-anchor="end">${tick(v)}</text>`).join("");
+  return html`<div class="cpu ${cls}"><div class="tl"><div class="legend">${peak ? html`<div class="row peak"><h3>${title} <span class="sub">${at ? clock(at) : "highest in 24 hours"}</span></h3><b class="fig">${at ? value(lines[0]) : lines[0].pts.length ? text(Math.max(...lines[0].pts.map(p => p[1]))) : "–"}</b></div>` : html`<h3>${title ? html`${title} <span class="sub num">${at ? clock(at) : "now"}</span>` : at ? clock(at) : "Now"}</h3>
+      <div class="values">${lines.map(l => html`<div key=${l.name}><span class="sub"><i class="key" style="background:${l.color}"/>${l.name}</span><b class="fig">${value(l)}</b></div>`)}</div>`}
+      ${note && html`<p class="sub ran">${said || ""}</p>`}</div>
+    <div class="plot" ref=${ref}><svg id=${id} class="plotbox tall" viewBox="0 0 ${W || 1} ${H}" ...${keys({label, at:at && Math.round((at - first) / step), last:Math.floor(len / step), step:6, set:n => setAt(n == null ? null : first + n * step), said:`${at ? clock(at) : "Now"}: ${lines.map(l => `${l.name} ${value(l)}`).join(", ")}`})} onPointerDown=${move} onPointerMove=${move} onPointerLeave=${() => setAt(null)} onPointerCancel=${() => setAt(null)}>
+      ${W > 0 && lines.some(l => l.pts.length) && html`<${Raw} code=${code}/>`}${at && html`<line x1=${X(at)} x2=${X(at)} y1="0" y2=${H} stroke="#9aa0a9"/>${lines.map(l => { const v = then(l); return v != null && html`<circle key=${l.name} cx=${X(at)} cy=${Y(v)} r="5" fill=${l.color} stroke="#1d1f23" stroke-width="2"/>`; })}`}</svg></div></div>
+    <div class="tl"><${TimeAxis} from=${from} len=${len}/></div></div>`;
+}
+// Something that happens now and then, as marks on a line: {id, from, to (percent), cls, when, what, bad}. It opens to the
+// marks one by one, since one can be a few pixels wide.
+// kind and about are for what the icon and the colour say, and for what does not fit the row.
+export function Timeline({icon, name, kind, about, title, last, bad, going, runs, noun}){
+  const [open, setOpen] = useState(false), clamp = x => Math.min(100, Math.max(0, x));
+  return html`<div class="job ${bad ? "failed" : ""}"><button type="button" class="tl" aria-expanded=${open} onClick=${() => setOpen(!open)}><span class="name" title=${title}><${Icon} name=${bad ? "alert" : icon}/><span>${name}${kind && html`<span class="unseen">, ${kind}</span>`}</span></span>
+      <span class="last num ${bad ? "bad" : going ? "going" : ""}">${last}<${Icon} name="next"/></span>
+      <span class="track">${runs.map(r => html`<i key=${r.id} class="run ${r.cls}" style="left:min(${clamp(r.from)}%, 100% - 6px);width:${clamp(r.to) - clamp(r.from)}%" data-tip="${name}, ${r.when}. ${r.what}"/>`)}</span></button>
+    ${open && html`<div class="runs">${about && html`<p class="sub">${about}</p>`}<${Long} items=${[...runs].reverse()} first=${5} noun=${noun}>${r => html`<div class="row" key=${r.id}><span class="num">${r.when}</span><span class=${r.bad ? "bad" : "sub"}>${r.what}</span></div>`}<//></div>`}</div>`;
+}
+// A panel over the page; on a phone a sheet that can be pulled down. Always in the page, so it can close itself.
+export function Sheet({open, onClose, label, children}){
+  const ref = useRef();
+  useEffect(() => sheet(ref.current), []);
+  useEffect(() => { const el = ref.current; if (open && !el.open){ el.showModal(); el.scrollTop = 0; } else if (!open && el.open) el.close(); }, [open]);
+  return html`<dialog class="sheet" ref=${ref} aria-label=${label} onClose=${onClose}>${open && html`<div class="in">${children}</div>`}</dialog>`;
+}

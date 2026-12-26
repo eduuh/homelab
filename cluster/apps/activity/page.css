@@ -1,0 +1,177 @@
+/* The look every page shares, on top of site.css. Written for a phone; the block at the end rearranges it for a wide screen.
+   Four levels of type: the state of things (h1), figures (.fig), names (semibold), and everything that explains
+   them (.sub, muted). A row has one figure, on the right. */
+#page{font-size:16px;line-height:1.35}
+#page h1{font-size:42px;font-weight:780;font-stretch:112%;letter-spacing:-.02em;line-height:1}
+#page h2{font-size:21px;font-weight:720;font-stretch:106%;letter-spacing:-.01em;line-height:1.2;margin-bottom:14px}
+#page h3{font-size:14px;font-weight:600;color:var(--mute);margin:0 0 8px}
+#page h3.next{margin-top:26px}
+#page .sub{font-size:14px;color:var(--soft)}#page .sub .good{color:var(--green);font-weight:600}#page .bad{color:#ff8a8a}#page .sub .wait{color:var(--amber)}#page .sub :is(.wait,.bad){font-weight:600}
+.fig{font-size:22px;font-weight:700;font-stretch:108%;letter-spacing:-.01em;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig small{font-size:.62em;font-weight:600;color:var(--soft);margin-left:1px}
+.note{font-size:14px;font-weight:500;font-stretch:100%;letter-spacing:0;margin-left:6px}
+#page .bar{height:6px;border-radius:3px;margin:8px 0 0}#page .bar i{border-radius:3px}
+
+/* Every list on the page is glyph, text, figure. */
+.glyph{--c:#5aa5f5;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--c) 17%,transparent)}
+.glyph .ic{width:21px;height:21px;stroke:color-mix(in srgb,var(--c) 72%,#fff);stroke-width:2}
+
+.clause{display:inline-block}
+/* Parts of a sentence with a dot between them. The dot belongs to the part after it, and is out of sight at the start of a line. */
+.say{display:block;margin-left:-.75em}.say .clause{position:relative;padding-left:.75em}.say .whole::before{content:"·";position:absolute;left:.12em}.sub>.say{clip-path:inset(0 0 0 .75em)}
+/* Clear of the tabs, which stay at the top, when a card is brought into view. */
+.view,.card{scroll-margin-top:72px}.view{margin-bottom:12px}.top.view{gap:12px}
+
+/* ---------- parts of the page ---------- */
+.tabs{position:sticky;top:0;z-index:4;margin:0 -12px;padding:10px 12px;background:var(--bg);display:grid;grid-auto-flow:column;grid-auto-columns:auto}
+.tabs button{position:relative;font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 4px;border:0;background:var(--panel);color:var(--soft);cursor:pointer}
+.tabs button:first-child{border-radius:13px 0 0 13px}.tabs button:last-child{border-radius:0 13px 13px 0}
+.tabs [aria-pressed=true]{color:var(--text);z-index:0}
+.tabs [aria-pressed=true]::before{content:"";position:absolute;z-index:-1;inset:4px;border-radius:10px;background:#383d45}
+.tabs i{display:inline-block;width:7px;height:7px;margin:0 0 9px 3px;border-radius:50%;background:var(--red);vertical-align:middle}.tabs i.warn{background:var(--amber)}
+
+.scene{margin-bottom:2px;border-radius:20px;background:linear-gradient(var(--sky1),color-mix(in srgb,var(--sky2) 42%,var(--sky1)))}
+.scene header{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:baseline;padding:18px 18px 14px}
+.scene h1{width:auto}#updated{justify-self:end;margin:0;font-size:13px;color:rgba(255,255,255,.62);font-variant-numeric:tabular-nums}
+#why{overflow:hidden;text-wrap:balance;order:1;grid-column:1/-1;font-size:16px;line-height:1.4;color:rgba(255,255,255,.88)}#why:empty{display:none}
+/* The other parts of the page keep only a line of it. */
+.brief header{position:relative;grid-template-columns:auto minmax(0,1fr) auto 16px;align-items:center;min-height:52px;padding:8px 14px 8px 16px}
+#page .brief h1{font-size:20px}.brief #why{order:0;grid-column:auto;min-width:0;font-size:14px;line-height:1.3;text-wrap:pretty;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.brief #updated{display:none}
+.scene:not(.brief) .wrong,.scene:not(.brief) .rest,.brief .wrong+span{display:none}
+.brief .clause:not(.whole){display:inline;padding:0}.brief .say:not(:has(.whole)){margin:0}
+.rest{padding:2px 8px;border-radius:9px;background:#ffd9d6;color:#5c0f14;font-size:13px;font-weight:700}
+/* The whole line is the button. */
+.back{grid-column:4;display:grid;padding:0;border:0;background:none;cursor:pointer}.back::after{content:"";position:absolute;inset:0;border-radius:20px}.back .ic{width:18px;height:18px;stroke:rgba(255,255,255,.7);transform:rotate(90deg)}
+
+.alerts{position:relative;display:grid;gap:1px;margin:0 12px 12px;border-radius:12px;overflow:hidden}
+.alerts.off{display:none}
+.alert{display:grid;grid-template-columns:20px minmax(0,1fr) 16px;gap:12px;align-items:center;min-height:46px;padding:9px 10px 9px 12px;border:0;background:#ffd9d6;color:#5c0f14;font:inherit;font-size:15px;font-weight:640;line-height:1.3;text-align:left;cursor:pointer}
+.alert .ic{width:20px;height:20px;stroke:#b3222b;stroke-width:2.2}.alert .ic:last-child{width:16px;stroke:#5c0f14}
+/* The row clips what is outside it, so the ring goes inside. */
+.alert:focus-visible{outline:2px solid #5c0f14;outline-offset:-4px}
+.wrong{color:#ffb3ae;font-weight:640}
+
+/* ---------- running now ---------- */
+.items .ring{width:72px;height:72px}.ring .v{stroke:var(--c)}.ring .guess{stroke:#8fc3fa}
+.ring .ic{width:24px;height:24px;stroke:color-mix(in srgb,var(--c) 72%,#fff)}.ring .ic circle{stroke:inherit;stroke-width:inherit}
+.ring .spin{transform-origin:44px 44px;animation:spin 2s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.items .item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:13px 0}
+.items .item+.item{border-top:1px solid var(--line)}.items .item:first-child{padding-top:0}.items .item:last-child{padding-bottom:0}
+.items .n{font-weight:640;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.items .txt .sub{margin-top:2px;font-variant-numeric:tabular-nums}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chips button{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;font:inherit;font-size:14px;font-weight:560;color:var(--mute);background:var(--panel2);border:1px solid transparent;border-radius:12px;padding:0 13px;cursor:pointer}
+.mark{width:11px;height:11px;flex:none;border-radius:50%;background:var(--c)}
+.mark.square{border-radius:2.5px}.mark.diamond{border-radius:2px;transform:rotate(45deg) scale(.86)}
+/* Upkeep is most of the dots and the least news. */
+.mark.small{background:radial-gradient(closest-side,var(--c) 60%,transparent 68%)}.mark.open{width:7px;height:7px;margin:0 2px;background:var(--soft);outline:2px solid var(--text);outline-offset:1.5px}
+.chips b{font-weight:700;color:var(--text)}
+.chips [aria-pressed=true]{background:#383d45;border-color:var(--mute);color:var(--text)}
+.btn{font-size:15px;min-height:44px}
+.btn.wide{width:100%;min-height:46px;margin-top:14px;border-radius:12px}
+.chart{min-height:44px;padding:11px 0}.chart b{font-weight:560}.chart i{width:8px;height:8px}
+summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:0 12px 0 14px;border-radius:12px;background:var(--panel2);font-size:15px;font-weight:600;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;height:16px;stroke:var(--soft);transition:transform .2s}details[open]>summary .ic,[aria-expanded=true] .last .ic{transform:rotate(90deg)}
+.axis span{font-size:13px;color:var(--soft)}
+
+/* ---------- last 24 hours ---------- */
+.tl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center}
+.legend,.plot,.tl .axis,.track{grid-column:1/-1}
+.values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.values .sub{display:flex;align-items:center;gap:7px}.values .key{width:12px}.values .fig{display:block;margin-top:3px}
+/* Keeps its line while empty, so the chart does not jump under the finger. */
+.ran{margin:6px 0 2px;min-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Room for the percentages, clear of the lines. */
+.cpu .plot,.cpu .axis{margin-left:40px}.plotbox.tall{height:200px}
+.job{border-bottom:1px solid var(--line)}
+.job>.tl{width:100%;padding:12px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.job .name{display:flex;align-items:center;gap:10px;min-width:0;font-weight:560}
+.job .name .ic{width:19px;height:19px;stroke:var(--soft);stroke-width:1.9}
+.job.failed{margin:0 -10px;padding:0 10px;border:0;border-radius:12px;background:rgba(255,92,92,.11)}.failed .name .ic{stroke:#ff8a8a}
+.job .last{display:flex;justify-content:flex-end;align-items:center;color:var(--soft);font-size:14px}.last .ic{margin-left:6px}.took{display:none}
+.last.going{color:#8fc3fa;font-weight:600}
+.job .last.bad{font-weight:640}
+.track{display:block;position:relative;height:12px;margin-top:9px;border-radius:4px;background:var(--panel2)}
+.run{position:absolute;top:0;bottom:0;min-width:6px;border-radius:3px;background:var(--blue)}
+.run.bad{background:var(--red)}
+.run.going{background:#c4e0ff;box-shadow:0 0 0 3px rgba(51,140,237,.45);animation:going 1.6s ease-in-out infinite}@keyframes going{50%{box-shadow:0 0 0 1px rgba(51,140,237,.45)}}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.runs p{margin:4px 0;overflow-wrap:anywhere}
+.runs{margin:0 0 12px;padding-left:29px;font-size:15px}.runs .row{padding:6px 0}
+.cpu{margin-top:28px}
+
+.facts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:14px 0 0;font-size:14px;color:var(--mute)}
+.facts span{display:flex;align-items:center;gap:8px}
+.find::placeholder{color:var(--soft)}
+.find{width:100%;min-height:46px;margin:16px 0 4px;padding:10px 14px;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+.off.view,.hills{display:none}
+/* Load goes from blue to violet to amber. Something to look at is amber too, and only a failure is red. */
+.scene.busy{--sky1:#2a2148;--sky2:#7f62b0;--hill:#463a6c}.scene.very{--sky1:#33240f;--sky2:#b97a1c;--hill:#5a431d}
+.scene.warn{--sky1:#33240f;--sky2:#b97a1c;--hill:#5a431d}.scene.alarm{--sky1:#3a1420;--sky2:#b8433a;--hill:#5f2733}
+.sw{width:12px;height:12px;flex:none;border-radius:4px;background:#2c7bc9}.sw.off{background:#6b737f}
+@media (hover:none){.run{pointer-events:none}}
+/* A long title takes the line, and the time goes under it. */
+.long:not(.brief) h1{flex:0 0 100%}#page .long:not(.brief) h1{font-size:37px}.long:not(.brief) header{display:flex;flex-wrap:wrap;justify-content:space-between}.long:not(.brief) #why{order:0}#updated{white-space:nowrap}
+.alert.warn{background:#ffe3ad;color:#4d3000}.alert.warn .ic{stroke:#8a5a00}.wrong.warn{color:#ffd58a}
+/* ---------- figures along the foot of the hero ---------- */
+.strip{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1px solid rgba(255,255,255,.1)}.strip.off{display:none}
+.strip>div{padding:10px 12px 12px 18px;min-width:0}.strip>div+div{border-left:1px solid rgba(255,255,255,.1)}
+.strip span{display:block;font-size:14px;color:rgba(255,255,255,.72)}.strip .fig{font-size:19px}.strip .past span{color:#ffd58a}.strip .past .fig{opacity:.7}
+/* A chart that has a card to itself: its heading is the card's, and it has two lines. */
+.roomy{margin-top:0}.roomy .values{grid-template-columns:repeat(2,minmax(0,1fr))}.roomy .legend{margin-bottom:14px}.chips+.find{margin-top:0}
+/* ---------- rows that open something ---------- */
+.items .opens{grid-auto-flow:column;grid-auto-columns:auto;width:100%;border-width:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.items .item.opens+.item.opens,.items .item+.item.opens{border-top:1px solid var(--line)}
+.ic.go,.go .ic{width:18px;height:18px;stroke:var(--soft)}
+/* ---------- bars with a name ---------- */
+.gauges{display:grid;gap:16px}.gauge .n{font-weight:560;white-space:normal;overflow-wrap:anywhere}.gauge .num{font-weight:600}.gauge .sub{margin-top:5px}
+#page .full .bar i{background:var(--red)}#page .foot{margin:14px 0 0}
+.tag{display:inline-block;vertical-align:1px;margin-left:4px;padding:1px 7px;border-radius:7px;background:rgba(51,140,237,.22);color:#a9d0fb;font-size:12.5px;font-style:normal;font-weight:650}.tag.old{background:rgba(245,176,65,.18);color:#ffd58a;font-stretch:100%;letter-spacing:0;vertical-align:3px}.lead{margin:-6px 0 14px}
+.half{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}.half>div>.view:last-child{margin-bottom:0}
+.view:not(.top)>.card+.card{margin-top:12px}.view>.half:last-child{margin-bottom:0}
+.wait{color:var(--amber)}.run.warned{background:var(--amber)}
+.stats{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}.stats:last-child{margin-bottom:0}.stats div{padding:11px 12px}.stats b{font-size:20px;font-stretch:104%}
+/* ---------- panels ---------- */
+#page .sheet h2{margin:0 0 2px;font-size:23px}.peak{align-items:baseline;margin-bottom:10px}#page .peak h3{margin:0}.peak .sub{font-weight:400}
+.sheet .head .who{min-width:0}.sheet .shut{padding:0;width:44px;display:grid;place-items:center;margin-left:auto;flex:none}.sheet .shut .ic{width:20px;height:20px;stroke:var(--text)}
+.sheet .btn.wide{display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 18px;text-decoration:none}.sheet .btn.go .ic{stroke:#fff}
+.sheet .specs{font-size:15px}.sheet .pair .legend{margin-bottom:12px}.sheet .cpu{margin-top:0}.sheet .cpu .plot,.sheet .cpu .axis{margin-left:52px}.sheet .values{grid-template-columns:none}
+@media (max-width:360px){#page .long:not(.brief) h1{font-size:29px}#page .brief.long h1{font-size:18px}.brief.long header{column-gap:9px}.scene:not(.brief):not(.home) header{grid-template-columns:minmax(0,1fr)}#page .scene:not(.brief) #updated{order:2;justify-self:start}.items .item{gap:0 10px}.items .ring{width:64px;height:64px}.items .glyph{width:32px;height:32px;border-radius:10px}.items .fig{font-size:19px}}
+@media (min-width:861px){
+  .view,.card{scroll-margin-top:16px}.view,.top.view,.scene{margin-bottom:16px}.top.view{gap:16px}
+  .tabs{display:none}
+  .scene{background:linear-gradient(var(--sky1),var(--sky2) 78%)}
+  .scene header,.brief header{display:flex;min-height:0;flex-wrap:wrap;gap:2px 18px;padding:24px 28px 0;align-items:baseline}
+  #page h1,#page .brief h1{font-size:46px}
+  #why,.brief #why{display:block;order:0;font-size:18px}#why:empty{display:none}#updated,.brief #updated{display:block;margin-left:auto}
+  .alerts,.alerts.off{display:flex;flex-wrap:wrap;gap:8px;margin:12px 28px 4px;border-radius:0}.alert{min-height:40px;border-radius:12px}.back,.scene.brief .wrong,.scene.brief .rest{display:none}.brief .wrong+span{display:inline}
+  .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:22px 32px}
+  .more{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:0 32px}
+  .items .item{padding:0}.items .ring{width:88px;height:88px}.items .item+.item{border:0}
+  #page .sub,.job .last,.facts{font-size:15px}
+  .chips button{min-height:36px}.chips button:hover{color:var(--text)}
+  .btn.wide{width:auto;padding:10px 20px}.chart .when{display:none}
+  .tl{grid-template-columns:264px minmax(0,1fr) 184px;gap:0 16px;grid-auto-flow:dense}
+  .cpu .plot,.cpu .axis{margin-left:0}summary{width:fit-content;min-height:40px}
+  .legend{display:contents}.legend h3,.ran{grid-column:1;align-self:start}.legend h3{grid-row:1}.ran{grid-row:2}.plot{grid-row:1/4}.values{grid-column:3;grid-row:1/3;align-self:start}
+  .plot,.tl .axis,.track{grid-column:2}.last{grid-column:3}
+  .values{grid-template-columns:none;gap:10px}.values>div{display:flex;justify-content:space-between;align-items:baseline}.ran{white-space:normal}
+  .job>.tl{padding:0}.job .name{padding:5px 0;line-height:1.25}.job>.tl:hover{background:var(--panel2)}
+  .track{height:40px;margin:0;border-radius:0;background:none}.run{top:9px;bottom:9px}
+  .run:hover{filter:brightness(1.35);outline:2px solid var(--text);outline-offset:1px;z-index:2}
+  .runs{margin-left:264px;padding-left:16px;max-width:360px}.job.failed .last{padding-right:0}
+  .find{max-width:360px}
+  .off.view,.hills{display:block}.off.top.view{display:grid}
+  .btn{min-height:40px}.items .item:only-child{grid-column:1/-1}.took{display:inline}.last .ic{display:none}.job .last{display:block;text-align:right}
+  .sw{background:#1f5f9f}.sw.off{background:#565d68}
+  #page .long:not(.brief) h1{flex:none;font-size:46px}.long:not(.brief) header{justify-content:flex-start}.scene:has(.strip) .hills{height:104px}
+  .strip,.strip.off{display:flex;gap:36px;padding:16px 28px 22px;border:0}.strip>div,.strip>div+div{padding:0;border:0}.strip .fig{font-size:26px}
+  .items .item.opens+.item.opens,.items .item+.item.opens{border:0}.items .opens:hover .n{text-decoration:underline;text-underline-offset:3px}
+  .half{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}.view:not(.top)>.card+.card{margin-top:16px}
+  .half>div{display:flex;flex-direction:column}.half>div>.card:last-child{flex:1}
+  .stats b{font-size:24px}
+  .roomy .tl{grid-template-columns:minmax(0,1fr) 220px}.roomy :is(.plot,.axis){grid-column:1;margin-left:40px}.roomy .legend h3{grid-column:2}.roomy .values{grid-column:2;grid-row:2}.roomy .values{grid-template-columns:none}.roomy .values>div{align-items:center}
+  /* A panel is too narrow for the three columns. */
+  .sheet .tl{grid-template-columns:minmax(0,1fr) auto}.sheet .legend{display:block}.sheet :is(.legend,.plot,.axis){grid-column:1/-1;grid-row:auto}
+  .sheet .parts,.sheet .gauges{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 30px}.sheet .gauges{gap:16px 30px}
+}

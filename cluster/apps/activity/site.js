@@ -31,9 +31,8 @@ async function getJSON(url){
 }
 const prom = async q => (await getJSON("/api/prom/query?query=" + encodeURIComponent(q))).data.result;
 const ip = m => m.instance.split(":")[0];
-const machine = n => /thinkpad/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
+const machine = n => /thinkpad|w-portable/.test(n) ? "ThinkPad" : /minipc/.test(n) ? "Mini PC" : /desktop/.test(n) ? "Desktop" : n;
 const big = b => b >= 1e12 ? `${(b/1e12).toFixed(2)} TB` : b >= 1e9 ? `${Math.round(b/1e9)} GB` : `${Math.round(b/1e6)} MB`;
-document.addEventListener("error", e => { if (e.target.matches?.(".poster img")) e.target.remove(); }, true);
 const GRACE = 45, loaded = {}, failing = {};   // a pod restart takes about 30 s and is not worth a warning
 function showErrors(){
   const why = {};
@@ -44,19 +43,12 @@ function showErrors(){
       : `<div><b>${esc(names.join(", "))}</b>: ${esc(m)}.${old} Trying again by itself.</div>`; }).join("");
   $("#err").hidden = !html;
   if ($("#err").dataset.html !== html){ $("#err").dataset.html = html; $("#err").innerHTML = html; }
-  // Cards that depend on a failing source are dimmed, or say so when they never had data.
-  for (const el of document.querySelectorAll("[data-from]")){
-    const bad = el.dataset.from.split(",").filter(n => errors[n]);
-    el.classList.toggle("stale", bad.some(n => loaded[n]));
-    const wait = el.querySelector(".empty.wait"); if (wait) wait.textContent = bad.length ? `No data: ${bad.join(", ")} did not answer` : "Waiting for data";
-  }
 }
 async function poll(name, load, every, after){
   let next = every;
   if (!document.hidden){
     try {
       await load(); loaded[name] = now(); delete errors[name]; delete failing[name];
-      if (name === "Prometheus" && !$("#page")) $("#updated").textContent = "Updated " + clock(now());   // Activity draws its own
     } catch (e){
       const f = failing[name] ||= {since:now(), tries:0};
       next = Math.min(every, 5000 * 2 ** f.tries++, 60000);
@@ -86,7 +78,7 @@ function dayAxis(t0, len = DAY){
   }
   return out.join("") + '<span style="left:100%">Now</span>';
 }
-const niceMax = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1,2,5,10].find(m => m*e >= v) * e; };
+const niceMax = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1,1.5,2,3,4,5,6,8,10].find(m => m*e >= v) * e; };
 // A line over a soft fill. A gap longer than two samples (something was down) breaks both.
 function area(pts, X, Y, color, soft = .2){
   const runs = []; let prev = 0;
@@ -114,28 +106,25 @@ for (const ev of ["pointerover", "focusin"]) document.addEventListener(ev, e => 
 });
 for (const ev of ["pointerout", "focusout"]) document.addEventListener(ev, e => { if (e.target.closest?.("[data-tip]")) hideTip(); });
 
-// ---------- traffic charts ----------
-function drawFlows(sel, axis, flows){
-  const svg = $(sel), W = svg.clientWidth, H = 180, t1 = now(), t0 = t1 - DAY;
-  const max = niceMax(Math.max(1e6, ...flows.flatMap(f => f.pts.map(p => p[1])))), X = t => (t - t0) / DAY * W, Y = v => H - 4 - v / max * (H - 10);
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.dataset.t0 = t0;
-  const ys = [0, max/2, max];
-  svg.innerHTML = ys.map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") + flows.map(f => {
-    return area(f.pts.filter(p => p[0] >= t0), X, Y, f.color);
-  }).join("") + ys.slice(1).map(v => `<text x="2" y="${Y(v) + (v === max ? 15 : -5)}">${mbps(v)}</text>`).join("") + `<line class="cross" y1="0" y2="${H}" stroke="#9aa0a9" visibility="hidden"/>`;
-  $(axis).innerHTML = dayAxis(t0);
+// ---------- panels ----------
+// A panel is an address with a # in it. Opened by a tap, that is a step in the history, which closing takes back; an
+// address opened as it is has no step before it.
+let stepped = false;
+addEventListener("hashchange", () => { stepped = !!location.hash; });
+function dropHash(){
+  if (location.hash) stepped ? history.back() : history.replaceState(null, "", location.pathname + location.search);
+  stepped = false;
 }
-const flowKeys = flows => flows.map(f => `<span><i class="key" style="background:${f.color}"></i>${f.name}<b class="num">${mbps(f.pts.at(-1)?.[1] || 0)}</b></span>`).join("");
-// The time under the pointer, and each line's value then.
-function flowTips(sel, ready, flows){
-  const svg = $(sel), cross = () => svg.querySelector(".cross");
-  svg.addEventListener("pointermove", e => {
-    if (!ready()) return;
-    const box = svg.getBoundingClientRect(), t0 = +svg.dataset.t0, c = cross();
-    const t = Math.round((t0 + (e.clientX - box.left) / box.width * DAY) / 300) * 300, px = (t - t0) / DAY * box.width;
-    c.setAttribute("x1", px); c.setAttribute("x2", px); c.setAttribute("visibility", "visible");
-    showTip(`<span class="sub">${clock(t)}</span>` + flows().map(f => { const v = f.pts.find(p => p[0] === t)?.[1];
-      return `<div><span class="key" style="background:${f.color}"></span><b class="num">${v == null ? "no data" : mbps(v)}</b> <span class="sub">${f.name}</span></div>`; }).join(""), e.clientX, e.clientY);
-  });
-  svg.addEventListener("pointerleave", () => { hideTip(); cross()?.setAttribute("visibility", "hidden"); });
+function sheet(box){
+  box.addEventListener("click", e => { if (e.target === box || e.target.closest("[data-shut]")) box.close(); });
+  // On a phone a panel is a sheet, which a finger can pull down and away.
+  let pull = null;
+  box.addEventListener("touchstart", e => { const t = e.touches[0]; pull = innerWidth <= 860 && box.scrollTop <= 0 && e.touches.length === 1 ? {x:t.clientX, y:t.clientY, d:0} : null; }, {passive:true});
+  box.addEventListener("touchmove", e => {
+    if (!pull) return;
+    const dx = Math.abs(e.touches[0].clientX - pull.x), dy = e.touches[0].clientY - pull.y;
+    if (!pull.d && (dy < 0 || dx > dy)) return void (dx + Math.abs(dy) > 8 && (pull = null));
+    pull.d = Math.max(0, dy); box.style.translate = `0 ${pull.d}px`;
+  }, {passive:true});
+  for (const ev of ["touchend", "touchcancel"]) box.addEventListener(ev, () => { box.style.translate = ""; if (ev === "touchend" && pull?.d > 90) box.close(); pull = null; });
 }
