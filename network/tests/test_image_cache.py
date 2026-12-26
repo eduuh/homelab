@@ -93,6 +93,34 @@ class Prewarm(unittest.TestCase):
                 prewarm.main()
             self.assertEqual(warm.call_count, 2)
 
+    def run_main(self, wanted, warm):
+        """Runs main() on a fake clock that only sleep() moves. Returns the images tried."""
+        clock = [0]
+        with mock.patch.object(prewarm, "cluster_images", side_effect=wanted), \
+                mock.patch.object(prewarm, "warm_with_retry", side_effect=warm) as tried, \
+                mock.patch.object(prewarm.time, "monotonic", lambda: clock[0]), \
+                mock.patch.object(prewarm.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s)), \
+                mock.patch.dict(prewarm.os.environ, {"EXTRA_IMAGES": ""}), \
+                mock.patch.object(sys, "argv", ["prewarm.py", "--cache", "http://c", "--retry-for", "300"]):
+            try:
+                prewarm.main()
+            finally:
+                self.tried = [call.args[1] for call in tried.call_args_list]
+
+    def test_goes_back_to_an_image_the_cache_was_still_downloading(self):
+        self.run_main([{"a:1", "b:1"}] * 2, [OSError("404"), 5, 5])
+        self.assertEqual(self.tried, ["a:1", "b:1", "a:1"])
+
+    def test_an_image_replaced_by_a_deploy_does_not_fail_the_run(self):
+        self.run_main([{"a:1", "b:1"}, {"a:2", "b:1"}], [OSError("404"), 5, 5])
+        self.assertEqual(self.tried, ["a:1", "b:1", "a:2"])
+
+    def test_gives_up_when_the_retry_time_is_over(self):
+        # The API failing in between does not end the run or lose the list.
+        with self.assertRaisesRegex(SystemExit, "not cached: a:1$"):
+            self.run_main([{"a:1"}, OSError("api"), {"a:1"}, {"a:1"}], OSError("404"))
+        self.assertEqual(self.tried, ["a:1"] * 4)
+
 
 if __name__ == "__main__":
     unittest.main()

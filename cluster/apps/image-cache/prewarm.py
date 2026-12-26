@@ -31,6 +31,8 @@ ACCEPT = ", ".join([
 # The cache answers a blob request only once the blob has arrived from upstream,
 # and its own writeTimeout is 30m.
 TIMEOUT = 1800
+# Between rounds of --retry-for.
+RETRY_PAUSE = 120
 # URLError is an OSError. A transfer cut off halfway is an HTTPException, which is not.
 FAILURES = (OSError, http.client.HTTPException, ValueError, KeyError)
 SERVICE_ACCOUNT = "/var/run/secrets/kubernetes.io/serviceaccount"
@@ -145,25 +147,49 @@ def warm_with_retry(cache, image, attempts=3, pause=10):
             time.sleep(pause)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
-    parser.add_argument("--cache", required=True, help="base URL of the cache")
-    parser.add_argument("images", nargs="*", help="default: every image the cluster uses")
-    args = parser.parse_args()
-
-    images = set(args.images)
-    if not images:
-        images = cluster_images(kubernetes_get) | set(os.environ.get("EXTRA_IMAGES", "").split())
-    failed = []
+def warm_each(cache, images):
+    """Returns the images that are now cached."""
+    cached = set()
     for image in sorted(images):
         started = time.monotonic()
         try:
-            size = warm_with_retry(args.cache.rstrip("/"), image)
+            size = warm_with_retry(cache, image)
         except FAILURES as error:
-            failed.append(image)
             print(f"FAILED {image}: {error}", flush=True)
         else:
+            cached.add(image)
             print(f"ok {image} ({size / 1e6:.0f} MB, {time.monotonic() - started:.0f}s)", flush=True)
+    return cached
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
+    parser.add_argument("--cache", required=True, help="base URL of the cache")
+    parser.add_argument("--retry-for", type=int, default=0, metavar="SECONDS",
+                        help="go back to failed images for this long after the first pass")
+    parser.add_argument("images", nargs="*", help="default: every image the cluster uses")
+    args = parser.parse_args()
+    cache = args.cache.rstrip("/")
+
+    def wanted():
+        return set(args.images) or (
+            cluster_images(kubernetes_get) | set(os.environ.get("EXTRA_IMAGES", "").split()))
+
+    images = wanted()
+    cached = warm_each(cache, images)
+    # When upstream cuts a layer off, the cache downloads it again by itself, and
+    # until that is done it answers 404 at once. That can take many minutes.
+    deadline = time.monotonic() + args.retry_for
+    while images - cached and time.monotonic() < deadline:
+        print(f"{len(images - cached)} not cached, trying again in {RETRY_PAUSE}s", flush=True)
+        time.sleep(RETRY_PAUSE)
+        try:
+            # A deploy may have replaced the image that failed.
+            images = wanted()
+        except FAILURES as error:
+            print(f"keeping the old image list: {error}", flush=True)
+        cached |= warm_each(cache, images - cached)
+    failed = sorted(images - cached)
     print(f"{len(images) - len(failed)} of {len(images)} images cached")
     if failed:
         sys.exit("not cached: " + ", ".join(failed))
