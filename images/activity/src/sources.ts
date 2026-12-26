@@ -230,8 +230,8 @@ export function chartState(c: Record<string, string>){
   return c.ready === "False" ? ["fail", `Failed: ${plain(c.reason)}`] : c.ready !== "True" ? ["wait", "Deploying now"] : ["", c.deployed ? `Updated ${ago(Date.parse(c.deployed) / 1000)}` : "Ready"];
 }
 
-export interface Deploy { id: number; title: string; url: string; at: number; end: number; status: string }
-interface WorkflowRun { id: number; name: string; event: string; display_title: string; head_commit?: {message?: string}; html_url: string; created_at: string; updated_at: string; status: string; conclusion: string }
+export interface Deploy { id: number; title: string; sha: string; url: string; at: number; end: number; status: string }
+interface WorkflowRun { id: number; name: string; event: string; display_title: string; head_commit?: {message?: string}; head_sha: string; html_url: string; created_at: string; updated_at: string; status: string; conclusion: string }
 // What a run is for. A merge's own title only names the branch; the pull request's title is the paragraph after it.
 function titleOf(r: WorkflowRun){
   if (r.event !== "push") return r.display_title;
@@ -240,7 +240,7 @@ function titleOf(r: WorkflowRun){
 }
 export async function loadRuns(): Promise<Deploy[]>{
   const both = await Promise.all(["images", "content", "promote"].map(w => getJSON<{workflow_runs: WorkflowRun[]}>(`/api/deploys/${w}`)));
-  return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:titleOf(r), url:r.html_url, at:Date.parse(r.created_at) / 1000,
+  return both.flatMap(r => r.workflow_runs).map(r => ({id:r.id, title:titleOf(r), sha:r.head_sha, url:r.html_url, at:Date.parse(r.created_at) / 1000,
     end:Date.parse(r.updated_at) / 1000, status:r.status === "completed" ? r.conclusion : r.status === "in_progress" ? "running" : "queued"})).sort((a,b) => b.at - a.at);
 }
 // mt5 is private and this page has no token for it.
@@ -258,12 +258,17 @@ export async function loadJobs(): Promise<Record<string, RunnerJob>>{
 }
 // The sites Cloudflare serves to the public only when someone promotes the homelab's build.
 export const PROMOTED: Record<string, string> = {"personal-web":"work.eduuh.com"};
+// Content Release puts these on Cloudflare right after it pins the same build in the homelab, so a deploy updates both.
+export const RELEASED: Record<string, string> = {"blog-web":"eduuh.com"};
 export interface Build { tag: string; local: boolean }
-// Which build of each the homelab runs. Two at once means it is changing over.
-export async function loadBuilds(): Promise<Record<string, Build[]>>{
-  const rows = await prom(`count by (image_spec)(kube_pod_container_info{image_spec=~".*/(${Object.keys(PROMOTED).join("|")}):.+"})`), out: Record<string, Build[]> = {};
-  for (const {metric} of rows){ const [, host, app, tag] = metric.image_spec.match(/^([^/]+)\/(?:.*\/)?([a-z-]+):([^@]+)/)!; (out[app] ||= []).push({tag, local:host !== "ghcr.io"}); }
-  return out;
+export interface Builds { apps: Record<string, Build[]>; main: string | null }
+// Which build of each the homelab runs, and wira360's newest commit on main. Two builds at once means it is changing over.
+export async function loadBuilds(): Promise<Builds>{
+  // Without main, which the token may not be allowed to read, the card shows every build by its sha.
+  const [rows, main] = await Promise.all([prom(`count by (image_spec)(kube_pod_container_info{image_spec=~".*/(${Object.keys({...PROMOTED, ...RELEASED}).join("|")}):.+"})`),
+    getJSON<{object: {sha: string}}>("/api/main").then(r => r.object.sha).catch(() => null)]), apps: Record<string, Build[]> = {};
+  for (const {metric} of rows){ const [, host, app, tag] = metric.image_spec.match(/^([^/]+)\/(?:.*\/)?([a-z-]+):([^@]+)/)!; (apps[app] ||= []).push({tag, local:host !== "ghcr.io"}); }
+  return {apps, main};
 }
 
 // ---------- running now ----------

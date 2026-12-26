@@ -4,7 +4,7 @@ import {useState, type ChangeEvent} from "react";
 import {LOGIN, ago, dur} from "./site";
 import {refresh as ask} from "./store";
 import {usePick} from "./page";
-import {PROMOTED, activity, type Build, type Deploy} from "./sources";
+import {PROMOTED, RELEASED, activity, type Build, type Builds, type Deploy} from "./sources";
 import {Card, Empty, Glyph, Long, type IconName} from "./ui";
 
 // The loaders are in sources.ts, which names the page's sources and so cannot take them from here.
@@ -31,27 +31,51 @@ async function start(url: string){
 // ---------- production ----------
 const label = (p: string) => APPS[p] || SITES[p];
 interface Note { bad?: boolean; text: string }
-function Promote({app, builds, runs}: {app: string; builds: Record<string, Build[]> | null; runs: Deploy[] | null}){
-  const [step, setStep] = useState(""), [note, setNote] = useState<Note | null>(null), url = PROMOTED[app], [build, ...more] = builds?.[app] || [];
-  const past = (runs || []).filter(r => r.title.startsWith(`Promote ${app} `)), open = past.some(r => r.status === "queued" || r.status === "running"), last = past.find(r => r.status === "success");
-  const same = build && last?.title.endsWith(` ${build.tag}`);
-  const why = !build ? "Waiting for data" : more.length ? "The homelab is changing versions" : build.local ? "Deployed by hand: merge it first" : open ? "On its way to production" : same ? "Production has this build" : "";
+const isOpen = (r: Deploy) => r.status === "queued" || r.status === "running";
+// "Main" for main's newest commit, else the build's own name.
+function Tag({tag, main}: {tag?: string; main?: string | null}){
+  const sha = tag?.match(/^sha-([0-9a-f]{7})$/)?.[1];
+  return sha && main?.startsWith(sha) ? <b title={tag}>Main</b> : <>{tag || "unknown"}</>;
+}
+// Where a site stands: the public build and since when, whether the homelab has the same, and what the button does.
+interface Standing { tag?: string; at?: number; same: boolean; open: boolean; why: string; ask: string; path: string }
+type Stand = (app: string, build: Build | undefined, runs: Deploy[]) => Standing;
+const promoted: Stand = (app, build, runs) => {
+  const past = runs.filter(r => r.title.startsWith(`Promote ${app} `)), last = past.find(r => r.status === "success"), tag = last?.title.split(" ").at(-1);
+  const same = !!build && tag === build.tag;
+  return {tag, at:last?.end, same, open:past.some(isOpen), why:build?.local ? "Deployed by hand: merge it first" : same ? "Production has this build" : "",
+    ask:`Make ${build?.tag} public at ${PROMOTED[app]}?`, path:`/api/deploy/live/${app}/${build?.tag}`};
+};
+const released: Stand = (app, build, runs) => {
+  const own = runs.filter(r => r.title === `Deploy ${app}`), done = own.find(r => !isOpen(r)), last = own.find(r => r.status === "success"), tagOf = (r?: Deploy) => r && `sha-${r.sha.slice(0, 7)}`;
+  // The homelab's build is the public one, unless it was deployed by hand or its release broke off before Cloudflare.
+  const broke = done && done.status !== "success" && tagOf(done) === build?.tag, tag = !build || build.local || broke ? tagOf(last) : build.tag;
+  // A new post needs no new build, so a site already on main can still be deployed.
+  return {tag, at:last && tagOf(last) === tag ? last.end : undefined, same:!!tag && tag === build?.tag, why:"",
+    open:own.some(isOpen) || runs.some(r => isOpen(r) && /^(Deploy (all sites|changed)|Scheduled deploy of the sites)$/.test(r.title)),
+    ask:`Deploy the latest main to ${RELEASED[app]}? The homelab's copy is updated too.`, path:`/api/deploy/site/${app}`};
+};
+function Live({app, url, stand, builds, runs}: {app: string; url: string; stand: Stand; builds: Builds | null; runs: Deploy[] | null}){
+  const [step, setStep] = useState(""), [note, setNote] = useState<Note | null>(null), [build, ...more] = builds?.apps[app] || [], main = builds?.main;
+  const s = stand(app, build, runs || []);
+  const why = !build || !runs ? "Waiting for data" : more.length ? "The homelab is changing versions" : s.open ? "On its way to production" : s.why;
   const go = async () => {
     setStep("sending");
-    try { await start(`/api/deploy/live/${app}/${build.tag}`); setNote({text:"Asked GitHub to deploy it. It shows under Deploy now in a few seconds."}); refresh(); }
+    try { await start(s.path); setNote({text:"Asked GitHub to deploy it. It shows under Deploy now in a few seconds."}); refresh(); }
     catch (e){ setNote({bad:true, text:`${(e as Error).message}.`}); }
     setStep("");
   };
-  return <div className="live"><Glyph icon="web" color={same ? "#3ecf6e" : "#5aa5f5"}/>
+  return <div className="live"><Glyph icon="web" color={s.same ? "#3ecf6e" : "#5aa5f5"}/>
     <span className="txt"><b>{label(app)}</b> <a className="sub" href={`https://${url}`} target="_blank" rel="noreferrer">{url}</a>
-      <span className="sub">Homelab: {build?.tag || "unknown"} · Production: {last ? `${last.title.split(" ").at(-1)}, ${ago(last.end)}` : "not deployed from here yet"}</span></span>
+      <span className="sub">Homelab: <Tag tag={build?.tag} main={main}/> · Production: <Tag tag={s.tag} main={main}/>{s.at ? `, ${ago(s.at)}` : ""}</span></span>
     {step === "sure" ? <span className="ask"><button type="button" className="btn go" disabled={!!why} onClick={go}>Yes, make it public</button><button type="button" className="btn" onClick={() => setStep("")}>Cancel</button></span>
       : <button type="button" className="btn" disabled={!!why || step === "sending"} onClick={() => { setNote(null); setStep("sure"); }}>{step === "sending" ? "Starting…" : "Deploy to production"}</button>}
-    <p className={`say ${note?.bad ? "bad" : "sub"}`} role="status">{step === "sure" ? `Make ${build?.tag} public at ${url}?` : note?.text || why}</p></div>;
+    <p className={`say ${note?.bad ? "bad" : "sub"}`} role="status">{step === "sure" ? s.ask : note?.text || why}</p></div>;
 }
 export function Production(){
   const builds = usePick(activity, s => s.builds), runs = usePick(activity, s => s.runs), errors = usePick(activity, s => s.errors);
-  return <Card title="Production" className="ship" stale={errors["GitHub Actions"] || errors["App versions"]}>{Object.keys(PROMOTED).map(app => <Promote key={app} app={app} builds={builds} runs={runs}/>)}</Card>;
+  const rows = (sites: Record<string, string>, stand: Stand) => Object.entries(sites).map(([app, url]) => <Live key={app} app={app} url={url} stand={stand} builds={builds} runs={runs}/>);
+  return <Card title="Production" className="ship" stale={errors["GitHub Actions"] || errors["App versions"]}>{rows(PROMOTED, promoted)}{rows(RELEASED, released)}</Card>;
 }
 
 const refresh = () => setTimeout(() => ask(activity.sources.runs), 12000);   // the poll reports errors
