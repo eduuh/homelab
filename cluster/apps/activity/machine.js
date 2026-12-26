@@ -1,7 +1,7 @@
 // The panel for one machine, on Activity and Health. A link to #<node name> opens it.
 "use strict";
 {
-document.body.insertAdjacentHTML("beforeend", '<dialog id="machine" aria-labelledby="machine-n"></dialog>');
+document.body.insertAdjacentHTML("beforeend", '<dialog id="machine" class="sheet" aria-labelledby="machine-n"></dialog>');
 const box = $("#machine"), STEP = 300, GRAPHS = {}, last = {};
 const CHIPS = {coretemp:"Processor", k10temp:"Processor", nvme:"SSD", amdgpu:"Graphics"}, TINT = {Processor:"#338ced", SSD:"#e76624", Graphics:"#00a888"};
 const gb = b => `${(b / 2**30).toFixed(b < 10 * 2**30 ? 1 : 0)} GB`;   // memory is sold in powers of two
@@ -96,17 +96,7 @@ function fromUrl(){
 }
 addEventListener("hashchange", fromUrl);
 addEventListener("resize", () => { const d = last[shown]; if (d) for (const id of Object.keys(d.graphs)) plot(id, d.graphs[id], d.end); });
-box.addEventListener("click", e => { if (e.target === box || e.target.closest("[data-shut]")) box.close(); });
-// On a phone the panel is a sheet, which a finger can pull down and away.
-let pull = null;
-box.addEventListener("touchstart", e => { const t = e.touches[0]; pull = innerWidth <= 860 && box.scrollTop <= 0 && e.touches.length === 1 ? {x:t.clientX, y:t.clientY, d:0} : null; }, {passive:true});
-box.addEventListener("touchmove", e => {
-  if (!pull) return;
-  const dx = Math.abs(e.touches[0].clientX - pull.x), dy = e.touches[0].clientY - pull.y;
-  if (!pull.d && (dy < 0 || dx > dy)) return void (dx + Math.abs(dy) > 8 && (pull = null));
-  pull.d = Math.max(0, dy); box.style.translate = `0 ${pull.d}px`;
-}, {passive:true});
-for (const ev of ["touchend", "touchcancel"]) box.addEventListener(ev, () => { box.style.translate = ""; if (ev === "touchend" && pull?.d > 90) box.close(); pull = null; });
+sheet(box);
 box.addEventListener("close", () => { shown = ""; clearTimeout(timer); hideTip(); if (location.hash) history.replaceState(null, "", location.pathname + location.search); });
 box.addEventListener("pointermove", e => {
   const svg = e.target.closest("[data-plot]"), g = svg && GRAPHS[svg.dataset.plot]; if (!g) return;

@@ -1,20 +1,13 @@
 // The Activity page: its cards, and the sources they are drawn from.
 import {html, render, useState} from "./preact.js";
-import {showView, source, useAll, useStore, useTick, useWide, useWidth} from "./store.js";
+import {begin, showView, source, useAll, useStore, useTick, useWide, waiting, useWidth} from "./store.js";
 import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, loadCache, loadCommits, loadCpu, loadDownloads, loadFlux, loadProm, loadWatching, outcome, running, sha} from "./sources.js";
-import {Card, Chips, Empty, Glyph, Icon, Long, Meter, More, Raw, Tabs, TimeAxis} from "./ui.js";
+import {Card, Chips, Empty, Glyph, Icon, LineChart, Long, Meter, More, Row, TimeAxis, Timeline} from "./ui.js";
+import {Views} from "./hero.js";
 import {Scene} from "./scene.js";
 
-const waiting = (errors, ...names) => { const bad = names.filter(n => errors[n]); return bad.length ? `No data: ${bad.join(", ")} did not answer` : "Waiting for data"; };
-
 // ---------- now ----------
-// A name without spaces, like a file's, may break after its dots.
-const soft = n => n.includes(" ") ? n : n.replace(/\./g, ".\u200b");
-// A figure stays on one line with its unit.
-const keep = t => t.replace(/(\d) (?=(?:s|min|h|days|[MG]B)\b)| (?=ago\b)/g, "$1\u00a0");
-const Item = ({i}) => html`<div class="item"><${Glyph} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.wait ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"}/>
-  <div class="txt"><div class="n" title=${i.full || i.name}>${soft(i.name)}</div><div class="sub ${i.bad ? "bad" : ""}">${keep([i.right, i.sub].filter(Boolean).join(" · "))}</div>${i.pct != null && html`<${Meter} pct=${i.pct} guess=${i.guess}/>`}</div>
-  ${i.pct != null && html`<b class="fig">${i.guess ? "~" : ""}${Math.round(i.pct)}<small>%</small></b>`}</div>`;
+const Item = ({i}) => html`<${Row} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.wait ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"} name=${i.name} title=${i.full} sub=${[i.right, i.sub].filter(Boolean).join(" · ")} bad=${i.bad} pct=${i.pct} guess=${i.guess}/>`;
 // On a phone the deployments are a tap away, so what went live last is here too.
 function Latest(){
   const s = useAll(), c = lastDeploy(s);
@@ -88,37 +81,23 @@ function Deployments(){
 }
 
 // ---------- last 24 hours ----------
-// Sliding over the chart puts that moment's values in the legend, where a finger does not cover them.
 const LINES = ["#338ced", "#e24d8b", "#c3cad4"];   // told apart by lightness too, for colour-blind eyes; none of them means good or bad
-function CpuChart({s, from}){
-  const [ref, W] = useWidth(), [at, setAt] = useState(null), H = 200, {nodes} = s.prom, cpu = s.cpu;
-  const X = t => (t - from) / DAY * W, Y = v => H - 6 - v / 100 * (H - 12);
-  const move = e => { const b = ref.current.getBoundingClientRect(); setAt(Math.round((from + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * DAY) / 300) * 300); };
-  const value = n => { const v = at ? cpu?.[n.ip]?.find(p => p[0] === at)?.[1] : n.cpu; return v == null ? "–" : `${Math.round(v)}%`; };
-  const ran = at ? jobsSince(s.prom, from).filter(g => g.runs.some(r => r.start <= at + 150 && endOf(r) >= at - 150)).map(g => g.label) : [];
-  const lines = [0,50,100].map(v => `<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") +
-    nodes.map((n, i) => area((cpu?.[n.ip] || []).filter(p => p[0] >= from), X, Y, LINES[i % 3], .08)).join("") + [50,100].map(v => `<text x="-7" y="${Y(v) + 5}" text-anchor="end">${v}%</text>`).join("");
-  return html`<div class="tl"><div class="legend"><h3>CPU by machine <span class="sub num">${at ? clock(at) : "now"}</span></h3>
-      <div class="values">${nodes.map((n, i) => html`<div key=${n.name}><span class="sub"><i class="key" style="background:${LINES[i % 3]}"/>${machine(n.name)}</span><b class="fig">${value(n)}</b></div>`)}</div>
-      <p class="sub ran">${ran.length ? `Ran then: ${ran.join(", ")}` : ""}</p></div>
-    <div class="plot" ref=${ref}><svg id="cpu" class="plotbox" viewBox="0 0 ${W || 1} ${H}" role="img" aria-label="CPU use per machine over the last 24 hours" onPointerDown=${move} onPointerMove=${move} onPointerLeave=${() => setAt(null)} onPointerCancel=${() => setAt(null)}>
-      ${W > 0 && cpu && html`<${Raw} code=${lines}/>`}${at && html`<line x1=${X(at)} x2=${X(at)} y1="0" y2=${H} stroke="#9aa0a9"/>${nodes.map((n, i) => { const v = cpu?.[n.ip]?.find(p => p[0] === at)?.[1]; return v != null && html`<circle key=${n.name} cx=${X(at)} cy=${Y(v)} r="5" fill=${LINES[i % 3]} stroke="#1d1f23" stroke-width="2"/>`; })}`}</svg></div></div>`;
-}
-// Opens to the runs one by one, since a run on the line can be a few pixels wide.
-function Job({g, from}){
-  const [open, setOpen] = useState(false), l = g.runs.at(-1), x = t => Math.min(100, Math.max(0, (t - from) / DAY * 100));
-  return html`<div class="job ${l.failed ? "failed" : ""}"><button type="button" class="tl" aria-expanded=${open} onClick=${() => setOpen(!open)}><span class="name"><${Icon} name=${l.failed ? "alert" : kind(g.name)}/><span>${g.label}</span></span>
-      <span class="last num ${l.failed ? "bad" : l.active ? "going" : ""}">${l.active ? "Running" : html`${l.failed ? "Failed, " : l.end ? html`<span class="took">${dur(l.end - l.start)} · </span>` : "Unknown, "}${ago(l.start)}`}<${Icon} name="next"/></span>
-      <span class="track">${g.runs.map(r => html`<i key=${r.start} class="run ${r.failed ? "bad" : r.active ? "going" : ""}" style="left:min(${x(r.start)}%, 100% - 6px);width:${x(endOf(r)) - x(r.start)}%" data-tip="${g.label}, ${clock(r.start)}. ${outcome(r)}"/>`)}</span></button>
-    ${open && html`<div class="runs"><${Long} items=${[...g.runs].reverse()} first=${5} noun="runs">${r => html`<div class="row" key=${r.start}><span class="num">${clock(r.start)}</span><span class=${r.failed ? "bad" : "sub"}>${outcome(r)}</span></div>`}<//></div>`}</div>`;
-}
+const CpuChart = ({s, from}) => {
+  const ran = at => { const names = jobsSince(s.prom, from).filter(g => g.runs.some(r => r.start <= at + 150 && endOf(r) >= at - 150)).map(g => g.label); return names.length ? `Ran then: ${names.join(", ")}` : ""; };
+  return html`<${LineChart} id="cpu" title="CPU by machine" from=${from} max=${100} text=${v => `${Math.round(v)}%`} note=${ran} label="CPU use per machine over the last 24 hours"
+    lines=${s.prom.nodes.map((n, i) => ({name:machine(n.name), color:LINES[i % 3], pts:s.cpu?.[n.ip] || [], now:n.cpu}))}/>`;
+};
+const Job = ({g, from}) => { const l = g.runs.at(-1), x = t => (t - from) / DAY * 100;
+  return html`<${Timeline} icon=${kind(g.name)} name=${g.label} bad=${l.failed} going=${l.active} noun="runs"
+    last=${l.active ? "Running" : html`${l.failed ? "Failed, " : l.end ? html`<span class="took">${dur(l.end - l.start)} · </span>` : "Unknown, "}${ago(l.start)}`}
+    runs=${g.runs.map(r => ({id:r.start, from:x(r.start), to:x(endOf(r)), cls:r.failed ? "bad" : r.active ? "going" : "", when:clock(r.start), what:outcome(r), bad:r.failed}))}/>`; };
 function Day(){
   const s = useAll(), p = s.prom, from = now() - DAY;
   if (!p) return html`<${Card} title="Last 24 hours"><${Empty}>${waiting(s.errors, "Prometheus")}<//><//>`;
   const hidden = p.groups.filter(g => g.routine).map(g => `${g.label} (${g.runs.length} runs)`);
   return html`<${Card} title="Last 24 hours" stale=${s.errors.Prometheus}><h3>Jobs</h3>${jobsSince(p, from).map(g => html`<${Job} key=${g.id} g=${g} from=${from}/>`)}<div class="tl"><${TimeAxis} from=${from}/></div>
     ${hidden.length > 0 && html`<p class="sub">Not shown because it runs all day: ${hidden.join(", ")}.</p>`}
-    <div class="cpu"><${CpuChart} s=${s} from=${from}/><div class="tl"><${TimeAxis} from=${from}/></div></div><//>`;
+    <${CpuChart} s=${s} from=${from}/><//>`;
 }
 
 // ---------- image cache ----------
@@ -165,22 +144,21 @@ function Images(){
   return html`<${Card} title="App images on the cache drive" stale=${errors["Image cache"]}><div class="cache"><div class="drive"><b class="num">${size(c.total)}</b><${Meter} pct=${pct}/><span class="sub">${c.images.length} images, about ${Math.round(pct)}% of the drive</span>
     <div class="facts"><span><i class="sw"/>${used} in use now</span><span><i class="sw off"/>${c.images.length - used} not used by a running app</span>
       ${c.missing.length ? html`<span class="bad">Running but not cached: ${c.missing.join(", ")}</span>` : html`<span data-tip="Matched by name, not by version">Every running app has its image cached</span>`}</div></div><${Treemap} images=${c.images}/></div>
-    <input id="find" type="search" placeholder="Search images" aria-label="Search images" value=${q} onInput=${e => setQ(e.target.value)}/>
+    <input id="find" class="find" type="search" placeholder="Search images" aria-label="Search images" value=${q} onInput=${e => setQ(e.target.value)}/>
     <div class="images"><${Long} items=${list} first=${wide ? 4 : 8} noun="images">${i => html`<${Image} key=${i.repo} i=${i} max=${c.images[0].bytes}/>`}<//></div>${!list.length && html`<${Empty}>No image matches<//>`}<//>`;
 }
 
 // ---------- page ----------
 function App(){
-  const view = useStore(s => s.view), prom = useStore(s => s.prom), flux = useStore(s => s.flux), cache = useStore(s => s.cache);
+  const prom = useStore(s => s.prom), flux = useStore(s => s.flux), cache = useStore(s => s.cache);
   const views = [
-    {id:"now", name:"Now"},
-    {id:"changes", name:"Changes", bad:flux && (flux.git.ready === "False" || flux.charts.some(c => c.ready === "False"))},
-    {id:"day", name:"24 hours", bad:jobsSince(prom, now() - DAY).some(g => g.runs.at(-1).failed)},
-    {id:"images", name:"Images", bad:cache?.missing.length > 0}];
-  const part = (id, body, cls = "") => html`<div id="part-${id}" class="view ${cls} ${id === view ? "" : "off"}">${body}</div>`;
-  return html`<${Scene}/><${Tabs} label="Part of the page" items=${views} value=${view} onPick=${showView}/>
-    ${part("now", html`<${Latest}/><${Running}/><${TopCpu}/>`, "top")}${part("changes", html`<${Deployments}/>`)}${part("day", html`<${Day}/>`)}${part("images", html`<${Images}/>`)}`;
+    {id:"now", name:"Now", cls:"top", body:html`<${Latest}/><${Running}/><${TopCpu}/>`},
+    {id:"changes", name:"Changes", bad:flux && (flux.git.ready === "False" || flux.charts.some(c => c.ready === "False")), body:html`<${Deployments}/>`},
+    {id:"day", name:"24 hours", bad:jobsSince(prom, now() - DAY).some(g => g.runs.at(-1).failed), body:html`<${Day}/>`},
+    {id:"images", name:"Images", bad:cache?.missing.length > 0, body:html`<${Images}/>`}];
+  return html`<${Scene}/><${Views} views=${views}/>`;
 }
+begin(["now", "changes", "day", "images"], {prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null});
 render(html`<${App}/>`, document.getElementById("page"));
 
 source("Prometheus", "prom", loadProm, 15000);

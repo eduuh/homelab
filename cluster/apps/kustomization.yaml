@@ -87,6 +87,8 @@ configMapGenerator:
       - activity/activity.css
       - activity/activity.js
       - activity/archivo.woff2
+      - activity/hero.js
+      - activity/page.css
       - activity/preact.js
       - activity/scene.js
       - activity/sources.js
