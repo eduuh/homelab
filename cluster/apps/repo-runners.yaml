@@ -13,7 +13,7 @@
 #
 # Register each once; the identity then lives on its volume:
 #   gh api -X POST repos/eduuh/<repo>/actions/runners/registration-token -q .token |
-#     kubectl exec -i -n ci-runner repo-runner-<n> -c runner -- /scripts/register.sh
+#     kubectl exec -i -n ci-runner <pod> -c runner -- /scripts/register.sh
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -115,6 +115,115 @@ spec:
       spec:
         accessModes: [ReadWriteOnce]
         storageClassName: longhorn-single
+        resources:
+          requests:
+            storage: 20Gi
+---
+# One more for atlas, whose jobs wait longest, on the mini PC. That is the control
+# plane: only a private repo may run here, never one that takes fork pull requests.
+# The limits leave half its CPU to etcd and the apps.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: repo-runner-minipc
+  namespace: ci-runner
+spec:
+  serviceName: repo-runner-minipc
+  replicas: 1
+  # Its place in REPOS.
+  ordinals:
+    start: 8
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: repo-runner-minipc
+  template:
+    metadata:
+      labels:
+        app: repo-runner-minipc
+    spec:
+      hostUsers: false
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: amd-w-minipc
+      # A running job gets this long to finish.
+      terminationGracePeriodSeconds: 300
+      initContainers:
+        # A sidecar: started before the runner, stopped after it.
+        - name: docker
+          image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+          restartPolicy: Always
+          command: [/shared-scripts/docker.sh]
+          env:
+            - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          startupProbe:
+            exec:
+              command: [docker, info]
+            periodSeconds: 3
+            failureThreshold: 40
+          resources:
+            requests: { cpu: 25m, memory: 96Mi }
+            limits: { cpu: "4", memory: 6Gi }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /docker }
+            - { name: docker-data, mountPath: /home/rootless/.local/share/docker }
+            # Same path in both, so a job's bind mounts resolve.
+            - { name: data, mountPath: /data }
+            - { name: shared-scripts, mountPath: /shared-scripts }
+      containers:
+        - name: runner
+          image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+          command: [/scripts/run.sh]
+          securityContext:
+            # Root for the setup in run.sh, which then drops to `runner`.
+            runAsUser: 0
+          env:
+            # The list above, then this pod's own repo.
+            - { name: REPOS, value: workspan workspan atlas mt5 keyflow homelab homelab atlas atlas }
+            # The gitleaks action fails unless the workspace is inside it.
+            - { name: HOME, value: /data }
+            - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
+            - { name: YQ_VERSION, value: v4.55.1 }
+            - { name: YQ_SHA256, value: 6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9 }
+            - { name: TMUX_VERSION, value: 3.8a }
+            - { name: TMUX_SHA256, value: fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9 }
+            - { name: CHROME_VERSION, value: 159.0.8154.112 }
+            - { name: CHROME_SHA256, value: 6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb }
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { cpu: "4", memory: 8Gi }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /docker }
+            - { name: data, mountPath: /data }
+            - { name: scripts, mountPath: /scripts }
+      volumes:
+        - name: docker-sock
+          emptyDir: {}
+        - name: docker-data
+          emptyDir:
+            sizeLimit: 20Gi
+        - name: scripts
+          configMap:
+            name: repo-runner-scripts
+            defaultMode: 0755
+        - name: shared-scripts
+          configMap:
+            name: runner-scripts
+            defaultMode: 0755
+  volumeClaimTemplates:
+    # The runner, its checkout and tool caches: all re-creatable.
+    - metadata:
+        name: data
+        labels:
+          recurring-job.longhorn.io/source: enabled
+          recurring-job-group.longhorn.io/no-backup: enabled
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn-local
         resources:
           requests:
             storage: 20Gi

@@ -15,7 +15,7 @@
 #
 # hostUsers: false puts each pod in a user namespace, so root in the privileged
 # Docker container is an unprivileged user on the node. It needs
-# user.max_user_namespaces, set in both workers' provisioning/nodes patch. Docker
+# user.max_user_namespaces, set in every node's provisioning/nodes patch. Docker
 # itself runs rootless: from a user namespace it may not create cgroups, which
 # only its rootless mode tolerates. The pod's limits still cover every container.
 #
