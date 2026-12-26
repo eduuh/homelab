@@ -71,6 +71,10 @@ spec:
       # (amd hit 100% scheduled with 25% of the disk free). The 15% floor
       # above still guards real free space.
       storageOverProvisioningPercentage: 150
+      # Off by default, so a volume that is detached when the backup starts is
+      # skipped with only a log line: job-scout-data, attached for 25 seconds
+      # every two hours, had never been backed up (2026-12-26).
+      allowRecurringJobWhileVolumeDetached: true
       recurringSuccessfulJobsHistoryLimit: 1
       recurringFailedJobsHistoryLimit: 3
       # Upgrade volume engines to the new engine image automatically after each
