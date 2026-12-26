@@ -595,8 +595,8 @@ spec:
           emptyDir: {}
         - name: docker-data
           emptyDir:
-            # Shares the node's 100 GiB /var, as above.
-            sizeLimit: 10Gi
+            # Shares the node's 100 GiB /var, as above. At 10Gi a blog release was evicted halfway.
+            sizeLimit: 20Gi
         - name: data
           persistentVolumeClaim:
             claimName: wira360-release-thinkpad
