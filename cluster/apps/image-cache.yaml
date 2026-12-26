@@ -70,7 +70,7 @@ spec:
           containers:
             - name: prewarm
               image: python:3.13-alpine
-              command: ["python", "-u", "/scripts/prewarm.py", "--cache", "http://10.10.0.203:5000"]
+              command: ["python", "-u", "/scripts/prewarm.py", "--cache", "http://10.10.0.203:5000", "--retry-for", "1800"]
               env:
                 # Pulled by Talos outside Kubernetes, so no API object names them.
                 # Versions: `talosctl image default`. Update with Talos.

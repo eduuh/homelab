@@ -10,8 +10,6 @@ body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 Archivo,syst
 main{max-width:1280px;margin:0 auto;padding:26px 28px 48px}
 .scene{--sky1:#152744;--sky2:#3d6791;--hill:#263f61;position:relative;border-radius:18px;overflow:hidden;margin-bottom:16px;
   background:linear-gradient(var(--sky1),var(--sky2) 78%)}
-.scene.busy{--sky1:#33213f;--sky2:#b06a45;--hill:#573a4c}
-.scene.very{--sky1:#3d1424;--sky2:#c04a3a;--hill:#5f2733}
 .scene.lost{--sky1:#1d2026;--sky2:#3a3f47;--hill:#2b2f36}
 .hills{position:absolute;left:0;bottom:0;width:100%;height:190px;display:block}
 header{position:relative;padding:24px 28px 0;display:flex;align-items:baseline;gap:2px 18px;flex-wrap:wrap}
@@ -37,6 +35,10 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
 .stats div{background:var(--panel2);border-radius:12px;padding:12px 14px}
 .stats b{display:block;font-size:25px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
 .stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ring{width:88px;height:88px;flex:none}
+.ring circle{fill:none;stroke-width:9;stroke:var(--panel2)}
+.ring .v{stroke:var(--blue);stroke-linecap:round}
+.ring text{font-size:19px;font-weight:700;fill:var(--text);text-anchor:middle;font-variant-numeric:tabular-nums}
 #err{margin-bottom:16px}
 #err>div{background:rgba(255,92,92,.1);color:#ff9d9d;border:1px solid rgba(255,92,92,.25);padding:10px 14px;border-radius:10px}
 #err>div+div{margin-top:8px}
@@ -45,7 +47,7 @@ h3{font-size:16px;font-weight:600;margin:0 0 12px}
 #err .soft i{width:9px;height:9px;border-radius:50%;background:var(--amber);flex:none;animation:waiting 1.6s ease-in-out infinite}
 @keyframes waiting{50%{opacity:.3}}
 #err a{color:inherit;font-weight:600}
-.stale{opacity:.55}
+.stale>:not(h2){opacity:.82}
 nav{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto}
 nav svg{display:none}
 nav a{padding:9px 16px;border-radius:10px;color:var(--mute);text-decoration:none;font-weight:600}
@@ -53,7 +55,6 @@ nav a:hover{color:var(--text);background:var(--panel)}
 nav a[aria-current]{color:var(--text);background:var(--panel2)}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .good{color:var(--green)}.bad{color:#ff8a8a}
-.gap{margin-bottom:16px}
 .desk{position:absolute;inset:150px 0 0;background:linear-gradient(#2a2430,#17151d 70%);border-top:5px solid #8b6a52}
 .cap{padding:16px 4px 20px}
 .cap b{display:block;font-size:16px;line-height:1.3}
@@ -61,10 +62,6 @@ nav a[aria-current]{color:var(--text);background:var(--panel2)}
 .cap span{font-size:14.5px;line-height:1.35;color:#d3cdd8;display:block}
 .flow::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 7px 7px,#8fc3fa 2.5px,transparent 3.1px) 0 0/28px 14px;animation:flow 1.2s linear infinite}
 @keyframes flow{to{background-position:28px 0}}
-.ring{width:88px;height:88px;flex:none}
-.ring circle{fill:none;stroke-width:9;stroke:var(--panel2)}
-.ring .v{stroke:var(--blue);stroke-linecap:round}
-.ring text{font-size:19px;font-weight:700;fill:var(--text);text-anchor:middle;font-variant-numeric:tabular-nums}
 .charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 32px}
 .chart{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);min-width:0}
 .chart i{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none}
@@ -122,8 +119,8 @@ a.open:hover b,a.open:hover h3{text-decoration-color:currentColor}
   /* A panel comes up from the bottom edge. */
   dialog{width:100%;max-width:100%;max-height:92dvh;margin:auto 0 0;overscroll-behavior:contain;border-width:1px 0 0;border-radius:18px 18px 0 0}
   dialog .in::before{content:"";display:block;width:36px;height:4px;margin:-6px auto 10px;border-radius:2px;background:#565d68}
-  #machine .head{position:sticky;top:0;z-index:1;flex-wrap:nowrap;margin:-16px -16px 16px;padding:14px 16px;background:var(--panel);border-bottom:1px solid var(--line)}#machine .act{width:auto;margin-left:auto}
+  .sheet .head{position:sticky;top:0;z-index:1;flex-wrap:nowrap;margin:-16px -16px 16px;padding:14px 16px;background:var(--panel);border-bottom:1px solid var(--line)}.sheet .act{width:auto;margin-left:auto}
   /* This one can be pulled down, so its handle stays in sight. */
-  #machine{height:92dvh}#machine .in::before{display:none}#machine .head{padding-top:22px}#machine .head::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#7a828e}
+  .sheet{height:92dvh}.sheet .in::before{display:none}.sheet .head{padding-top:22px}.sheet .head::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#7a828e}
 }
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}

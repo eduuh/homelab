@@ -5,179 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Already dark: without this, Dark Reader inverts the drawings and charts. -->
 <meta name="darkreader-lock">
+<meta name="theme-color" content="#141518">
 <title>Media</title>
+<link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
-<style>
-.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:20px 16px}
-.film{color:inherit;text-decoration:none;min-width:0}
-.film .poster{width:100%;height:auto;aspect-ratio:2/3;margin-bottom:9px;padding:0;font-weight:600;text-align:center}
-.film:hover .poster{outline:3px solid var(--blue)}
-.film .n{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.film .when{display:block;color:#7fb9f5;font-weight:600}
-.film .sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.job{display:grid;grid-template-columns:minmax(0,1fr) 92px 190px;gap:2px 18px;padding:11px 0;border-bottom:1px solid var(--line)}
-.job:last-child{border:0}
-.job .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.job .why{grid-column:1/-1;font-size:14.5px}
-.job .num{text-align:right}
-code{overflow-wrap:anywhere;font-size:15px}
-.media{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
-h3.next{margin-top:20px}
-.show{display:flex;gap:16px;margin-bottom:18px}
-.show .txt{flex:1;min-width:0}
-.show .n{font-size:17px;font-weight:600;overflow-wrap:anywhere}
-.show .bar{margin:9px 0 6px}
-.none{display:flex;align-items:center;gap:18px;color:var(--mute);font-size:17px;margin:0}
-.none svg{width:92px;height:76px;flex:none;fill:none;stroke:#6f7884;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
-.get{margin-bottom:12px}
-.get .n{font-weight:600}
-.drives{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px 20px}
-.drives>div{display:flex;align-items:center;gap:14px;min-width:0}
-.drives .ring{width:96px;height:96px}.drives .full .v{stroke:var(--red)}
-.card a.go{color:#7fb9f5}
-@media (max-width:860px){.media{grid-template-columns:minmax(0,1fr)}.drives{grid-template-columns:repeat(2,minmax(0,1fr))}.drives>div{flex-direction:column;text-align:center;gap:6px}.wall{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px 12px}.job{grid-template-columns:minmax(0,1fr) auto}.job .n{grid-column:1/-1;white-space:normal;overflow-wrap:anywhere}.job .num{text-align:left}}
-</style>
+<link rel="stylesheet" href="/page.css">
+<link rel="stylesheet" href="/media.css">
+<!-- Fetched together, instead of one after the other as each import is found. -->
+<link rel="modulepreload" href="/preact.js">
+<link rel="modulepreload" href="/store.js">
+<link rel="modulepreload" href="/ui.js">
+<link rel="modulepreload" href="/hero.js">
 </head>
 <body>
 <main>
   <nav id="nav"></nav>
   <div id="err" role="status" hidden></div>
-  <div class="media">
-    <section class="card" data-from="Jellyfin"><h2>Watching now</h2><div id="watch"><p class="empty wait">Waiting for data</p></div></section>
-    <section class="card" data-from="SABnzbd"><h2>Downloads</h2>
-      <h3>Downloaded</h3><div class="stats" id="got"></div>
-      <h3>In the queue</h3><div id="queue"></div>
-      <h3 class="next">Finished</h3><div id="done"><p class="empty wait">Waiting for data</p></div>
-    </section>
-  </div>
-  <section class="card gap" data-from="Jellyfin"><h2>Recently added</h2><div class="wall" id="recent"><p class="empty wait">Waiting for data</p></div></section>
-  <section class="card gap" data-from="Sonarr,Radarr"><h2>Coming in the next 30 days</h2><div class="wall" id="soon"><p class="empty wait">Waiting for data</p></div></section>
-  <section class="card gap"><h2>Streaming and download traffic, last 24 hours</h2><div class="keys" id="flow-k"></div>
-    <svg class="plotbox" id="flow" role="img" aria-label="Streaming and download traffic over the last 24 hours"></svg><div class="axis" id="flow-x"></div></section>
-  <div class="top">
-    <section class="card"><h2>Room left for media</h2><div class="drives" id="drives"></div></section>
-    <section class="card"><h2>YouTube downloads</h2>
-      <p>Paste a link into <a class="go" href="https://metube.eduuh.com" target="_blank" rel="noreferrer">MeTube</a>, pick a quality and press Add. Choose MP4 for editors that dislike WebM.</p>
-      <p class="sub">Videos are saved on station's 2TB hard drive, owned by <b>dush</b>:<br><code>/srv/k8s-bulk/metube-metube-videos</code></p>
-    </section>
-  </div>
+  <div id="page"></div>
 </main>
 <script src="/site.js"></script>
-<script>
-"use strict";
-const episode = (s, e) => `S${String(s ?? 0).padStart(2,"0")} E${String(e ?? 0).padStart(2,"0")}`;
-const film = f => `<a class="film" href="${esc(f.url)}" target="_blank" rel="noreferrer" title="${esc(f.title)}"><div class="poster"><span>${esc(f.name)}</span>${f.img ? `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="${esc(f.img)}">` : ""}</div>
-  <span class="n">${esc(f.name)}</span>${f.when ? `<span class="when">${esc(f.when)}</span>` : ""}<span class="sub">${esc(f.sub)}</span></a>`;
-let recent = null, soon = null, done = null, downloads = null, watching = null, media = null;
-
-// One poster per show. Jellyfin serves posters without a login, so its key stays out of the page.
-async function loadRecent(){
-  const seen = new Set();
-  recent = (await getJSON("/api/recent")).Items.filter(i => { const id = i.SeriesId || i.Id; return !seen.has(id) && seen.add(id); }).slice(0, 14).map(i => {
-    const id = i.SeriesId || i.Id, name = i.SeriesName || i.Name, tag = i.SeriesId ? i.SeriesPrimaryImageTag : i.ImageTags?.Primary;
-    return {name, title:i.SeriesId ? `${name}: ${i.Name}` : name, url:`https://jellyfin.eduuh.com/web/#/details?id=${encodeURIComponent(id)}`,
-      img:tag && `https://jellyfin.eduuh.com/Items/${encodeURIComponent(id)}/Images/Primary?maxWidth=300&quality=85&tag=${encodeURIComponent(tag)}`,
-      sub:`${i.SeriesId ? episode(i.ParentIndexNumber, i.IndexNumber) : i.ProductionYear || "Film"}, ${ago(Date.parse(i.DateCreated) / 1000)}`};
-  });
-}
-
-// Monitored episodes and films that are not downloaded yet, one poster per show and day.
-const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const due = {shows:[], films:[]};   // loaded apart, so one still shows while the other is down
-async function loadDue(what){
-  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; }, range = `?start=${key(day(-1))}&end=${key(day(31))}`;
-  due[what] = await getJSON(`/api/upcoming/${what}${range}`);
-  const {shows, films} = due;
-  const first = key(day(0)), last = key(day(29)), poster = i => i?.find(x => x.coverType === "poster")?.remoteUrl;
-  const label = k => k === first ? "Today" : k === key(day(1)) ? "Tomorrow" : new Date(k + "T00:00").toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short"});
-  const out = {};
-  for (const e of shows.filter(e => !e.hasFile && e.airDateUtc).sort((a,b) => a.airDateUtc.localeCompare(b.airDateUtc))){
-    const on = key(new Date(e.airDateUtc)); if (on < first || on > last) continue;
-    const had = out["s" + e.seriesId];
-    if (had){ if (had.on === on) had.more++; continue; }
-    out["s" + e.seriesId] = {on, more:0, name:e.series.title, title:`${e.series.title}: ${e.title}`, url:`https://sonarr.eduuh.com/series/${encodeURIComponent(e.series.titleSlug)}`, img:poster(e.series.images), sub:episode(e.seasonNumber, e.episodeNumber)};
-  }
-  for (const f of films.filter(f => !f.hasFile)){
-    const [on, kind] = [[f.digitalRelease,"Digital"], [f.physicalRelease,"Disc"], [f.inCinemas,"Cinema"]].filter(([d]) => d).map(([d,k]) => [d.slice(0,10), k]).filter(([d]) => d >= first && d <= last).sort()[0] || [];
-    if (on) out["f" + f.id] = {on, more:0, name:f.title, title:f.title, url:`https://radarr.eduuh.com/movie/${encodeURIComponent(f.titleSlug)}`, img:poster(f.images)?.replace("/t/p/original/", "/t/p/w342/"), sub:kind};
-  }
-  soon = Object.values(out).sort((a,b) => a.on.localeCompare(b.on)).slice(0, 14).map(f => ({...f, when:label(f.on), sub:f.more ? `${f.sub}, ${f.more} more` : f.sub}));
-}
-async function loadDownloads(){
-  const [q, h] = await Promise.all([getJSON("/api/downloads"), getJSON("/api/unpacking")]);
-  if (!q.queue || !h.history) throw new Error(q.error || h.error || "unexpected answer");
-  done = h.history.slots; downloads = {queue:q.queue, moving:q.queue.status === "Downloading"};
-}
-async function loadWatching(){
-  watching = (await getJSON("/api/watching")).filter(s => s.NowPlayingItem);
-}
-const net = (dir, app, w) => `sum(rate(container_network_${dir}_bytes_total{namespace="media",pod=~"${app}-.*",interface="eth0"}[${w}])) * 8`;
-const STREAM = net("transmit", "jellyfin", "5m"), FETCH = net("receive", "sabnzbd", "5m");
-const POOLS = {"media-storage":"Mini PC", "media-vm":"Desktop", "media-thinkpad":"ThinkPad", "media-bulk":"Big hard drive"};
-async function loadMedia(){
-  const end = Math.floor(now()/300)*300, range = async q => ((await getJSON(`/api/prom/query_range?query=${encodeURIComponent(q)}&start=${end-DAY}&end=${end}&step=300`)).data.result[0]?.values || []).map(([t,v]) => [t,+v]);
-  const vol = m => prom(`max by (persistentvolumeclaim)(kubelet_volume_stats_${m}_bytes{namespace="media",persistentvolumeclaim=~"${Object.keys(POOLS).join("|")}"})`);
-  const [out, got, sent, cpu, used, cap, stats] = await Promise.all([
-    range(STREAM), range(FETCH),
-    prom('sum(increase(container_network_transmit_bytes_total{namespace="media",pod=~"jellyfin-.*",interface="eth0"}[24h]))'),
-    prom('sum(rate(container_cpu_usage_seconds_total{namespace="media",container="jellyfin"}[5m]))'),
-    vol("used"), vol("capacity"), getJSON("/api/downloaded").catch(() => ({}))   // SABnzbd reports its own failure
-  ]);
-  const of = (rs, k) => +(rs.find(r => r.metric.persistentvolumeclaim === k)?.value[1] ?? NaN);
-  media = {out, got, sent:+(sent[0]?.value[1] || 0), cpu:+(cpu[0]?.value[1] || 0), stats:stats.day == null ? media?.stats : stats,
-    pools:Object.entries(POOLS).map(([k,name]) => ({name, used:of(used,k), cap:of(cap,k)})).filter(p => p.cap)};
-}
-
-// ---------- watching and downloading ----------
-const quality = w => w >= 3200 ? "4K" : w >= 2200 ? "1440p" : w >= 1600 ? "1080p" : w >= 1100 ? "720p" : "SD";
-const ring = pct => `<svg class="ring" viewBox="0 0 88 88" role="img" aria-label="${Math.round(pct)} percent"><circle cx="44" cy="44" r="38"/>
-  <circle class="v" cx="44" cy="44" r="38" pathLength="100" stroke-dasharray="${Math.max(1, Math.min(100, pct))} 100" transform="rotate(-90 44 44)"/><text x="44" y="51">${Math.round(pct)}%</text></svg>`;
-function streamInfo(s){
-  const i = s.NowPlayingItem, t = s.TranscodingInfo, conv = s.PlayState?.PlayMethod === "Transcode" && t;
-  const video = conv && !t.IsVideoDirect, w = video && t.Width ? t.Width : i.Width;
-  const rate = conv && t.Bitrate ? t.Bitrate : (i.MediaStreams || []).filter(m => m.Type === "Video" || m.Index === s.PlayState?.AudioStreamIndex).reduce((a,m) => a + (m.BitRate || 0), 0);
-  return [w && i.Type !== "Audio" ? quality(w) : "", rate ? `about ${mbps(rate)}` : "",
-    video && i.Type !== "Audio" ? "converting video, extra work" : conv && !t.IsAudioDirect ? "converting sound" : "playing as is"].filter(Boolean).join(", ");
-}
-function renderWatching(){
-  if (!watching) return;
-  const html = watching.map(s => {
-    const i = s.NowPlayingItem, len = i.RunTimeTicks, pos = s.PlayState?.PositionTicks || 0;
-    const ep = i.Type === "Episode" && i.IndexNumber != null ? ` S${String(i.ParentIndexNumber ?? 0).padStart(2,"0")} E${String(i.IndexNumber).padStart(2,"0")}` : "";
-    return `<div class="show"><div class="poster"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 12h18"/></svg><img alt="" src="https://jellyfin.eduuh.com/Items/${encodeURIComponent(i.SeriesId || i.AlbumId || i.Id)}/Images/Primary?maxWidth=250"></div>
-      <div class="txt"><div class="n">${esc((i.SeriesName || i.Name) + ep)}</div><div>${esc(s.UserName || "Someone")} <span class="sub">on ${esc(s.DeviceName || s.Client)}</span></div>
-      ${len ? `<div class="bar"><i style="width:${Math.min(100, 100 * pos / len)}%"></i></div>` : ""}
-      <div class="sub">${s.PlayState?.IsPaused ? "Paused" : len ? `${Math.max(0, Math.round((len - pos) / 6e8))} min left` : "Live"}. ${esc(streamInfo(s))}</div></div></div>`;
-  }).join("") || `<p class="none"><svg viewBox="0 0 92 76"><rect x="4" y="4" width="84" height="54" rx="7"/><path d="M28 72h36"/></svg>Nobody is watching right now</p>`;
-  if ($("#watch").dataset.html !== html){ $("#watch").innerHTML = html; $("#watch").dataset.html = html; }
-}
-function renderQueue(){
-  const d = downloads; if (!d) return;
-  const slots = d.queue.slots.slice(0, 4), rest = d.queue.noofslots - slots.length;
-  $("#queue").innerHTML = slots.map((s,n) => `<div class="get"><div class="row"><span class="n" title="${esc(s.filename)}">${esc(s.filename)}</span><span class="num">${esc(s.percentage)}%</span></div>
-    <div class="bar"><i style="width:${+s.percentage || 0}%"></i></div>
-    <div class="sub">${d.moving && n === 0 ? `${esc(d.queue.speed)}B/s, ${esc(s.timeleft)} left` : d.queue.status === "Paused" ? "Paused" : "Waiting its turn"}</div></div>`).join("") +
-    (rest > 0 ? `<p class="sub">${rest} more in the queue</p>` : "") || `<p class="empty">Nothing is downloading</p>`;
-}
-const FLOWS = () => [{name:"Streaming out", color:"#9887ef", pts:media.out}, {name:"Downloading in", color:"#d28e05", pts:media.got}];
-function renderMedia(){
-  const m = media; if (!m) return;
-  if (m.stats) $("#got").innerHTML = [["Today", m.stats.day], ["This week", m.stats.week], ["This month", m.stats.month]].map(([k,v]) => `<div><b>${big(v)}</b><span class="sub">${k}</span></div>`).join("");
-  $("#drives").innerHTML = m.pools.map(p => `<div class="${p.used / p.cap > .9 ? "full" : ""}">${ring(100 * p.used / p.cap)}<div><b>${p.name}</b><div class="num">${big(p.cap - p.used)} free</div><div class="sub">of ${big(p.cap)}</div></div></div>`).join("");
-  $("#flow-k").innerHTML = flowKeys(FLOWS()) +
-    `<span>Streamed in 24 h<b class="num">${big(m.sent)}</b></span><span>Jellyfin is using<b class="num">${m.cpu.toFixed(2)} cores</b></span>`;
-  drawFlows("#flow", "#flow-x", FLOWS());
-}
-
-const show = (sel, list, draw, none) => { if (list) $(sel).innerHTML = list.map(draw).join("") || `<p class="empty">${none}</p>`; };
-poll("Jellyfin", loadRecent, 300000, () => show("#recent", recent, film, "Nothing added yet"));
-for (const [name, what] of [["Sonarr","shows"], ["Radarr","films"]]) poll(name, () => loadDue(what), 900000, () => show("#soon", soon, film, "Nothing due in the next 30 days"));
-poll("SABnzbd", loadDownloads, 5000, () => { renderQueue(); show("#done", done, s => `<div class="job"><span class="n" title="${esc(s.name)}">${esc(s.name)}</span><span class="num sub">${big(s.bytes)}</span>
-  <span class="num ${s.status === "Failed" ? "bad" : "sub"}">${["Completed","Failed"].includes(s.status) ? `${s.status === "Failed" ? "Failed" : "Done"}, ${ago(s.completed)}` : esc(s.status)}</span>${s.fail_message ? `<span class="why bad">${esc(s.fail_message)}</span>` : ""}</div>`, "Nothing in the list. A finished download leaves it once Sonarr or Radarr has filed it."); });
-poll("Jellyfin", loadWatching, 5000, renderWatching);
-poll("Media traffic", loadMedia, 60000, renderMedia);
-flowTips("#flow", () => media, FLOWS);
-addEventListener("resize", renderMedia);
-</script>
+<script type="module" src="/media.js"></script>
 </body>
 </html>

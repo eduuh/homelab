@@ -12,7 +12,7 @@
 #   nominal; NFS has no quota.
 # - Runs as the image's postgres UID. The PVC's directory is 0777 (nfs-bulk's
 #   mountPermissions), each dump directory is 0700.
-# - 11:00-11:40 EAT, after Longhorn's 10:00 backup to the same disk, so the load
+# - 11:00-11:50 EAT, after Longhorn's 10:00 backup to the same disk, so the load
 #   is on solar (cluster/storage/longhorn-recurring-jobs.yaml).
 # - activeDeadlineSeconds: nfs-bulk is a hard mount, so with station down a job
 #   would wait forever, and Forbid would then skip every later run in silence.
@@ -345,6 +345,74 @@ spec:
                 - name: PGPASSWORD
                   valueFrom:
                     secretKeyRef: {name: nextcloud-secret, key: POSTGRES_PASSWORD}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 512Mi}
+              volumeMounts:
+                - {name: backup, mountPath: /backup}
+                - {name: script, mountPath: /scripts, readOnly: true}
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: postgres-dumps
+            - name: script
+              configMap:
+                name: postgres-backup-script
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-dumps
+  namespace: atlas
+spec:
+  storageClassName: nfs-bulk
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: atlas
+spec:
+  schedule: "50 8 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A failed Job keeps KubeJobFailed firing until deleted; a persistent
+      # failure is raised again by the next run.
+      ttlSecondsAfterFinished: 86400
+      activeDeadlineSeconds: 1800
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: postgres-backup
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: dump
+              image: postgres:17-alpine
+              command: [bash, /scripts/dump.sh]
+              env:
+                - {name: PGHOST, value: atlas-postgres}
+                - {name: PGDATABASE, value: atlas_rust}
+                - {name: PGUSER, value: postgres}
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: {name: atlas-secret, key: POSTGRES_PASSWORD}
               securityContext:
                 allowPrivilegeEscalation: false
                 capabilities: {drop: [ALL]}

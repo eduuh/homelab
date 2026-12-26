@@ -5,6 +5,8 @@ resources:
   - authentik-dashboards.yaml
   - drawio.yaml
   - excalidraw.yaml
+  - atlas-secret.yaml
+  - atlas.yaml
   - firewall.yaml
   - activity.yaml
   - blog.yaml
@@ -87,6 +89,8 @@ configMapGenerator:
       - activity/activity.css
       - activity/activity.js
       - activity/archivo.woff2
+      - activity/hero.js
+      - activity/page.css
       - activity/preact.js
       - activity/scene.js
       - activity/deploy.js
@@ -94,9 +98,17 @@ configMapGenerator:
       - activity/store.js
       - activity/ui.js
       - activity/apps.html
+      - activity/apps.css
+      - activity/apps.js
       - activity/media.html
+      - activity/media.css
+      - activity/media.js
       - activity/health.html
+      - activity/health.css
+      - activity/health.js
       - activity/firewall.html
+      - activity/firewall.css
+      - activity/firewall.js
       - activity/site.css
       - activity/site.js
       - activity/machine.js
@@ -140,5 +152,9 @@ configMapGenerator:
       - postgres-backup/dump.sh
   - name: postgres-backup-script
     namespace: nextcloud
+    files:
+      - postgres-backup/dump.sh
+  - name: postgres-backup-script
+    namespace: atlas
     files:
       - postgres-backup/dump.sh
