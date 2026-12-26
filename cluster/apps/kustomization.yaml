@@ -74,6 +74,19 @@ patches:
 # Files as hashed ConfigMaps. The hash suffix changes whenever a file changes,
 # which changes the pod template, so editing one rolls its pod automatically.
 configMapGenerator:
+  # Also mounted by repo-runners.yaml.
+  - name: runner-scripts
+    namespace: ci-runner
+    files:
+      - ci-runner/docker.sh
+      - ci-runner/register.sh
+      - ci-runner/run.sh
+  - name: repo-runner-scripts
+    namespace: ci-runner
+    files:
+      - repo-runners/register.sh
+      - repo-runners/repo.sh
+      - repo-runners/run.sh
   - name: sabnzbd-scripts
     namespace: media
     files:
