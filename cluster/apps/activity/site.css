@@ -74,7 +74,8 @@ h3 .sub{font-weight:400;margin-left:6px}
 .chart.wait i{background:var(--amber)}.chart.fail i{background:var(--red)}
 .axis{position:relative;height:24px}
 .axis span{position:absolute;top:6px;transform:translateX(-50%);white-space:nowrap}
-.axis span:last-child{transform:translateX(-100%)}
+/* A label at the very start stays inside its card. */
+.axis span[style^="left:0"]{transform:none}.axis span:last-child{transform:translateX(-100%)}
 #tip{position:fixed;pointer-events:none;background:#0f1012;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14.5px;z-index:9;max-width:320px;display:none}
 #tip div{display:flex;align-items:center;gap:8px}
 #tip{overflow-wrap:anywhere}
