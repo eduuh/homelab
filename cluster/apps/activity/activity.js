@@ -31,7 +31,7 @@ const Running = () => {
 const TopCpu = () => {
   const top = useStore(s => s.prom?.top), wide = useWide();
   return html`<${Card} title="Using the most CPU" class="top5">${top?.slice(0, wide ? 8 : 5).map(t => html`<div class="item" key=${t.ns}>
-    <div class="row"><span class="n">${app(t.ns)}</span><span class="num">${t.cores.toFixed(2)} cores</span></div><${Meter} pct=${100 * t.cores / top[0].cores}/></div>`) || html`<${Empty}>Waiting for data<//>`}<//>`;
+    <div class="row"><span class="n">${app(t.ns)}</span><span class="num">${t.cores.toFixed(t.cores < .1 ? 2 : 1)} cores</span></div><${Meter} pct=${100 * t.cores / top[0].cores}/></div>`) || html`<${Empty}>Waiting for data<//>`}<//>`;
 };
 
 // ---------- deployments ----------
@@ -56,7 +56,7 @@ function Dots({list, from, len, at, onPick}){
         style="${spot(+s)};bottom:${n * step + 5}px;--c:${c.kind.color}" data-tip="${c.title}. ${c.local ? `${BY_HAND}. ` : ""}${c.note}. ${c.local ? "Pushed" : "Merged"} ${clock(c.at)}"/>`)}`)}
     ${!list.length && html`<${Empty}>No changes match the filter<//>`}</div>`;
 }
-const Change = ({c}) => { const old = /ago$/.test(c.note), bad = c.cls === "bad"; return html`<a class="dep" href=${c.url} target="_blank" rel="noreferrer" title="${c.local ? "Pushed" : "Merged"} ${clock(c.at)}"><${Glyph} icon=${bad ? "alert" : c.icon || c.kind.icon} color=${bad ? "#ff5c5c" : c.kind.color} label=${bad ? "Failed" : c.kind.name}/>
+const Change = ({c}) => { const old = /ago$/.test(c.note), [icon, color, label] = {bad:["alert", "#ff5c5c", "Failed"], wait:["git", "#f5b041", "Waiting"]}[c.cls] || [c.icon || c.kind.icon, c.kind.color, c.kind.name]; return html`<a class="dep" href=${c.url} target="_blank" rel="noreferrer" title="${c.local ? "Pushed" : "Merged"} ${clock(c.at)}"><${Glyph} icon=${icon} color=${color} label=${label}/>
   <span class="txt"><b>${c.text}</b><span class="sub">${[c.about, c.local && !/by hand/.test(c.note) && BY_HAND].filter(Boolean).map(t => `${t} · `)}${!old && html`<span class="merged">${c.local ? "Pushed" : "Merged"} ${ago(c.at)}</span>`}<span class=${c.cls}>${c.note}</span></span></span></a>`; };
 function Changes({s}){
   const [picked, setPicked] = useState([]), [slot, setSlot] = useState(null), wide = useWide(), all = changes(s), {git} = s.flux;
@@ -65,7 +65,7 @@ function Changes({s}){
   const len = Math.max(1, Math.min(DAY, now() - all.at(-1).at)), from = now() - len, today = all.filter(c => c.at >= from);
   const shown = c => !picked.length || picked.includes(c.kind.name) || c.live && picked.includes(LIVE);
   const list = (slot ? today.filter(c => c.at >= slot[0] && c.at < slot[1]) : all).filter(shown);
-  const items = [...KINDS.map(k => ({name:k.name, label:k.name === BY_HAND && "By hand", mark:mark(k), color:k.color, count:today.filter(c => c.kind === k).length})), {name:LIVE, label:"Live", mark:"open"}];
+  const items = [...KINDS.map(k => ({name:k.name, label:k.name === BY_HAND && "By hand", mark:mark(k), color:k.color, count:today.filter(c => c.kind === k).length})), {name:LIVE, mark:"open"}];
   return html`<${Chips} label="Show only these changes" items=${items} picked=${picked} onPick=${p => { setPicked(p); setSlot(null); }}/>
     <${Dots} list=${today.filter(shown)} from=${from} len=${len} at=${slot && (slot[0] + slot[1]) / 2} onPick=${setSlot}/><${TimeAxis} from=${from} len=${len}/>
     <div id="deploys">${slot && html`<div class="row slot"><b>${clock(slot[0])} to ${clock(slot[1])}</b><button type="button" class="btn" onClick=${() => setSlot(null)}>Clear</button></div>`}
@@ -153,11 +153,11 @@ function named(images, room){
 // Only on a wide screen; a phone has no room for names on the tiles and gets the list alone.
 function Treemap({images}){
   const [ref, W] = useWidth();
-  return html`<div id="map" aria-hidden="true" ref=${ref}>${W > 0 && treemap(named(images, W * 280), W, 280).map(t => { const room = t.w > 60 && t.h > 30;
-    return html`<div key=${t.i.repo} class="tile ${t.i.rest ? "others" : t.i.used ? "" : "off"} ${room ? "" : "bare"}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" data-tip="${t.i.repo}. ${size(t.i.bytes)}. ${t.i.rest ? "All are in the list below" : t.i.used ? "In use now" : "Not used by a running app"}"><div>${room && html`<b>${short(t.i.repo)}</b>${size(t.i.bytes)}`}</div></div>`; })}</div>`;
+  return html`<div id="map" aria-hidden="true" ref=${ref}>${W > 0 && treemap(named(images, W * 280), W, 280).map(t => { const room = t.w > 60 && t.h > 28;
+    return html`<div key=${t.i.repo} class="tile ${t.i.rest ? "others" : t.i.used ? "" : "off"} ${room ? "" : "bare"}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" data-tip="${t.i.repo}. ${size(t.i.bytes)}. ${t.i.rest ? "All are in the list below" : t.i.used ? "In use now" : "Not used by a running app"}"><div>${room && html`<b>${short(t.i.repo)}</b>${t.h > 46 && size(t.i.bytes)}`}</div></div>`; })}</div>`;
 }
 const Image = ({i, max}) => html`<div class="image ${i.used ? "" : "idle-image"}"><div class="row"><span class="n">${short(i.repo)}</span><span class="num">${size(i.bytes)}</span></div><${Meter} pct=${100 * i.bytes / max}/>
-  <div class="sub">${i.repo}${i.used ? "" : " · not in use"}${i.pulls ? ` · fetched ${i.pulls} ${i.pulls === 1 ? "time" : "times"} today` : ""}</div></div>`;
+  <div class="sub">${i.repo}${i.used ? "" : " · not in use"}${i.pulls > 0 && html` · <span class="clause">fetched ${i.pulls} ${i.pulls === 1 ? "time" : "times"} today</span>`}</div></div>`;
 function Images(){
   const c = useStore(s => s.cache), errors = useStore(s => s.errors), [q, setQ] = useState(""), wide = useWide();
   if (!c) return html`<${Card} title="App images on the cache drive"><${Empty}>${waiting(errors, "Image cache")}<//><//>`;

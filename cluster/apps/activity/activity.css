@@ -17,6 +17,7 @@
 .glyph{--c:#5aa5f5;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--c) 17%,transparent)}
 .glyph .ic{width:21px;height:21px;stroke:color-mix(in srgb,var(--c) 72%,#fff);stroke-width:2}
 
+.clause{display:inline-block}
 .view{margin-bottom:12px}.top.view{gap:12px}
 .off.view,.lab.off{display:none}
 
@@ -181,7 +182,7 @@ summary::-webkit-details-marker{display:none}summary .ic,.last .ic{width:16px;he
   .chips button{min-height:36px}.chips button:hover{color:var(--text)}
   .dot{width:14px;height:14px;margin-left:-7px}.btn{min-height:40px}
   .dot:hover{outline:2px solid var(--text);outline-offset:2px;z-index:1}.col:hover{background:#2b2f35}
-  .dep{padding:10px 0}.dep .sub .merged{display:none}.dep .merged+span{display:inline}.items .item:only-child{grid-column:1/-1}.took{display:inline}.last .ic{display:none}.job .last{display:block;text-align:right}.dep:hover b{text-decoration:underline}
+  .dep{padding:10px 0}.dep .merged+span{display:inline}.merged::after{content:"\a0·\a0"}.items .item:only-child{grid-column:1/-1}.took{display:inline}.last .ic{display:none}.job .last{display:block;text-align:right}.dep:hover b{text-decoration:underline}
   .btn.wide{width:auto;padding:10px 20px}.chart .when{display:none}
 
   .tl{grid-template-columns:264px minmax(0,1fr) 184px;gap:0 16px;grid-auto-flow:dense}
