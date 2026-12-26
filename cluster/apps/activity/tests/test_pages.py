@@ -240,9 +240,8 @@ class Deploys(unittest.TestCase):
 class Runners(unittest.TestCase):
     def test_repos_match_the_runner_pods(self):
         page = re.search(r'CI_REPOS = "([^"]*)"', (SITE / "sources.js").read_text())[1]
-        main, minipc = re.findall(r"name: REPOS, value: ([^}]*?) }", (SITE.parent / "repo-runners.yaml").read_text())
-        self.assertEqual(page, minipc)
-        self.assertTrue(minipc.startswith(main + " "))
+        pods = re.search(r"name: REPOS, value: ([^}]*?) }", (SITE.parent / "repo-runners.yaml").read_text())[1]
+        self.assertEqual(page, pods)
 
 
 if __name__ == "__main__":

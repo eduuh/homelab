@@ -7,7 +7,7 @@ machine:
     hostname: amd-w-minipc
   sysctls:
     # Talos sets 0. Lets a pod run in a user namespace (hostUsers: false), which
-    # the CI runner needs: cluster/apps/repo-runners.yaml.
+    # the CI runner needs: cluster/apps/ci-runner.yaml.
     user.max_user_namespaces: "11255"
   # Without bootTimeout Talos waits forever for NTP, so a power cut during an
   # internet outage would leave the cluster down. After 2m it boots on its own
