@@ -498,7 +498,7 @@ function running(){
     }
   }
   // Back-to-back jobs look like one, so this is how long the runner has been busy, not one job's time.
-  for (const r of p?.ci || []) out.push({name:ciName(r.pod), right:r.since ? `Busy for ${dur(now() - r.since)}` : "", icon:/release/.test(r.pod) ? "ship" : "code", sub:`GitHub Actions on the ${machine(r.node)}`});
+  for (const r of p?.ci || []) out.push({name:ciName(r.pod), on:machine(r.node), right:r.since ? `Busy for ${dur(now() - r.since)}` : "", icon:/release/.test(r.pod) ? "ship" : "code", sub:"GitHub Actions"});
   for (const r of p?.rebuild || []) out.push({name:`Rebuilding ${r.pvc}`, icon:"copy", rebuild:true, pct:r.pct, sub:"Making another copy of this volume"});
   for (const r of p?.restore || []) out.push({name:`Restoring ${r.volume}`, icon:"back", pct:r.pct, sub:"Copying this volume back from its backup"});
   out.push(...deploying());
@@ -587,8 +587,9 @@ function lastDeploy(){
 }
 function renderNow(){
   const p = data.prom, items = running();
+  const heading = i => esc(i.on ? `${i.name} · ${i.on}` : i.name);
   $("#running").innerHTML = items.map(i => `<div class="item">${ring(i)}
-    <div class="txt"><div class="n" title="${esc(i.name)}">${esc(i.name)}</div>
+    <div class="txt"><div class="n" title="${heading(i)}">${heading(i)}</div>
     ${i.right ? `<div class="num">${esc(i.right)}</div>` : ""}<div class="${i.bad ? "bad" : "sub"}">${esc(i.sub)}</div></div></div>`).join("") ||
     (p ? `<div class="idle"><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38"/><path d="m27 45 12 12 23-25"/></svg><b>Nothing is running</b><span class="sub">${lastDone()}</span>${lastDeploy()}</div>` : `<p class="empty">Waiting for data</p>`);
 

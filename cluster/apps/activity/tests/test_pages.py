@@ -132,9 +132,8 @@ class Pages(unittest.TestCase):
         dom = run(with_ci(standalone("index.html")))
         self.assertEqual(problems(dom), [])
         dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
-        self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom), ["CI for atlas", "CI for wira360", "Release of wira360"])
-        self.assertEqual(re.findall(r"GitHub Actions on the \w+", dom),
-                         ["GitHub Actions on the Desktop", "GitHub Actions on the ThinkPad", "GitHub Actions on the Desktop"])
+        self.assertEqual(re.findall(r'<div class="n" title="([^"]*)"', dom),
+                         ["CI for atlas · Desktop", "CI for wira360 · ThinkPad", "Release of wira360 · Desktop"])
         self.assertEqual(len(re.findall(r"Busy for 10 min", dom)), 1)
 
     def test_a_broken_page_is_caught(self):
