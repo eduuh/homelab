@@ -1,7 +1,7 @@
 // The Activity page: its cards, and the sources they are drawn from.
 import {html, render, useState} from "./preact.js";
 import {begin, showView, source, useAll, useStore, useTick, useWide, waiting, useWidth} from "./store.js";
-import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, loadCache, loadCommits, loadCpu, loadDownloads, loadFlux, loadProm, loadWatching, outcome, running, sha} from "./sources.js";
+import {BY_HAND, KINDS, app, changes, chartState, endOf, jobsSince, kind, lastDeploy, lastDone, loadCache, loadCommits, loadCpu, loadDownloads, loadFlux, loadJobs, loadProm, loadWatching, outcome, running, sha} from "./sources.js";
 import {Card, Chips, Empty, Glyph, Icon, LineChart, Long, Meter, More, Row, TimeAxis, Timeline} from "./ui.js";
 import {Views} from "./hero.js";
 import {Scene} from "./scene.js";
@@ -9,7 +9,7 @@ import {DeployNow, Production, loadBuilds, loadRuns} from "./deploy.js";
 
 // ---------- now ----------
 // Only work under way gets a ring: a change waiting its turn does not move.
-const Item = ({i}) => html`<${Row} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.wait ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"} name=${i.name} title=${i.full} sub=${[i.right, i.sub].filter(Boolean).join(" · ")} bad=${i.bad} working=${!i.idle && !i.queued} pct=${i.pct} guess=${i.guess}/>`;
+const Item = ({i}) => html`<${Row} icon=${i.icon} color=${i.bad ? "#ff8a8a" : i.wait ? "#f5b041" : i.idle ? "#3ecf6e" : "#5aa5f5"} name=${i.name} title=${i.full} sub=${[i.right, i.sub].filter(Boolean).join(" · ")} bad=${i.bad} working=${!i.idle && !i.queued} pct=${i.pct} guess=${i.guess} href=${i.href}/>`;
 // On a phone the deployments are a tap away, so what went live last is here too.
 function Latest(){
   const s = useAll(), c = lastDeploy(s);
@@ -160,7 +160,7 @@ function App(){
     {id:"images", name:"Images", bad:cache?.missing.length > 0, body:html`<${Images}/>`}];
   return html`<${Scene}/><${Views} views=${views}/>`;
 }
-begin(["now", "changes", "day", "images"], {prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null, runs:null, builds:null});
+begin(["now", "changes", "day", "images"], {prom:null, cpu:null, downloads:null, cache:null, watching:null, flux:null, commits:null, runs:null, jobs:null, builds:null});
 render(html`<${App}/>`, document.getElementById("page"));
 
 source("Prometheus", "prom", loadProm, 15000);
@@ -171,4 +171,5 @@ source("Flux", "flux", loadFlux, 15000);
 source("GitHub", "commits", loadCommits, 60000);
 source("Image cache", "cache", loadCache, 60000);
 source("GitHub Actions", "runs", loadRuns, 20000);
+source("GitHub jobs", "jobs", loadJobs, 20000);
 source("App versions", "builds", loadBuilds, 30000);
