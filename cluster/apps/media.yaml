@@ -17,7 +17,7 @@ metadata:
     # volume without recurring-job labels the `default` group (6-hourly
     # snapshots, daily + weekly backups), so name a group with no jobs instead.
     # The source label makes Longhorn copy these labels onto the volume.
-    recurring-job-source.longhorn.io: enabled
+    recurring-job.longhorn.io/source: enabled
     recurring-job-group.longhorn.io/no-backup: enabled
 spec:
   # Single-replica, node-local: media is re-downloadable, and RWO avoids
@@ -52,7 +52,7 @@ metadata:
   name: media-vm
   namespace: media
   labels:
-    recurring-job-source.longhorn.io: enabled
+    recurring-job.longhorn.io/source: enabled
     recurring-job-group.longhorn.io/no-backup: enabled
 spec:
   # intel-w-desktop's 300Gi share of the media pool, single replica pinned
@@ -71,7 +71,7 @@ metadata:
   name: media-thinkpad
   namespace: media
   labels:
-    recurring-job-source.longhorn.io: enabled
+    recurring-job.longhorn.io/source: enabled
     recurring-job-group.longhorn.io/no-backup: enabled
 spec:
   # intel-w-lenovothinkpad's share, mounted at /media-thinkpad. As media-vm.
