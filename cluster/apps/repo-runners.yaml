@@ -105,6 +105,10 @@ kind: StatefulSet
 metadata:
   name: repo-runner
   namespace: ci-runner
+  annotations:
+    # volumeClaimTemplates cannot be changed in place, and a rejected change would
+    # stop Flux applying anything else. Recreating keeps the volumes.
+    kustomize.toolkit.fluxcd.io/force: enabled
 spec:
   serviceName: repo-runner
   replicas: 8
@@ -196,7 +200,7 @@ spec:
     - metadata:
         name: data
         labels:
-          recurring-job-source.longhorn.io: enabled
+          recurring-job.longhorn.io/source: enabled
           recurring-job-group.longhorn.io/no-backup: enabled
       spec:
         accessModes: [ReadWriteOnce]
