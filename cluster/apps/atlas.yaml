@@ -214,8 +214,8 @@ spec:
             - { name: ATLAS_BIND, value: "0.0.0.0:5060" }
             # Also the hosts and origins /mcp accepts.
             - { name: ATLAS_CORS_ORIGINS, value: "https://atlas.eduuh.com" }
-            # Open for the first account; set to "false" once it exists.
-            - { name: ATLAS_REGISTRATION_ENABLED, value: "true" }
+            # Set to "true" for as long as it takes to add an account.
+            - { name: ATLAS_REGISTRATION_ENABLED, value: "false" }
             - { name: BLOB_CONTAINER, value: atlas-rust-images }
             - name: DATABASE_URL
               valueFrom: { secretKeyRef: { name: atlas-secret, key: DATABASE_URL } }
