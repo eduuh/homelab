@@ -132,7 +132,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/eduuh/forge-api-host:sha-095fd9f@sha256:c33e073f56f1c5f918734350c5daf8121d6c66a68b710e55f8d002779e33af0b
+          image: registry.eduuh.com/eduuh/forge-api-host:sha-5d31831@sha256:6fcd9a1da2a1490e7ea50fe63e9f4f6de4f9b11f9ee37213b6fa4f242f6b9b5c
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }

@@ -249,7 +249,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/cards-web:bootstrap
+          image: registry.eduuh.com/eduuh/cards-web:sha-5d31831@sha256:bed4dcfe4a0961c61454f68f58beaace1a9c0184f491d76dfadf1043e91c4622
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
