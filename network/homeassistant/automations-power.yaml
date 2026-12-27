@@ -63,13 +63,11 @@ actions:
                 - input_boolean.outage_warned_30
                 - input_boolean.outage_warned_20
                 - input_boolean.outage_shed_done
-          # Below 20% already, the tiers below have no crossing left to detect,
-          # so this is the only alert that can still reach the phone.
+          # Critical, so it reaches the phone: the next push is at 20%, when the
+          # servers are already shutting down.
           - action: script.power_notify
             data:
-              severity: >-
-                {{ 'critical' if states('sensor.growatt_spf_spe_battery_state_of_charge')
-                   | float(100) < 20 else 'warning' }}
+              severity: critical
               tag: power_episode
               title: Grid outage
               message: >-
@@ -223,9 +221,10 @@ actions:
             target: { entity_id: input_number.outage_min_soc }
             data:
               value: "{{ states('sensor.growatt_spf_spe_battery_state_of_charge') | float(100) }}"
+          # The flag was off, so nobody has been told about this outage yet.
           - action: script.power_notify
             data:
-              severity: info
+              severity: critical
               tag: power_episode
               title: Outage still in progress
               message: >-

@@ -46,7 +46,8 @@ actions:
         bypass: The house is drawing power around the inverter instead of through it.
   - action: script.power_notify
     data:
-      severity: warning
+      # The pump may mean a leak or a dry tank, so it goes to the phone.
+      severity: "{{ 'critical' if trigger.id == 'pump' else 'warning' }}"
       tag: "zigbee_usage_{{ trigger.id }}"
       title: "{{ titles[trigger.id] }}"
       message: "{{ details[trigger.id] }} Now {{ trigger.to_state.state | float(0) | round(0) }} W."

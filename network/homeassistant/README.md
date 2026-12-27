@@ -62,11 +62,11 @@ Since 2026-12-27 only `critical` leaves Home Assistant, and it goes to the
 **ntfy app**, not the companion app. Before that everything was pushed: 2,621
 alerts in 30 days, 44 of them critical.
 
-- `critical` — pushed to ntfy at urgent priority. Battery at 20% in an outage,
-  an outage that starts below 20%, and Alertmanager alerts labelled `critical`
-  while firing.
+- `critical` — pushed to ntfy at urgent priority. Outage start, battery at 20%
+  in an outage, the water pump running for 40 minutes, and Alertmanager alerts
+  labelled `critical` while firing.
 - `warning`, `info` — recorded in Home Assistant's notification list only.
-  Outage start and end, 50%/30%, load shedding, plugs switched off, a quiet
+  Outage end, 50%/30%, load shedding, plugs switched off, a quiet
   phone, and every cluster warning or "resolved".
 
 To move an alert onto the phone, raise its severity where it is raised, not in
