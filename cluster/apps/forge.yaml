@@ -209,7 +209,7 @@ spec:
             - { name: Cards__AllowedOrigins__3, value: "https://dsa.eduuh.com" }
             - { name: Cards__AllowedOrigins__4, value: "https://mt5.eduuh.com" }
             - { name: Cards__Sources__blog__Url, value: "http://blog-web.blog.svc.cluster.local/cards.json" }
-            - { name: Cards__Sources__blog__PublicUrl, value: "https://eduuh.com" }
+            - { name: Cards__Sources__blog__PublicUrl, value: "https://blog.eduuh.com" }
             - { name: Cards__Sources__dsa__Url, value: "http://dsa-web.forge.svc.cluster.local/cards.json" }
             - { name: Cards__Sources__dsa__PublicUrl, value: "https://dsa.eduuh.com" }
             - { name: Cards__Sources__mt5__Url, value: "http://mt5-web.forge.svc.cluster.local/cards.json" }
