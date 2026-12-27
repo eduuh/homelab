@@ -39,7 +39,7 @@ h2 { font-size: 15px; font-weight: 600; margin: 0; }
 .grid { display: grid; gap: 14px; }
 .now { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.now + *, .stack > * + * { margin-top: 14px; }
+.now ~ *, .stack > * + * { margin-top: 14px; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; min-height: 28px; margin-bottom: 8px; }
 .legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--ink-2); }
 .legend i, .tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
@@ -71,12 +71,30 @@ h2 { font-size: 15px; font-weight: 600; margin: 0; }
 dl { margin: 0; }
 /* Each cell draws its left rule; the first column's falls outside the panel and is clipped. */
 .clip { overflow: hidden; }
-.today { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px 0; margin-left: -19px; }
+.today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 0; margin-left: -19px; }
 .today > div { padding: 2px 16px 2px 19px; border-left: 1px solid var(--line); }
 dt { color: var(--ink-2); font-size: 13px; }
 .today dd { margin: 1px 0 0; font-size: 25px; font-weight: 650; letter-spacing: -.02em; }
-.today small, .unit { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.today small, .versus small, .unit { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
 .today p { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+/* today against yesterday: a thick bar for today over a thin one for yesterday.
+   The five energies share one scale; the share row runs from 0 to 100% on a track. */
+.versus > div { display: grid; grid-template: "name bars value" "name bars sub" / 112px minmax(0, 1fr) 236px; column-gap: 16px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.versus > div:first-child { border: 0; }
+.versus dt { grid-area: name; font-size: 15px; }
+.versus dd { margin: 0; text-align: right; }
+.versus .v { grid-area: value; font-size: 19px; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.versus .sub { grid-area: sub; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vs { grid-area: bars; display: grid; gap: 3px; }
+.vs span { position: relative; height: 12px; border-radius: 0 4px 4px 0; }
+.vs .y { height: 6px; }
+.vs.of span { background: var(--track); }
+.vs b, .vs i { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; }
+.vs b { background: var(--c); min-width: 2px; }
+.vs i { border: 1.5px dashed var(--c); border-left: 0; }
+.vs .y b { opacity: .22; } .vs .y b + b { opacity: .4; }
+.key i { background: var(--ink-2); }
 
 .facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
 .facts { margin-top: 6px; }
@@ -104,6 +122,8 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
 @media (max-width: 820px) {
   .now, .two { grid-template-columns: minmax(0, 1fr); }
   .today { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .versus > div { grid-template: "name value" "bars bars" "sub sub" / minmax(0, 1fr) auto; row-gap: 5px; }
+  .versus .sub { text-align: left; }
 }
 @media (max-width: 520px) {
   .wrap { padding: 0 14px 32px; } .panel { padding: 14px; }
@@ -143,6 +163,11 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
         <div class="chart" id="c-soc" style="height:130px"></div>
       </section>
     </div>
+    <section class="panel">
+      <div class="top"><h2>Today against yesterday</h2><div class="legend key">
+        <span><i></i>Today</span><span><i style="opacity:.55"></i>Yesterday by now</span><span><i style="opacity:.22"></i>Yesterday in all</span><span><i style="background:none;border:1.5px dashed var(--ink-2)"></i>Solar still to come</span></div></div>
+      <dl class="versus" id="versus"></dl>
+    </section>
     <section class="panel clip"><dl class="today" id="today"></dl></section>
   </main>
 
@@ -503,16 +528,25 @@ async function today(k) {
     peak("solar_load_power"), peak("solar_pv_power"), instant("max(solar_pv_energy_remaining_today)")]);
   const e = (o, key) => o[ENERGY[key]] ?? null;
   const free = o => e(o, "used") > .05 && e(o, "grid") != null ? Math.max(0, e(o, "used") - e(o, "grid")) : null;   // kWh the grid did not have to supply
-  const share = o => free(o) == null ? "–" : `${Math.round(free(o) / e(o, "used") * 100)}%`;
+  const part = o => free(o) == null ? null : free(o) / e(o, "used") * 100;
+  const share = o => part(o) == null ? "–" : `${Math.round(part(o))}%`;
   const ksh = o => free(o) == null ? "–" : Math.round(free(o) * KES_PER_KWH).toLocaleString("en-KE");
   const cell = (name, value, unit, sub) => `<div><dt>${name}</dt><dd>${value} <small>${unit}</small></dd><p>${sub}</p></div>`;
-  const names = [["used", "Used"], ["solar", "Solar made"], ["grid", "From grid"], ["into", "Into battery"], ["out", "Out of battery"]];
+  const names = [["used", "Used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"], ["into", "Into battery", "battery"], ["out", "Out of battery", "battery"]];
+  const coming = k && left.length ? +left[0].value[1] * k : null;
+  const top = Math.max(1, ...names.flatMap(([key]) => [e(now, key), e(all, key)]), e(now, "solar") + coming);
+  const bar = (v, max) => v > 0 ? `<b style="width:${Math.min(100, v / max * 100).toFixed(1)}%"></b>` : "";
+  // values: today, yesterday by now, yesterday in all
+  const row = (name, colour, value, unit, [a, b, c], max, sub, more = "") => `<div><dt>${name}</dt><dd class="v">${value} <small>${unit}</small></dd>` +
+    `<dd class="vs${max === 100 ? " of" : ""}" style="--c:${css(colour)}" aria-hidden="true"><span>${bar(a, max)}${more}</span><span class="y">${bar(c, max)}${bar(b, max)}</span></dd><dd class="sub">${sub}</dd></div>`;
   // Yesterday is given up to this time of day first: against a whole day, today looks poor until evening.
-  $("today").innerHTML = names.map(([key, n]) => cell(`${n} today`, kwh(e(now, key)), "kWh", `Yesterday: ${kwh(e(then, key))} by now, ${kwh(e(all, key))} in all`)).join("") +
-    cell("Without grid today", share(now).replace("%", ""), share(now) === "–" ? "" : "%", `Yesterday: ${share(then)} by now, ${share(all)} in all`) +
+  $("versus").innerHTML = names.map(([key, n, colour]) => row(n, colour, kwh(e(now, key)), "kWh", [now, then, all].map(o => e(o, key)), top, `Yesterday: ${kwh(e(then, key))} by now, ${kwh(e(all, key))} in all`,
+      key === "solar" && coming > 0 ? `<i style="left:${(e(now, key) / top * 100).toFixed(1)}%;width:${(coming / top * 100).toFixed(1)}%"></i>` : "")).join("") +
+    row("Without grid", "ink-2", share(now).replace("%", ""), share(now) === "–" ? "" : "%", [now, then, all].map(part), 100, `Yesterday: ${share(then)} by now, ${share(all)} in all`);
+  $("today").innerHTML =
     cell("Saved today", `<small>KSh</small> ${ksh(now)}`, "", `KSh ${ksh(month)} this month, at KSh ${KES_PER_KWH} a unit`) +
     cell("Highest load today", ...load[0], load[1]) + cell("Most solar today", ...made[0], made[1]) +
-    cell("Solar still to come today", k && left.length ? kwh(+left[0].value[1] * k) : "–", "kWh", "The forecast, scaled to what the panels really make");
+    cell("Solar still to come today", kwh(coming), "kWh", "The forecast, scaled to what the panels really make");
 }
 /* The last time mains was out, and the last good reading before that. */
 async function outages() {
