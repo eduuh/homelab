@@ -219,14 +219,16 @@ class Guard:
         """Return a Reading, or None when there is no trustworthy one.
 
         One subscription for both topics. -W bounds the wait so a dead broker
-        cannot wedge a cron job forever; retained messages mean current values
-        arrive immediately rather than at the next publish.
+        cannot wedge a cron job forever. -R drops retained messages: the broker
+        keeps the bridge's last values, also across its own restart, and a
+        bridge that has lost the inverter must read as no reading, not as the
+        battery level it last saw. The bridge publishes every 5 seconds.
         """
         password = self.password()
         if password is None:
             return None
         _, out = self.run(
-            self.mqtt_args("mosquitto_sub", password) + ["-t", SOC_TOPIC, "-t", GRID_TOPIC, "-v", "-W", "15"], 25
+            self.mqtt_args("mosquitto_sub", password) + ["-t", SOC_TOPIC, "-t", GRID_TOPIC, "-v", "-R", "-W", "15"], 25
         )
         latest = {}
         for line in out.splitlines():
