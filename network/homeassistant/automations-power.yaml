@@ -62,7 +62,6 @@ actions:
                 - input_boolean.outage_warned_50
                 - input_boolean.outage_warned_30
                 - input_boolean.outage_warned_20
-                - input_boolean.outage_shed_done
           # Critical, so it reaches the phone: the next push is at 20%, when the
           # servers are already shutting down.
           - action: script.power_notify
@@ -169,22 +168,14 @@ actions:
         roughly {{ states('sensor.battery_runtime_remaining') }} h to the 15% cutoff.
         {% if trigger.id == 't20' %}
         The hypervisor shuts itself down at 20%; that is now.
-        {% elif trigger.id == 't30' %}
-        The TV will be switched off in 5 minutes unless you cancel.
         {% endif %}
 
 ---
 # ---------------------------------------------------------------------------
-# 3. Load shedding  —  MOVED to automations-shed.yaml
+# 3. Load shedding  —  REMOVED 2026-12-27
 # ---------------------------------------------------------------------------
-# "Power — shed the TV at 30%" lived here and is gone. Staged shedding replaced
-# it: the TV now sheds at 35%, as one rung of a three-step ladder
-# (dispenser 45 / TV 35 / home system 30; the freezer is never shed) rather than the single
-# controllable load this file was written around.
-#
-# It was deleted from the appliance too. Leaving it in both places would have
-# meant two automations switching the same socket off at two different battery
-# levels, neither looking wrong on its own.
+# Nothing switches a socket off by battery level any more. The plugs are plain
+# switches; these automations only report.
 
 # ---------------------------------------------------------------------------
 # 4. Startup reconciliation

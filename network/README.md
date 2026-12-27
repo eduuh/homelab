@@ -310,8 +310,9 @@ priority** through it, with the same entities as before, so the automations in
 `homeassistant/automations-inverter.yaml` need no edits. A change takes up to
 about 10 seconds, and is read back from the inverter: the entity shows what it
 really has. The other inverter controls in Home Assistant do nothing while it has
-the cable. Without `--control` in the unit it is read-only. The kWh totals and
-solar forecast pause.
+the cable. Without `--control` in the unit it is read-only. It announces its own
+sensors and counts the kWh totals itself, from 0 at each start, so Home Assistant
+and sun.eduuh.com need nothing from Solar Assistant. The solar forecast is gone.
 
 Moving the cable from the Pi to Proxmox:
 
@@ -540,8 +541,8 @@ sudo systemctl start influx-bridge     # back to Solar Assistant
 sudo python3 /opt/homelab/inverter_bridge.py --password-file /etc/inverter-bridge.pass --ask output "Utility first"
 ```
 
-While the bridge runs, the other inverter controls in Home Assistant do nothing and
-the kWh totals and solar forecast pause. A reboot, or the bridge failing repeatedly,
+While the bridge runs, the other inverter controls in Home Assistant do nothing, the
+kWh totals count from 0 again and the solar forecast pauses. A reboot, or the bridge failing repeatedly,
 brings Solar Assistant back.
 
 `network/health-report.sh` reads the firewall, Proxmox and the Pi with the

@@ -68,18 +68,19 @@ actions:
 # ---------------------------------------------------------------------------
 # 2. The inverter stopped reporting
 # ---------------------------------------------------------------------------
-# This is the one that stops the rest from lying. If the Raspberry Pi running
-# Solar Assistant dies, every solar figure freezes at its last value — and a
-# frozen battery percentage during an outage is worse than no percentage,
-# because the shutdown guard and every alert above are reading it.
+# This is the one that stops the rest from lying. If the inverter bridge
+# (network/pi/inverter_bridge.py, Proxmox LXC 104) dies, every solar figure
+# would freeze at its last value — and a frozen battery percentage during an
+# outage is worse than no percentage, because the shutdown guard and every
+# alert above are reading it.
 #
-# Solar Assistant publishes an LWT on solar_assistant/status, so HA marks the
+# The bridge leaves a will on solar_assistant/status, so HA marks the
 # entities unavailable rather than holding a stale number. This notices that.
 
 alias: Solar — inverter stopped reporting
 id: sol_stale
 description: >-
-  The Pi bridging the inverter has gone quiet. Every solar reading is now stale,
+  The bridge reading the inverter has gone quiet. Every solar reading is now stale,
   including the battery level the shutdown guard depends on.
 mode: single
 triggers:
@@ -108,8 +109,9 @@ actions:
           notification_id: solar_stale
           title: Solar data has gone stale
           message: >-
-            No reading from the inverter for 5 minutes. Check Solar Assistant on
-            10.10.0.105 and its MQTT broker. Until it returns, the battery level
+            No reading from the inverter for 5 minutes. Check the inverter
+            bridge on 10.10.0.205 and the MQTT broker on 10.10.0.105. Until it
+            returns, the battery level
             driving the shutdown guard is unknown — the guard fails open, so it
             will not act, and a long outage would end in a hard cut instead.
 
@@ -122,7 +124,10 @@ actions:
 
 alias: Solar — daily summary
 id: sol_daily
-description: A one-line account of yesterday's generation, sent each morning.
+description: >-
+  A one-line account of the battery and the grid, sent each morning. Energy per
+  day is on sun.eduuh.com and the Energy dashboard: the bridge's kWh count
+  starts again when it restarts, so its raw value is not a total to date.
 mode: single
 triggers:
   - trigger: time
@@ -132,10 +137,7 @@ actions:
   - action: persistent_notification.create
     data:
       notification_id: solar_daily
-      title: Yesterday's solar
+      title: This morning's power
       message: >-
-        {% set pv = state_attr('sensor.growatt_spf_spe_pv_energy','last_period')
-                    | default(states('sensor.growatt_spf_spe_pv_energy'), true) %}
         Battery is at {{ states('sensor.growatt_spf_spe_battery_state_of_charge') }}% this morning.
         Grid is {{ 'absent' if states('sensor.growatt_spf_spe_grid_voltage')|float(0) < 50 else 'present' }}.
-        Total PV to date {{ states('sensor.growatt_spf_spe_pv_energy') }} kWh.

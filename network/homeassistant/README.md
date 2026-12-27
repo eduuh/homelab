@@ -34,9 +34,10 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `templates.yaml` | usable kWh, runtime remaining, grid status | `homelab/templates.yaml` + `!include` |
 | `scripts-notify.yaml` | `script.power_notify` — the single delivery path | `scripts.yaml` |
 | `rest-command.yaml` | the push to ntfy, critical alerts only | `homelab/rest_command.yaml` + `!include` |
-| `automations-power.yaml` | 4 automations: episode, tiers, shedding, startup | merged into `automations.yaml` |
+| `automations-power.yaml` | 3 automations: episode, tiers, startup | merged into `automations.yaml` |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
-| `automations-zigbee.yaml` | 1 automation: unusual usage on the Zigbee plugs | same |
+| `automations-inverter.yaml` | 4 automations: which source carries the house | same |
+| `automations-phone.yaml` | 1 automation: the phone stopped reporting | same |
 | `recorder.yaml` | history retention: 365 days | `homelab/recorder.yaml` + `recorder: !include` |
 | `exposed-entities.md` | what Assist and MCP can see | `.storage/homeassistant.exposed_entities` |
 
@@ -63,11 +64,9 @@ Since 2026-12-27 only `critical` leaves Home Assistant, and it goes to the
 alerts in 30 days, 44 of them critical.
 
 - `critical` — pushed to ntfy at urgent priority. Outage start, battery at 20%
-  in an outage, the water pump running for 40 minutes, and Alertmanager alerts
-  labelled `critical` while firing.
+  in an outage, and Alertmanager alerts labelled `critical` while firing.
 - `warning`, `info` — recorded in Home Assistant's notification list only.
-  Outage end, 50%/30%, load shedding, plugs switched off, a quiet
-  phone, and every cluster warning or "resolved".
+  Outage end, 50%/30%, a quiet phone, and every cluster warning or "resolved".
 
 To move an alert onto the phone, raise its severity where it is raised, not in
 the script.
@@ -152,62 +151,73 @@ label is the authority.
   that window is recorded at 16:00-02:00 UTC instead of 04:00-14:00. Filter
   its history by PV > 0, not by clock hour, across that period.
 
-## Zigbee
+## Plugs are switches
 
-ZHA on a Home Assistant Connect ZBT-1. Three Tuya TS011F metering plugs
-(`_TZ3000_qeuvnohg`), paired 2026-12-18. Each reports power, current, voltage
-and a lifetime kWh counter (`*_summation_delivered`, already `total_increasing`,
-so no template is needed).
+Since 2026-12-27 Home Assistant does no energy management with plugs. A plug is
+a switch: something to turn off when it is not needed. Nothing here meters
+through one, alerts on one, sheds one by battery level or switches one back on.
 
-| Device | Entities | Carries | Energy dashboard |
-|---|---|---|---|
-| Water pump | `*.water_pump*` | the pump, straight off the grid | grid source + device |
-| Inverter grid feed | `*.inverter_grid_feed*` | the inverter's AC input | not counted (see below) |
-| Inverter bypass | `*.inverter_bypass*` | the whole house when the inverter is out of the loop | grid source |
+Removed that day: the overnight schedules, staged load shedding, the empty-house
+automation, the freezer and Zigbee always-on guards, the usage alerts, the
+socket energy totals and the plug sources in the Energy dashboard.
 
-The inverter feed was identified by forcing `Utility first`: it read 299-336 W
-while `sensor.growatt_spf_spe_grid_power` read 284-304 W, and the other two
-stayed at 0. The Zigbee water pump replaced a tuya_local Wi-Fi breaker
-(STY-63TM), deleted the same day; `water_pump_energy_total` went with it.
+- **Tuya Wi-Fi sockets** (deep freezer, dispenser, TV, home system, washing
+  machine): cleared from this config, to be added again as plain switches.
+- **Zigbee** (ZHA on a Home Assistant Connect ZBT-1): three Tuya TS011F plugs
+  (`_TZ3000_qeuvnohg`), paired 2026-12-18 as `switch.water_pump`,
+  `switch.inverter_grid_feed` and `switch.inverter_bypass`.
 
-Grid import is the sum of four sources: the inverter's own
-`growatt_spf_spe_grid_energy_in`, the water pump, the bypass, and
-`sensor.inverter_losses_energy`. The feed plug is not a source itself — the
-inverter counter plus losses already equal it, so adding it would double count.
+**Nothing switches the freezer, the inverter feed or the bypass back on any
+more.** A plug that is switched off stays off until somebody switches it on.
 
-Losses are two UI helpers (in `.storage`, not YAML):
+**Never turn on child lock on a TS011F plug that must stay on.** On this
+firmware, enabling it switched the relay off, and while it is on the plug
+ignores Zigbee "on" commands too, not only the button. HA then shows `on` for a
+relay that is off. On 2026-12-18 that cut the inverter's grid for ~5 minutes
+(and fired a false outage alert) until the lock was cleared and the relay
+re-sent `on`. To check a relay, read the device rather than trusting the
+entity: ZHA cluster 0x0006 attribute 0x0000 (on/off) and 0x8000 (child lock).
 
-- `sensor.inverter_losses_power` (template): feed plug W minus inverter grid W,
-  floored at 0, and 0 when either is unavailable.
-- `sensor.inverter_losses_energy` (integration, left Riemann, kWh, 1 min max
-  sub-interval) of the above. Also listed as the device "Inverter losses".
+## Energy
 
-**Never turn on child lock on the feed or bypass plug.** On this firmware,
-enabling it switched the relay off, and while it is on the plug ignores Zigbee
-"on" commands too, not only the button. HA then shows `on` for a relay that is
-off. On 2026-12-18 that cut the inverter's grid for ~5 minutes (and fired a
-false outage alert) until the lock was cleared and the relay re-sent `on`.
-To check a relay, read the device rather than trusting the entity: ZHA cluster
-0x0006 attribute 0x0000 (on/off) and 0x8000 (child lock).
+Energy comes from the inverter alone, through `network/pi/inverter_bridge.py`
+in Proxmox LXC 104, not from Solar Assistant and not from plugs. The bridge
+reads the inverter over USB, announces its sensors to Home Assistant itself
+under Solar Assistant's unique ids (so every `*.growatt_spf_spe_*` entity id is
+unchanged) and counts five kWh totals from the power readings:
 
-This sees only losses on grid energy. DC-side losses on solar and battery are
-invisible to a plug. The plug reports a few seconds ahead of the inverter, so a
-source switch leaves a brief spike.
+| Entity | Counts |
+|---|---|
+| `sensor.growatt_spf_spe_pv_energy` | solar made |
+| `sensor.growatt_spf_spe_load_energy` | the house used |
+| `sensor.growatt_spf_spe_grid_energy_in` | taken from the grid |
+| `sensor.growatt_spf_spe_battery_energy_in` / `_out` | into and out of the battery |
+
+They are `total_increasing` and start at 0 when the bridge starts, which Home
+Assistant reads as a new count. Use them in the Energy dashboard (grid source:
+`grid_energy_in` only); sun.eduuh.com reads the same five from Prometheus.
+
+What the bridge does not replace:
+
+- **The MQTT broker is still on the Pi** (`10.10.0.105`). Solar Assistant can be
+  stopped, but that machine must stay on until the broker moves.
+- **No solar forecast.** `pv_power_predicted` and `pv_energy_remaining_today`
+  came from Solar Assistant's weather feed and are gone with it.
+- **Grid use that bypasses the inverter is not counted**: the water pump, and
+  the house on the bypass.
 
 ## Known gaps
 
-- **Nine writable inverter controls that will fail.** HA exposes
-  `select.growatt_spf_spe_*` as writable, but Solar Assistant has *Allow
-  setting changes* disabled, so any write — a dashboard mis-tap, a future
-  automation — fails. They are excluded from MCP, but still tappable in the UI.
-  Hide them, or enable writes deliberately.
-- **One controllable load.** Shedding can only reach the TV. The water pump is
-  now on a switchable Zigbee plug (`switch.water_pump`) but no automation uses it.
-- **Two plugs that must not be switched off.** `switch.inverter_grid_feed` and
-  `switch.inverter_bypass` are hidden in the UI and not exposed to Assist/MCP,
-  but the button on each plug still works. Child lock cannot fix that: see the
-  Zigbee section. `load_zigbee_always_on` switches either back on within an
-  hour, so an accidental press costs at most that.
+- **Inverter controls that do nothing.** HA still lists the
+  `select.growatt_spf_spe_*` and `number.growatt_spf_spe_*` settings Solar
+  Assistant announced. The bridge accepts only output and charger source
+  priority; a write to any other is ignored. They are excluded from MCP, but
+  still tappable in the UI.
+- **Two plugs that must not be switched off, with no guard.**
+  `switch.inverter_grid_feed` and `switch.inverter_bypass` are hidden in the UI
+  and not exposed to Assist/MCP, but the button on each plug still works, and
+  nothing switches them back on. Move them off the inverter before relying on
+  that.
 - **Presence is untested.** The companion app should provide a device_tracker,
   which would make "only when away" and quiet hours possible. Nothing uses it
   yet.
@@ -227,8 +237,6 @@ The specific things worth proving:
    second alert.
 3. Restart Home Assistant mid-outage and confirm the helpers reflect reality
    rather than their defaults.
-4. For shedding, confirm the five minute window is honoured and that the
-   re-check aborts if the grid returns during it.
 
 ## MCP
 

@@ -27,9 +27,6 @@ input_boolean:
   outage_warned_20:
     name: "Outage warning sent: 20%"
     icon: mdi:battery-20
-  outage_shed_done:
-    name: Load shedding already run
-    icon: mdi:television-off
 
 input_datetime:
   outage_started:
