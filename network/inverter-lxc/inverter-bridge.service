@@ -1,0 +1,24 @@
+# In the container. Installed by network/deploy-inverter-lxc.sh.
+[Unit]
+Description=Growatt inverter to MQTT and Prometheus, read only
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=/etc/inverter-bridge.env
+ExecStart=/usr/bin/python3 -I /opt/inverter_bridge.py --port /dev/inverter --metrics-port ${METRICS_PORT} --broker ${BROKER} --password-file ${CREDENTIALS_DIRECTORY}/mqtt
+LoadCredential=mqtt:/etc/inverter-bridge.pass
+Restart=always
+RestartSec=5
+DynamicUser=yes
+SupplementaryGroups=dialout
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

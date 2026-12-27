@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Read the Growatt SPF inverter over USB and publish it like Solar Assistant.
 
-Runs ON the Solar Assistant Pi in place of Solar Assistant: the inverter has one
-serial port and two readers corrupt each other. Same MQTT topics and value
-formats, so Home Assistant, power_guard.py and Prometheus read it unchanged.
+The inverter has one serial port and two readers corrupt each other, so this runs
+in place of Solar Assistant, in one of two spots:
+
+  on its Pi          network/deploy-inverter-bridge.sh, MQTT only
+  Proxmox LXC 104    network/deploy-inverter-lxc.sh, MQTT and Prometheus
+
+Same MQTT topics and value formats, so Home Assistant and power_guard.py read it
+unchanged. --metrics-port serves the same readings to Prometheus as inverter_*.
 
 READ ONLY. It sends Modbus functions 3 and 4 and has no code for any other, so
 it cannot change an inverter setting. Neither can Home Assistant while it runs:
@@ -11,7 +16,7 @@ nothing listens on the /set topics.
 
   inverter_bridge.py --dump   print every raw register once and exit
   inverter_bridge.py --once   print the decoded topics once and exit
-  inverter_bridge.py          publish forever (deploy: network/deploy-inverter-bridge.sh)
+  inverter_bridge.py          publish forever
 
 Not published, because the inverter does not report them or their register is not
 confirmed yet: weather and forecast, Pi health, generator charge current, power
@@ -20,7 +25,8 @@ saving, remote switch.
 The kWh totals (total/*_energy) are left out on purpose. Solar Assistant sums them
 itself and the broker does not retain them, so there is nothing to carry on from:
 a count of our own would show up in Home Assistant as a false jump when Solar
-Assistant takes over again. They pause while this runs.
+Assistant takes over again. They pause while this runs. /metrics has the inverter's
+own lifetime counters instead.
 
 Home Assistant's discovery documents are left as Solar Assistant announced them;
 a broker restart loses them until Solar Assistant runs again.
@@ -36,7 +42,9 @@ import signal
 import socket
 import struct
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 READ_HOLDING, READ_INPUT = 3, 4
@@ -102,7 +110,10 @@ class Port:
 
     def exchange(self, message, length):
         time.sleep(max(0.0, self.last + self.GAP - time.monotonic()))
-        self.termios.tcflush(self.fd, self.termios.TCIOFLUSH)
+        try:
+            self.termios.tcflush(self.fd, self.termios.TCIOFLUSH)
+        except self.termios.error as exc:  # not an OSError
+            raise OSError(*exc.args) from exc
         os.write(self.fd, message)
         frame = b""
         deadline = time.monotonic() + 1.0
@@ -199,6 +210,16 @@ def decode_readings(regs):
         "total/battery_state_of_charge": soc,
         "total/bus_voltage": regs[19] / 10,
         **named("inverter_1/device_mode", DEVICE_MODE, regs[0]),
+    }
+
+
+def decode_counters(regs):
+    """Metric -> lifetime kWh as the inverter counted them, from input registers 0-89."""
+    return {
+        "pv_energy_kwh_total": (u32(regs, 50) + u32(regs, 54)) / 10,
+        "battery_charge_from_ac_energy_kwh_total": u32(regs, 58) / 10,
+        "battery_discharge_energy_kwh_total": u32(regs, 62) / 10,
+        "ac_discharge_energy_kwh_total": u32(regs, 66) / 10,
     }
 
 
@@ -304,11 +325,84 @@ class Mqtt:
         self.sock.close()
 
 
+# -------------------------------------------------------------- prometheus --
+
+
+class Metrics:
+    """The last readings, served on /metrics.
+
+    inverter_1/grid_voltage becomes inverter_grid_voltage{topic="solar_assistant_inverter_1"},
+    next to the solar_grid_voltage with the same label that comes over MQTT.
+    """
+
+    STALE = 60  # seconds after which old readings are withheld, not repeated
+    HIDDEN = ("inverter_1/serial_number",)
+
+    def __init__(self, prefix="solar_assistant"):
+        self.prefix = prefix
+        self.lock = threading.Lock()
+        self.values, self.counters, self.read_at = {}, {}, None
+
+    def update(self, values, counters):
+        with self.lock:
+            self.values = {**self.values, **values}
+            self.counters = counters
+            self.read_at = time.monotonic()
+
+    def render(self):
+        with self.lock:
+            values, counters, read_at = self.values, self.counters, self.read_at
+        fresh = read_at is not None and time.monotonic() - read_at < self.STALE
+        samples = {("inverter_up", "gauge"): [f" {int(fresh)}"]}
+        if fresh:
+            for name, value in counters.items():
+                samples["inverter_" + name, "counter"] = [f" {value}"]
+            for suffix, value in values.items():
+                if suffix in self.HIDDEN:
+                    continue
+                device, name = suffix.split("/")
+                label = f'topic="{self.prefix}_{device}"'
+                if isinstance(value, str):
+                    key, sample = f"inverter_{name}_info", f'{{{label},value="{value}"}} 1'
+                else:
+                    key, sample = f"inverter_{name}", f"{{{label}}} {value}"
+                samples.setdefault((key, "gauge"), []).append(sample)
+        return "".join(f"# TYPE {name} {kind}\n" + "".join(f"{name}{line}\n" for line in lines)
+                       for (name, kind), lines in samples.items())
+
+    def serve(self, port, host="0.0.0.0"):
+        metrics = self
+
+        class Handler(BaseHTTPRequestHandler):
+            timeout = 10
+
+            def do_GET(self):
+                found = self.path == "/metrics"
+                body = metrics.render().encode() if found else b"try /metrics\n"
+                self.send_response(200 if found else 404)
+                self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_):
+                pass
+
+        server = ThreadingHTTPServer((host, port), Handler)
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return server
+
+
 # --------------------------------------------------------------------- run --
 
 
+def read_input(port):
+    return read(port, READ_INPUT, 0, BLOCK) + read(port, READ_INPUT, 45, BLOCK)
+
+
 def read_readings(port):
-    return decode_readings(read(port, READ_INPUT, 0, BLOCK) + read(port, READ_INPUT, 45, BLOCK))
+    return decode_readings(read_input(port))
 
 
 def read_settings(port):
@@ -365,6 +459,47 @@ class Bridge:
             time.sleep(max(0.0, started + self.INTERVAL - time.monotonic()))
 
 
+class MetricsBridge(Bridge):
+    """For the container, where there is nothing to hand the port back to: it never
+    gives up, waits for a missing cable, and needs the broker for MQTT only."""
+
+    def __init__(self, open_port, connect, capacity, metrics):
+        super().__init__(None, connect, capacity)
+        self.open_port = open_port
+        self.metrics = metrics
+
+    def step(self, count):
+        """One round. Returns the count for the next one."""
+        try:
+            if self.port is None:
+                self.port = self.open_port()
+                print("serial port open", flush=True)
+            regs = read_input(self.port)
+            values = decode_readings(regs)
+            if count % self.SETTINGS_EVERY == 0:
+                values.update(read_settings(self.port))
+        except ModbusError as exc:
+            print(f"inverter: {exc}", flush=True)
+            return count
+        except OSError as exc:
+            print(f"serial port: {exc}", flush=True)
+            if self.port is not None:
+                self.port.close()
+                self.port = None
+            return 0
+        self.metrics.update(values, decode_counters(regs))
+        if self.connect is None or self.publish(values):
+            return count + 1
+        return 0  # so the settings go out again on reconnecting
+
+    def run(self):
+        count = 0
+        while True:
+            started = time.monotonic()
+            count = self.step(count)
+            time.sleep(max(0.0, started + self.INTERVAL - time.monotonic()))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", default="/dev/ttyUSB0")
@@ -373,14 +508,32 @@ def main(argv=None):
     parser.add_argument("--password-file", type=Path)
     parser.add_argument("--prefix", default="solar_assistant", help="first element of every topic")
     parser.add_argument("--capacity", type=float, default=5.1, help="battery size in kWh")
+    parser.add_argument("--metrics-port", type=int, help="serve Prometheus here; MQTT is then optional")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dump", action="store_true", help="print every raw register once and exit")
     mode.add_argument("--once", action="store_true", help="print the decoded topics once and exit")
     args = parser.parse_args(argv)
-    if not (args.dump or args.once) and not args.password_file:
-        parser.error("--password-file is required to publish")
+    if not (args.dump or args.once or args.password_file or args.metrics_port):
+        parser.error("--password-file or --metrics-port is required to publish")
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    connect = None
+    if args.password_file:
+        password = args.password_file.read_text(encoding="utf-8").strip()
+
+        def connect():
+            return Mqtt(args.broker, 1883, args.user, password, args.prefix)
+
+    if args.metrics_port and not (args.dump or args.once):
+        metrics = Metrics(args.prefix)
+        metrics.serve(args.metrics_port)
+        bridge = MetricsBridge(lambda: Port(args.port), connect, args.capacity, metrics)
+        try:
+            bridge.run()
+        finally:
+            if bridge.mqtt is not None:
+                bridge.mqtt.close()
+
     port = Port(args.port)
     bridge = None
     try:
@@ -390,8 +543,7 @@ def main(argv=None):
             for topic, value in sorted({**read_readings(port), **read_settings(port)}.items()):
                 print(topic, value)
         else:
-            password = args.password_file.read_text(encoding="utf-8").strip()
-            bridge = Bridge(port, lambda: Mqtt(args.broker, 1883, args.user, password, args.prefix), args.capacity)
+            bridge = Bridge(port, connect, args.capacity)
             return bridge.run()
     finally:
         port.close()

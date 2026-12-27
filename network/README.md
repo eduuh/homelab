@@ -298,6 +298,37 @@ Its nftables rules let in only the nodes and Proxmox. It serves private
 `ghcr.io/eduuh` images without a login, so a new node must be added to
 `image-cache/nftables.conf`, and nothing else should be.
 
+### Inverter container
+
+Proxmox LXC 104 (`10.10.0.205`) can read the inverter over USB instead of Solar
+Assistant. `deploy-inverter-lxc.sh` creates and updates it. It is read-only,
+serves Prometheus on `:9105/metrics` (`inverter_*`) and publishes Solar
+Assistant's MQTT topics to the broker on the Pi, which must stay on.
+
+While it has the cable, **Home Assistant cannot change inverter settings**: the
+automations in `homeassistant/automations-inverter.yaml` (grid carries heavy
+loads, avoid a sagging grid) do nothing. The kWh totals and solar forecast pause.
+
+Moving the cable from the Pi to Proxmox:
+
+1. Once: Home Assistant's Zigbee stick has the cable's USB ID, and the VM claims
+   its stick by that ID. Pin it to its port instead. Zigbee drops for a moment.
+
+   ```bash
+   lsusb -t                        # on Proxmox: the stick is Bus 001, Port 003
+   qm set 102 --usb0 host=1-3      # keep the stick in that port from now on
+   ```
+
+2. Run `deploy-inverter-lxc.sh`. The container waits for the cable.
+3. Check the inverter is on `Solar/Battery/Utility` and `Solar only`: whatever it is
+   set to stays set.
+4. On the Pi: `sudo systemctl stop influx-bridge`. Move the cable. udev finds it by
+   serial number and hands it to the container within seconds.
+5. `curl -s http://10.10.0.205:9105/metrics | grep inverter_up` says 1.
+
+Going back: put the cable back in the Pi, then `sudo systemctl start influx-bridge`
+there.
+
 ### Known gaps
 
 Every device in `hosts.env` is now collected. What is still *not* in here:
