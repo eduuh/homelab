@@ -34,7 +34,7 @@ STATE_TOPIC = "homelab/power_guard/state"
 
 @dataclasses.dataclass
 class Config:
-    mqtt_host: str = "10.10.0.105"
+    mqtt_host: str = "10.10.0.205"
     mqtt_user: str = "homeassistant"
     mqtt_pass_file: Path = Path("/etc/power-guard.pass")
 

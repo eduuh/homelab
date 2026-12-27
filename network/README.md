@@ -303,7 +303,10 @@ Its nftables rules let in only the nodes and Proxmox. It serves private
 Proxmox LXC 104 (`10.10.0.205`) can read the inverter over USB instead of Solar
 Assistant. `deploy-inverter-lxc.sh` creates and updates it. It
 serves Prometheus on `:9105/metrics` (`inverter_*`) and publishes Solar
-Assistant's MQTT topics to the broker on the Pi, which must stay on.
+Assistant's MQTT topics to the broker, mosquitto in the same container
+(`10.10.0.205:1883`, user `homeassistant`, moved off the Pi on 2026-12-27).
+Home Assistant, `power_guard.py`, `net-mqtt.sh` and the cluster's
+`solar-mqtt-exporter` all use it.
 
 Home Assistant can change **output source priority** and **charger source
 priority** through it, with the same entities as before, so the automations in
@@ -518,15 +521,12 @@ lives in `/etc/nethealth/ntfy-topic` (mode 600) and in the 1Password item
 | `ssh root@10.10.0.2 /usr/local/bin/nethealth` | run it now (pushes if anything fails) |
 
 nethealth runs once a day and lives on Proxmox, so it cannot see Proxmox die.
-The Solar Assistant Pi (`10.10.0.105`) covers that. Three things depend on it:
+The Solar Assistant Pi (`10.10.0.105`) covers that with Gatus, the every-minute
+outside watchdog (`network/pi/`, `deploy-pi.sh`, UI `http://10.10.0.105:8090`).
+Until 2026-12-27 it also ran the MQTT broker and read the battery level
+`power_guard.py` acts on; both are now in Proxmox LXC 104 ("Inverter container").
 
-- Gatus, the every-minute outside watchdog (`network/pi/`, `deploy-pi.sh`, UI
-  `http://10.10.0.105:8090`).
-- The MQTT broker `net-mqtt.sh` publishes to and Home Assistant reads.
-- The battery level `power_guard.py` acts on. Without it the guard takes no
-  action, so a long outage ends in a hard power-off.
-
-All of them name the Pi by IP. Its reservation was missing, so it moved to
+Gatus names the Pi by IP. Its reservation was missing, so it moved to
 `.110` and was recorded as removed (2026-12-24) while still running; readings
 and the guard were blind until it was reserved again on 2026-12-27.
 

@@ -199,8 +199,8 @@ Assistant reads as a new count. Use them in the Energy dashboard (grid source:
 
 What the bridge does not replace:
 
-- **The MQTT broker is still on the Pi** (`10.10.0.105`). Solar Assistant can be
-  stopped, but that machine must stay on until the broker moves.
+- **The Pi is no longer needed for power.** The MQTT broker moved into the same
+  container (`10.10.0.205:1883`) on 2026-12-27. The Pi still runs Gatus.
 - **No solar forecast.** `pv_power_predicted` and `pv_energy_remaining_today`
   came from Solar Assistant's weather feed and are gone with it.
 - **Grid use that bypasses the inverter is not counted**: the water pump, and

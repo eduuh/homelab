@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 #
-# Create (once) and update the inverter container: network/pi/inverter_bridge.py in
-# Proxmox LXC 104 at 10.10.0.205. Idempotent, and it downloads nothing: Debian's
-# template already has Python. Safe before the cable is moved; the container then
-# waits for it. Moving the cable and going back: network/README.md, "Inverter
+# Create (once) and update the inverter container: network/pi/inverter_bridge.py and
+# the MQTT broker, in Proxmox LXC 104 at 10.10.0.205. Idempotent. It downloads only
+# mosquitto, once. Safe before the cable is moved; the container then waits for it. Moving the cable and going back: network/README.md, "Inverter
 # container".
 
 set -euo pipefail
@@ -47,13 +46,40 @@ done
 echo "the container did not boot" >&2; exit 1
 REMOTE
 
+# From Proxmox straight into the container; it never reaches this machine.
+pve "pct exec $INVERTER_CTID -- sh -c 'umask 077; cat > /etc/inverter-bridge.pass' < /etc/power-guard.pass"
+
+# The broker Home Assistant, power_guard.py, net-mqtt.sh and the cluster's exporter
+# use, with the one user and password they already have. It was on the Solar
+# Assistant Pi until 2026-12-27. Here it is up whenever the guard on this host is.
+echo "==> broker"
+put "$SRC/mosquitto.conf" /etc/mosquitto-homelab.conf
+pve "pct exec $INVERTER_CTID -- bash -s" <<'REMOTE'
+set -euo pipefail
+command -v mosquitto >/dev/null || {
+  apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mosquitto >/dev/null
+}
+install -m 644 /etc/mosquitto-homelab.conf /etc/mosquitto/conf.d/homelab.conf
+rm /etc/mosquitto-homelab.conf
+# Rewritten only when the password changed: a new hash would restart the broker.
+old=$(cat /etc/mosquitto/passwd.from 2>/dev/null || true)
+new=$(sha256sum < /etc/inverter-bridge.pass)
+if [ "$old" != "$new" ]; then
+  touch /etc/mosquitto/passwd
+  mosquitto_passwd -b /etc/mosquitto/passwd homeassistant "$(cat /etc/inverter-bridge.pass)"
+  chown mosquitto: /etc/mosquitto/passwd && chmod 600 /etc/mosquitto/passwd
+  printf '%s' "$new" > /etc/mosquitto/passwd.from
+fi
+systemctl enable -q mosquitto
+systemctl restart mosquitto
+REMOTE
+
 echo "==> bridge"
 put "$REPO_ROOT/network/pi/inverter_bridge.py" /opt/inverter_bridge.py
 put "$SRC/inverter-bridge.service" /etc/systemd/system/inverter-bridge.service
-printf 'BROKER=%s\nMETRICS_PORT=%s\n' "$SOLARPI_HOST" "$INVERTER_METRICS_PORT" |
+printf 'BROKER=127.0.0.1\nMETRICS_PORT=%s\n' "$INVERTER_METRICS_PORT" |
   put /dev/stdin /etc/inverter-bridge.env
-# From Proxmox straight into the container; it never reaches this machine.
-pve "pct exec $INVERTER_CTID -- sh -c 'umask 077; cat > /etc/inverter-bridge.pass' < /etc/power-guard.pass"
 pve "pct exec $INVERTER_CTID -- sh -c 'systemctl daemon-reload && systemctl enable -q inverter-bridge && systemctl restart inverter-bridge'"
 
 echo "==> USB cable rule on $PVE_HOST"

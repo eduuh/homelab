@@ -110,8 +110,8 @@ actions:
           title: Solar data has gone stale
           message: >-
             No reading from the inverter for 5 minutes. Check the inverter
-            bridge on 10.10.0.205 and the MQTT broker on 10.10.0.105. Until it
-            returns, the battery level
+            container on 10.10.0.205, which runs the bridge and the MQTT
+            broker. Until it returns, the battery level
             driving the shutdown guard is unknown — the guard fails open, so it
             will not act, and a long outage would end in a hard cut instead.
 

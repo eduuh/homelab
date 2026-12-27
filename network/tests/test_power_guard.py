@@ -270,7 +270,7 @@ class MainTest(unittest.TestCase):
     def test_environment_overrides(self):
         cfg = pg.Config.from_env({"SOC_TRIGGER": "25.5", "CONFIRMATIONS": "2", "CLUSTER_NODES": "a b", "MQTT_HOST": ""})
         self.assertEqual((cfg.soc_trigger, cfg.confirmations, cfg.cluster_nodes, cfg.mqtt_host),
-                         (25.5, 2, ("a", "b"), "10.10.0.105"))
+                         (25.5, 2, ("a", "b"), "10.10.0.205"))
 
     @unittest.skipUnless(sys.platform == "linux", "flock is Linux-only")
     def test_second_live_guard_stands_aside(self):
