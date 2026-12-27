@@ -481,16 +481,20 @@ lives in `/etc/nethealth/ntfy-topic` (mode 600) and in the 1Password item
 | `deploy-nethealth.sh` | ships it there and installs the cron entry. Idempotent |
 | `ssh root@10.10.0.2 /usr/local/bin/nethealth` | run it now (pushes if anything fails) |
 
-nethealth runs once a day and lives on Proxmox, so it cannot see Proxmox die,
-and nothing else does since the Solar Assistant Pi was removed (2026-12-24).
-Three things ran on that Pi or read from it, and need a new home:
+nethealth runs once a day and lives on Proxmox, so it cannot see Proxmox die.
+The Solar Assistant Pi (`10.10.0.105`) covers that. Three things depend on it:
 
-- Gatus, the every-minute outside watchdog (`network/pi/`, `deploy-pi.sh`).
+- Gatus, the every-minute outside watchdog (`network/pi/`, `deploy-pi.sh`, UI
+  `http://10.10.0.105:8090`).
 - The MQTT broker `net-mqtt.sh` publishes to and Home Assistant reads.
 - The battery level `power_guard.py` acts on. Without it the guard takes no
   action, so a long outage ends in a hard power-off.
 
-`network/health-report.sh` reads the firewall and Proxmox with the
+All of them name the Pi by IP. Its reservation was missing, so it moved to
+`.110` and was recorded as removed (2026-12-24) while still running; readings
+and the guard were blind until it was reserved again on 2026-12-27.
+
+`network/health-report.sh` reads the firewall, Proxmox and the Pi with the
 `homelab-health` key (`~/.ssh/homelab-health`, deliberately not in 1Password),
 so status is readable when 1Password is locked. That key can run only
 `network/health/homelab-health` (forced command, `restrict`, LAN/tailnet
@@ -502,7 +506,7 @@ machine output would bury real config diffs in noise. Proxmox keeps 90 days.
 
 ### What it checks
 
-Reachability of the firewall, the hEX, Pi-hole and the internet; that every resolver
+Reachability of the firewall, the hEX, the Pi, Pi-hole and the internet; that every resolver
 *actually answers* (including the IOT one); that a real DHCP lease can be taken
 on VLAN 30; that no cleartext DNS leaves the WAN and DoT is still configured;
 that nothing answers on the WAN address; that every MikroTik IoT port still has
