@@ -112,7 +112,7 @@ spec:
           volumeMounts:
             - { name: content, mountPath: /sync }
         - name: web
-          image: ghcr.io/eduuh/blog-web:sha-895aea2@sha256:2935eea96d955ed9c182ed8715f4fe68cec428daa0698fc65644c23c73e66015
+          image: ghcr.io/eduuh/blog-web:sha-bdee6be@sha256:d5dd710a8636ea2aa0717afa3ddb9527cfa714d90816f686f9e6036360d1ed3e
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
