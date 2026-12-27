@@ -9,6 +9,22 @@ metadata:
     release: kube-prometheus-stack
 spec:
   groups:
+    # The Pi holds the MQTT broker behind the inverter readings, the outage alerts
+    # and Proxmox's safe shutdown (power_guard.py). In December 2026 it changed
+    # address and all three were dead for days without an alert. The probe is
+    # its line in cluster/apps/activity/apps.json, by IP, so a move fires this too.
+    - name: solar-assistant
+      interval: 1m
+      rules:
+        - alert: SolarAssistantDown
+          expr: probe_success{app="Solar Assistant"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The Solar Assistant Pi is not answering"
+            description: "No answer from {{ $labels.instance }} for 10 minutes. Without it there are no battery readings, and the servers will not shut down safely in an outage. Check its power and that it still has 10.10.0.105."
+
     - name: nodes
       interval: 30s
       rules:
