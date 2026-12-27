@@ -662,7 +662,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/docs-web:sha-fbba8a6@sha256:f9d43fafdadd5823039db2103fd351b4f2e7ffe73b9028635fa6ebb9169c33b2
+          image: ghcr.io/eduuh/docs-web:sha-9af23b7@sha256:8da4a38a60f1e05a3f85bbd7b1f785831a1f6769786e1633ac94e3a0cd48f7a5
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
