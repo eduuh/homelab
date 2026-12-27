@@ -22,6 +22,7 @@ resources:
   - image-cache.yaml
   - solar-mqtt-exporter.yaml
   - solar-mqtt-exporter-secret.yaml
+  - solar-history.yaml
 configMapGenerator:
   - name: device-names
     namespace: monitoring

@@ -60,6 +60,7 @@ This document describes the comprehensive monitoring setup for the Kubernetes cl
 - **File**: `cluster/monitoring/solar-dashboard.yaml`
 - **UID**: `solar-dashboard`
 - **Purpose**: Battery, solar, grid and house load, from Solar Assistant over MQTT (`solar-mqtt-exporter.yaml`)
+- **Data source**: `solar-history`, not Prometheus, so it reaches back further than 30 days
 - **Not in it**: settings and modes that are text, such as output source priority. mqtt-exporter 1.13.1 drops mixed-case text even with `STATE_VALUES`
 
 ### Alerting Rules
@@ -152,5 +153,6 @@ All dashboards are automatically loaded into Grafana via the sidecar mechanism:
 
 - **Prometheus Retention**: 30 days / 45GB (whichever comes first)
 - **Prometheus Storage**: Longhorn PVC, 50Gi
+- **Solar readings**: kept forever. Prometheus copies every `solar_*` series to `solar-history.yaml` (VictoriaMetrics, Longhorn PVC, 5Gi). `network/solar_backfill.py` loads what Solar Assistant recorded before that, since 2026-07-08
 - **Alertmanager Storage**: Longhorn PVC, 5Gi
 - **Grafana Storage**: Longhorn PVC, 10Gi
