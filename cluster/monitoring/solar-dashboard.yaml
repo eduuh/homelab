@@ -23,7 +23,7 @@ data:
           "fieldConfig": { "defaults": { "unit": "percent", "decimals": 0, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "orange", "value": 21 }, { "color": "green", "value": 35 }] } }, "overrides": [] },
           "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "max(solar_state_of_charge)", "refId": "A" }],
+          "targets": [{ "expr": "max(solar_state_of_charge)", "refId": "A", "instant": true }],
           "title": "Battery",
           "type": "stat"
         },
@@ -34,7 +34,7 @@ data:
           "fieldConfig": { "defaults": { "unit": "h", "decimals": 1, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "orange", "value": 1 }, { "color": "green", "value": 3 }] } }, "overrides": [] },
           "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "clamp_min((max(solar_state_of_charge) - max(solar_shutdown_battery_capacity)) / 100 * max(solar_capacity) * 0.81 * 1000 / max(solar_load_power), 0)", "refId": "A" }],
+          "targets": [{ "expr": "clamp_min((max(solar_state_of_charge) - max(solar_shutdown_battery_capacity)) / 100 * max(solar_capacity) * 0.81 * 1000 / max(solar_load_power), 0)", "refId": "A", "instant": true }],
           "title": "Runtime on battery alone",
           "type": "stat"
         },
@@ -44,7 +44,7 @@ data:
           "fieldConfig": { "defaults": { "unit": "volt", "decimals": 0, "color": { "mode": "thresholds" }, "mappings": [{ "type": "range", "options": { "from": 0, "to": 49.99, "result": { "text": "Absent", "color": "red" } } }], "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "orange", "value": 50 }, { "color": "green", "value": 200 }] } }, "overrides": [] },
           "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "max(solar_grid_voltage)", "refId": "A" }],
+          "targets": [{ "expr": "max(solar_grid_voltage)", "refId": "A", "instant": true }],
           "title": "Grid",
           "type": "stat"
         },
@@ -54,7 +54,7 @@ data:
           "fieldConfig": { "defaults": { "unit": "watt", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
           "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "max(solar_pv_power)", "refId": "A" }],
+          "targets": [{ "expr": "max(solar_pv_power)", "refId": "A", "instant": true }],
           "title": "Solar now",
           "type": "stat"
         },
@@ -64,7 +64,7 @@ data:
           "fieldConfig": { "defaults": { "unit": "watt", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
           "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "max(solar_load_power)", "refId": "A" }],
+          "targets": [{ "expr": "max(solar_load_power)", "refId": "A", "instant": true }],
           "title": "House load now",
           "type": "stat"
         },
@@ -194,7 +194,7 @@ data:
           "fieldConfig": { "defaults": { "unit": "none", "decimals": 0, "color": { "mode": "thresholds" }, "mappings": [{ "type": "value", "options": { "0": { "text": "Idle", "color": "#9c9c9c", "index": 0 }, "1": { "text": "Battery", "color": "#338ced", "index": 1 }, "2": { "text": "Solar", "color": "#e76624", "index": 2 }, "3": { "text": "Solar + battery", "color": "#d9a400", "index": 3 }, "4": { "text": "Grid", "color": "#00a888", "index": 4 }, "5": { "text": "Grid + battery", "color": "#5b8a72", "index": 5 }, "6": { "text": "Grid + solar", "color": "#8f9a3c", "index": 6 }, "7": { "text": "Grid + solar + battery", "color": "#9c9c9c", "index": 7 } } }], "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] } }, "overrides": [] },
           "gridPos": { "h": 4, "w": 4, "x": 0, "y": 4 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "4 * (max(solar_grid_power) > bool 20) + 2 * (max(solar_pv_power) > bool 20) + (max(solar_battery_power) < bool -20)", "refId": "A" }],
+          "targets": [{ "expr": "4 * (max(solar_grid_power) > bool 20) + 2 * (max(solar_pv_power) > bool 20) + (max(solar_battery_power) < bool -20)", "refId": "A", "instant": true }],
           "title": "Running on",
           "type": "stat"
         },
@@ -230,7 +230,7 @@ data:
           "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
           "gridPos": { "h": 4, "w": 4, "x": 12, "y": 4 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "max(solar_battery_power) / (max(solar_capacity) * 10)", "refId": "A" }],
+          "targets": [{ "expr": "max(solar_battery_power) / (max(solar_capacity) * 10)", "refId": "A", "instant": true }],
           "title": "Battery per hour",
           "type": "stat"
         },
@@ -240,7 +240,7 @@ data:
           "fieldConfig": { "defaults": { "unit": "volt", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
           "gridPos": { "h": 4, "w": 4, "x": 16, "y": 4 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "max(solar_battery_voltage)", "refId": "A" }],
+          "targets": [{ "expr": "max(solar_battery_voltage)", "refId": "A", "instant": true }],
           "title": "Battery voltage",
           "type": "stat"
         },
@@ -251,7 +251,7 @@ data:
           "fieldConfig": { "defaults": { "unit": "celsius", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
           "gridPos": { "h": 4, "w": 4, "x": 20, "y": 4 },
           "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
-          "targets": [{ "expr": "max(solar_temperature)", "refId": "A" }],
+          "targets": [{ "expr": "max(solar_temperature)", "refId": "A", "instant": true }],
           "title": "Inverter",
           "type": "stat"
         },
@@ -600,5 +600,5 @@ data:
       "timezone": "",
       "title": "Solar and Battery",
       "uid": "solar-dashboard",
-      "version": 3
+      "version": 4
     }
