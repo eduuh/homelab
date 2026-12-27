@@ -163,7 +163,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
     <div class="stack">
       <section class="panel"><div class="top"><h2 id="t-title"></h2><div class="legend" data-legend="energy"></div></div><div class="chart" id="t-chart" style="height:270px"></div></section>
       <section class="panel"><div class="scroll" tabindex="0" aria-label="Totals table"><table id="t-table"></table></div>
-        <p class="note">Without grid is the share of what the house used that did not have to come from the grid. Days marked – have no usable readings: Solar Assistant was off, or stuck repeating one value for more than two hours, as from 22 to 29 November. Months leave those days out.</p></section>
+        <p class="note">Without grid is the share of the power used that did not have to come from the grid. Days marked – have no usable readings: Solar Assistant was off, or stuck repeating one value for more than two hours, as from 22 to 29 November. Months leave those days out.</p></section>
     </div>
   </main>
 
@@ -320,8 +320,8 @@ function bars(el, rows, keys, fmt) {
 new ResizeObserver(() => drawn.forEach(d => d())).observe(document.querySelector(".wrap"));
 
 const LEGEND = {
-  power: [["House", "house"], ["Solar", "solar"], ["Grid", "grid"]],
-  energy: [["House used", "house"], ["Solar made", "solar"], ["From grid", "grid"]],
+  power: [["Load", "house"], ["Solar", "solar"], ["Grid", "grid"]],
+  energy: [["Used", "house"], ["Solar made", "solar"], ["From grid", "grid"]],
 };
 document.querySelectorAll("[data-legend]").forEach(el => el.innerHTML = LEGEND[el.dataset.legend].map(([n, c]) => `<span><i style="background:${css(c)}"></i>${n}</span>`).join(""));
 
@@ -352,7 +352,7 @@ function flow(p) {
       s += `<circle class="node" cx="${x}" cy="${y}" r="32" stroke="${css(out ? "bad" : on[n] ? n : "axis")}"/><g class="icon" transform="translate(${x} ${y})">${ICON[n]}</g>`;
     }
     const label = (id, x, y, name, anchor) => `<text class="w" x="${x}" y="${y}" style="text-anchor:${anchor || "middle"}" id="${id}"></text><text class="n" x="${x}" y="${y + 18}" style="text-anchor:${anchor || "middle"}" id="${id}-n">${name}</text>`;
-    s += label("f-solar", 264, 44, "Solar", "start") + label("f-grid", 62, 234, "Grid") + label("f-house", 378, 234, "House") + label("f-battery", 264, 290, "", "start");
+    s += label("f-solar", 264, 44, "Solar", "start") + label("f-grid", 62, 234, "Grid") + label("f-house", 378, 234, "Load") + label("f-battery", 264, 290, "", "start");
     el.innerHTML = s;
   }
   $("f-solar").textContent = W(p.solar); $("f-grid").textContent = p.up ? W(p.grid) : "Out";
@@ -415,7 +415,7 @@ function facts() {
   ]);
 }
 
-const POWER = [["House", "house", "solar_load_power"], ["Solar", "solar", "solar_pv_power"], ["Grid", "grid", "solar_grid_power"]];
+const POWER = [["Load", "house", "solar_load_power"], ["Solar", "solar", "solar_pv_power"], ["Grid", "grid", "solar_grid_power"]];
 const kw = v => v === 0 ? "0" : `${+(v / 1000).toFixed(2)} kW`;
 async function plot(el, defs, t0, t1, step, opts) {
   const series = await Promise.all(defs.map(async ([n, c, metric]) => [n, c, await range(`avg(avg_over_time(${metric}[${step}s])) unless ${stuck(Math.max(step, 3600))}`, t0, t1, step)]));
@@ -432,7 +432,7 @@ async function day() {
 const ENERGY = { used: "solar_load_energy", solar: "solar_pv_energy", grid: "solar_grid_energy_in", into: "solar_battery_energy_in", out: "solar_battery_energy_out" };
 async function today() {
   const t = nowS(), start = midnight(t), one = async (metric, span, at) => { const r = await instant(`sum(increase(${metric}[${span}s]))`, at); return r.length ? +r[0].value[1] : null; };
-  const names = [["used", "House used"], ["solar", "Solar made"], ["grid", "From grid"], ["into", "Into battery"], ["out", "Out of battery"]];
+  const names = [["used", "Used"], ["solar", "Solar made"], ["grid", "From grid"], ["into", "Into battery"], ["out", "Out of battery"]];
   const got = await Promise.all(names.map(async ([k]) => [await one(ENERGY[k], Math.max(60, t - start), t), await one(ENERGY[k], DAY, start)]));
   $("today").innerHTML = names.map(([, n], i) => `<div><dt>${n} today</dt><dd>${kwh(got[i][0])} <small>kWh</small></dd><p>${kwh(got[i][1])} yesterday</p></div>`).join("");
 }
@@ -480,9 +480,9 @@ async function totals() {
     rows = [...months.values()]; rows[0].long += ", from the 9th"; rows.at(-1).long += ", so far";
   }
   $("t-title").textContent = by === "Months" ? "Energy by month, kWh" : "Energy by day, last 30 days, kWh";
-  bars($("t-chart"), by === "Months" ? rows : rows.slice(-30), [["used", "House used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"]], v => `${v.toFixed(1)} kWh`);
+  bars($("t-chart"), by === "Months" ? rows : rows.slice(-30), [["used", "Used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"]], v => `${v.toFixed(1)} kWh`);
   const share = v => v.used > .05 && v.grid != null ? `${Math.round(Math.max(0, 1 - v.grid / v.used) * 100)}%` : "–";
-  $("t-table").innerHTML = `<thead><tr><th>${by === "Months" ? "Month" : "Day"}</th><th>House used</th><th>Solar made</th><th>From grid</th><th>Without grid</th><th>Into battery</th><th>Out of battery</th></tr></thead><tbody>` +
+  $("t-table").innerHTML = `<thead><tr><th>${by === "Months" ? "Month" : "Day"}</th><th>Used</th><th>Solar made</th><th>From grid</th><th>Without grid</th><th>Into battery</th><th>Out of battery</th></tr></thead><tbody>` +
     rows.slice().reverse().map(({ long, values: v }) => `<tr><td>${long}</td><td>${kwh(v.used)}</td><td>${kwh(v.solar)}</td><td>${kwh(v.grid)}</td><td>${share(v)}</td><td>${kwh(v.into)}</td><td>${kwh(v.out)}</td></tr>`).join("") + "</tbody>";
 }
 
