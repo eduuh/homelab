@@ -79,6 +79,8 @@ dt { color: var(--ink-2); font-size: 13px; }
 .facts { margin-top: 6px; }
 .facts > div:first-child { border: 0; }
 .facts dt { font-size: 15px; } .facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+code { font: 13px/1.5 ui-monospace, Consolas, monospace; user-select: all; overflow-wrap: anywhere; }
+a { color: inherit; }
 .note { color: var(--ink-2); font-size: 13px; margin: 12px 0 0; }
 
 /* charts */
@@ -170,6 +172,14 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
       <section class="panel"><h2>Readings</h2><dl class="facts" id="i-read"></dl></section>
       <section class="panel"><h2>Settings</h2><dl class="facts" id="i-set"></dl>
         <p class="note">Settings can only be changed in Solar Assistant or Home Assistant.</p></section>
+    </div>
+    <div class="grid two" style="margin-top:14px">
+      <section class="panel"><h2>Connect with MQTT</h2><dl class="facts">
+        <div><dt>Broker</dt><dd><code>10.10.0.105</code></dd></div><div><dt>Port</dt><dd><code>1883</code></dd></div><div><dt>User</dt><dd><code>homeassistant</code></dd></div><div><dt>Password</dt><dd>1Password, monitoring.solar-mqtt-exporter-secret</dd></div><div><dt>Readings</dt><dd><code>solar_assistant/#</code></dd></div>
+      </dl><p class="note">The password is not shown because this page has no login, and with it anyone could change the inverter's settings.</p></section>
+      <section class="panel"><h2>Connect with Prometheus</h2><dl class="facts">
+        <div><dt>Solar history, since July</dt><dd><code>https://sun.eduuh.com</code></dd></div><div><dt>Password</dt><dd>None, read only</dd></div><div><dt>Everything, last 30 days</dt><dd><a href="https://prometheus.eduuh.com">prometheus.eduuh.com</a></dd></div><div><dt>Password</dt><dd>Your eduuh.com sign-in</dd></div><div><dt>Readings</dt><dd><code>{__name__=~"solar_.+"}</code></dd></div>
+      </dl><p class="note">Use the first address as a Prometheus data source, with the HTTP method set to GET.</p></section>
     </div>
   </main>
 </div>
