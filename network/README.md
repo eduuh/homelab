@@ -301,13 +301,17 @@ Its nftables rules let in only the nodes and Proxmox. It serves private
 ### Inverter container
 
 Proxmox LXC 104 (`10.10.0.205`) can read the inverter over USB instead of Solar
-Assistant. `deploy-inverter-lxc.sh` creates and updates it. It is read-only,
+Assistant. `deploy-inverter-lxc.sh` creates and updates it. It
 serves Prometheus on `:9105/metrics` (`inverter_*`) and publishes Solar
 Assistant's MQTT topics to the broker on the Pi, which must stay on.
 
-While it has the cable, **Home Assistant cannot change inverter settings**: the
-automations in `homeassistant/automations-inverter.yaml` (grid carries heavy
-loads, avoid a sagging grid) do nothing. The kWh totals and solar forecast pause.
+Home Assistant can change **output source priority** and **charger source
+priority** through it, with the same entities as before, so the automations in
+`homeassistant/automations-inverter.yaml` need no edits. A change takes up to
+about 10 seconds, and is read back from the inverter: the entity shows what it
+really has. The other inverter controls in Home Assistant do nothing while it has
+the cable. Without `--control` in the unit it is read-only. The kWh totals and
+solar forecast pause.
 
 Moving the cable from the Pi to Proxmox:
 
@@ -526,16 +530,16 @@ All of them name the Pi by IP. Its reservation was missing, so it moved to
 and the guard were blind until it was reserved again on 2026-12-27.
 
 `deploy-inverter-bridge.sh` installs `pi/inverter_bridge.py` on the same Pi: a
-read-only stand-in for Solar Assistant that publishes the same readings on the
-same topics. It installs, it does not switch:
+stand-in for Solar Assistant that publishes the same readings on the same topics,
+and lets Home Assistant change output and charger source priority. It installs, it does not switch:
 
 ```bash
 sudo systemctl start inverter-bridge   # Solar Assistant stops, the bridge takes the port
 sudo systemctl start influx-bridge     # back to Solar Assistant
 ```
 
-While the bridge runs, Home Assistant cannot change inverter settings and the
-kWh totals and solar forecast pause. A reboot, or the bridge failing repeatedly,
+While the bridge runs, the other inverter controls in Home Assistant do nothing and
+the kWh totals and solar forecast pause. A reboot, or the bridge failing repeatedly,
 brings Solar Assistant back.
 
 `network/health-report.sh` reads the firewall, Proxmox and the Pi with the

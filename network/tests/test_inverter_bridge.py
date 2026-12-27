@@ -1,10 +1,12 @@
 """network/pi/inverter_bridge.py against registers read off the real inverter."""
 
+import json
 import os
 import socket
 import struct
 import sys
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -137,11 +139,14 @@ class Decoding(unittest.TestCase):
 
 
 class FakeBroker(threading.Thread):
-    """Accepts one client, answers it, and records what it published."""
+    """Accepts one client, answers it, and records what it published.
 
-    def __init__(self, accept=0):
+    `send` holds (packet type, topic, value) to deliver once it has subscribed.
+    """
+
+    def __init__(self, accept=0, send=()):
         super().__init__(daemon=True)
-        self.accept = accept
+        self.accept, self.to_send, self.subscribed = accept, send, None
         self.server = socket.create_server(("127.0.0.1", 0))
         self.port = self.server.getsockname()[1]
         self.published, self.connect = [], None
@@ -160,6 +165,11 @@ class FakeBroker(threading.Thread):
                 elif kind == 0x31:
                     size = struct.unpack(">H", body[:2])[0]
                     self.published.append((body[2:2 + size].decode(), body[2 + size:].decode()))
+                elif kind == 0x82:
+                    self.subscribed = body
+                    parser.send(0x90, body[:2] + b"\0\0")
+                    for header, topic, value in self.to_send:
+                        parser.send(header, parser.text(topic) + value.encode())
                 elif kind == 0xC0:
                     parser.send(0xD0)
                 elif kind == 0xE0:
@@ -231,15 +241,121 @@ class Publishing(unittest.TestCase):
 class FakePort:
     def __init__(self):
         self.closed, self.broken = False, None
+        self.holding, self.written = list(HOLDING), []
+        self.discards, self.mute = False, False
 
     def exchange(self, message, length):
         if self.broken:
             raise self.broken
         function, start, count = struct.unpack(">xBHH", message[:6])
-        return answer(function, {4: INPUT, 3: HOLDING}[function][start:start + count])
+        if function == 6:
+            self.written.append((start, count))
+            if not self.discards:
+                self.holding[start] = count
+            return b"" if self.mute else message
+        return answer(function, {4: INPUT, 3: self.holding}[function][start:start + count])
 
     def close(self):
         self.closed = True
+
+
+OUTPUT, CHARGER = "inverter_1/output_source_priority", "inverter_1/charger_source_priority"
+
+
+class Control(unittest.TestCase):
+    """HOLDING starts on Utility first (2), Solar and utility simultaneously (1)."""
+
+    def test_only_the_two_priorities_can_be_written(self):
+        allowed = []
+        for register in range(256):
+            for value in range(256):
+                try:
+                    ib.write_request(register, value)
+                    allowed.append((register, value))
+                except ValueError:
+                    pass
+        self.assertEqual(allowed, [(1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2)])
+
+    def test_known_write(self):
+        self.assertEqual(ib.write_request(1, 2).hex(), "01060001000259cb")
+
+    def test_change(self):
+        port = FakePort()
+        self.assertTrue(ib.change_setting(port, OUTPUT, "Solar/Battery/Utility"))
+        self.assertEqual(port.written, [(1, 0)])
+
+    def test_no_write_when_already_set(self):
+        port = FakePort()
+        self.assertFalse(ib.change_setting(port, OUTPUT, "Utility first"))
+        self.assertEqual(port.written, [])
+
+    def test_a_lost_acknowledgement_is_not_a_failure(self):
+        port = FakePort()
+        port.mute = True
+        self.assertTrue(ib.change_setting(port, CHARGER, "Solar only"))
+        self.assertEqual(port.written, [(2, 2)])
+
+    def test_a_discarded_write_is_a_failure(self):
+        port = FakePort()
+        port.discards = True
+        with self.assertRaises(ib.ModbusError):
+            ib.change_setting(port, OUTPUT, "Solar first")
+        self.assertEqual(len(port.written), 3)
+
+    def test_unknown_options_are_not_written(self):
+        port = FakePort()
+        for option in ("Solar/Utility/Battery", "0", ""):
+            with self.assertRaises(ib.ModbusError):
+                ib.change_setting(port, OUTPUT, option)
+        self.assertEqual(port.written, [])
+
+    def ask(self, *commands, control=True, discards=False):
+        """Run the bridge against a broker that sends `commands`, until it obeyed them."""
+        broker = FakeBroker(send=commands)
+        port = FakePort()
+        port.discards = discards
+        bridge = ib.MetricsBridge(lambda: port, lambda: ib.Mqtt("127.0.0.1", broker.port, "u", "p", "test"),
+                                  5.1, ib.Metrics(), control)
+        self.assertEqual(bridge.step(1), 2)  # 1, 2, 3: rounds that do not read the settings by themselves
+        time.sleep(0.2)
+        bridge.step(2)
+        bridge.step(3)
+        bridge.mqtt.close()
+        broker.join(5)
+        return broker, port
+
+    def test_home_assistant_changes_the_mode(self):
+        broker, port = self.ask((0x30, f"test/{OUTPUT}/set", "Solar/Battery/Utility"))
+        self.assertEqual(port.written, [(1, 0)])
+        self.assertIn((f"test/{OUTPUT}/state", "Solar/Battery/Utility"), broker.published)
+
+    def test_a_refusal_shows_the_real_mode(self):
+        broker, _ = self.ask((0x30, f"test/{OUTPUT}/set", "Solar first"), discards=True)
+        self.assertIn((f"test/{OUTPUT}/state", "Utility first"), broker.published)
+
+    def test_only_the_last_command_counts(self):
+        _, port = self.ask((0x30, f"test/{OUTPUT}/set", "Solar first"),
+                           (0x30, f"test/{OUTPUT}/set", "Solar/Battery/Utility"))
+        self.assertEqual(port.written, [(1, 0)])
+
+    def test_old_and_foreign_commands_are_ignored(self):
+        _, port = self.ask((0x31, f"test/{OUTPUT}/set", "Solar first"),
+                           (0x30, "test/inverter_1/battery_type/set", "AGM"),
+                           (0x30, "other/x", "Solar first"))
+        self.assertEqual(port.written, [])
+
+    def test_read_only_without_the_flag(self):
+        broker, port = self.ask((0x30, f"test/{OUTPUT}/set", "Solar first"), control=False)
+        self.assertIsNone(broker.subscribed)
+        self.assertFalse([topic for topic, _ in broker.published if topic.startswith("homeassistant/")])
+        self.assertEqual(port.written, [])
+
+    def test_announced_like_solar_assistant(self):
+        broker, _ = self.ask()
+        config = json.loads(dict(broker.published)["homeassistant/select/test_inverter_1_output_source_priority/config"])
+        self.assertEqual(config["unique_id"], "test_inverter_1_output_source_priority")
+        self.assertEqual(config["command_topic"], f"test/{OUTPUT}/set")
+        self.assertEqual(config["options"], ["Solar/Battery/Utility", "Solar first", "Utility first"])
 
 
 class Prometheus(unittest.TestCase):
