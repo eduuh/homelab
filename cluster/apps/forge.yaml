@@ -235,9 +235,9 @@ spec:
             # The model that reads typed answers and writes multiple-choice options
             # (wira360 Cards:Grader, an OpenAI chat completions call). The key is
             # optional: without the 1Password item the cards go back to grading
-            # yourself. Change the model here; ReasoningEffort is sent as-is.
-            - { name: Cards__Grader__Model, value: "gpt-5-nano" }
-            - { name: Cards__Grader__ReasoningEffort, value: "minimal" }
+            # yourself. Change the model here. Cards__Grader__ReasoningEffort is
+            # sent as-is when set; this model refuses "minimal".
+            - { name: Cards__Grader__Model, value: "gpt-5.4-nano" }
             - name: Cards__Grader__ApiKey
               valueFrom:
                 secretKeyRef:
