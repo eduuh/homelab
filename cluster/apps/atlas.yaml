@@ -205,7 +205,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: api
-          image: ghcr.io/eduuh/atlas-api:sha-fa479d1@sha256:8684bcd406374a71803104e1dcd8bcc6da7a709d634d4807eaee2722747e7049
+          image: ghcr.io/eduuh/atlas-api:sha-8cc2b72@sha256:46321fca9609e114b5262ce82bf2e4a282b5d160c1e9ed85b524e6f9cd5328f3
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -309,7 +309,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/eduuh/atlas-web:sha-fa479d1@sha256:87292b8002be0938ae3ccf9655118d9c04beb9f8392dcf7ba082e5424dd9e8d5
+          image: ghcr.io/eduuh/atlas-web:sha-8cc2b72@sha256:ca9dc2908d1235f440327c263a91427b7f575a7264be1b3c5d8f111dc14de6f4
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
