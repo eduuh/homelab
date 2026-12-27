@@ -140,6 +140,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: job-scout-data
   namespace: jobs
+  labels:
+    # Mounted only while the CronJob runs, so it cannot be trimmed; see
+    # cluster/storage/longhorn-recurring-jobs.yaml.
+    recurring-job.longhorn.io/source: enabled
+    recurring-job-group.longhorn.io/unmounted: enabled
 spec:
   accessModes:
     - ReadWriteOnce
