@@ -314,7 +314,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/forge-web:sha-8495510@sha256:241a193a400b159e5916e3d152654546ad97605f95cf78bab0bd71710a252af0
+          image: ghcr.io/eduuh/forge-web:sha-7b557c3@sha256:37aec372359c943f0d2e0e8122ba93042677f8457acc4e3bea70d9a78dd2b988
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
