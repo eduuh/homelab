@@ -1,10 +1,13 @@
 """network/pi/inverter_bridge.py against registers read off the real inverter."""
 
+import os
 import socket
 import struct
 import sys
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pi"))
@@ -223,6 +226,104 @@ class Publishing(unittest.TestCase):
         client.close()
         broker.join(5)
         self.assertEqual(len(broker.published[0][1]), 20000)
+
+
+class FakePort:
+    def __init__(self):
+        self.closed, self.broken = False, None
+
+    def exchange(self, message, length):
+        if self.broken:
+            raise self.broken
+        function, start, count = struct.unpack(">xBHH", message[:6])
+        return answer(function, {4: INPUT, 3: HOLDING}[function][start:start + count])
+
+    def close(self):
+        self.closed = True
+
+
+class Prometheus(unittest.TestCase):
+    def test_readings_settings_and_counters(self):
+        metrics = ib.Metrics()
+        metrics.update({**ib.decode_readings(INPUT), **ib.decode_settings(HOLDING)}, ib.decode_counters(INPUT))
+        lines = metrics.render().splitlines()
+        for line in (
+            "inverter_up 1",
+            'inverter_grid_voltage{topic="solar_assistant_inverter_1"} 238.8',
+            'inverter_state_of_charge{topic="solar_assistant_battery_1"} 19',
+            'inverter_output_source_priority_info{topic="solar_assistant_inverter_1",value="Utility first"} 1',
+            "# TYPE inverter_pv_energy_kwh_total counter",
+            "inverter_pv_energy_kwh_total 1636.4",
+            "inverter_battery_charge_from_ac_energy_kwh_total 218.9",
+            "inverter_battery_discharge_energy_kwh_total 1545.6",
+            "inverter_ac_discharge_energy_kwh_total 697.6",
+        ):
+            self.assertIn(line, lines)
+        self.assertNotIn("serial", metrics.render())
+        types = [line for line in lines if line.startswith("#")]
+        self.assertEqual(len(types), len(set(types)))  # Prometheus rejects a repeated TYPE
+
+    def test_old_readings_are_withheld(self):
+        metrics = ib.Metrics()
+        self.assertEqual(metrics.render(), "# TYPE inverter_up gauge\ninverter_up 0\n")
+        metrics.update(ib.decode_readings(INPUT), {})
+        metrics.read_at -= metrics.STALE
+        self.assertEqual(metrics.render(), "# TYPE inverter_up gauge\ninverter_up 0\n")
+
+    def test_http(self):
+        server = ib.Metrics().serve(0, "127.0.0.1")
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        with urllib.request.urlopen(f"{url}/metrics", timeout=5) as reply:
+            self.assertIn(b"inverter_up 0", reply.read())
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(f"{url}/", timeout=5)
+        caught.exception.close()
+
+
+class Container(unittest.TestCase):
+    def test_broker_down_does_not_stop_the_metrics(self):
+        def refuse():
+            raise ConnectionError("broker refused the login")
+
+        bridge = ib.MetricsBridge(FakePort, refuse, 5.1, ib.Metrics())
+        self.assertEqual(bridge.step(0), 0)
+        self.assertIn("inverter_up 1", bridge.metrics.render())
+
+    def test_works_without_mqtt(self):
+        bridge = ib.MetricsBridge(FakePort, None, 5.1, ib.Metrics())
+        self.assertEqual(bridge.step(0), 1)
+
+    def test_waits_for_the_cable_and_survives_losing_it(self):
+        ports = [FileNotFoundError("no cable"), FakePort(), FakePort()]
+
+        def open_port():
+            port = ports.pop(0)
+            if isinstance(port, Exception):
+                raise port
+            return port
+
+        bridge = ib.MetricsBridge(open_port, None, 5.1, ib.Metrics())
+        self.assertEqual(bridge.step(0), 0)
+        self.assertIn("inverter_up 0", bridge.metrics.render())
+        self.assertEqual(bridge.step(0), 1)
+        first = bridge.port
+        first.broken = OSError(5, "Input/output error")
+        self.assertEqual(bridge.step(1), 0)
+        self.assertTrue(first.closed)
+        self.assertEqual(bridge.step(0), 1)
+
+
+    @unittest.skipUnless(hasattr(os, "openpty"), "needs a pty")
+    def test_unplugging_a_real_port_is_an_oserror(self):
+        ours, theirs = os.openpty()
+        port = ib.Port(os.ttyname(theirs))
+        os.close(theirs)
+        os.close(ours)
+        with self.assertRaises(OSError):
+            port.exchange(ib.request(4, 0, 1), 7)
+        port.close()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,39 @@
+# The inverter container on Proxmox (network/deploy-inverter-lxc.sh), which reads
+# the inverter over USB itself.
+#
+# Its metrics are inverter_*, not solar_*, so that while both exist the two can be
+# compared: inverter_grid_voltage and solar_grid_voltage have the same topic label.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: inverter-bridge
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  staticConfigs:
+    - targets: ["10.10.0.205:9105"]
+  scrapeInterval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: inverter-bridge
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: inverter-bridge
+      interval: 1m
+      rules:
+        # Only when it was reading within the last day: without the cable the
+        # container waits, which is not a fault.
+        - alert: InverterReadingsStopped
+          expr: inverter_up == 0 and max_over_time(inverter_up[1d]) == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The inverter container gets no readings"
+            description: "It runs but the inverter does not answer. Check the USB cable on Proxmox, then: pct exec 104 -- journalctl -u inverter-bridge -n 20"
