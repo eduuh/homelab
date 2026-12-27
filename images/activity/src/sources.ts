@@ -11,6 +11,10 @@ const LABELS: Record<string, string> = {
   "longhorn-system/weekly-backup": "Weekly volume backup",
   "longhorn-system/frequent-snapshot": "Volume snapshots",
   "longhorn-system/snapshot-cleanup": "Snapshot cleanup",
+  "longhorn-system/filesystem-trim": "Volume trim",
+  // Helm runs these two on every upgrade of the monitoring chart, and deletes each as it succeeds.
+  "monitoring/monitoring-kube-prometheus-admission-create": "Monitoring upgrade: webhook certificate",
+  "monitoring/monitoring-kube-prometheus-admission-patch": "Monitoring upgrade: webhook patch",
   "registry/image-cache-prewarm": "Image cache refresh",
   "media/recyclarr": "Recyclarr sync",
   "media/media-archiver": "Media archiver",

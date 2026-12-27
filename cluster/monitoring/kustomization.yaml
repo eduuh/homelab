@@ -24,7 +24,13 @@ resources:
   - solar-mqtt-exporter.yaml
   - solar-mqtt-exporter-secret.yaml
   - solar-history.yaml
+  - solar-view.yaml
 configMapGenerator:
+  - name: solar-view
+    namespace: monitoring
+    files:
+      - solar-view/index.html
+      - solar-view/default.conf
   - name: device-names
     namespace: monitoring
     files:

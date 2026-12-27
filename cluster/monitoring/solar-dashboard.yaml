@@ -80,114 +80,6 @@ data:
           "type": "stat"
         },
         {
-          "id": 7,
-          "datasource": { "type": "prometheus", "uid": "solar-history" },
-          "fieldConfig": {
-            "defaults": { "unit": "watt", "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
-            "overrides": [
-              { "matcher": { "id": "byName", "options": "House load" }, "properties": [{ "id": "color", "value": { "fixedColor": "#338ced", "mode": "fixed" } }] },
-              { "matcher": { "id": "byName", "options": "Solar" }, "properties": [{ "id": "color", "value": { "fixedColor": "#e76624", "mode": "fixed" } }] },
-              { "matcher": { "id": "byName", "options": "Grid" }, "properties": [{ "id": "color", "value": { "fixedColor": "#00a888", "mode": "fixed" } }] }
-            ]
-          },
-          "gridPos": { "h": 9, "w": 24, "x": 0, "y": 8 },
-          "options": { "legend": { "calcs": ["lastNotNull", "mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
-          "targets": [
-            { "expr": "max(solar_load_power)", "legendFormat": "House load", "refId": "A" },
-            { "expr": "max(solar_pv_power)", "legendFormat": "Solar", "refId": "B" },
-            { "expr": "max(solar_grid_power)", "legendFormat": "Grid", "refId": "C" }
-          ],
-          "title": "Power",
-          "type": "timeseries"
-        },
-        {
-          "id": 8,
-          "datasource": { "type": "prometheus", "uid": "solar-history" },
-          "fieldConfig": {
-            "defaults": { "unit": "percent", "min": 0, "max": 100, "color": { "mode": "fixed", "fixedColor": "#338ced" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
-            "overrides": [
-              { "matcher": { "id": "byName", "options": "Servers shut down (no grid)" }, "properties": [{ "id": "color", "value": { "fixedColor": "orange", "mode": "fixed" } }, { "id": "custom.lineWidth", "value": 1 }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }] },
-              { "matcher": { "id": "byName", "options": "Inverter cutoff" }, "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }, { "id": "custom.lineWidth", "value": 1 }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [3, 6] } }] }
-            ]
-          },
-          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 17 },
-          "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
-          "targets": [
-            { "expr": "max(solar_state_of_charge)", "legendFormat": "Battery", "refId": "A" },
-            { "expr": "vector(20)", "legendFormat": "Servers shut down (no grid)", "refId": "B" },
-            { "expr": "max(solar_shutdown_battery_capacity)", "legendFormat": "Inverter cutoff", "refId": "C" }
-          ],
-          "title": "Battery charge",
-          "type": "timeseries"
-        },
-        {
-          "id": 9,
-          "datasource": { "type": "prometheus", "uid": "solar-history" },
-          "fieldConfig": {
-            "defaults": { "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#338ced" }, "custom": { "axisCenteredZero": true, "drawStyle": "line", "fillOpacity": 10, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
-            "overrides": []
-          },
-          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 17 },
-          "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } },
-          "targets": [{ "expr": "max(solar_battery_power)", "legendFormat": "Battery power", "refId": "A" }],
-          "title": "Battery power (above 0 charging, below 0 discharging)",
-          "type": "timeseries"
-        },
-        {
-          "id": 10,
-          "datasource": { "type": "prometheus", "uid": "solar-history" },
-          "fieldConfig": {
-            "defaults": { "unit": "watt", "min": 0, "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
-            "overrides": [
-              { "matcher": { "id": "byName", "options": "Solar" }, "properties": [{ "id": "color", "value": { "fixedColor": "#e76624", "mode": "fixed" } }] },
-              { "matcher": { "id": "byName", "options": "Predicted" }, "properties": [{ "id": "color", "value": { "fixedColor": "#9c9c9c", "mode": "fixed" } }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }] }
-            ]
-          },
-          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 25 },
-          "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
-          "targets": [
-            { "expr": "max(solar_pv_power)", "legendFormat": "Solar", "refId": "A" },
-            { "expr": "max(solar_pv_power_predicted)", "legendFormat": "Predicted", "refId": "B" }
-          ],
-          "title": "Solar against Solar Assistant's forecast",
-          "type": "timeseries"
-        },
-        {
-          "id": 11,
-          "datasource": { "type": "prometheus", "uid": "solar-history" },
-          "fieldConfig": {
-            "defaults": { "unit": "volt", "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
-            "overrides": [
-              { "matcher": { "id": "byName", "options": "Grid" }, "properties": [{ "id": "color", "value": { "fixedColor": "#00a888", "mode": "fixed" } }] },
-              { "matcher": { "id": "byName", "options": "Output to the house" }, "properties": [{ "id": "color", "value": { "fixedColor": "#338ced", "mode": "fixed" } }] }
-            ]
-          },
-          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 25 },
-          "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
-          "targets": [
-            { "expr": "max(solar_grid_voltage)", "legendFormat": "Grid", "refId": "A" },
-            { "expr": "max(solar_ac_output_voltage)", "legendFormat": "Output to the house", "refId": "B" }
-          ],
-          "title": "Grid and output voltage",
-          "type": "timeseries"
-        },
-        {
-          "id": 12,
-          "datasource": { "type": "prometheus", "uid": "solar-history" },
-          "fieldConfig": { "defaults": { "unit": "kwatth", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
-          "gridPos": { "h": 4, "w": 24, "x": 0, "y": 33 },
-          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "value_and_name" },
-          "targets": [
-            { "expr": "sum(increase(solar_load_energy[24h]))", "legendFormat": "House used", "refId": "A", "instant": true },
-            { "expr": "sum(increase(solar_pv_energy[24h]))", "legendFormat": "Solar made", "refId": "B", "instant": true },
-            { "expr": "sum(increase(solar_grid_energy_in[24h]))", "legendFormat": "From grid", "refId": "C", "instant": true },
-            { "expr": "sum(increase(solar_battery_energy_in[24h]))", "legendFormat": "Into battery", "refId": "D", "instant": true },
-            { "expr": "sum(increase(solar_battery_energy_out[24h]))", "legendFormat": "Out of battery", "refId": "E", "instant": true }
-          ],
-          "title": "Energy, last 24 hours",
-          "type": "stat"
-        },
-        {
           "id": 13,
           "datasource": { "type": "prometheus", "uid": "solar-history" },
           "description": "Worked out from the power readings (above 20 W), not Solar Assistant's device mode, which the exporter cannot read.",
@@ -256,23 +148,28 @@ data:
           "type": "stat"
         },
         {
-          "id": 19,
-          "datasource": { "type": "prometheus", "uid": "solar-history" },
-          "description": "Worked out from the power readings (above 20 W), not Solar Assistant's device mode, which the exporter cannot read.",
-          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "text" }, "mappings": [{ "type": "value", "options": { "0": { "text": "Idle", "color": "#9c9c9c", "index": 0 }, "1": { "text": "Battery", "color": "#338ced", "index": 1 }, "2": { "text": "Solar", "color": "#e76624", "index": 2 }, "3": { "text": "Solar + battery", "color": "#d9a400", "index": 3 }, "4": { "text": "Grid", "color": "#00a888", "index": 4 }, "5": { "text": "Grid + battery", "color": "#5b8a72", "index": 5 }, "6": { "text": "Grid + solar", "color": "#8f9a3c", "index": 6 }, "7": { "text": "Grid + solar + battery", "color": "#9c9c9c", "index": 7 } } }], "custom": { "fillOpacity": 80, "lineWidth": 0 } }, "overrides": [] },
-          "gridPos": { "h": 5, "w": 24, "x": 0, "y": 37 },
-          "options": { "mergeValues": true, "showValue": "auto", "alignValue": "center", "rowHeight": 0.8, "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "single", "sort": "none" } },
-          "targets": [{ "expr": "4 * (max(solar_grid_power) > bool 20) + 2 * (max(solar_pv_power) > bool 20) + (max(solar_battery_power) < bool -20)", "legendFormat": "Source", "refId": "A" }],
-          "title": "What the house ran on",
-          "type": "state-timeline"
-        },
-        {
           "id": 20,
           "collapsed": false,
           "panels": [],
-          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 42 },
-          "title": "Energy by day",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 8 },
+          "title": "Fixed periods, whatever the time range",
           "type": "row"
+        },
+        {
+          "id": 12,
+          "datasource": { "type": "prometheus", "uid": "solar-history" },
+          "fieldConfig": { "defaults": { "unit": "kwatth", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "text" } }, "overrides": [] },
+          "gridPos": { "h": 4, "w": 24, "x": 0, "y": 9 },
+          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "value_and_name" },
+          "targets": [
+            { "expr": "sum(increase(solar_load_energy[24h]))", "legendFormat": "House used", "refId": "A", "instant": true },
+            { "expr": "sum(increase(solar_pv_energy[24h]))", "legendFormat": "Solar made", "refId": "B", "instant": true },
+            { "expr": "sum(increase(solar_grid_energy_in[24h]))", "legendFormat": "From grid", "refId": "C", "instant": true },
+            { "expr": "sum(increase(solar_battery_energy_in[24h]))", "legendFormat": "Into battery", "refId": "D", "instant": true },
+            { "expr": "sum(increase(solar_battery_energy_out[24h]))", "legendFormat": "Out of battery", "refId": "E", "instant": true }
+          ],
+          "title": "Energy, last 24 hours",
+          "type": "stat"
         },
         {
           "id": 21,
@@ -291,7 +188,7 @@ data:
               { "matcher": { "id": "byName", "options": "Time" }, "properties": [{ "id": "unit", "value": "time:MMM D" }] }
             ]
           },
-          "gridPos": { "h": 9, "w": 24, "x": 0, "y": 43 },
+          "gridPos": { "h": 9, "w": 14, "x": 0, "y": 13 },
           "options": { "xField": "Time", "orientation": "vertical", "stacking": "none", "showValue": "never", "groupWidth": 0.75, "barWidth": 0.9, "xTickLabelSpacing": 60, "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "none" } },
           "transformations": [{ "id": "joinByField", "options": { "byField": "Time", "mode": "outer" } }],
           "targets": [
@@ -299,7 +196,7 @@ data:
             { "expr": "sum(increase(solar_pv_energy[1d] offset -1d))", "legendFormat": "Solar made", "refId": "B" },
             { "expr": "sum(increase(solar_grid_energy_in[1d] offset -1d))", "legendFormat": "From grid", "refId": "C" }
           ],
-          "title": "Last 30 days",
+          "title": "Energy by day, last 30 days",
           "type": "barchart"
         },
         {
@@ -311,12 +208,12 @@ data:
           "interval": "1d",
           "maxDataPoints": 40,
           "fieldConfig": {
-            "defaults": { "unit": "kwatth", "decimals": 1 },
+            "defaults": { "unit": "kwatth", "decimals": 1, "custom": { "minWidth": 70 } },
             "overrides": [
               { "matcher": { "id": "byName", "options": "Time" }, "properties": [{ "id": "unit", "value": "time:ddd D MMM" }, { "id": "displayName", "value": "Day" }] }
             ]
           },
-          "gridPos": { "h": 9, "w": 24, "x": 0, "y": 52 },
+          "gridPos": { "h": 9, "w": 10, "x": 14, "y": 13 },
           "options": { "showHeader": true, "sortBy": [{ "displayName": "Day", "desc": true }] },
           "transformations": [{ "id": "joinByField", "options": { "byField": "Time", "mode": "outer" } }],
           "targets": [
@@ -326,14 +223,154 @@ data:
             { "expr": "sum(increase(solar_battery_energy_in[1d] offset -1d))", "legendFormat": "Into battery", "refId": "D" },
             { "expr": "sum(increase(solar_battery_energy_out[1d] offset -1d))", "legendFormat": "Out of battery", "refId": "E" }
           ],
-          "title": "Daily totals",
+          "title": "Daily totals, last 30 days",
           "type": "table"
+        },
+        {
+          "id": 38,
+          "datasource": { "type": "prometheus", "uid": "solar-history" },
+          "fieldConfig": {
+            "defaults": { "unit": "none", "color": { "mode": "fixed", "fixedColor": "text" } },
+            "overrides": [
+              { "matcher": { "id": "byName", "options": "Max charge current" }, "properties": [{ "id": "unit", "value": "amp" }] },
+              { "matcher": { "id": "byName", "options": "Max charge from grid" }, "properties": [{ "id": "unit", "value": "amp" }] },
+              { "matcher": { "id": "byName", "options": "Switch to grid at" }, "properties": [{ "id": "unit", "value": "percent" }] },
+              { "matcher": { "id": "byName", "options": "Back to battery at" }, "properties": [{ "id": "unit", "value": "percent" }] },
+              { "matcher": { "id": "byName", "options": "Inverter cutoff at" }, "properties": [{ "id": "unit", "value": "percent" }] },
+              { "matcher": { "id": "byName", "options": "Absorption voltage" }, "properties": [{ "id": "unit", "value": "volt" }] },
+              { "matcher": { "id": "byName", "options": "Float voltage" }, "properties": [{ "id": "unit", "value": "volt" }] }
+            ]
+          },
+          "gridPos": { "h": 4, "w": 24, "x": 0, "y": 22 },
+          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "value_and_name" },
+          "targets": [
+            { "expr": "max(solar_max_charge_current)", "legendFormat": "Max charge current", "refId": "A", "instant": true },
+            { "expr": "max(solar_max_grid_charge_current)", "legendFormat": "Max charge from grid", "refId": "B", "instant": true },
+            { "expr": "max(solar_to_grid_battery_capacity)", "legendFormat": "Switch to grid at", "refId": "C", "instant": true },
+            { "expr": "max(solar_back_to_battery_capacity)", "legendFormat": "Back to battery at", "refId": "D", "instant": true },
+            { "expr": "max(solar_shutdown_battery_capacity)", "legendFormat": "Inverter cutoff at", "refId": "E", "instant": true },
+            { "expr": "max(solar_battery_absorption_charge_voltage)", "legendFormat": "Absorption voltage", "refId": "F", "instant": true },
+            { "expr": "max(solar_battery_float_charge_voltage)", "legendFormat": "Float voltage", "refId": "G", "instant": true }
+          ],
+          "title": "Inverter settings",
+          "type": "stat"
+        },
+        {
+          "id": 39,
+          "collapsed": false,
+          "panels": [],
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 26 },
+          "title": "Follows the time range at the top",
+          "type": "row"
+        },
+        {
+          "id": 7,
+          "datasource": { "type": "prometheus", "uid": "solar-history" },
+          "fieldConfig": {
+            "defaults": { "unit": "watt", "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
+            "overrides": [
+              { "matcher": { "id": "byName", "options": "House load" }, "properties": [{ "id": "color", "value": { "fixedColor": "#338ced", "mode": "fixed" } }] },
+              { "matcher": { "id": "byName", "options": "Solar" }, "properties": [{ "id": "color", "value": { "fixedColor": "#e76624", "mode": "fixed" } }] },
+              { "matcher": { "id": "byName", "options": "Grid" }, "properties": [{ "id": "color", "value": { "fixedColor": "#00a888", "mode": "fixed" } }] }
+            ]
+          },
+          "gridPos": { "h": 9, "w": 24, "x": 0, "y": 27 },
+          "options": { "legend": { "calcs": ["lastNotNull", "mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+          "targets": [
+            { "expr": "max(solar_load_power)", "legendFormat": "House load", "refId": "A" },
+            { "expr": "max(solar_pv_power)", "legendFormat": "Solar", "refId": "B" },
+            { "expr": "max(solar_grid_power)", "legendFormat": "Grid", "refId": "C" }
+          ],
+          "title": "Power",
+          "type": "timeseries"
+        },
+        {
+          "id": 19,
+          "datasource": { "type": "prometheus", "uid": "solar-history" },
+          "description": "Worked out from the power readings (above 20 W), not Solar Assistant's device mode, which the exporter cannot read.",
+          "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "text" }, "mappings": [{ "type": "value", "options": { "0": { "text": "Idle", "color": "#9c9c9c", "index": 0 }, "1": { "text": "Battery", "color": "#338ced", "index": 1 }, "2": { "text": "Solar", "color": "#e76624", "index": 2 }, "3": { "text": "Solar + battery", "color": "#d9a400", "index": 3 }, "4": { "text": "Grid", "color": "#00a888", "index": 4 }, "5": { "text": "Grid + battery", "color": "#5b8a72", "index": 5 }, "6": { "text": "Grid + solar", "color": "#8f9a3c", "index": 6 }, "7": { "text": "Grid + solar + battery", "color": "#9c9c9c", "index": 7 } } }], "custom": { "fillOpacity": 80, "lineWidth": 0 } }, "overrides": [] },
+          "gridPos": { "h": 5, "w": 24, "x": 0, "y": 36 },
+          "options": { "mergeValues": true, "showValue": "auto", "alignValue": "center", "rowHeight": 0.8, "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "single", "sort": "none" } },
+          "targets": [{ "expr": "4 * (max(solar_grid_power) > bool 20) + 2 * (max(solar_pv_power) > bool 20) + (max(solar_battery_power) < bool -20)", "legendFormat": "Source", "refId": "A" }],
+          "title": "What the house ran on",
+          "type": "state-timeline"
+        },
+        {
+          "id": 8,
+          "datasource": { "type": "prometheus", "uid": "solar-history" },
+          "fieldConfig": {
+            "defaults": { "unit": "percent", "min": 0, "max": 100, "color": { "mode": "fixed", "fixedColor": "#338ced" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
+            "overrides": [
+              { "matcher": { "id": "byName", "options": "Servers shut down (no grid)" }, "properties": [{ "id": "color", "value": { "fixedColor": "orange", "mode": "fixed" } }, { "id": "custom.lineWidth", "value": 1 }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }] },
+              { "matcher": { "id": "byName", "options": "Inverter cutoff" }, "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }, { "id": "custom.lineWidth", "value": 1 }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [3, 6] } }] }
+            ]
+          },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 41 },
+          "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+          "targets": [
+            { "expr": "max(solar_state_of_charge)", "legendFormat": "Battery", "refId": "A" },
+            { "expr": "vector(20)", "legendFormat": "Servers shut down (no grid)", "refId": "B" },
+            { "expr": "max(solar_shutdown_battery_capacity)", "legendFormat": "Inverter cutoff", "refId": "C" }
+          ],
+          "title": "Battery charge",
+          "type": "timeseries"
+        },
+        {
+          "id": 9,
+          "datasource": { "type": "prometheus", "uid": "solar-history" },
+          "fieldConfig": {
+            "defaults": { "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#338ced" }, "custom": { "axisCenteredZero": true, "drawStyle": "line", "fillOpacity": 10, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
+            "overrides": []
+          },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 41 },
+          "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } },
+          "targets": [{ "expr": "max(solar_battery_power)", "legendFormat": "Battery power", "refId": "A" }],
+          "title": "Battery power (above 0 charging, below 0 discharging)",
+          "type": "timeseries"
+        },
+        {
+          "id": 10,
+          "datasource": { "type": "prometheus", "uid": "solar-history" },
+          "fieldConfig": {
+            "defaults": { "unit": "watt", "min": 0, "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
+            "overrides": [
+              { "matcher": { "id": "byName", "options": "Solar" }, "properties": [{ "id": "color", "value": { "fixedColor": "#e76624", "mode": "fixed" } }] },
+              { "matcher": { "id": "byName", "options": "Predicted" }, "properties": [{ "id": "color", "value": { "fixedColor": "#9c9c9c", "mode": "fixed" } }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }] }
+            ]
+          },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 49 },
+          "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+          "targets": [
+            { "expr": "max(solar_pv_power)", "legendFormat": "Solar", "refId": "A" },
+            { "expr": "max(solar_pv_power_predicted)", "legendFormat": "Predicted", "refId": "B" }
+          ],
+          "title": "Solar against Solar Assistant's forecast",
+          "type": "timeseries"
+        },
+        {
+          "id": 11,
+          "datasource": { "type": "prometheus", "uid": "solar-history" },
+          "fieldConfig": {
+            "defaults": { "unit": "volt", "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } } },
+            "overrides": [
+              { "matcher": { "id": "byName", "options": "Grid" }, "properties": [{ "id": "color", "value": { "fixedColor": "#00a888", "mode": "fixed" } }] },
+              { "matcher": { "id": "byName", "options": "Output to the house" }, "properties": [{ "id": "color", "value": { "fixedColor": "#338ced", "mode": "fixed" } }] }
+            ]
+          },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 49 },
+          "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+          "targets": [
+            { "expr": "max(solar_grid_voltage)", "legendFormat": "Grid", "refId": "A" },
+            { "expr": "max(solar_ac_output_voltage)", "legendFormat": "Output to the house", "refId": "B" }
+          ],
+          "title": "Grid and output voltage",
+          "type": "timeseries"
         },
         {
           "id": 23,
           "collapsed": false,
           "panels": [],
-          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 61 },
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 57 },
           "title": "Battery",
           "type": "row"
         },
@@ -346,7 +383,7 @@ data:
               { "matcher": { "id": "byName", "options": "Battery" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 0, "y": 62 },
+          "gridPos": { "h": 8, "w": 8, "x": 0, "y": 58 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } },
           "targets": [{ "expr": "max(solar_battery_voltage)", "legendFormat": "Battery", "refId": "A" }],
           "title": "Battery voltage",
@@ -361,7 +398,7 @@ data:
               { "matcher": { "id": "byName", "options": "Battery" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 8, "y": 62 },
+          "gridPos": { "h": 8, "w": 8, "x": 8, "y": 58 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } },
           "targets": [{ "expr": "max(solar_battery_current)", "legendFormat": "Battery", "refId": "A" }],
           "title": "Battery current (+ charging)",
@@ -376,7 +413,7 @@ data:
               { "matcher": { "id": "byName", "options": "From grid" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00a888" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 62 },
+          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 58 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } },
           "targets": [{ "expr": "max(solar_battery_power_from_ac)", "legendFormat": "From grid", "refId": "A" }],
           "title": "Battery charging from the grid",
@@ -386,7 +423,7 @@ data:
           "id": 27,
           "collapsed": false,
           "panels": [],
-          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 70 },
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 66 },
           "title": "Solar inputs (MPPT)",
           "type": "row"
         },
@@ -400,7 +437,7 @@ data:
               { "matcher": { "id": "byName", "options": "Input 2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 0, "y": 71 },
+          "gridPos": { "h": 8, "w": 8, "x": 0, "y": 67 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
             { "expr": "max(solar_pv_voltage_1)", "legendFormat": "Input 1", "refId": "A" },
@@ -419,7 +456,7 @@ data:
               { "matcher": { "id": "byName", "options": "Input 2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 8, "y": 71 },
+          "gridPos": { "h": 8, "w": 8, "x": 8, "y": 67 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
             { "expr": "max(solar_pv_current_1)", "legendFormat": "Input 1", "refId": "A" },
@@ -438,7 +475,7 @@ data:
               { "matcher": { "id": "byName", "options": "Input 2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 71 },
+          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 67 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
             { "expr": "max(solar_pv_power_1)", "legendFormat": "Input 1", "refId": "A" },
@@ -451,7 +488,7 @@ data:
           "id": 31,
           "collapsed": false,
           "panels": [],
-          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 79 },
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 75 },
           "title": "Inverter",
           "type": "row"
         },
@@ -466,7 +503,7 @@ data:
               { "matcher": { "id": "byName", "options": "Apparent (VA)" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#9c9c9c" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 0, "y": 80 },
+          "gridPos": { "h": 8, "w": 8, "x": 0, "y": 76 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
             { "expr": "max(solar_load_power)", "legendFormat": "Real (W)", "refId": "A" },
@@ -484,7 +521,7 @@ data:
               { "matcher": { "id": "byName", "options": "Load" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 8, "y": 80 },
+          "gridPos": { "h": 8, "w": 8, "x": 8, "y": 76 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } },
           "targets": [{ "expr": "max(solar_load_percentage)", "legendFormat": "Load", "refId": "A" }],
           "title": "Load, share of inverter rating",
@@ -500,7 +537,7 @@ data:
               { "matcher": { "id": "byName", "options": "Output to the house" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 80 },
+          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 76 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
             { "expr": "max(solar_grid_frequency)", "legendFormat": "Grid", "refId": "A" },
@@ -521,7 +558,7 @@ data:
               { "matcher": { "id": "byName", "options": "Solar Assistant Pi" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#9c9c9c" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 0, "y": 88 },
+          "gridPos": { "h": 8, "w": 8, "x": 0, "y": 84 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
             { "expr": "max(solar_temperature)", "legendFormat": "Inverter", "refId": "A" },
@@ -540,7 +577,7 @@ data:
               { "matcher": { "id": "byName", "options": "Cloud cover" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#9c9c9c" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 8, "y": 88 },
+          "gridPos": { "h": 8, "w": 8, "x": 8, "y": 84 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } },
           "targets": [{ "expr": "max(solar_cloud_cover)", "legendFormat": "Cloud cover", "refId": "A" }],
           "title": "Cloud cover",
@@ -555,40 +592,11 @@ data:
               { "matcher": { "id": "byName", "options": "Bus" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
             ]
           },
-          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 88 },
+          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 84 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } },
           "targets": [{ "expr": "max(solar_bus_voltage)", "legendFormat": "Bus", "refId": "A" }],
           "title": "Inverter bus voltage",
           "type": "timeseries"
-        },
-        {
-          "id": 38,
-          "datasource": { "type": "prometheus", "uid": "solar-history" },
-          "fieldConfig": {
-            "defaults": { "unit": "none", "color": { "mode": "fixed", "fixedColor": "text" } },
-            "overrides": [
-              { "matcher": { "id": "byName", "options": "Max charge current" }, "properties": [{ "id": "unit", "value": "amp" }] },
-              { "matcher": { "id": "byName", "options": "Max charge from grid" }, "properties": [{ "id": "unit", "value": "amp" }] },
-              { "matcher": { "id": "byName", "options": "Switch to grid at" }, "properties": [{ "id": "unit", "value": "percent" }] },
-              { "matcher": { "id": "byName", "options": "Back to battery at" }, "properties": [{ "id": "unit", "value": "percent" }] },
-              { "matcher": { "id": "byName", "options": "Inverter cutoff at" }, "properties": [{ "id": "unit", "value": "percent" }] },
-              { "matcher": { "id": "byName", "options": "Absorption voltage" }, "properties": [{ "id": "unit", "value": "volt" }] },
-              { "matcher": { "id": "byName", "options": "Float voltage" }, "properties": [{ "id": "unit", "value": "volt" }] }
-            ]
-          },
-          "gridPos": { "h": 4, "w": 24, "x": 0, "y": 96 },
-          "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "value_and_name" },
-          "targets": [
-            { "expr": "max(solar_max_charge_current)", "legendFormat": "Max charge current", "refId": "A", "instant": true },
-            { "expr": "max(solar_max_grid_charge_current)", "legendFormat": "Max charge from grid", "refId": "B", "instant": true },
-            { "expr": "max(solar_to_grid_battery_capacity)", "legendFormat": "Switch to grid at", "refId": "C", "instant": true },
-            { "expr": "max(solar_back_to_battery_capacity)", "legendFormat": "Back to battery at", "refId": "D", "instant": true },
-            { "expr": "max(solar_shutdown_battery_capacity)", "legendFormat": "Inverter cutoff at", "refId": "E", "instant": true },
-            { "expr": "max(solar_battery_absorption_charge_voltage)", "legendFormat": "Absorption voltage", "refId": "F", "instant": true },
-            { "expr": "max(solar_battery_float_charge_voltage)", "legendFormat": "Float voltage", "refId": "G", "instant": true }
-          ],
-          "title": "Inverter settings",
-          "type": "stat"
         }
       ],
       "refresh": "30s",
@@ -600,5 +608,5 @@ data:
       "timezone": "",
       "title": "Solar and Battery",
       "uid": "solar-dashboard",
-      "version": 4
+      "version": 5
     }

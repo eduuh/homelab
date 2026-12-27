@@ -142,6 +142,10 @@ metadata:
   # once laptop-home-thinkpad has proved complete.
   name: laptop-home
   namespace: laptop
+  labels:
+    # Detached, so it cannot be trimmed; see cluster/storage/longhorn-recurring-jobs.yaml.
+    recurring-job.longhorn.io/source: enabled
+    recurring-job-group.longhorn.io/unmounted: enabled
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: longhorn

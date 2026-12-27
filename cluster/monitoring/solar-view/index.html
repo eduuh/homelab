@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23f47230'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f4f5f3; --panel: #ffffff; --ink: #191919; --ink-2: #5f6360; --line: #e2e4e0; --axis: #bfc3bd;
+  --house: #257de0; --solar: #f47230; --grid: #00b894; --battery: #6a4ce2;
+  --bad: #c42f30; --good: #006c10; --track: #eceeea;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0e100f; --panel: #191919; --ink: #efefef; --ink-2: #a3a7a3; --line: #2c2f2d; --axis: #474b48;
+    --house: #338ced; --solar: #e76624; --grid: #00a888; --battery: #9887ef;
+    --bad: #eb6263; --good: #53c556; --track: #272a28;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px 48px; }
+header { display: flex; align-items: center; gap: 8px 28px; flex-wrap: wrap; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 650; font-size: 17px; display: flex; align-items: center; gap: 9px; }
+.brand::before { content: ""; width: 13px; height: 13px; border-radius: 50%; background: var(--solar); }
+nav { display: flex; gap: 2px; }
+button { font: inherit; color: var(--ink-2); background: none; border: 0; border-radius: 7px; padding: 7px 12px; min-height: 36px; cursor: pointer; }
+button:hover { color: var(--ink); background: var(--track); }
+button[aria-selected=true], button[aria-pressed=true] { color: var(--ink); background: var(--track); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--house); outline-offset: 2px; }
+#fresh { margin-left: auto; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+#fresh.old { color: var(--bad); font-weight: 600; }
+h1 { font-size: clamp(25px, 4vw, 36px); line-height: 1.15; letter-spacing: -.02em; font-weight: 650; margin: 30px 0 6px; text-wrap: balance; }
+#why { color: var(--ink-2); font-size: 17px; margin: 0 0 26px; max-width: 62ch; }
+h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+.grid { display: grid; gap: 14px; }
+.now { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.now + *, .stack > * + * { margin-top: 14px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; min-height: 28px; margin-bottom: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--ink-2); }
+.legend i, .tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+
+/* flow */
+#flow { display: block; width: 100%; height: auto; max-width: 470px; margin: auto; }
+#flow text { fill: var(--ink); text-anchor: middle; font-size: 13px; }
+#flow .w { font-size: 21px; font-weight: 650; letter-spacing: -.01em; }
+#flow .n { fill: var(--ink-2); }
+#flow .node { fill: var(--panel); stroke-width: 2.5; }
+#flow .icon { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#flow .wire { fill: none; stroke: var(--line); stroke-width: 2.5; }
+#flow .run { fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1 13; animation: run linear infinite; }
+@keyframes run { to { stroke-dashoffset: -140; } }
+@media (prefers-reduced-motion: reduce) { #flow .run { animation: none; } }
+
+.flowing { display: flex; flex-direction: column; }
+
+/* battery bar */
+.bar { position: relative; height: 16px; border-radius: 5px; background: var(--track); margin: 10px 0 26px; flex: none; }
+.bar > b { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--battery); min-width: 3px; }
+.bar > span { position: absolute; top: -3px; height: 22px; width: 2px; background: var(--ink); }
+.bar em { position: absolute; top: 25px; font: 12px/1.2 system-ui, sans-serif; color: var(--ink-2); white-space: nowrap; }
+.bar .l em { right: -1px; } .bar .m em { left: 50%; transform: translateX(-50%); } .bar .r em { left: -1px; }
+
+/* today */
+dl { margin: 0; }
+.today { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.today > div { padding: 2px 18px; border-left: 1px solid var(--line); }
+.today > div:first-child { padding-left: 0; border: 0; }
+dt { color: var(--ink-2); font-size: 13px; }
+.today dd { margin: 1px 0 0; font-size: 25px; font-weight: 650; letter-spacing: -.02em; }
+.today small, .unit { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.today p { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+.facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+.facts { margin-top: 6px; }
+.facts > div:first-child { border: 0; }
+.facts dt { font-size: 15px; } .facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+code { font: 13px/1.5 ui-monospace, Consolas, monospace; user-select: all; overflow-wrap: anywhere; }
+a { color: inherit; }
+.note { color: var(--ink-2); font-size: 13px; margin: 12px 0 0; }
+
+/* charts */
+.chart { position: relative; touch-action: pan-y; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--panel); border: 1px solid var(--axis); border-radius: 8px; padding: 7px 10px; font-size: 13px; white-space: nowrap; box-shadow: 0 4px 14px rgb(0 0 0 / .14); z-index: 2; }
+.tip div { display: flex; justify-content: space-between; gap: 16px; } .tip div b { font-variant-numeric: tabular-nums; }
+.empty { color: var(--ink-2); display: grid; place-items: center; }
+
+.scroll { overflow: auto; max-height: 520px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 8px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--panel); color: var(--ink-2); font-weight: 500; font-size: 13px; border: 0; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-child, td:last-child { padding-right: 0; }
+[hidden] { display: none !important; }
+
+@media (max-width: 820px) {
+  .now, .two { grid-template-columns: minmax(0, 1fr); }
+  .today { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 0; }
+  .today > div:nth-child(odd) { padding-left: 0; border: 0; }
+}
+@media (max-width: 520px) {
+  .wrap { padding: 0 14px 32px; } .panel { padding: 14px; }
+  nav { order: 3; width: 100%; } nav button { flex: 1; padding: 7px 4px; }
+  h1 { margin-top: 20px; } #why { font-size: 16px; margin-bottom: 18px; }
+  th, td { padding: 8px 7px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Solar</div>
+    <nav role="tablist">
+      <button role="tab" data-tab="now">Now</button>
+      <button role="tab" data-tab="charts">Charts</button>
+      <button role="tab" data-tab="totals">Totals</button>
+      <button role="tab" data-tab="inverter">Inverter</button>
+    </nav>
+    <div id="fresh" role="status">Loading</div>
+  </header>
+
+  <main id="p-now" role="tabpanel">
+    <h1 id="headline">&nbsp;</h1>
+    <p id="why">&nbsp;</p>
+    <div class="grid now">
+      <section class="panel flowing">
+        <svg id="flow" viewBox="0 0 440 336" role="img" aria-label="Where power is flowing"></svg>
+        <h2>Battery <span id="soc"></span></h2>
+        <div class="bar" id="bar"></div>
+      </section>
+      <section class="panel">
+        <div class="top"><h2>Last 24 hours</h2><div class="legend" data-legend="power"></div></div>
+        <div class="chart" id="c-power" style="height:270px"></div>
+        <div class="top" style="margin-top:18px"><h2>Battery charge</h2></div>
+        <div class="chart" id="c-soc" style="height:130px"></div>
+      </section>
+    </div>
+    <section class="panel"><dl class="today" id="today"></dl></section>
+  </main>
+
+  <main id="p-charts" role="tabpanel" hidden>
+    <div class="top" style="margin:20px 0 12px">
+      <div id="ranges"></div><span class="note" id="step" style="margin:0"></span>
+    </div>
+    <div class="stack">
+      <section class="panel"><div class="top"><h2>Power</h2><div class="legend" data-legend="power"></div></div><div class="chart" id="r-power" style="height:280px"></div></section>
+      <div class="grid two">
+        <section class="panel"><div class="top"><h2>Battery charge</h2></div><div class="chart" id="r-soc" style="height:190px"></div></section>
+        <section class="panel"><div class="top"><h2>Battery power, charging above zero</h2></div><div class="chart" id="r-batt" style="height:190px"></div></section>
+        <section class="panel"><div class="top"><h2>Grid voltage</h2></div><div class="chart" id="r-volt" style="height:190px"></div></section>
+        <section class="panel"><div class="top"><h2>Inverter temperature</h2></div><div class="chart" id="r-temp" style="height:190px"></div></section>
+      </div>
+    </div>
+  </main>
+
+  <main id="p-totals" role="tabpanel" hidden>
+    <div class="top" style="margin:20px 0 12px"><div id="by"></div></div>
+    <div class="stack">
+      <section class="panel"><div class="top"><h2 id="t-title"></h2><div class="legend" data-legend="energy"></div></div><div class="chart" id="t-chart" style="height:270px"></div></section>
+      <section class="panel"><div class="scroll" tabindex="0" aria-label="Totals table"><table id="t-table"></table></div>
+        <p class="note">Without grid is the share of the power used that did not have to come from the grid. Days marked – have no usable readings: Solar Assistant was off, or stuck repeating one value for more than two hours, as from 22 to 29 November. Months leave those days out.</p></section>
+    </div>
+  </main>
+
+  <main id="p-inverter" role="tabpanel" hidden>
+    <div class="grid two" style="margin-top:20px">
+      <section class="panel"><h2>Readings</h2><dl class="facts" id="i-read"></dl></section>
+      <section class="panel"><h2>Settings</h2><dl class="facts" id="i-set"></dl>
+        <p class="note">Settings can only be changed in Solar Assistant or Home Assistant.</p></section>
+    </div>
+    <div class="grid two" style="margin-top:14px">
+      <section class="panel"><h2>Connect with MQTT</h2><dl class="facts">
+        <div><dt>Broker</dt><dd><code>10.10.0.105</code></dd></div><div><dt>Port</dt><dd><code>1883</code></dd></div><div><dt>User</dt><dd><code>homeassistant</code></dd></div><div><dt>Password</dt><dd>1Password, monitoring.solar-mqtt-exporter-secret</dd></div><div><dt>Readings</dt><dd><code>solar_assistant/#</code></dd></div>
+      </dl><p class="note">The password is not shown because this page has no login, and with it anyone could change the inverter's settings.</p></section>
+      <section class="panel"><h2>Connect with Prometheus</h2><dl class="facts">
+        <div><dt>Solar history, since July</dt><dd><code>https://sun.eduuh.com</code></dd></div><div><dt>Password</dt><dd>None, read only</dd></div><div><dt>Everything, last 30 days</dt><dd><a href="https://prometheus.eduuh.com">prometheus.eduuh.com</a></dd></div><div><dt>Password</dt><dd>Your eduuh.com sign-in</dd></div><div><dt>Readings</dt><dd><code>{__name__=~"solar_.+"}</code></dd></div>
+      </dl><p class="note">Use the first address as a Prometheus data source, with the HTTP method set to GET.</p></section>
+    </div>
+  </main>
+</div>
+
+<script>
+"use strict";
+const TZ = "Africa/Nairobi", DAY = 86400, OFFSET = 3 * 3600;   // Kenya has no daylight saving
+const FIRST = Date.UTC(2026, 6, 8, 21) / 1000;                 // 9 July 2026 00:00, first full day of readings
+const $ = id => document.getElementById(id);
+const css = name => `var(--${name})`;
+const nowS = () => Math.floor(Date.now() / 1000);
+const midnight = t => Math.floor((t + OFFSET) / DAY) * DAY - OFFSET;
+const time = (t, o) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, ...o }).format(t * 1000);
+const HM = { hour: "2-digit", minute: "2-digit" }, DM = { day: "numeric", month: "short" };
+
+const watts = w => Math.abs(w) >= 999.5 ? [(w / 1000).toFixed(2), "kW"] : [Math.round(w), "W"];
+const W = w => watts(w).join(" ");
+const kwh = v => v == null ? "–" : v.toFixed(1);
+const hours = h => h < 1 ? `${Math.max(5, Math.round(h * 12) * 5)} minutes` : h < 1.25 ? "an hour" : `${(Math.round(h * 2) / 2)} hours`;
+
+/* ---- data ---- */
+async function api(path, params) {
+  const r = await fetch(`api/v1/${path}?` + new URLSearchParams({ nocache: 1, ...params }));
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return (await r.json()).data.result;
+}
+const instant = (query, at) => api("query", at ? { query, time: at } : { query });
+async function range(query, start, end, step) {
+  const r = await api("query_range", { query, start, end, step });
+  return r.length ? r[0].values.map(([t, v]) => [t, +v]) : [];
+}
+
+/* Solar Assistant sometimes hangs and repeats its last reading, for 84 hours in
+   November. A load above zero that does not move at all for an hour is not real. */
+const stuck = span => `(sum(changes(solar_load_power[${span}s])) == 0 and sum(max_over_time(solar_load_power[${span}s])) > 0)`;
+
+/* ---- charts ---- */
+const drawn = new Map();   // element -> redraw, for resizing
+function ticks(lo, hi, n) {
+  const raw = (hi - lo) / n || 1, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].find(m => m * mag >= raw) * mag;
+  const a = []; for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) a.push(+v.toFixed(6));
+  return a;
+}
+function timeTicks(t0, t1, width) {
+  const span = t1 - t0, want = Math.max(3, Math.floor(width / 62));
+  const step = [3600, 7200, 10800, 14400, 21600, 43200, DAY, 2 * DAY, 5 * DAY, 7 * DAY, 14 * DAY, 30 * DAY].find(s => span / s <= want) || 60 * DAY;
+  const out = []; for (let t = midnight(t0); t <= t1; t += step) if (t >= t0) out.push(t);
+  return out.map(t => [t, step < DAY && t !== midnight(t) ? time(t, HM) : time(t, DM)]);
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+function frame(el, lo, hi, fmt, count) {
+  const w = el.clientWidth, h = parseInt(el.style.height), L = 46, R = 8, T = 8, B = 24;
+  const y = v => T + (hi - v) / (hi - lo) * (h - T - B);
+  let s = "";
+  for (const v of ticks(lo, hi, count)) s += `<line x1="${L}" x2="${w - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css(v === 0 ? "axis" : "line")}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+  return { w, h, L, R, T, B, y, s };
+}
+function tip(el, x, w, head, rows) {
+  let t = el.querySelector(".tip");
+  if (!t) { t = document.createElement("div"); t.className = "tip"; el.append(t); }
+  t.innerHTML = `<span style="color:var(--ink-2)">${esc(head)}</span>` + rows.map(([n, c, v]) => `<div><span><i style="background:${css(c)}"></i>${esc(n)}</span><b>${esc(v)}</b></div>`).join("");
+  t.style.left = (x > w / 2 ? x - t.offsetWidth - 12 : x + 12) + "px";
+}
+function hover(el, at) {
+  const off = () => { el.querySelector(".tip")?.remove(); el.querySelector(".cross")?.setAttribute("opacity", 0); };
+  el.onpointermove = el.onpointerdown = e => at(e.clientX - el.getBoundingClientRect().left);
+  el.onpointerleave = off;
+}
+
+/* series: [name, colour, [[t, v], ...]]; a gap longer than 2.5 steps breaks the line */
+function line(el, series, { t0, t1, step, fmt, axis, lo, hi, area, zero }) {
+  const draw = () => {
+    if (!el.clientWidth) return;
+    const all = series.flatMap(s => s[2].map(p => p[1]));
+    if (!all.length) { el.innerHTML = `<div class="empty" style="height:100%">No readings in this period</div>`; return; }
+    if (zero) all.push(0);
+    let a = lo ?? Math.min(...all), b = hi ?? Math.max(...all);
+    if (lo == null) a -= (b - a) * .08; if (hi == null) b += (b - a || 1) * .08;
+    const f = frame(el, a, b, axis || fmt, f_h(el) + (zero ? 2 : 0)), x = t => f.L + (t - t0) / (t1 - t0) * (f.w - f.L - f.R);
+    let s = f.s;
+    for (const [t, label] of timeTicks(t0, t1, f.w - f.L)) if (x(t) < f.w - 18) s += `<text x="${x(t)}" y="${f.h - 5}" text-anchor="middle">${label}</text>`;
+    for (const [name, colour, pts] of series) {
+      const runs = []; let prev = -1e12;
+      for (const p of pts) { if (p[0] - prev > step * 2.5) runs.push([]); runs.at(-1).push(p); prev = p[0]; }
+      for (const r of runs) {
+        const d = r.map(([t, v], i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${f.y(v).toFixed(1)}`).join("");
+        if (area === true || area === name) { const z = f.y(Math.max(a, Math.min(b, 0))); s += `<path d="${d}L${x(r.at(-1)[0])} ${z}L${x(r[0][0])} ${z}Z" fill="${css(colour)}" opacity=".14"/>`; }
+        s += `<path d="${d}" fill="none" stroke="${css(colour)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      }
+    }
+    s += `<line class="cross" y1="${f.T}" y2="${f.h - f.B}" stroke="${css("axis")}" opacity="0"/>`;
+    el.innerHTML = `<svg height="${f.h}" viewBox="0 0 ${f.w} ${f.h}">${s}</svg>`;
+    hover(el, px => {
+      const t = t0 + (px - f.L) / (f.w - f.L - f.R) * (t1 - t0);
+      const near = series.map(([n, c, pts]) => {
+        let i = 0, j = pts.length - 1; while (j - i > 1) { const m = (i + j) >> 1; pts[m][0] < t ? i = m : j = m; }
+        const p = pts.length && (Math.abs(pts[i][0] - t) < Math.abs(pts[j][0] - t) ? pts[i] : pts[j]);
+        return p && Math.abs(p[0] - t) <= step * 1.5 ? [n, c, fmt(p[1], n), p[0]] : null;
+      }).filter(Boolean);
+      if (!near.length) return el.onpointerleave();
+      const at = near[0][3], c = el.querySelector(".cross");
+      c.setAttribute("x1", x(at)); c.setAttribute("x2", x(at)); c.setAttribute("opacity", 1);
+      tip(el, x(at), f.w, step >= DAY ? time(at - 1, { weekday: "short", ...DM }) : time(at, { ...DM, ...HM }), near);
+    });
+  };
+  drawn.set(el, draw); draw();
+}
+const f_h = el => parseInt(el.style.height) > 200 ? 5 : 4;
+
+/* rows: [{label, long, values: {key: number|null}}] */
+function bars(el, rows, keys, fmt) {
+  const draw = () => {
+    if (!el.clientWidth) return;
+    const fit = Math.max(5, Math.floor((el.clientWidth - 54) / 24)), shown = rows.slice(-fit);
+    const hi = Math.max(1, ...shown.flatMap(r => keys.map(k => r.values[k[0]] || 0))) * 1.05;
+    const f = frame(el, 0, hi, v => v, 5), band = (f.w - f.L - f.R) / shown.length;
+    const bw = Math.min(16, Math.max(3, (band * .76 - (keys.length - 1) * 2) / keys.length)), group = keys.length * bw + (keys.length - 1) * 2;
+    let s = f.s; const every = Math.ceil(62 / band);
+    shown.forEach((r, i) => {
+      const mid = f.L + (i + .5) * band;
+      keys.forEach(([k, , c], j) => {
+        const v = r.values[k]; if (!v) return;
+        const x = mid - group / 2 + j * (bw + 2), y = f.y(v), z = f.y(0), q = Math.min(3, bw / 2, z - y);
+        s += `<path d="M${x} ${z}V${y + q}q0 ${-q} ${q} ${-q}h${bw - 2 * q}q${q} 0 ${q} ${q}V${z}Z" fill="${css(c)}"/>`;
+      });
+      if ((shown.length - 1 - i) % every === 0) s += `<text x="${mid}" y="${f.h - 5}" text-anchor="middle">${r.label}</text>`;
+    });
+    el.innerHTML = `<svg height="${f.h}" viewBox="0 0 ${f.w} ${f.h}">${s}</svg>`;
+    hover(el, px => {
+      const i = Math.floor((px - f.L) / band), r = shown[i];
+      if (!r) return el.onpointerleave();
+      tip(el, f.L + (i + .5) * band, f.w, r.long, keys.map(([k, n, c]) => [n, c, r.values[k] == null ? "no readings" : fmt(r.values[k])]));
+    });
+  };
+  drawn.set(el, draw); draw();
+}
+new ResizeObserver(() => drawn.forEach(d => d())).observe(document.querySelector(".wrap"));
+
+const LEGEND = {
+  power: [["Load", "house"], ["Solar", "solar"], ["Grid", "grid"], ["Battery, below 0 in use", "battery"]],
+  energy: [["Used", "house"], ["Solar made", "solar"], ["From grid", "grid"], ["From battery", "battery"]],
+};
+document.querySelectorAll("[data-legend]").forEach(el => el.innerHTML = LEGEND[el.dataset.legend].map(([n, c]) => `<span><i style="background:${css(c)}"></i>${n}</span>`).join(""));
+
+/* ---- now ---- */
+let m = {};
+const ICON = {
+  solar: `<circle r="6"/><path d="M0-11v-3M0 11v3M-11 0h-3M11 0h3M-8-8l-2-2M8 8l2 2M-8 8l-2 2M8-8l2-2"/>`,
+  grid: `<path d="M-9 14L-3-13H3L9 14M-7 5L5-4M7 5L-5-4M-11-6H11"/>`,
+  house: `<path d="M-13 1L0-11 13 1M-9-2V12H9V-2M-3 12V4H3V12"/>`,
+  battery: `<rect x="-8" y="-10" width="16" height="23" rx="2.5"/><path d="M-3-13H3"/>`,
+};
+const NODES = { solar: [220, 48], grid: [62, 178], house: [378, 178], battery: [220, 292] };
+const WIRES = {
+  solar: "M220 80V152", grid: "M94 178H194", house: "M246 178H346", battery: "M220 260V204",
+  charge: "M220 204V260",
+};
+function flow(p) {
+  const el = $("flow"), on = { solar: p.solar > 20, grid: p.grid > 20, house: p.load > 20, battery: Math.abs(p.batt) > 20 };
+  const key = JSON.stringify([on, p.batt > 0, p.up]);
+  if (el.dataset.key !== key) {   // rebuild only when the picture changes, so the motion does not restart
+    el.dataset.key = key;
+    let s = "";
+    for (const n in NODES) s += `<path class="wire" d="${WIRES[n]}"/>`;
+    for (const n in NODES) if (on[n]) s += `<path class="run" data-run="${n}" d="${n === "battery" && p.batt > 0 ? WIRES.charge : WIRES[n]}" stroke="${css(n)}"/>`;
+    s += `<rect x="194" y="152" width="52" height="52" rx="11" fill="var(--panel)" stroke="var(--axis)" stroke-width="2"/><path class="icon" d="M208 184c4-14 8-14 12-6s8 8 12-6" />`;
+    for (const n in NODES) {
+      const [x, y] = NODES[n], out = n === "grid" && !p.up;
+      s += `<circle class="node" cx="${x}" cy="${y}" r="32" stroke="${css(out ? "bad" : on[n] ? n : "axis")}"/><g class="icon" transform="translate(${x} ${y})">${ICON[n]}</g>`;
+    }
+    const label = (id, x, y, name, anchor) => `<text class="w" x="${x}" y="${y}" style="text-anchor:${anchor || "middle"}" id="${id}"></text><text class="n" x="${x}" y="${y + 18}" style="text-anchor:${anchor || "middle"}" id="${id}-n">${name}</text>`;
+    s += label("f-solar", 264, 44, "Solar", "start") + label("f-grid", 62, 234, "Grid") + label("f-house", 378, 234, "Load") + label("f-battery", 264, 290, "", "start");
+    el.innerHTML = s;
+  }
+  $("f-solar").textContent = W(p.solar); $("f-grid").textContent = p.up ? W(p.grid) : "Out";
+  $("f-house").textContent = W(p.load); $("f-battery").textContent = W(Math.abs(p.batt));
+  $("f-battery-n").textContent = "Battery" + (p.batt > 20 ? ", charging" : p.batt < -20 ? ", in use" : ", resting");
+  const power = { solar: p.solar, grid: p.grid, house: p.load, battery: Math.abs(p.batt) };
+  el.querySelectorAll(".run").forEach(r => r.style.animationDuration = `${Math.min(14, Math.max(2.5, 3500 / power[r.dataset.run])).toFixed(1)}s`);
+}
+function describe(p) {
+  const from = [p.solar > 20 && "solar", p.batt < -20 && "battery", p.grid > 20 && "grid"].filter(Boolean);
+  const head = from.length ? `Running on ${from.join(from.length > 2 ? ", " : " and ").replace(/, (\w+)$/, " and $1")}` : "The house is using no power";
+  const full = p.batt > 20 && p.soc < 99 ? ` Full in about ${hours((100 - p.soc) / 100 * p.cap * 1000 / p.batt)} at this rate.` : "";
+  const left = floor => hours((p.soc - floor) / 100 * p.cap * 1000 / -p.batt);
+  let why = `The battery is at ${p.soc}%.`;
+  if (p.batt < -20) {
+    const floor = p.up ? p.toGrid : p.off;
+    if (p.soc > floor) why += p.up ? ` At this rate it reaches ${floor}% in about ${left(floor)}, and the house moves to the grid.` : ` At this rate it lasts about ${left(floor)}, then the power goes off at ${floor}%.`;
+  } else if (full) why += full;
+  else if (p.up && p.grid > 20 && p.soc < p.back) why += ` The house can go back to it at ${p.back}%.`;
+  if (!p.up) why = "The grid is out. " + why; else if (p.volts < 200) why += ` Grid voltage is low, ${Math.round(p.volts)} V.`;
+  return [head, why];
+}
+async function live() {
+  try {
+    const [all, seen] = await Promise.all([
+      instant('{__name__=~"solar_.+"}'),
+      instant("time() - timestamp(solar_load_power)"),
+    ]);
+    const [moving, frozen] = await Promise.all([instant('sum(increase(solar_message_total{topic="solar_assistant_inverter_1"}[3m]))'), instant(stuck(1200))]);
+    m = {}; for (const r of all) m[r.metric.__name__] = +r.value[1];
+    const age = seen.length ? +seen[0].value[1] : 1e9, stopped = age > 180 || !(moving.length && +moving[0].value[1] > 0) || frozen.length > 0 || m.solar_load_power == null;
+    $("fresh").className = stopped ? "old" : ""; $("fresh").textContent = stopped ? "Readings have stopped" : "Live";
+    if (m.solar_load_power == null) { $("headline").textContent = "No readings"; $("why").textContent = "Nothing has arrived in the last few minutes."; return; }
+    const p = { solar: m.solar_pv_power, load: m.solar_load_power, grid: m.solar_grid_power, batt: m.solar_battery_power, soc: m.solar_state_of_charge,
+      volts: m.solar_grid_voltage, up: m.solar_grid_voltage > 50, cap: m.solar_capacity ?? 5.1, off: m.solar_shutdown_battery_capacity ?? 15, toGrid: m.solar_to_grid_battery_capacity ?? 20, back: m.solar_back_to_battery_capacity ?? 30 };
+    flow(p);
+    const [h, w] = describe(p);
+    $("headline").textContent = stopped ? "Readings have stopped" : h;
+    $("why").textContent = stopped ? `The last ones said: ${h.toLowerCase()}, battery at ${p.soc}%. Check Solar Assistant.` : w;
+    $("soc").textContent = `${p.soc}%`;
+    const mark = (v, text, side) => `<span class="${side}" style="left:${v}%"><em>${text}</em></span>`;
+    $("bar").innerHTML = `<b style="width:${p.soc}%"></b>` + mark(p.toGrid, `${p.toGrid}% to grid`, "l") + mark(p.back, `${p.back}% back to battery`, "r");
+    facts();
+  } catch (e) { $("fresh").className = "old"; $("fresh").textContent = "Cannot reach the readings"; console.error(e); }
+}
+function facts() {
+  const v = (k, unit, d = 1) => m[k] == null ? "–" : m[k].toFixed(d) + (unit === "%" ? "" : " ") + unit;
+  const list = rows => rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+  $("i-read").innerHTML = list([
+    ["Load", `${v("solar_load_power", "W", 0)} (${v("solar_load_percentage", "%", 0)})`], ["Apparent load", v("solar_load_apparent_power", "VA", 0)],
+    ["Output", `${v("solar_ac_output_voltage", "V")}, ${v("solar_ac_output_frequency", "Hz")}`], ["Grid", `${v("solar_grid_voltage", "V")}, ${v("solar_grid_frequency", "Hz")}`],
+    ["Battery", `${v("solar_battery_voltage", "V")}, ${v("solar_battery_current", "A")}`], ["Battery charging from grid", v("solar_battery_power_from_ac", "W", 0)],
+    ["Solar input 1", `${v("solar_pv_power_1", "W", 0)}, ${v("solar_pv_voltage_1", "V")}`], ["Solar input 2", `${v("solar_pv_power_2", "W", 0)}, ${v("solar_pv_voltage_2", "V")}`],
+    ["Temperature", v("solar_temperature", "°C")],
+  ]);
+  $("i-set").innerHTML = list([
+    ["Move to grid at", v("solar_to_grid_battery_capacity", "%", 0)], ["Back to battery at", v("solar_back_to_battery_capacity", "%", 0)], ["Shut down at", v("solar_shutdown_battery_capacity", "%", 0)],
+    ["Most charge current", v("solar_max_charge_current", "A", 0)], ["Most charge current from grid", v("solar_max_grid_charge_current", "A", 0)],
+    ["Absorption voltage", v("solar_battery_absorption_charge_voltage", "V")], ["Float voltage", v("solar_battery_float_charge_voltage", "V")], ["Battery size", v("solar_capacity", "kWh")],
+  ]);
+}
+
+const POWER = [["Load", "house", "solar_load_power"], ["Solar", "solar", "solar_pv_power"], ["Grid", "grid", "solar_grid_power"], ["Battery", "battery", "solar_battery_power"]];
+const powerTip = (v, name) => name !== "Battery" || Math.abs(v) < 1 ? W(v) : `${W(Math.abs(v))} ${v > 0 ? "charging" : "in use"}`;
+const kw = v => v === 0 ? "0" : `${+(v / 1000).toFixed(2)} kW`;
+async function plot(el, defs, t0, t1, step, opts) {
+  const series = await Promise.all(defs.map(async ([n, c, metric]) => [n, c, await range(`avg(avg_over_time(${metric}[${step}s])) unless ${stuck(Math.max(step, 3600))}`, t0, t1, step)]));
+  line($(el), series, { t0, t1, step, ...opts });
+}
+const pct = { fmt: v => `${Math.round(v)}%`, lo: 0, hi: 100, area: true };
+async function day() {
+  const step = 300, t1 = Math.floor(nowS() / step) * step, t0 = t1 - DAY;
+  await Promise.all([
+    plot("c-power", POWER, t0, t1, step, { fmt: powerTip, axis: kw, zero: true, area: "Battery" }),
+    plot("c-soc", [["Battery", "battery", "solar_state_of_charge"]], t0, t1, step, pct), today(),
+  ]);
+}
+const ENERGY = { used: "solar_load_energy", solar: "solar_pv_energy", grid: "solar_grid_energy_in", into: "solar_battery_energy_in", out: "solar_battery_energy_out" };
+async function today() {
+  const t = nowS(), start = midnight(t), one = async (metric, span, at) => { const r = await instant(`sum(increase(${metric}[${span}s]))`, at); return r.length ? +r[0].value[1] : null; };
+  const names = [["used", "Used"], ["solar", "Solar made"], ["grid", "From grid"], ["into", "Into battery"], ["out", "Out of battery"]];
+  const got = await Promise.all(names.map(async ([k]) => [await one(ENERGY[k], Math.max(60, t - start), t), await one(ENERGY[k], DAY, start)]));
+  $("today").innerHTML = names.map(([, n], i) => `<div><dt>${n} today</dt><dd>${kwh(got[i][0])} <small>kWh</small></dd><p>${kwh(got[i][1])} yesterday</p></div>`).join("");
+}
+
+/* ---- charts tab ---- */
+const RANGES = { "24 hours": [DAY, 300, "5-minute"], "7 days": [7 * DAY, 1800, "half-hour"], "30 days": [30 * DAY, 7200, "2-hour"], "Since July": [0, DAY, "daily"] };
+let picked = "24 hours";
+function choices(id, names, get, set) {
+  const paint = () => $(id).innerHTML = names.map(n => `<button aria-pressed="${n === get()}">${n}</button>`).join("");
+  $(id).onclick = e => { if (e.target.tagName === "BUTTON") { set(e.target.textContent); paint(); show().catch(fail); } }; paint();
+}
+async function charts() {
+  const [span, step, name] = RANGES[picked], daily = step === DAY;
+  const t1 = daily ? midnight(nowS()) : Math.floor(nowS() / step) * step, t0 = daily ? FIRST + DAY : t1 - span;
+  $("step").textContent = `${name} averages`;
+  await Promise.all([
+    plot("r-power", POWER, t0, t1, step, { fmt: powerTip, axis: kw, zero: true, area: "Battery" }),
+    plot("r-soc", [["Battery", "battery", "solar_state_of_charge"]], t0, t1, step, pct),
+    plot("r-batt", [["Battery", "battery", "solar_battery_power"]], t0, t1, step, { fmt: W, axis: kw, area: true }),
+    plot("r-volt", [["Grid", "grid", "solar_grid_voltage"]], t0, t1, step, { fmt: v => `${Math.round(v)} V`, lo: 0 }),
+    plot("r-temp", [["Inverter", "ink-2", "solar_temperature"]], t0, t1, step, { fmt: v => `${Math.round(v)} °C` }),
+  ]);
+}
+
+/* ---- totals tab ---- */
+let by = "Days";
+async function totals() {
+  const t = nowS(), last = midnight(t), keys = Object.keys(ENERGY);
+  const got = await Promise.all(keys.map(async k => {
+    const [past, r] = await Promise.all([range(`sum(increase(${ENERGY[k]}[1d]))`, FIRST + DAY, last, DAY), instant(`sum(increase(${ENERGY[k]}[${Math.max(60, t - last)}s]))`, t)]);
+    const map = new Map(past.map(([at, v]) => [at - DAY, v])); if (r.length) map.set(last, +r[0].value[1]); return map;
+  }));
+  const bad = new Map((await range(`count_over_time(${stuck(3600)}[1d:1h])`, FIRST + DAY, last, DAY)).map(([at, n]) => [at - DAY, n]));
+  for (const map of got) for (const [d, n] of bad) if (n > 2) map.delete(d);
+  let rows = [];
+  for (let d = FIRST; d <= last; d += DAY) rows.push({ at: d, label: time(d, DM), long: time(d, { weekday: "short", ...DM }), values: Object.fromEntries(keys.map((k, i) => [k, got[i].get(d) ?? null])) });
+  if (by === "Months") {
+    const months = new Map();
+    for (const r of rows) {
+      const id = time(r.at, { month: "long", year: "numeric" });
+      const g = months.get(id) || { label: time(r.at, { month: "short" }), long: id, values: Object.fromEntries(keys.map(k => [k, null])) };
+      for (const k of keys) if (r.values[k] != null) g.values[k] = (g.values[k] || 0) + r.values[k];
+      months.set(id, g);
+    }
+    rows = [...months.values()]; rows[0].long += ", from the 9th"; rows.at(-1).long += ", so far";
+  }
+  $("t-title").textContent = by === "Months" ? "Energy by month, kWh" : "Energy by day, last 30 days, kWh";
+  bars($("t-chart"), by === "Months" ? rows : rows.slice(-30), [["used", "Used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"], ["out", "From battery", "battery"]], v => `${v.toFixed(1)} kWh`);
+  const share = v => v.used > .05 && v.grid != null ? `${Math.round(Math.max(0, 1 - v.grid / v.used) * 100)}%` : "–";
+  $("t-table").innerHTML = `<thead><tr><th>${by === "Months" ? "Month" : "Day"}</th><th>Used</th><th>Solar made</th><th>From grid</th><th>Without grid</th><th>Into battery</th><th>Out of battery</th></tr></thead><tbody>` +
+    rows.slice().reverse().map(({ long, values: v }) => `<tr><td>${long}</td><td>${kwh(v.used)}</td><td>${kwh(v.solar)}</td><td>${kwh(v.grid)}</td><td>${share(v)}</td><td>${kwh(v.into)}</td><td>${kwh(v.out)}</td></tr>`).join("") + "</tbody>";
+}
+
+/* ---- tabs ---- */
+const TABS = { now: day, charts, totals, inverter: async () => {} };
+let tab = "now";
+const show = () => TABS[tab]();
+const fail = e => { console.error(e); $("fresh").className = "old"; $("fresh").textContent = "Cannot reach the readings"; };
+function open() {
+  tab = TABS[location.hash.slice(1)] ? location.hash.slice(1) : "now";
+  document.querySelectorAll("[role=tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  for (const t in TABS) $("p-" + t).hidden = t !== tab;
+  show().catch(fail);
+}
+document.querySelector("nav").onclick = e => { if (e.target.dataset.tab) location.hash = e.target.dataset.tab; };
+choices("ranges", Object.keys(RANGES), () => picked, v => picked = v);
+choices("by", ["Days", "Months"], () => by, v => by = v);
+addEventListener("hashchange", open);
+open(); live();
+setInterval(() => document.hidden || live(), 15000);
+setInterval(() => document.hidden || show().catch(fail), 120000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { live(); show().catch(fail); } });
+</script>
+</body>
+</html>

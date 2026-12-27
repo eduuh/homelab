@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/sokoni-web:sha-d19b9ac@sha256:8e5c33f919cb19273883d4b0ff51361bd8c3961b943776f562ce4ca5707fddbe
+          image: ghcr.io/eduuh/sokoni-web:sha-f44b2f0@sha256:5ba1de74c6ef1edf926ae8a3e2708542205b6203c63b22c3f9e91467dedde1fc
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -99,7 +99,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/admin-web:sha-d19b9ac@sha256:177e18f7df71a9c782a01d41533c629804d1d5eb33f77570b877db680acd259e
+          image: ghcr.io/eduuh/admin-web:sha-f44b2f0@sha256:b45cf920a6963e5d4e32333b60b35456095a0ef0c05f7b7c255671e1487f72ba
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -172,7 +172,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/typing-web:sha-d19b9ac@sha256:b31b09c72bef1a0f1aa59bf7faf7277d19d7c143633a33aa6b314ea96fc6a7c6
+          image: ghcr.io/eduuh/typing-web:sha-f44b2f0@sha256:b722639e613f546064e593195a3dd9c52267bf04b3fbb0e2982e123f6a7390a0
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -249,7 +249,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/cards-web:bootstrap
+          image: ghcr.io/eduuh/cards-web:sha-f44b2f0@sha256:dadde550251e4a72d82d819d2847ccb822efb50c4d056b461d124fd8b33bc0cb
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -324,7 +324,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/hotspot-web:sha-d19b9ac@sha256:121a989d9d34ed802e1593a21d924274fa89c615dae08cea774c45dfb430616c
+          image: ghcr.io/eduuh/hotspot-web:sha-f44b2f0@sha256:74aedc1b98d677cdf5038d13d286d3cdc2e9f60309f3cf3ebcda9ef775bbf8c1
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -397,7 +397,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/portfolio-web:sha-d19b9ac@sha256:1a0d4b25d7bb159bbc5f4dc475f6a384db48ea7a152305550a40c5c4d337fdff
+          image: ghcr.io/eduuh/portfolio-web:sha-f44b2f0@sha256:0f496c5b94a71853418ed2574c45393b056151f30b5b35604675f8d9f48cbdbf
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -470,7 +470,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/personal-web:sha-095fd9f@sha256:1730092774c2efdbc4fa3b35476fcf1ed5fd75c60b23780f2a2907e410e49541
+          image: ghcr.io/eduuh/personal-web:sha-f44b2f0@sha256:4b5a9124f1ee016a360bafa3e73735e063a9f7c5f3fa92404687b34707a3165f
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -543,7 +543,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/dsa-web:sha-3e498c3@sha256:294256c335ec3501b6e1eacd02a9d9f4b67eb282fc913b35818317af79b3da94
+          image: ghcr.io/eduuh/dsa-web:sha-b49bdf3@sha256:9954f149cc18ac96ef3b2ad864c56e3c79aaf023203a0b8e0f68ece0c63cfee3
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
@@ -739,7 +739,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/docs-web:sha-d19b9ac@sha256:4ed8edfa025e216be6a1e7e51cb63f5ea91197e40ed3bed3cc20ac9227ce15a8
+          image: ghcr.io/eduuh/docs-web:sha-f44b2f0@sha256:8c6edb78a8f6ea779325abf9a8c552674fdc155ecf2e354c3bccc703b019def3
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
