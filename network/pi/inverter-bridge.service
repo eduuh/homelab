@@ -1,0 +1,32 @@
+# Installed by network/deploy-inverter-bridge.sh, never enabled: after a reboot
+# Solar Assistant (influx-bridge.service) has the inverter again.
+#
+#   sudo systemctl start inverter-bridge   stops Solar Assistant, takes the port
+#   sudo systemctl start influx-bridge     the way back
+#
+# Do not just stop this one: then nothing reads the battery.
+[Unit]
+Description=Growatt inverter to MQTT, read only
+# One serial port, one reader: starting either stops the other first.
+Conflicts=influx-bridge.service
+After=influx-bridge.service mosquitto.service
+# Three failures in five minutes hand the port back to Solar Assistant.
+StartLimitIntervalSec=300
+StartLimitBurst=3
+OnFailure=influx-bridge.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/homelab/inverter_bridge.py --password-file ${CREDENTIALS_DIRECTORY}/mqtt
+LoadCredential=mqtt:/etc/inverter-bridge.pass
+Restart=on-failure
+RestartSec=5
+DynamicUser=yes
+SupplementaryGroups=dialout
+DevicePolicy=closed
+DeviceAllow=/dev/ttyUSB0 rw
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=64M

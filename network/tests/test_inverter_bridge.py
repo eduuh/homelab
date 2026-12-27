@@ -1,0 +1,229 @@
+"""network/pi/inverter_bridge.py against registers read off the real inverter."""
+
+import socket
+import struct
+import sys
+import threading
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pi"))
+import inverter_bridge as ib  # noqa: E402
+
+
+def regs(text):
+    return tuple(map(int, text.split()))
+
+
+# 2026-12-27 03:54, on mains, charging from the grid. Registers 0-89.
+INPUT = regs("""
+10 0 0 0 0 0 0 0 0 0 4520 0 4990 0 3010
+0 3010 2615 19 4116 2388 4994 2388 4994 0 388 223 166 0 0
+0 0 221 0 20 20 0 7990 0 8540 0 4 0 0 20103
+1 0 0 0 0 0 16364 0 0 0 0 0 0 0 2189
+0 14 0 15456 0 19 0 6976 115 0 4980 0 5390 0 0
+0 0 65535 62526 0 0 0 0 115 0 0 32 0 20118 0
+""")
+# Registers 0-134.
+HOLDING = regs("""
+0 2 1 0 0 0 0 0 0 13616 13102 12344 12337 13358 12341
+0 0 0 1 0 0 1 1 16728 17734 17475 18224 12371 0 0
+1 256 0 0 80 284 284 200 20 3 0 0 0 20103 0
+2019 6 23 7 42 48 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+0 0 30000 0 30000 5603 0 150 0 2300 500 240 400 200 2300
+500 3000 4 20 210 300 1 0 1 0 0 0 0 0 0
+80 52 1 0 10 0 0 0 0 0 0 0 0 0 4380
+0 4840 0 3080 0 3080 2616 19 4116 2388 4991 2388 4991 0 389
+""")
+
+
+def answer(function, values, unit=1):
+    body = bytes([unit, function, len(values) * 2]) + struct.pack(f">{len(values)}H", *values)
+    return body + ib.crc16(body)
+
+
+class Protocol(unittest.TestCase):
+    def test_known_request(self):
+        self.assertEqual(ib.request(3, 0, 10).hex(), "01030000000ac5cd")
+
+    def test_only_reads_can_be_built(self):
+        for function in set(range(256)) - {3, 4}:
+            with self.assertRaises(ValueError):
+                ib.request(function, 0, 1)
+
+    def test_reads_stay_inside_a_block(self):
+        for start, count in ((40, 10), (0, 46), (0, 0)):
+            with self.assertRaises(ValueError):
+                ib.request(4, start, count)
+
+    def test_answers(self):
+        good = answer(4, (18, 256))
+        self.assertEqual(ib.parse_response(good, 4, 2), (18, 256))
+        refusal = bytes([1, 0x84, 2])
+        for bad in (b"", good[:-1], good[:-1] + b"\0", answer(3, (18, 256)), answer(4, (18,)),
+                    answer(4, (18, 256), unit=2), refusal + ib.crc16(refusal)):
+            with self.assertRaises(ib.ModbusError):
+                ib.parse_response(bad, 4, 2)
+
+    def test_retries_then_gives_up(self):
+        class Port:
+            def __init__(self, frames):
+                self.frames = list(frames)
+
+            def exchange(self, message, length):
+                return self.frames.pop(0)
+
+        self.assertEqual(ib.read(Port([b"", b"junk!", answer(4, (7,))]), 4, 0, 1), (7,))
+        with self.assertRaises(ib.ModbusError):
+            ib.read(Port([b"", b"", b""]), 4, 0, 1)
+
+
+class Decoding(unittest.TestCase):
+    def test_readings(self):
+        got = ib.decode_readings(INPUT)
+        for topic, value in {
+            "battery_1/state_of_charge": 19, "battery_1/voltage": 26.1, "battery_1/power": 301,
+            "battery_1/current": 11.5, "inverter_1/grid_voltage": 238.8, "inverter_1/grid_frequency": 49.94,
+            "inverter_1/load_power": 452, "inverter_1/load_apparent_power": 499, "inverter_1/load_percentage": 17,
+            "inverter_1/battery_power_from_ac": 301, "inverter_1/grid_power": 799, "inverter_1/temperature": 38.8,
+            "inverter_1/device_mode": "Grid", "inverter_1/pv_power": 0, "total/bus_voltage": 411.6,
+        }.items():
+            self.assertEqual(got[topic], value, topic)
+
+    def test_discharge_is_negative(self):
+        values = list(INPUT)
+        values[77:79] = 0, 18910
+        self.assertEqual(ib.decode_readings(values)["total/battery_power"], -1891)
+
+    def test_solar_current_comes_from_power(self):
+        values = list(INPUT)
+        values[1], values[3:5] = 790, (0, 4970)
+        self.assertEqual(ib.decode_readings(values)["inverter_1/pv_current_1"], 6.3)
+
+    def test_impossible_charge_is_rejected(self):
+        values = list(INPUT)
+        values[18] = 300
+        with self.assertRaises(ib.ModbusError):
+            ib.decode_readings(values)
+
+    def test_settings(self):
+        self.assertEqual(ib.decode_settings(HOLDING), {
+            "inverter_1/output_source_priority": "Utility first",
+            "inverter_1/charger_source_priority": "Solar and utility simultaneously",
+            "inverter_1/battery_type": "Lithium BMS",
+            "inverter_1/serial_number": "AXEFDCG00S",
+            "inverter_1/max_charge_current": 80,
+            "inverter_1/battery_absorption_charge_voltage": 28.4,
+            "inverter_1/battery_float_charge_voltage": 28.4,
+            "inverter_1/to_grid_battery_capacity": 20,
+            "inverter_1/max_grid_charge_current": 20,
+            "inverter_1/shutdown_battery_capacity": 15,
+            "inverter_1/back_to_battery_capacity": 30,
+        })
+
+    def test_unknown_setting_is_left_out(self):
+        values = list(HOLDING)
+        values[2] = 9
+        self.assertNotIn("inverter_1/charger_source_priority", ib.decode_settings(values))
+
+    def test_power_guard_can_read_what_it_needs(self):
+        got = ib.decode_readings(INPUT)
+        for topic in ("battery_1/state_of_charge", "inverter_1/grid_voltage"):
+            self.assertRegex(str(got[topic]), r"^[0-9]+(\.[0-9]+)?$")
+
+
+class FakeBroker(threading.Thread):
+    """Accepts one client, answers it, and records what it published."""
+
+    def __init__(self, accept=0):
+        super().__init__(daemon=True)
+        self.accept = accept
+        self.server = socket.create_server(("127.0.0.1", 0))
+        self.port = self.server.getsockname()[1]
+        self.published, self.connect = [], None
+        self.start()
+
+    def run(self):
+        sock = self.server.accept()[0]
+        parser = object.__new__(ib.Mqtt)
+        parser.sock, parser.buffer = sock, b""
+        try:
+            while (packet := parser.receive(5))[0] is not None:
+                kind, body = packet
+                if kind == 0x10:
+                    self.connect = body
+                    parser.send(0x20, bytes([0, self.accept]))
+                elif kind == 0x31:
+                    size = struct.unpack(">H", body[:2])[0]
+                    self.published.append((body[2:2 + size].decode(), body[2 + size:].decode()))
+                elif kind == 0xC0:
+                    parser.send(0xD0)
+                elif kind == 0xE0:
+                    break
+        except OSError:
+            pass
+        sock.close()
+        self.server.close()
+
+
+class Publishing(unittest.TestCase):
+    def client(self, broker):
+        return ib.Mqtt("127.0.0.1", broker.port, "user", "secret", "test")
+
+    def test_bridge_publishes_and_says_goodbye(self):
+        broker = FakeBroker()
+        bridge = ib.Bridge(None, lambda: self.client(broker), 5.1)
+        self.assertTrue(bridge.publish(ib.decode_readings(INPUT)))
+        bridge.mqtt.close()
+        broker.join(5)
+        self.assertEqual(broker.published[0], ("test/status", "online"))
+        self.assertIn(("test/battery_1/state_of_charge/state", "19"), broker.published)
+        self.assertEqual(broker.published[-1], ("test/status", "offline"))
+        self.assertFalse([topic for topic, _ in broker.published if "energy" in topic])
+        self.assertIn(b"test/status\0\x07offline", broker.connect)  # the will
+
+    def test_refused_login(self):
+        with self.assertRaises(ConnectionError):
+            self.client(FakeBroker(accept=5))
+
+    def test_lost_broker_is_reported_and_forgotten(self):
+        broker = FakeBroker()
+        bridge = ib.Bridge(None, lambda: self.client(broker), 5.1)
+        self.assertTrue(bridge.publish({}))
+        bridge.mqtt.send(0xE0)
+        broker.join(5)
+        results = [bridge.publish({"a": 1}) for _ in range(3)]
+        self.assertIn(False, results)
+
+    def run_until_it_gives_up(self, registers, connect):
+        class Port:
+            def exchange(self, message, length):
+                function, start, count = struct.unpack(">xBHH", message[:6])
+                return answer(function, registers[function][start:start + count]) if registers else b""
+
+        class Impatient(ib.Bridge):
+            INTERVAL, GIVE_UP = 0.02, 0.2
+
+        return Impatient(Port(), connect, 5.1).run()
+
+    def test_gives_up_when_the_inverter_is_silent(self):
+        self.assertEqual(self.run_until_it_gives_up(None, None), 1)
+
+    def test_gives_up_when_the_broker_refuses(self):
+        def refuse():
+            raise ConnectionError("broker refused the login")
+
+        self.assertEqual(self.run_until_it_gives_up({4: INPUT, 3: HOLDING}, refuse), 1)
+
+    def test_long_packets(self):
+        broker = FakeBroker()
+        client = self.client(broker)
+        client.publish("long", "x" * 20000)
+        client.close()
+        broker.join(5)
+        self.assertEqual(len(broker.published[0][1]), 20000)
+
+
+if __name__ == "__main__":
+    unittest.main()
