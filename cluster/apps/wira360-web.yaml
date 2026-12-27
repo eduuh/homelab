@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/sokoni-web:sha-da2de27@sha256:bd7268957855ae90cf1305b9470b5d25b32505ea1fdec603a34b179f243b52ca
+          image: ghcr.io/eduuh/sokoni-web:sha-895aea2@sha256:96a810cbc0b8f01c5bbb98a98f2567583e9a292c4de9e3d846e279cc6ba8b464
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
