@@ -44,7 +44,7 @@ spec:
       containers:
         - name: web
           # A public package, like this repo: it holds only the built pages.
-          image: ghcr.io/eduuh/activity:sha-3d28d9d@sha256:16a1184e6dcff00d8b55498d8ff9aab1f6d2defb998ba8efcb7228ebe458cdc8
+          image: ghcr.io/eduuh/activity:sha-4f08b00@sha256:04fccfbf362473b1f2a8e942419dfb0873f920b34f437fd78568111d948109ef
           env:
             - name: SABNZBD_API_KEY
               valueFrom:
