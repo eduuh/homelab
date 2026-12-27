@@ -19,7 +19,7 @@
 
 set -uo pipefail
 
-MQTT_HOST="${MQTT_HOST:-10.10.0.105}"
+MQTT_HOST="${MQTT_HOST:-10.10.0.205}"
 MQTT_USER="${MQTT_USER:-homeassistant}"
 MQTT_PASS_FILE="${MQTT_PASS_FILE:-/etc/power-guard.pass}"
 OPN_HOST="${OPN_HOST:-10.10.0.1}"

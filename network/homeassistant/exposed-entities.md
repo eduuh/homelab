@@ -48,8 +48,8 @@ If inverter control is ever wanted, enable it in Solar Assistant first and
 expose them deliberately, knowing that a bad write reaches a lithium bank.
 
 **The TV** is exposed by default (media_player), which means it is controllable
-over MCP. That is intentional and matches the load-shedding automation, but it
-is the one exposed entity that can *do* something rather than report something.
+over MCP. That is intentional, but it is the one exposed entity that can *do*
+something rather than report something.
 
 ## Restoring
 

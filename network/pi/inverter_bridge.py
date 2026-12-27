@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read the Growatt SPF inverter over USB and publish it like Solar Assistant.
+"""Read the Growatt SPF inverter over USB and publish it like Solar Assistant did.
 
 The inverter has one serial port and two readers corrupt each other, so this runs
 in place of Solar Assistant, in one of two spots:
@@ -26,15 +26,18 @@ Not published, because the inverter does not report them or their register is no
 confirmed yet: weather and forecast, Pi health, generator charge current, power
 saving, remote switch.
 
-The kWh totals (total/*_energy) are left out on purpose. Solar Assistant sums them
-itself and the broker does not retain them, so there is nothing to carry on from:
-a count of our own would show up in Home Assistant as a false jump when Solar
-Assistant takes over again. They pause while this runs. /metrics has the inverter's
-own lifetime counters instead.
+The kWh totals (total/*_energy) are summed here from the power readings, as Solar
+Assistant summed them: the inverter counts neither what the house used nor what
+came from the grid. They start at 0 with the program. Home Assistant
+(total_increasing) and Prometheus (increase) both read a fall as a new count, so a
+restart loses only what was used while it was down. /metrics also has the
+inverter's own lifetime counters.
 
-With --control it announces those two settings to Home Assistant itself. The other
-discovery documents are left as Solar Assistant announced them; a broker restart
-loses them until Solar Assistant runs again.
+It announces its readings to Home Assistant itself, with Solar Assistant's unique
+ids, so the entities stay the same and no longer need Solar Assistant to have run.
+With --control it announces those two settings as well. The other settings are
+published but not announced: Home Assistant holds them as selects and numbers that
+cannot be written from here.
 
 Standard library only. Protocol: "Growatt OffGrid SPF5000 Modbus RS485 RTU
 Protocol" V0.11, a copy of which is in github.com/eduuh/growatt_exporter.
@@ -285,7 +288,47 @@ def decode_settings(regs):
     }
 
 
+class Energy:
+    """kWh since the start, summed from the power readings."""
+
+    MAX_GAP = 60  # seconds; after a longer silence the power in between is unknown
+    SOURCES = {  # topic -> the watts that count towards it
+        "total/pv_energy": lambda v: v["inverter_1/pv_power"],
+        "total/load_energy": lambda v: v["inverter_1/load_power"],
+        "total/grid_energy_in": lambda v: v["inverter_1/grid_power"],
+        "total/battery_energy_in": lambda v: max(v["battery_1/power"], 0),
+        "total/battery_energy_out": lambda v: max(-v["battery_1/power"], 0),
+    }
+
+    def __init__(self):
+        self.kwh = dict.fromkeys(self.SOURCES, 0.0)
+        self.at = None
+
+    def add(self, values, now=None):
+        """The readings with the totals added, counting the time since the last call."""
+        now = time.monotonic() if now is None else now
+        if self.at is not None and now - self.at <= self.MAX_GAP:
+            for topic, watts in self.SOURCES.items():
+                self.kwh[topic] += watts(values) * (now - self.at) / 3.6e6
+        self.at = now
+        return {**values, **{topic: round(kwh, 3) for topic, kwh in self.kwh.items()}}
+
+
 # -------------------------------------------------------------------- mqtt --
+
+# Home Assistant discovery: the first of these found in a topic's name says what it
+# measures. Unit, device class, state class.
+KINDS = (
+    ("apparent_power", "VA", None, None),
+    ("state_of_charge", "%", "battery", "measurement"),
+    ("percentage", "%", None, "measurement"),
+    ("temperature", "°C", "temperature", "measurement"),
+    ("frequency", "Hz", "frequency", "measurement"),
+    ("energy", "kWh", "energy", "total_increasing"),
+    ("power", "W", "power", "measurement"),
+    ("voltage", "V", "voltage", "measurement"),
+    ("current", "A", "current", "measurement"),
+)
 
 
 class Mqtt:
@@ -360,24 +403,33 @@ class Mqtt:
     def publish_to(self, topic, value):
         self.send(0x31, self.text(topic) + str(value).encode())
 
-    def accept_commands(self):
-        """Announce the WRITABLE settings to Home Assistant and listen for changes.
+    def announce(self, domain, suffix, **extra):
+        """Tell Home Assistant about one topic, with Solar Assistant's own unique id
+        and device, so the entity stays the same."""
+        unique_id = f"{self.prefix}_{suffix.replace('/', '_')}"
+        name = suffix.split("/")[1].replace("_", " ").capitalize()
+        self.publish_to(f"homeassistant/{domain}/{unique_id}/config", json.dumps({
+            "name": name.replace("Pv ", "PV ").replace("Ac ", "AC "),
+            "unique_id": unique_id,
+            "state_topic": f"{self.prefix}/{suffix}/state",
+            "availability_topic": f"{self.prefix}/status",
+            "device": {"identifiers": [self.prefix], "name": "Growatt SPF/SPE",
+                       "manufacturer": "Growatt", "model": "Growatt SPF/SPE"},
+            **extra,
+        }))
 
-        Solar Assistant's own topics and unique ids, so the entities stay the same.
-        """
+    def announce_sensors(self, suffixes):
+        for suffix in suffixes:
+            kind = next((kind for kind in KINDS if kind[0] in suffix), None)
+            names = ("unit_of_measurement", "device_class", "state_class")
+            self.announce("sensor", suffix, **{
+                name: value for name, value in zip(names, kind[1:] if kind else ()) if value})
+
+    def accept_commands(self):
+        """Announce the WRITABLE settings to Home Assistant and listen for changes."""
         for suffix, (_, options) in WRITABLE.items():
-            unique_id = f"{self.prefix}_{suffix.replace('/', '_')}"
-            self.publish_to(f"homeassistant/select/{unique_id}/config", json.dumps({
-                "name": suffix.split("/")[1].replace("_", " ").capitalize(),
-                "unique_id": unique_id,
-                "state_topic": f"{self.prefix}/{suffix}/state",
-                "command_topic": f"{self.prefix}/{suffix}/set",
-                "availability_topic": f"{self.prefix}/status",
-                "options": list(options.values()),
-                "entity_category": "config",
-                "device": {"identifiers": [self.prefix], "name": "Growatt SPF/SPE",
-                           "manufacturer": "Growatt", "model": "Growatt SPF/SPE"},
-            }))
+            self.announce("select", suffix, command_topic=f"{self.prefix}/{suffix}/set",
+                          options=list(options.values()), entity_category="config")
         self.send(0x82, struct.pack(">H", 1) + b"".join(
             self.text(f"{self.prefix}/{suffix}/set") + b"\0" for suffix in WRITABLE))
 
@@ -530,6 +582,7 @@ class Bridge:
         self.capacity = capacity
         self.control = control
         self.mqtt = None
+        self.energy = Energy()
 
     def lost_broker(self, exc):
         print(f"broker: {exc}", flush=True)
@@ -557,17 +610,21 @@ class Bridge:
                 print(f"command failed: {exc}", flush=True)
         return bool(commands)
 
-    def publish(self, values):
-        """Returns False when the broker is away; the next round reconnects."""
+    def publish(self, values, settings=None):
+        """Returns False when the broker is away; the next round reconnects.
+
+        `settings` go out with the readings but are not announced as sensors.
+        """
         try:
             if self.mqtt is None:
                 self.mqtt = self.connect()
                 self.mqtt.publish("status", "online")
+                self.mqtt.announce_sensors(values)
                 self.mqtt.publish("battery_1/capacity/state", self.capacity)
                 if self.control:
                     self.mqtt.accept_commands()
                 print("connected to the broker", flush=True)
-            for topic, value in values.items():
+            for topic, value in {**values, **(settings or {})}.items():
                 self.mqtt.publish(f"{topic}/state", value)
             self.mqtt.keep_alive()
             return True
@@ -581,10 +638,9 @@ class Bridge:
             started = time.monotonic()
             try:
                 asked = self.obey()
-                values = read_readings(self.port)
-                if asked or count % self.SETTINGS_EVERY == 0:
-                    values.update(read_settings(self.port))
-                if self.publish(values):
+                values = self.energy.add(read_readings(self.port))
+                settings = read_settings(self.port) if asked or count % self.SETTINGS_EVERY == 0 else {}
+                if self.publish(values, settings):
                     good, count = time.monotonic(), count + 1
                 else:
                     count = 0  # so the settings go out again on reconnecting
@@ -613,9 +669,8 @@ class MetricsBridge(Bridge):
                 print("serial port open", flush=True)
             asked = self.obey()
             regs = read_input(self.port)
-            values = decode_readings(regs)
-            if asked or count % self.SETTINGS_EVERY == 0:
-                values.update(read_settings(self.port))
+            values = self.energy.add(decode_readings(regs))
+            settings = read_settings(self.port) if asked or count % self.SETTINGS_EVERY == 0 else {}
         except ModbusError as exc:
             print(f"inverter: {exc}", flush=True)
             return count
@@ -625,8 +680,8 @@ class MetricsBridge(Bridge):
                 self.port.close()
                 self.port = None
             return 0
-        self.metrics.update(values, decode_counters(regs))
-        if self.connect is None or self.publish(values):
+        self.metrics.update({**values, **settings}, decode_counters(regs))
+        if self.connect is None or self.publish(values, settings):
             return count + 1
         return 0  # so the settings go out again on reconnecting
 

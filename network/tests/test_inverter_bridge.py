@@ -200,7 +200,6 @@ class Publishing(unittest.TestCase):
         self.assertEqual(broker.published[0], ("test/status", "online"))
         self.assertIn(("test/battery_1/state_of_charge/state", "19"), broker.published)
         self.assertEqual(broker.published[-1], ("test/status", "offline"))
-        self.assertFalse([topic for topic, _ in broker.published if "energy" in topic])
         self.assertIn(b"test/status\0\x07offline", broker.connect)  # the will
 
     def test_refused_login(self):
@@ -354,7 +353,7 @@ class Control(unittest.TestCase):
     def test_read_only_without_the_flag(self):
         broker, port = self.ask((0x30, f"test/{OUTPUT}/set", "Solar first"), control=False)
         self.assertIsNone(broker.subscribed)
-        self.assertFalse([topic for topic, _ in broker.published if topic.startswith("homeassistant/")])
+        self.assertFalse([topic for topic, _ in broker.published if topic.startswith("homeassistant/select/")])
         self.assertEqual(port.written, [])
 
     def test_announced_like_solar_assistant(self):
@@ -363,6 +362,26 @@ class Control(unittest.TestCase):
         self.assertEqual(config["unique_id"], "test_inverter_1_output_source_priority")
         self.assertEqual(config["command_topic"], f"test/{OUTPUT}/set")
         self.assertEqual(config["options"], ["Solar/Battery/Utility", "Solar first", "Utility first"])
+
+    def test_energy_is_summed_and_announced_under_solar_assistants_id(self):
+        energy = ib.Energy()
+        watts = {"inverter_1/pv_power": 1000, "inverter_1/load_power": 500,
+                 "inverter_1/grid_power": 0, "battery_1/power": -200}
+        energy.add(watts, now=0)
+        for second in range(30, 3601, 30):
+            totals = energy.add(watts, now=second)
+        self.assertEqual(totals["total/pv_energy"], 1.0)
+        self.assertEqual(totals["total/battery_energy_out"], 0.2)
+        self.assertEqual(totals["total/battery_energy_in"], 0.0)
+        # An hour of silence is not counted as an hour at the next reading's power.
+        self.assertEqual(energy.add(watts, now=7200)["total/pv_energy"], 1.0)
+
+        broker, _ = self.ask(control=False)
+        config = json.loads(dict(broker.published)["homeassistant/sensor/test_total_pv_energy/config"])
+        self.assertEqual(config["unique_id"], "test_total_pv_energy")
+        self.assertEqual(config["name"], "PV energy")
+        self.assertEqual((config["unit_of_measurement"], config["state_class"]), ("kWh", "total_increasing"))
+        self.assertIn("test/total/pv_energy/state", dict(broker.published))
 
 
 class Ask(unittest.TestCase):
