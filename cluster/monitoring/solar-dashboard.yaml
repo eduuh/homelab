@@ -433,15 +433,13 @@ data:
           "fieldConfig": {
             "defaults": { "unit": "volt", "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } }, "min": 0 },
             "overrides": [
-              { "matcher": { "id": "byName", "options": "Input 1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] },
-              { "matcher": { "id": "byName", "options": "Input 2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
+              { "matcher": { "id": "byName", "options": "Input 1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] }
             ]
           },
           "gridPos": { "h": 8, "w": 8, "x": 0, "y": 67 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
-            { "expr": "max(solar_pv_voltage_1)", "legendFormat": "Input 1", "refId": "A" },
-            { "expr": "max(solar_pv_voltage_2)", "legendFormat": "Input 2", "refId": "B" }
+            { "expr": "max(solar_pv_voltage_1)", "legendFormat": "Input 1", "refId": "A" }
           ],
           "title": "Input voltage",
           "type": "timeseries"
@@ -452,15 +450,13 @@ data:
           "fieldConfig": {
             "defaults": { "unit": "amp", "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } }, "min": 0 },
             "overrides": [
-              { "matcher": { "id": "byName", "options": "Input 1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] },
-              { "matcher": { "id": "byName", "options": "Input 2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
+              { "matcher": { "id": "byName", "options": "Input 1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] }
             ]
           },
           "gridPos": { "h": 8, "w": 8, "x": 8, "y": 67 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
-            { "expr": "max(solar_pv_current_1)", "legendFormat": "Input 1", "refId": "A" },
-            { "expr": "max(solar_pv_current_2)", "legendFormat": "Input 2", "refId": "B" }
+            { "expr": "max(solar_pv_current_1)", "legendFormat": "Input 1", "refId": "A" }
           ],
           "title": "Input current",
           "type": "timeseries"
@@ -471,15 +467,13 @@ data:
           "fieldConfig": {
             "defaults": { "unit": "watt", "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 0, "lineInterpolation": "linear", "lineWidth": 2, "showPoints": "never", "spanNulls": false, "stacking": { "group": "A", "mode": "none" } }, "min": 0 },
             "overrides": [
-              { "matcher": { "id": "byName", "options": "Input 1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] },
-              { "matcher": { "id": "byName", "options": "Input 2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] }
+              { "matcher": { "id": "byName", "options": "Input 1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] }
             ]
           },
           "gridPos": { "h": 8, "w": 8, "x": 16, "y": 67 },
           "options": { "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
           "targets": [
-            { "expr": "max(solar_pv_power_1)", "legendFormat": "Input 1", "refId": "A" },
-            { "expr": "max(solar_pv_power_2)", "legendFormat": "Input 2", "refId": "B" }
+            { "expr": "max(solar_pv_power_1)", "legendFormat": "Input 1", "refId": "A" }
           ],
           "title": "Input power",
           "type": "timeseries"

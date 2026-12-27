@@ -455,7 +455,7 @@ function facts() {
     ["Load", `${v("solar_load_power", "W", 0)} (${v("solar_load_percentage", "%", 0)})`], ["Apparent load", v("solar_load_apparent_power", "VA", 0)],
     ["Output", `${v("solar_ac_output_voltage", "V")}, ${v("solar_ac_output_frequency", "Hz")}`], ["Grid", `${v("solar_grid_voltage", "V")}, ${v("solar_grid_frequency", "Hz")}`],
     ["Battery", `${v("solar_battery_voltage", "V")}, ${v("solar_battery_current", "A")}`], ["Battery charging from grid", v("solar_battery_power_from_ac", "W", 0)],
-    ["Solar input 1", `${v("solar_pv_power_1", "W", 0)}, ${v("solar_pv_voltage_1", "V")}`], ["Solar input 2", `${v("solar_pv_power_2", "W", 0)}, ${v("solar_pv_voltage_2", "V")}`],
+    ["Solar input", `${v("solar_pv_power_1", "W", 0)}, ${v("solar_pv_voltage_1", "V")}`],
     ["Temperature", v("solar_temperature", "°C")],
   ]);
   $("i-set").innerHTML = list([
