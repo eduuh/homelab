@@ -220,9 +220,9 @@ spec:
                 name: typing-web
                 port: { name: http }
 ---
-# The flashcards study app (wira360 apps/cards-web). Bootstrapped on :latest;
-# wira360's publish workflow pins it to sha-<short>@sha256 the first time it
-# builds it. It calls forge-api's anonymous /graphql/cards, so like that API
+# The flashcards study app (wira360 apps/cards-web). `:bootstrap` is a
+# placeholder no registry holds: wira360's publish workflow treats a tag that is
+# not sha-<short>@sha256 as never built, builds it and pins it here. It calls forge-api's anonymous /graphql/cards, so like that API
 # it is for the LAN and Tailscale only.
 apiVersion: apps/v1
 kind: Deployment
@@ -249,7 +249,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/eduuh/cards-web:latest
+          image: ghcr.io/eduuh/cards-web:bootstrap
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
