@@ -63,9 +63,13 @@ actions:
                 - input_boolean.outage_warned_30
                 - input_boolean.outage_warned_20
                 - input_boolean.outage_shed_done
+          # Below 20% already, the tiers below have no crossing left to detect,
+          # so this is the only alert that can still reach the phone.
           - action: script.power_notify
             data:
-              severity: warning
+              severity: >-
+                {{ 'critical' if states('sensor.growatt_spf_spe_battery_state_of_charge')
+                   | float(100) < 20 else 'warning' }}
               tag: power_episode
               title: Grid outage
               message: >-

@@ -1,0 +1,25 @@
+# The push to the ntfy app, called only by script.power_notify.
+#
+# Lands at homelab/rest_command.yaml, with
+#   rest_command: !include homelab/rest_command.yaml
+# in configuration.yaml.
+#
+# ntfy.sh, not our own ntfy.eduuh.com: that one runs in the cluster, which is
+# down or shutting down when these alerts matter most. Same topic as nethealth,
+# so the phone is already subscribed.
+#
+# The topic name is a secret (whoever knows it can read the alerts). It is in
+# secrets.yaml on the appliance as `ntfy_critical_url: https://ntfy.sh/<topic>`,
+# copied from /etc/nethealth/ntfy-topic on Proxmox.
+
+ntfy_critical:
+  url: !secret ntfy_critical_url
+  method: post
+  timeout: 15
+  content_type: "text/plain; charset=utf-8"
+  headers:
+    # A header cannot hold a newline, and templated titles can.
+    Title: "{{ title | replace('\n', ' ') | trim }}"
+    Priority: urgent
+    Tags: rotating_light
+  payload: "{{ message | trim }}"
