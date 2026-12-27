@@ -97,6 +97,20 @@ After=pve-guests.service
 Type=oneshot
 ExecStart=/usr/local/bin/inverter-attach $INVERTER_CTID
 EOF
+# Proxmox refuses to start a container whose dev0 is missing, and the broker is in
+# this one. So at boot, with no cable, dev0 goes; inverter-attach puts it back.
+pve 'cat > /etc/systemd/system/inverter-detach.service' <<EOF
+[Unit]
+Description=Let container $INVERTER_CTID start without the inverter's USB cable
+After=pve-cluster.service
+Before=pve-guests.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '[ -c /dev/inverter ] || ! grep -q "^dev0:" /etc/pve/lxc/$INVERTER_CTID.conf || pct set $INVERTER_CTID --delete dev0'
+[Install]
+WantedBy=multi-user.target
+EOF
+pve 'systemctl enable -q inverter-detach'
 pve 'systemctl daemon-reload && udevadm control --reload && udevadm trigger -s tty -c add && udevadm settle
   if [ -c /dev/inverter ]; then systemctl start inverter-attach; fi'
 
