@@ -494,6 +494,19 @@ All of them name the Pi by IP. Its reservation was missing, so it moved to
 `.110` and was recorded as removed (2026-12-24) while still running; readings
 and the guard were blind until it was reserved again on 2026-12-27.
 
+`deploy-inverter-bridge.sh` installs `pi/inverter_bridge.py` on the same Pi: a
+read-only stand-in for Solar Assistant that publishes the same readings on the
+same topics. It installs, it does not switch:
+
+```bash
+sudo systemctl start inverter-bridge   # Solar Assistant stops, the bridge takes the port
+sudo systemctl start influx-bridge     # back to Solar Assistant
+```
+
+While the bridge runs, Home Assistant cannot change inverter settings and the
+kWh totals and solar forecast pause. A reboot, or the bridge failing repeatedly,
+brings Solar Assistant back.
+
 `network/health-report.sh` reads the firewall, Proxmox and the Pi with the
 `homelab-health` key (`~/.ssh/homelab-health`, deliberately not in 1Password),
 so status is readable when 1Password is locked. That key can run only
