@@ -1,0 +1,117 @@
+# Inverter and battery readings in Prometheus, from the MQTT broker on the Solar
+# Assistant Pi. It only listens: Solar Assistant keeps the inverter's one serial
+# port, which a second Modbus reader (e.g. growatt_exporter) would corrupt.
+#
+# solar_assistant/battery_1/state_of_charge/state  becomes
+# solar_state_of_charge{topic="solar_assistant_battery_1"}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: solar-mqtt-exporter
+  namespace: monitoring
+  labels:
+    app: solar-mqtt-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: solar-mqtt-exporter
+  template:
+    metadata:
+      labels:
+        app: solar-mqtt-exporter
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mqtt-exporter
+          image: kpetrem/mqtt-exporter:1.13.1
+          ports:
+            - name: metrics
+              containerPort: 9000
+              protocol: TCP
+          env:
+            - name: MQTT_ADDRESS
+              value: 10.10.0.105
+            - name: MQTT_USERNAME
+              value: homeassistant
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: solar-mqtt-exporter-secret
+                  key: mqtt-password
+            - name: MQTT_TOPIC
+              value: solar_assistant/+/+/state
+            # Solar Assistant uses ESPHome's topic layout. Without this every
+            # reading would be named after the last element, "state".
+            - name: ESPHOME_TOPIC_PREFIXES
+              value: solar_assistant/
+            - name: PROMETHEUS_PREFIX
+              value: solar_
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: solar-mqtt-exporter
+  namespace: monitoring
+  labels:
+    app: solar-mqtt-exporter
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: solar-mqtt-exporter
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: solar-mqtt-exporter
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: solar-readings
+      interval: 1m
+      rules:
+        # The gauges hold their last value when Solar Assistant stops, so watch
+        # for new messages instead. SolarAssistantDown only sees the Pi's web UI.
+        - alert: SolarReadingsStopped
+          expr: |
+            increase(solar_message_total{topic="solar_assistant_inverter_1"}[10m]) == 0
+            or absent(solar_message_total{topic="solar_assistant_inverter_1"})
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No new inverter readings in Prometheus"
+            description: "The solar_* metrics are missing or frozen at their last value. If Home Assistant still updates, check the solar-mqtt-exporter pod in monitoring; if not, check Solar Assistant on 10.10.0.105, which the servers' safe shutdown also depends on."
