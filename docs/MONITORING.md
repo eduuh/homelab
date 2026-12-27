@@ -63,6 +63,10 @@ This document describes the comprehensive monitoring setup for the Kubernetes cl
 - **Data source**: `solar-history`, not Prometheus, so it reaches back further than 30 days
 - **Not in it**: settings and modes that are text, such as output source priority. mqtt-exporter 1.13.1 drops mixed-case text even with `STATE_VALUES`
 
+### Solar page
+
+`https://sun.eduuh.com` (`cluster/monitoring/solar-view.yaml`): the same readings as a page in the style of Solar Assistant, read from `solar-history`. It has no login yet. It leaves out hours in which Solar Assistant was stuck repeating one value, which Grafana still shows.
+
 ### Alerting Rules
 
 **File**: `cluster/monitoring/cluster-alerts.yaml`
