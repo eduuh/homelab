@@ -30,7 +30,7 @@
 #     and the user lands on a fallback with no error shown anywhere.
 #
 # Four views:
-#   Home          battery, the six switched sockets, presence, guard and
+#   Home          battery, the water pump switch, presence, guard and
 #                 network tiles, and the automations list
 #   Power detail  energy distribution, history graphs, live draw
 #   Internet      usage per day and per 30-day billing cycle, latency, loss,
@@ -90,39 +90,9 @@ views:
     title: Sockets
     cards:
     - type: tile
-      entity: switch.deep_freezer
-      vertical: false
-      name: Deep freezer
-      features:
-      - type: toggle
-    - type: tile
-      entity: switch.dispenser
-      vertical: false
-      name: Dispenser
-      features:
-      - type: toggle
-    - type: tile
-      entity: switch.tv
-      vertical: false
-      name: TV
-      features:
-      - type: toggle
-    - type: tile
-      entity: switch.living_room_home_system
-      vertical: false
-      name: Home system
-      features:
-      - type: toggle
-    - type: tile
       entity: switch.water_pump
       vertical: false
       name: Water pump
-      features:
-      - type: toggle
-    - type: tile
-      entity: switch.washing_machine
-      vertical: false
-      name: Washing machine
       features:
       - type: toggle
   - type: grid
@@ -144,10 +114,6 @@ views:
       entity: sensor.power_guard_status
       vertical: false
       name: Shutdown guard
-    - type: tile
-      entity: input_number.load_shed_stage
-      vertical: false
-      name: Shed stage
     - type: tile
       entity: binary_sensor.power_guard_armed
       vertical: false
@@ -186,23 +152,11 @@ views:
       show_header_toggle: false
       entities:
       - type: section
-        label: Schedules
-      - entity: automation.load_dispenser_overnight_off
-        name: Dispenser off 22:00–09:00
-      - entity: automation.load_tv_and_home_system_overnight_off
-        name: TV + system off 02:00–09:00
-      - entity: automation.load_reconcile_scheduled_loads
-        name: Reconciler (every 15 min)
-      - type: section
         label: Battery and outage
       - entity: automation.power_outage_begins_and_ends
         name: Outage starts / ends
       - entity: automation.power_battery_tiers_during_an_outage
         name: Battery level alerts
-      - entity: automation.power_staged_load_shedding
-        name: Staged shedding 45/35/30/25
-      - entity: automation.power_restore_shed_loads
-        name: Restore after shedding
       - entity: automation.power_reconcile_state_on_startup
         name: Reconcile on startup
       - type: section
@@ -215,8 +169,6 @@ views:
         name: Daily summary
       - type: section
         label: Phone and presence
-      - entity: automation.power_empty_house_during_an_outage
-        name: Empty house → TV + system off
       - entity: automation.phone_samsung_stopped_reporting
         name: Phone stopped reporting
     title: Automations
@@ -246,18 +198,6 @@ views:
         name: Solar
       - entity: sensor.growatt_spf_spe_load_power
         name: Load
-  - type: grid
-    title: Socket power
-    cards:
-    - type: entities
-      title: Draw right now
-      entities:
-      - sensor.deep_freezer_power
-      - sensor.dispenser_power
-      - sensor.tv_power
-      - sensor.living_room_home_system_power
-      - sensor.water_pump_power
-      - sensor.washing_machine_power
 - title: Internet
   path: internet
   type: sections

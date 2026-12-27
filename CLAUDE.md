@@ -207,8 +207,8 @@ no further setup.
   copy over NFS (`network/station-nfs.sh`). Moved from Proxmox 2026-12-14
 - DNS: one Pi-hole, `10.10.0.106` (Proxmox LXC 101), outside the cluster
 - Solar Assistant Pi: `10.10.0.105`, Kea-reserved for its wired MAC
-  `2c:cf:67:b1:4d:5b` since 2026-12-27. Runs the MQTT broker Home Assistant,
-  `power_guard.py` and `net-mqtt.sh` use. It was wrongly recorded as removed on
+  `2c:cf:67:b1:4d:5b` since 2026-12-27. Runs Gatus only: the inverter cable and
+  the MQTT broker moved to Proxmox LXC 104 (`10.10.0.205`) on 2026-12-27. It was wrongly recorded as removed on
   2026-12-24: it had only moved to `.110` on DHCP
 - Image cache: `10.10.0.203`, zot in Proxmox LXC 103 (`network/image-cache/`,
   deployed by `network/deploy-image-cache.sh`). Every node pulls through it and

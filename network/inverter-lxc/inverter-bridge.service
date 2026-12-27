@@ -2,7 +2,7 @@
 [Unit]
 Description=Growatt inverter to MQTT and Prometheus, and its two modes back
 Wants=network-online.target
-After=network-online.target
+After=network-online.target mosquitto.service
 StartLimitIntervalSec=0
 
 [Service]

@@ -31,7 +31,7 @@ spec:
               protocol: TCP
           env:
             - name: MQTT_ADDRESS
-              value: 10.10.0.105
+              value: 10.10.0.205
             - name: MQTT_USERNAME
               value: homeassistant
             - name: MQTT_PASSWORD
@@ -114,4 +114,4 @@ spec:
             severity: warning
           annotations:
             summary: "No new inverter readings in Prometheus"
-            description: "The solar_* metrics are missing or frozen at their last value. If Home Assistant still updates, check the solar-mqtt-exporter pod in monitoring; if not, check Solar Assistant on 10.10.0.105, which the servers' safe shutdown also depends on."
+            description: "The solar_* metrics are missing or frozen at their last value. If Home Assistant still updates, check the solar-mqtt-exporter pod in monitoring; if not, check the inverter bridge and MQTT broker in Proxmox LXC 104 (10.10.0.205), which the servers' safe shutdown also depends on."
