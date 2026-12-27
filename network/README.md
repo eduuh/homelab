@@ -536,6 +536,8 @@ and lets Home Assistant change output and charger source priority. It installs, 
 ```bash
 sudo systemctl start inverter-bridge   # Solar Assistant stops, the bridge takes the port
 sudo systemctl start influx-bridge     # back to Solar Assistant
+# change a mode by hand, whichever of the two is running
+sudo python3 /opt/homelab/inverter_bridge.py --password-file /etc/inverter-bridge.pass --ask output "Utility first"
 ```
 
 While the bridge runs, the other inverter controls in Home Assistant do nothing and

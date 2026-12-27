@@ -147,6 +147,7 @@ class FakeBroker(threading.Thread):
     def __init__(self, accept=0, send=()):
         super().__init__(daemon=True)
         self.accept, self.to_send, self.subscribed = accept, send, None
+        self.asked, self.reply = [], None  # commands received; whether to report them as done
         self.server = socket.create_server(("127.0.0.1", 0))
         self.port = self.server.getsockname()[1]
         self.published, self.connect = [], None
@@ -165,6 +166,12 @@ class FakeBroker(threading.Thread):
                 elif kind == 0x31:
                     size = struct.unpack(">H", body[:2])[0]
                     self.published.append((body[2:2 + size].decode(), body[2 + size:].decode()))
+                elif kind == 0x30:
+                    size = struct.unpack(">H", body[:2])[0]
+                    topic, value = body[2:2 + size].decode(), body[2 + size:]
+                    self.asked.append((topic, value.decode()))
+                    if self.reply:
+                        parser.send(0x31, parser.text(topic.replace("/set", "/state")) + value)
                 elif kind == 0x82:
                     self.subscribed = body
                     parser.send(0x90, body[:2] + b"\0\0")
@@ -356,6 +363,30 @@ class Control(unittest.TestCase):
         self.assertEqual(config["unique_id"], "test_inverter_1_output_source_priority")
         self.assertEqual(config["command_topic"], f"test/{OUTPUT}/set")
         self.assertEqual(config["options"], ["Solar/Battery/Utility", "Solar first", "Utility first"])
+
+
+class Ask(unittest.TestCase):
+    def ask(self, option, status="online", reply=True):
+        broker = FakeBroker(send=((0x31, "test/status", status), (0x31, f"test/{OUTPUT}/state", "Solar first")))
+        broker.reply = reply
+        mqtt = ib.Mqtt("127.0.0.1", broker.port, "u", "p", "test", will=False)
+        code = ib.ask(mqtt, OUTPUT, option, timeout=0.5)
+        mqtt.close()
+        broker.join(5)
+        self.assertEqual(broker.published, [])  # above all, never "offline"
+        self.assertNotIn(b"offline", broker.connect)
+        return code, broker.asked
+
+    def test_waits_for_the_change(self):
+        self.assertEqual(self.ask("Utility first"), (0, [(f"test/{OUTPUT}/set", "Utility first")]))
+
+    def test_ignored_command_is_a_failure(self):
+        self.assertEqual(self.ask("Utility first", reply=False)[0], 1)
+
+    def test_nothing_sent_when_pointless(self):
+        self.assertEqual(self.ask("Solar first"), (0, []))
+        self.assertEqual(self.ask("Utility first", status="offline"), (1, []))
+        self.assertEqual(self.ask("Solar/Utility/Battery"), (2, []))
 
 
 class Prometheus(unittest.TestCase):

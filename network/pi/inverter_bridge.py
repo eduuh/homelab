@@ -18,6 +18,9 @@ bad value there reaches a lithium bank.
   inverter_bridge.py --dump   print every raw register once and exit
   inverter_bridge.py --once   print the decoded topics once and exit
   inverter_bridge.py          publish forever
+  inverter_bridge.py --ask output "Utility first"
+                              ask whoever has the inverter, over MQTT like Home
+                              Assistant, and wait until it reports the change
 
 Not published, because the inverter does not report them or their register is not
 confirmed yet: weather and forecast, Pi health, generator charge current, power
@@ -290,14 +293,16 @@ class Mqtt:
 
     KEEPALIVE = 30
 
-    def __init__(self, host, port, user, password, prefix):
-        self.prefix = prefix
+    def __init__(self, host, port, user, password, prefix, will=True):
+        """Without `will` it is a guest: it never touches the status topic."""
+        self.prefix, self.will = prefix, will
         self.sock = socket.create_connection((host, port), timeout=10)
         self.buffer = b""
         self.commands = {}  # topic suffix -> the last value asked for
-        status = self.text(f"{prefix}/status")
-        payload = (self.text("MQTT") + bytes([4, 0b11100110]) + struct.pack(">H", self.KEEPALIVE)
-                   + self.text(f"inverter-bridge-{os.getpid()}") + status + self.text("offline")
+        last_words = self.text(f"{prefix}/status") + self.text("offline") if will else b""
+        payload = (self.text("MQTT") + bytes([4, 0b11100110 if will else 0b11000010])
+                   + struct.pack(">H", self.KEEPALIVE)
+                   + self.text(f"inverter-{'bridge' if will else 'ask'}-{os.getpid()}") + last_words
                    + self.text(user) + self.text(password))
         self.send(0x10, payload)
         kind, body = self.receive(10)
@@ -395,9 +400,39 @@ class Mqtt:
         self.collect()
 
     def close(self):
-        self.publish("status", "offline")
+        if self.will:
+            self.publish("status", "offline")
         self.send(0xE0)
         self.sock.close()
+
+
+def ask(mqtt, suffix, option, timeout=30):
+    """Ask for a WRITABLE setting over MQTT. Returns 0 once the inverter reports it."""
+    if option not in WRITABLE[suffix][1].values():
+        print(f"options: {', '.join(WRITABLE[suffix][1].values())}")
+        return 2
+    status, state = f"{mqtt.prefix}/status", f"{mqtt.prefix}/{suffix}/state"
+    seen, asked, deadline = {}, False, time.monotonic() + timeout
+    mqtt.send(0x82, struct.pack(">H", 1) + b"".join(mqtt.text(topic) + b"\0" for topic in (status, state)))
+    while (left := deadline - time.monotonic()) > 0:
+        kind, body = mqtt.receive(left)
+        if kind not in (0x30, 0x31):
+            continue
+        size = struct.unpack(">H", body[:2])[0]
+        seen[body[2:2 + size].decode()] = body[2 + size:].decode()
+        if len(seen) < 2:
+            continue
+        if seen[status] != "online":
+            break
+        if seen[state] == option:
+            print(f"{suffix}: {'now' if asked else 'already'} {option}")
+            return 0
+        if not asked:
+            print(f"{suffix}: {seen[state]}, asking for {option}", flush=True)
+            mqtt.send(0x30, mqtt.text(f"{mqtt.prefix}/{suffix}/set") + option.encode())  # not retained
+            asked = True
+    print(f"failed: status {seen.get(status)}, {suffix} {seen.get(state)}")
+    return 1
 
 
 # -------------------------------------------------------------- prometheus --
@@ -617,7 +652,13 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dump", action="store_true", help="print every raw register once and exit")
     mode.add_argument("--once", action="store_true", help="print the decoded topics once and exit")
+    mode.add_argument("--ask", nargs=2, metavar=("output|charger", "OPTION"),
+                      help="change a setting over MQTT, through whoever has the inverter")
     args = parser.parse_args(argv)
+    if args.ask and args.ask[0] not in ("output", "charger"):
+        parser.error("--ask changes output or charger")
+    if args.ask and not args.password_file:
+        parser.error("--ask needs --password-file")
     if not (args.dump or args.once or args.password_file or args.metrics_port):
         parser.error("--password-file or --metrics-port is required to publish")
     if args.control and not args.password_file:
@@ -629,7 +670,14 @@ def main(argv=None):
         password = args.password_file.read_text(encoding="utf-8").strip()
 
         def connect():
-            return Mqtt(args.broker, 1883, args.user, password, args.prefix)
+            return Mqtt(args.broker, 1883, args.user, password, args.prefix, will=not args.ask)
+
+    if args.ask:
+        mqtt = connect()
+        try:
+            return ask(mqtt, f"inverter_1/{args.ask[0]}_source_priority", args.ask[1])
+        finally:
+            mqtt.close()
 
     if args.metrics_port and not (args.dump or args.once):
         metrics = Metrics(args.prefix)
