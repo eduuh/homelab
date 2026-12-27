@@ -60,6 +60,7 @@ This document describes the comprehensive monitoring setup for the Kubernetes cl
 - **File**: `cluster/monitoring/solar-dashboard.yaml`
 - **UID**: `solar-dashboard`
 - **Purpose**: Battery, solar, grid and house load, from Solar Assistant over MQTT (`solar-mqtt-exporter.yaml`)
+- **Not in it**: settings and modes that are text, such as output source priority. mqtt-exporter 1.13.1 drops mixed-case text even with `STATE_VALUES`
 
 ### Alerting Rules
 
