@@ -214,6 +214,18 @@ spec:
             - { name: Cards__Sources__dsa__PublicUrl, value: "https://dsa.eduuh.com" }
             - { name: Cards__Sources__mt5__Url, value: "http://mt5-web.forge.svc.cluster.local/cards.json" }
             - { name: Cards__Sources__mt5__PublicUrl, value: "https://mt5.eduuh.com" }
+            # The model that reads typed answers and writes multiple-choice options
+            # (wira360 Cards:Grader, an OpenAI chat completions call). The key is
+            # optional: without the 1Password item the cards go back to grading
+            # yourself. Change the model here; ReasoningEffort is sent as-is.
+            - { name: Cards__Grader__Model, value: "gpt-5-nano" }
+            - { name: Cards__Grader__ReasoningEffort, value: "minimal" }
+            - name: Cards__Grader__ApiKey
+              valueFrom:
+                secretKeyRef:
+                  name: cards-grader-secret
+                  key: OPENAI_API_KEY
+                  optional: true
             - { name: ForwardedHeaders__KnownNetworks__0, value: "10.244.0.0/16" }
             - { name: ForwardedHeaders__KnownProxies__0, value: "10.10.0.200" }
             # Column encryption for personal data. The keys must be live before
