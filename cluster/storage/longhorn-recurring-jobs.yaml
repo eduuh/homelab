@@ -14,6 +14,7 @@ spec:
   # server at replicas: 0 whose storage was itself a Longhorn PVC.
   groups:
     - default
+    - unmounted
   # 10:00 EAT (cron is UTC on these nodes). Moved from 02:00 UTC on 2026-12-19
   # so the backup's disk and network load runs on solar, not on the battery
   # overnight. See network/homeassistant/README.md "Solar hardware".
@@ -33,6 +34,7 @@ spec:
   task: backup
   groups:
     - default
+    - unmounted
   cron: "30 7 * * 0" # 10:30 EAT Sunday, staggered after the daily 10:00 backup
   retain: 4
   concurrency: 2
@@ -54,6 +56,7 @@ spec:
   # picks up all 11 volumes.
   groups:
     - default
+    - unmounted
   cron: "0 */6 * * *" # Every 6 hours
   retain: 8
   concurrency: 3
@@ -84,6 +87,12 @@ spec:
 # Longhorn counts a block as used until the filesystem says it is free, so
 # without this a volume only ever grows: media-storage held 155G of files and
 # took 445Gi of disk on 2026-12-25.
+#
+# A volume can only be trimmed while a pod has it mounted, and one that is not
+# fails the whole job: its first run, 2026-12-27, trimmed every other volume and
+# still ended Failed over job-scout-data and laptop-home. A volume that is
+# mostly detached goes in the `unmounted` group instead of `default`: backed
+# up and snapshotted the same, never trimmed.
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:

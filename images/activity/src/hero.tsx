@@ -2,7 +2,7 @@
 import {useEffect, type ReactNode} from "react";
 import {useNavigate} from "react-router";
 import {clock} from "./site";
-import {useWide} from "./hooks";
+import {WIDE, useWide} from "./hooks";
 import {useLoaded, useView} from "./page";
 import {Alert, Dots, Icon, Raw, Tabs, type Flag, type TabItem} from "./ui";
 
@@ -31,7 +31,9 @@ export const Strip = ({items}: {items: [k: string, v: ReactNode, old?: Flag][]})
 // The page below the hero. A phone shows the view that is picked, a wide screen all of them: {id, name, bad, body, cls}.
 export interface View extends TabItem { body: ReactNode; cls?: string }
 export function Views({views}: {views: View[]}){
-  const {view, showView} = useView();
+  const {view, home, showView} = useView();
+  // An address that names a view opens at it on a wide screen too, where the view is further down the page.
+  useEffect(() => { if (view !== home && WIDE.matches) showView(view); }, []);
   return <><Tabs label="Part of the page" items={views} value={view} onPick={showView}/>
     {views.map(v => <div key={v.id} id={`part-${v.id}`} className={`view ${v.cls || ""} ${v.id === view ? "" : "off"}`}>{v.body}</div>)}</>;
 }

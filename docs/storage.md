@@ -117,6 +117,12 @@ The first three jobs are in the `default` group, so every volume gets them
 (`recurring-job-group.longhorn.io/default=enabled`) unless it is moved to
 another group. Media, CI runner and Prometheus volumes are in `no-backup`.
 
+`filesystem-trim` (11:00 UTC Sunday) runs on `default` and `no-backup`. It can
+only trim a volume a pod has mounted, and one detached volume fails the whole
+job. A volume that is mostly detached (`job-scout-data`, the old `laptop-home`)
+goes in `unmounted`, labelled on the PVC like `no-backup` below: the first
+three jobs cover that group too, the trim does not.
+
 ### Opting a Volume Out of Backups
 
 Label the PVC. Without the `source` label Longhorn ignores the other one:
