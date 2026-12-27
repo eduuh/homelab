@@ -47,6 +47,10 @@
 
 alias: Inverter — grid carries heavy loads
 id: inverter_grid_assist_high_load
+# Paused 2026-12-27, so heavy loads stay on the battery when solar falls short.
+# Turning it on in the UI lasts until the next restart; delete this line in the
+# appliance's automations.yaml as well to bring it back for good.
+initial_state: false
 description: >-
   Above 900 W for 10 seconds, hand the load to healthy mains so the battery is
   spared, even while solar is available.
