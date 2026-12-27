@@ -220,6 +220,83 @@ spec:
                 name: typing-web
                 port: { name: http }
 ---
+# The flashcards study app (wira360 apps/cards-web). Bootstrapped on :latest;
+# wira360's publish workflow pins it to sha-<short>@sha256 the first time it
+# builds it. It calls forge-api's anonymous /graphql/cards, so like that API
+# it is for the LAN and Tailscale only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cards-web
+  namespace: forge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cards-web
+  template:
+    metadata:
+      labels:
+        app: cards-web
+    spec:
+      imagePullSecrets:
+        - name: forge-registry-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/eduuh/cards-web:latest
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cards-web
+  namespace: forge
+spec:
+  selector:
+    app: cards-web
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cards-web
+  namespace: forge
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [cards.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: cards.eduuh.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: cards-web
+                port: { name: http }
+---
 # Bootstrapped on :latest; wira360's publish workflows pin each to
 # sha-<short>@sha256 the first time they build it.
 apiVersion: apps/v1
