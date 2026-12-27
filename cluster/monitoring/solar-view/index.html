@@ -179,6 +179,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
     <div class="top" style="margin:20px 0 12px"><div id="by"></div></div>
     <div class="stack">
       <section class="panel"><div class="top"><h2 id="t-title"></h2><div class="legend" data-legend="energy"></div></div><div class="chart" id="t-chart" style="height:270px"></div></section>
+      <section class="panel"><div class="top"><h2>Highest load each day</h2></div><div class="chart" id="t-peak" style="height:190px"></div></section>
       <section class="panel"><div class="scroll" tabindex="0" aria-label="Totals table"><table id="t-table"></table></div>
         <p class="note">Without grid is the share of the power used that did not have to come from the grid. Days marked – have no usable readings: Solar Assistant was off, or stuck repeating one value for more than two hours, as from 22 to 29 November. Months leave those days out.</p></section>
     </div>
@@ -590,16 +591,21 @@ async function totals() {
     const [past, r] = await Promise.all([range(`sum(increase(${ENERGY[k]}[1d]))`, FIRST + DAY, last, DAY), instant(`sum(increase(${ENERGY[k]}[${Math.max(60, t - last)}s]))`, t)]);
     const map = new Map(past.map(([at, v]) => [at - DAY, v])); if (r.length) map.set(last, +r[0].value[1]); return map;
   }));
+  const [high, highNow] = await Promise.all([range("max(max_over_time(solar_load_power[1d]))", FIRST + DAY, last, DAY), instant(`max(max_over_time(solar_load_power[${Math.max(60, t - last)}s]))`, t)]);
+  const peak = new Map(high.map(([at, v]) => [at - DAY, v])); if (highNow.length) peak.set(last, +highNow[0].value[1]);
   const bad = new Map((await range(`count_over_time(${stuck(3600)}[1d:1h])`, FIRST + DAY, last, DAY)).map(([at, n]) => [at - DAY, n]));
-  for (const map of got) for (const [d, n] of bad) if (n > 2) map.delete(d);
+  for (const map of [...got, peak]) for (const [d, n] of bad) if (n > 2) map.delete(d);
   let rows = [];
-  for (let d = FIRST; d <= last; d += DAY) rows.push({ at: d, label: time(d, DM), long: time(d, { weekday: "short", ...DM }), values: Object.fromEntries(keys.map((k, i) => [k, got[i].get(d) ?? null])) });
+  for (let d = FIRST; d <= last; d += DAY) rows.push({ at: d, label: time(d, DM), long: time(d, { weekday: "short", ...DM }), values: { ...Object.fromEntries(keys.map((k, i) => [k, got[i].get(d) ?? null])), peak: peak.get(d) ?? null } });
+  // A day's point sits at its end, where the daily charts put theirs.
+  line($("t-peak"), [["Highest load", "house", rows.filter(r => r.values.peak != null).map(r => [r.at + DAY, r.values.peak])]], { t0: FIRST, t1: last + DAY, step: DAY, fmt: W, axis: kw, lo: 0, area: true });
   if (by === "Months") {
     const months = new Map();
     for (const r of rows) {
       const id = time(r.at, { month: "long", year: "numeric" });
       const g = months.get(id) || { label: time(r.at, { month: "short" }), long: id, values: Object.fromEntries(keys.map(k => [k, null])) };
       for (const k of keys) if (r.values[k] != null) g.values[k] = (g.values[k] || 0) + r.values[k];
+      if (r.values.peak != null) g.values.peak = Math.max(g.values.peak ?? 0, r.values.peak);
       months.set(id, g);
     }
     rows = [...months.values()]; rows[0].long += ", from the 9th"; rows.at(-1).long += ", so far";
@@ -607,8 +613,8 @@ async function totals() {
   $("t-title").textContent = by === "Months" ? "Energy by month, kWh" : "Energy by day, last 30 days, kWh";
   bars($("t-chart"), by === "Months" ? rows : rows.slice(-30), [["used", "Used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"], ["out", "From battery", "battery"]], v => `${v.toFixed(1)} kWh`);
   const share = v => v.used > .05 && v.grid != null ? `${Math.round(Math.max(0, 1 - v.grid / v.used) * 100)}%` : "–";
-  $("t-table").innerHTML = `<thead><tr><th>${by === "Months" ? "Month" : "Day"}</th><th>Used</th><th>Solar made</th><th>From grid</th><th>Without grid</th><th>Into battery</th><th>Out of battery</th></tr></thead><tbody>` +
-    rows.slice().reverse().map(({ long, values: v }) => `<tr><td>${long}</td><td>${kwh(v.used)}</td><td>${kwh(v.solar)}</td><td>${kwh(v.grid)}</td><td>${share(v)}</td><td>${kwh(v.into)}</td><td>${kwh(v.out)}</td></tr>`).join("") + "</tbody>";
+  $("t-table").innerHTML = `<thead><tr><th>${by === "Months" ? "Month" : "Day"}</th><th>Used</th><th>Solar made</th><th>From grid</th><th>Without grid</th><th>Into battery</th><th>Out of battery</th><th>Highest load</th></tr></thead><tbody>` +
+    rows.slice().reverse().map(({ long, values: v }) => `<tr><td>${long}</td><td>${kwh(v.used)}</td><td>${kwh(v.solar)}</td><td>${kwh(v.grid)}</td><td>${share(v)}</td><td>${kwh(v.into)}</td><td>${kwh(v.out)}</td><td>${v.peak == null ? "–" : W(v.peak)}</td></tr>`).join("") + "</tbody>";
 }
 
 /* ---- tabs ---- */
