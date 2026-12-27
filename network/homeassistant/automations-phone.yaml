@@ -34,9 +34,12 @@ triggers:
     value_template: >-
       {{ (now() - states.sensor.sm_s918b_battery_level.last_reported).total_seconds() > 14400 }}
     id: stale
+  # Same threshold as `stale`, so this can only fire after a stale spell. At 900
+  # it fired after every 15 quiet minutes: 53 false "reporting again" alerts in
+  # 3 days (2026-12-27).
   - trigger: template
     value_template: >-
-      {{ (now() - states.sensor.sm_s918b_battery_level.last_reported).total_seconds() < 900 }}
+      {{ (now() - states.sensor.sm_s918b_battery_level.last_reported).total_seconds() < 14400 }}
     id: back
 conditions: []
 actions:

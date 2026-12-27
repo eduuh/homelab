@@ -36,6 +36,7 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `rest-command.yaml` | the push to ntfy, critical alerts only | `homelab/rest_command.yaml` + `!include` |
 | `automations-power.yaml` | 4 automations: episode, tiers, shedding, startup | merged into `automations.yaml` |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
+| `automations-zigbee.yaml` | 1 automation: unusual usage on the Zigbee plugs | same |
 | `recorder.yaml` | history retention: 365 days | `homelab/recorder.yaml` + `recorder: !include` |
 | `exposed-entities.md` | what Assist and MCP can see | `.storage/homeassistant.exposed_entities` |
 
