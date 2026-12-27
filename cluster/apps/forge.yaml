@@ -237,7 +237,7 @@ spec:
             # optional: without the 1Password item the cards go back to grading
             # yourself. Change the model here. Cards__Grader__ReasoningEffort is
             # sent as-is when set; this model refuses "minimal".
-            - { name: Cards__Grader__Model, value: "gpt-5.4-nano" }
+            - { name: Cards__Grader__Model, value: "gpt-6-luna" }
             - name: Cards__Grader__ApiKey
               valueFrom:
                 secretKeyRef:
