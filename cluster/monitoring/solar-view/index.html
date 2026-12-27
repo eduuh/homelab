@@ -491,10 +491,17 @@ async function day() {
   ]);
 }
 const ENERGY = { used: "solar_load_energy", solar: "solar_pv_energy", grid: "solar_grid_energy_in", into: "solar_battery_energy_in", out: "solar_battery_energy_out" };
+// kWh added over a span, as the sum of five-minute steps rather than increase().
+// A step of MAX_STEP_KWH or more is no reading (the inverter cannot make it): it
+// is the counter changing publisher, as on 2026-12-27 when Solar Assistant's
+// 51 kWh came back over the bridge's 0 and increase() counted it as a day's sun.
+// A step down is a restart from 0. Both are left out.
+const MAX_STEP_KWH = 3;
+const added = (selector, over) => `sum_over_time((delta(${selector}[5m]) keep_metric_names >= 0 < ${MAX_STEP_KWH})[${over}:5m])`;
 async function today(k) {
   const t = nowS(), start = midnight(t), span = Math.max(60, t - start);
   // All five counters in one query: the store answers four requests at a time.
-  const sums = async (over, at) => Object.fromEntries((await instant(`sum by (__name__)(increase({__name__=~"${Object.values(ENERGY).join("|")}"}[${over}s]) keep_metric_names)`, at)).map(r => [r.metric.__name__, +r.value[1]]));
+  const sums = async (over, at) => Object.fromEntries((await instant(`sum by (__name__)(${added(`{__name__=~"${Object.values(ENERGY).join("|")}"}`, `${over}s`)} keep_metric_names)`, at)).map(r => [r.metric.__name__, +r.value[1]]));
   const peak = async metric => {
     const [v, at] = await Promise.all([instant(`max(max_over_time(${metric}[${span}s]))`, t), instant(`max(tmax_over_time(${metric}[${span}s]))`, t)]);
     return v.length && at.length && +v[0].value[1] > 0 ? [W(+v[0].value[1]).split(" "), `at ${time(+at[0].value[1], HM)}`] : [["–", ""], "&nbsp;"];
@@ -550,7 +557,7 @@ let by = "Days";
 async function totals() {
   const t = nowS(), last = midnight(t), keys = Object.keys(ENERGY);
   const got = await Promise.all(keys.map(async k => {
-    const [past, r] = await Promise.all([range(`sum(increase(${ENERGY[k]}[1d]))`, FIRST + DAY, last, DAY), instant(`sum(increase(${ENERGY[k]}[${Math.max(60, t - last)}s]))`, t)]);
+    const [past, r] = await Promise.all([range(`sum(${added(ENERGY[k], "1d")})`, FIRST + DAY, last, DAY), instant(`sum(${added(ENERGY[k], `${Math.max(60, t - last)}s`)})`, t)]);
     const map = new Map(past.map(([at, v]) => [at - DAY, v])); if (r.length) map.set(last, +r[0].value[1]); return map;
   }));
   const bad = new Map((await range(`count_over_time(${stuck(3600)}[1d:1h])`, FIRST + DAY, last, DAY)).map(([at, n]) => [at - DAY, n]));
