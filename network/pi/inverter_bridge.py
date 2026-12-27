@@ -10,13 +10,17 @@ in place of Solar Assistant, in one of two spots:
 Same MQTT topics and value formats, so Home Assistant and power_guard.py read it
 unchanged. --metrics-port serves the same readings to Prometheus as inverter_*.
 
-READ ONLY. It sends Modbus functions 3 and 4 and has no code for any other, so
-it cannot change an inverter setting. Neither can Home Assistant while it runs:
-nothing listens on the /set topics.
+Read only unless started with --control. Then Home Assistant can change the two
+settings in WRITABLE, output and charger source priority, over Solar Assistant's
+/set topics. Nothing else can be written: no battery voltage, cutoff or type, as a
+bad value there reaches a lithium bank.
 
   inverter_bridge.py --dump   print every raw register once and exit
   inverter_bridge.py --once   print the decoded topics once and exit
   inverter_bridge.py          publish forever
+  inverter_bridge.py --ask output "Utility first"
+                              ask whoever has the inverter, over MQTT like Home
+                              Assistant, and wait until it reports the change
 
 Not published, because the inverter does not report them or their register is not
 confirmed yet: weather and forecast, Pi health, generator charge current, power
@@ -28,14 +32,16 @@ a count of our own would show up in Home Assistant as a false jump when Solar
 Assistant takes over again. They pause while this runs. /metrics has the inverter's
 own lifetime counters instead.
 
-Home Assistant's discovery documents are left as Solar Assistant announced them;
-a broker restart loses them until Solar Assistant runs again.
+With --control it announces those two settings to Home Assistant itself. The other
+discovery documents are left as Solar Assistant announced them; a broker restart
+loses them until Solar Assistant runs again.
 
 Standard library only. Protocol: "Growatt OffGrid SPF5000 Modbus RS485 RTU
 Protocol" V0.11, a copy of which is in github.com/eduuh/growatt_exporter.
 """
 
 import argparse
+import json
 import os
 import select
 import signal
@@ -47,7 +53,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-READ_HOLDING, READ_INPUT = 3, 4
+READ_HOLDING, READ_INPUT, WRITE_ONE = 3, 4, 6
 BLOCK = 45  # a read may not cross a multiple of 45 registers
 
 
@@ -162,6 +168,41 @@ DEVICE_MODE = {
 }
 
 
+# What --control may change: topic suffix -> register, options. Solar/Utility/Battery
+# is left out: the inverter accepts it and keeps its old mode.
+WRITABLE = {
+    "inverter_1/output_source_priority": (1, {n: OUTPUT_PRIORITY[n] for n in (0, 1, 2)}),
+    "inverter_1/charger_source_priority": (2, CHARGER_PRIORITY),
+}
+
+
+def write_request(register, value, unit=1):
+    if not any(register == reg and value in options for reg, options in WRITABLE.values()):
+        raise ValueError(f"writing {value} to register {register} is not allowed")
+    body = struct.pack(">BBHH", unit, WRITE_ONE, register, value)
+    return body + crc16(body)
+
+
+def change_setting(port, suffix, option, tries=3):
+    """Set one WRITABLE setting. Returns whether it had to be changed.
+
+    Only reading the register back counts as success: this inverter can acknowledge
+    a write and discard it, and a lost acknowledgement does not mean it failed.
+    """
+    register, options = WRITABLE[suffix]
+    wanted = next((value for value, name in options.items() if name == option), None)
+    if wanted is None:
+        raise ModbusError(f"{suffix}: {option!r} is not an option")
+    if read(port, READ_HOLDING, register, 1)[0] == wanted:
+        return False
+    message = write_request(register, wanted)
+    for _ in range(tries):
+        port.exchange(message, len(message))
+        if read(port, READ_HOLDING, register, 1)[0] == wanted:
+            return True
+    raise ModbusError(f"{suffix}: the inverter did not take {option!r}")
+
+
 def u32(regs, i):
     return regs[i] << 16 | regs[i + 1]
 
@@ -248,17 +289,20 @@ def decode_settings(regs):
 
 
 class Mqtt:
-    """As much of MQTT 3.1.1 as this needs: a will and retained QoS 0."""
+    """As much of MQTT 3.1.1 as this needs: a will, retained QoS 0, and commands."""
 
     KEEPALIVE = 30
 
-    def __init__(self, host, port, user, password, prefix):
-        self.prefix = prefix
+    def __init__(self, host, port, user, password, prefix, will=True):
+        """Without `will` it is a guest: it never touches the status topic."""
+        self.prefix, self.will = prefix, will
         self.sock = socket.create_connection((host, port), timeout=10)
         self.buffer = b""
-        status = self.text(f"{prefix}/status")
-        payload = (self.text("MQTT") + bytes([4, 0b11100110]) + struct.pack(">H", self.KEEPALIVE)
-                   + self.text(f"inverter-bridge-{os.getpid()}") + status + self.text("offline")
+        self.commands = {}  # topic suffix -> the last value asked for
+        last_words = self.text(f"{prefix}/status") + self.text("offline") if will else b""
+        payload = (self.text("MQTT") + bytes([4, 0b11100110 if will else 0b11000010])
+                   + struct.pack(">H", self.KEEPALIVE)
+                   + self.text(f"inverter-{'bridge' if will else 'ask'}-{os.getpid()}") + last_words
                    + self.text(user) + self.text(password))
         self.send(0x10, payload)
         kind, body = self.receive(10)
@@ -301,8 +345,8 @@ class Mqtt:
         """The next packet, or (None, b"") if none comes in time."""
         deadline = time.monotonic() + timeout
         while (found := self.packet()) is None:
-            left = deadline - time.monotonic()
-            if left <= 0 or not select.select([self.sock], [], [], left)[0]:
+            left = max(0.0, deadline - time.monotonic())
+            if not select.select([self.sock], [], [], left)[0]:
                 return None, b""
             data = self.sock.recv(65536)
             if not data:
@@ -311,18 +355,84 @@ class Mqtt:
         return found
 
     def publish(self, suffix, value):
-        self.send(0x31, self.text(f"{self.prefix}/{suffix}") + str(value).encode())
+        self.publish_to(f"{self.prefix}/{suffix}", value)
+
+    def publish_to(self, topic, value):
+        self.send(0x31, self.text(topic) + str(value).encode())
+
+    def accept_commands(self):
+        """Announce the WRITABLE settings to Home Assistant and listen for changes.
+
+        Solar Assistant's own topics and unique ids, so the entities stay the same.
+        """
+        for suffix, (_, options) in WRITABLE.items():
+            unique_id = f"{self.prefix}_{suffix.replace('/', '_')}"
+            self.publish_to(f"homeassistant/select/{unique_id}/config", json.dumps({
+                "name": suffix.split("/")[1].replace("_", " ").capitalize(),
+                "unique_id": unique_id,
+                "state_topic": f"{self.prefix}/{suffix}/state",
+                "command_topic": f"{self.prefix}/{suffix}/set",
+                "availability_topic": f"{self.prefix}/status",
+                "options": list(options.values()),
+                "entity_category": "config",
+                "device": {"identifiers": [self.prefix], "name": "Growatt SPF/SPE",
+                           "manufacturer": "Growatt", "model": "Growatt SPF/SPE"},
+            }))
+        self.send(0x82, struct.pack(">H", 1) + b"".join(
+            self.text(f"{self.prefix}/{suffix}/set") + b"\0" for suffix in WRITABLE))
+
+    def collect(self):
+        """Take in what the broker sent, keeping commands. Raises once it has gone."""
+        while (packet := self.receive(0))[0] is not None:
+            kind, body = packet
+            if kind == 0x90 and 0x80 in body[2:]:
+                print("broker refused the /set topics, no control", flush=True)
+            # 0x30 exactly: 0x31 is a retained command, an old one to be ignored.
+            if kind == 0x30:
+                size = struct.unpack(">H", body[:2])[0]
+                topic = body[2:2 + size].decode("utf-8", "replace")
+                suffix = topic.removeprefix(f"{self.prefix}/").removesuffix("/set")
+                if suffix in WRITABLE:
+                    self.commands[suffix] = body[2 + size:].decode("utf-8", "replace")
 
     def keep_alive(self):
-        """Ping, and drop what the broker sent. Raises once it has gone."""
         self.send(0xC0)
-        while self.receive(0)[0] is not None:
-            pass
+        self.collect()
 
     def close(self):
-        self.publish("status", "offline")
+        if self.will:
+            self.publish("status", "offline")
         self.send(0xE0)
         self.sock.close()
+
+
+def ask(mqtt, suffix, option, timeout=30):
+    """Ask for a WRITABLE setting over MQTT. Returns 0 once the inverter reports it."""
+    if option not in WRITABLE[suffix][1].values():
+        print(f"options: {', '.join(WRITABLE[suffix][1].values())}")
+        return 2
+    status, state = f"{mqtt.prefix}/status", f"{mqtt.prefix}/{suffix}/state"
+    seen, asked, deadline = {}, False, time.monotonic() + timeout
+    mqtt.send(0x82, struct.pack(">H", 1) + b"".join(mqtt.text(topic) + b"\0" for topic in (status, state)))
+    while (left := deadline - time.monotonic()) > 0:
+        kind, body = mqtt.receive(left)
+        if kind not in (0x30, 0x31):
+            continue
+        size = struct.unpack(">H", body[:2])[0]
+        seen[body[2:2 + size].decode()] = body[2 + size:].decode()
+        if len(seen) < 2:
+            continue
+        if seen[status] != "online":
+            break
+        if seen[state] == option:
+            print(f"{suffix}: {'now' if asked else 'already'} {option}")
+            return 0
+        if not asked:
+            print(f"{suffix}: {seen[state]}, asking for {option}", flush=True)
+            mqtt.send(0x30, mqtt.text(f"{mqtt.prefix}/{suffix}/set") + option.encode())  # not retained
+            asked = True
+    print(f"failed: status {seen.get(status)}, {suffix} {seen.get(state)}")
+    return 1
 
 
 # -------------------------------------------------------------- prometheus --
@@ -414,11 +524,38 @@ class Bridge:
     SETTINGS_EVERY = 6  # readings
     GIVE_UP = 60  # seconds without publishing a reading before it exits as failed
 
-    def __init__(self, port, connect, capacity):
+    def __init__(self, port, connect, capacity, control=False):
         self.port = port
         self.connect = connect
         self.capacity = capacity
+        self.control = control
         self.mqtt = None
+
+    def lost_broker(self, exc):
+        print(f"broker: {exc}", flush=True)
+        if self.mqtt is not None:
+            self.mqtt.sock.close()
+            self.mqtt = None
+
+    def obey(self):
+        """Carry out what Home Assistant asked for. Returns True if it asked at all:
+        the settings are then read and published again, so it shows what the inverter
+        really has, also after a refusal."""
+        if not self.control or self.mqtt is None:
+            return False
+        try:
+            self.mqtt.collect()
+        except OSError as exc:
+            self.lost_broker(exc)
+            return False
+        commands, self.mqtt.commands = self.mqtt.commands, {}
+        for suffix, option in commands.items():
+            try:
+                changed = change_setting(self.port, suffix, option)
+                print(f"{suffix}: {'set to' if changed else 'already'} {option}", flush=True)
+            except ModbusError as exc:
+                print(f"command failed: {exc}", flush=True)
+        return bool(commands)
 
     def publish(self, values):
         """Returns False when the broker is away; the next round reconnects."""
@@ -427,16 +564,15 @@ class Bridge:
                 self.mqtt = self.connect()
                 self.mqtt.publish("status", "online")
                 self.mqtt.publish("battery_1/capacity/state", self.capacity)
+                if self.control:
+                    self.mqtt.accept_commands()
                 print("connected to the broker", flush=True)
             for topic, value in values.items():
                 self.mqtt.publish(f"{topic}/state", value)
             self.mqtt.keep_alive()
             return True
         except OSError as exc:
-            print(f"broker: {exc}", flush=True)
-            if self.mqtt is not None:
-                self.mqtt.sock.close()
-                self.mqtt = None
+            self.lost_broker(exc)
             return False
 
     def run(self):
@@ -444,8 +580,9 @@ class Bridge:
         while True:
             started = time.monotonic()
             try:
+                asked = self.obey()
                 values = read_readings(self.port)
-                if count % self.SETTINGS_EVERY == 0:
+                if asked or count % self.SETTINGS_EVERY == 0:
                     values.update(read_settings(self.port))
                 if self.publish(values):
                     good, count = time.monotonic(), count + 1
@@ -463,8 +600,8 @@ class MetricsBridge(Bridge):
     """For the container, where there is nothing to hand the port back to: it never
     gives up, waits for a missing cable, and needs the broker for MQTT only."""
 
-    def __init__(self, open_port, connect, capacity, metrics):
-        super().__init__(None, connect, capacity)
+    def __init__(self, open_port, connect, capacity, metrics, control=False):
+        super().__init__(None, connect, capacity, control)
         self.open_port = open_port
         self.metrics = metrics
 
@@ -474,9 +611,10 @@ class MetricsBridge(Bridge):
             if self.port is None:
                 self.port = self.open_port()
                 print("serial port open", flush=True)
+            asked = self.obey()
             regs = read_input(self.port)
             values = decode_readings(regs)
-            if count % self.SETTINGS_EVERY == 0:
+            if asked or count % self.SETTINGS_EVERY == 0:
                 values.update(read_settings(self.port))
         except ModbusError as exc:
             print(f"inverter: {exc}", flush=True)
@@ -509,12 +647,22 @@ def main(argv=None):
     parser.add_argument("--prefix", default="solar_assistant", help="first element of every topic")
     parser.add_argument("--capacity", type=float, default=5.1, help="battery size in kWh")
     parser.add_argument("--metrics-port", type=int, help="serve Prometheus here; MQTT is then optional")
+    parser.add_argument("--control", action="store_true",
+                        help="let Home Assistant change output and charger source priority")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dump", action="store_true", help="print every raw register once and exit")
     mode.add_argument("--once", action="store_true", help="print the decoded topics once and exit")
+    mode.add_argument("--ask", nargs=2, metavar=("output|charger", "OPTION"),
+                      help="change a setting over MQTT, through whoever has the inverter")
     args = parser.parse_args(argv)
+    if args.ask and args.ask[0] not in ("output", "charger"):
+        parser.error("--ask changes output or charger")
+    if args.ask and not args.password_file:
+        parser.error("--ask needs --password-file")
     if not (args.dump or args.once or args.password_file or args.metrics_port):
         parser.error("--password-file or --metrics-port is required to publish")
+    if args.control and not args.password_file:
+        parser.error("--control needs --password-file")
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     connect = None
@@ -522,12 +670,19 @@ def main(argv=None):
         password = args.password_file.read_text(encoding="utf-8").strip()
 
         def connect():
-            return Mqtt(args.broker, 1883, args.user, password, args.prefix)
+            return Mqtt(args.broker, 1883, args.user, password, args.prefix, will=not args.ask)
+
+    if args.ask:
+        mqtt = connect()
+        try:
+            return ask(mqtt, f"inverter_1/{args.ask[0]}_source_priority", args.ask[1])
+        finally:
+            mqtt.close()
 
     if args.metrics_port and not (args.dump or args.once):
         metrics = Metrics(args.prefix)
         metrics.serve(args.metrics_port)
-        bridge = MetricsBridge(lambda: Port(args.port), connect, args.capacity, metrics)
+        bridge = MetricsBridge(lambda: Port(args.port), connect, args.capacity, metrics, args.control)
         try:
             bridge.run()
         finally:
@@ -543,7 +698,7 @@ def main(argv=None):
             for topic, value in sorted({**read_readings(port), **read_settings(port)}.items()):
                 print(topic, value)
         else:
-            bridge = Bridge(port, connect, args.capacity)
+            bridge = Bridge(port, connect, args.capacity, args.control)
             return bridge.run()
     finally:
         port.close()

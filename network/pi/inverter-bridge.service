@@ -6,7 +6,7 @@
 #
 # Do not just stop this one: then nothing reads the battery.
 [Unit]
-Description=Growatt inverter to MQTT, read only
+Description=Growatt inverter to MQTT and its two modes back
 # One serial port, one reader: starting either stops the other first.
 Conflicts=influx-bridge.service
 After=influx-bridge.service mosquitto.service
@@ -16,7 +16,7 @@ StartLimitBurst=3
 OnFailure=influx-bridge.service
 
 [Service]
-ExecStart=/usr/bin/python3 -I /opt/homelab/inverter_bridge.py --password-file ${CREDENTIALS_DIRECTORY}/mqtt
+ExecStart=/usr/bin/python3 -I /opt/homelab/inverter_bridge.py --control --password-file ${CREDENTIALS_DIRECTORY}/mqtt
 LoadCredential=mqtt:/etc/inverter-bridge.pass
 Restart=on-failure
 RestartSec=5

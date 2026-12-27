@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Install (or update) the read-only inverter bridge on the Solar Assistant Pi.
+# Install (or update) the inverter bridge on the Solar Assistant Pi.
 # Idempotent. It installs only: Solar Assistant keeps running until you switch,
 # as network/pi/inverter-bridge.service describes.
 
