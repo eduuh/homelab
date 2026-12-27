@@ -56,6 +56,11 @@ This document describes the comprehensive monitoring setup for the Kubernetes cl
   - Performance (request duration, connection states)
   - Ingresses (request rates per ingress)
 
+#### 4. Solar and Battery
+- **File**: `cluster/monitoring/solar-dashboard.yaml`
+- **UID**: `solar-dashboard`
+- **Purpose**: Battery, solar, grid and house load, from Solar Assistant over MQTT (`solar-mqtt-exporter.yaml`)
+
 ### Alerting Rules
 
 **File**: `cluster/monitoring/cluster-alerts.yaml`
@@ -98,6 +103,7 @@ All dashboards are automatically loaded into Grafana via the sidecar mechanism:
    - `longhorn, storage` - Longhorn Storage
    - `ingress, nginx, networking` - Ingress-Nginx
    - `opnsense, firewall, network` - OPNsense (existing)
+   - `solar, battery, power` - Solar and Battery
 
 ## Accessing Alerts
 
