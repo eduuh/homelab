@@ -63,9 +63,10 @@ spec:
             description: "Volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) has been faulted for more than 5 minutes. Data may be at risk."
 
         # The excluded PVCs are mounted only by CronJobs (etcd-snapshot.yaml,
-        # job-scout.yaml), so they are detached between runs.
+        # job-scout.yaml), so they are detached between runs. laptop-home is the
+        # laptop's old volume, kept unmounted until laptop.yaml deletes it.
         - alert: LonghornVolumeDetached
-          expr: longhorn_volume_state{state="detached", pvc!~"etcd-snapshots|job-scout-data"} == 1
+          expr: longhorn_volume_state{state="detached", pvc!~"etcd-snapshots|job-scout-data|laptop-home"} == 1
           for: 10m
           labels:
             severity: warning
