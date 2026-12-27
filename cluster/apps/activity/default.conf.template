@@ -152,7 +152,7 @@ server {
   }
   # Deploy now. The token can start any wira360 workflow, so the workflow, the products and every input but the
   # branch are fixed here. A browser always sends Origin with a POST, so no other site can press the button.
-  location ~ ^/api/deploy/app/(?<product>changed|forge-web|forge-api-host|sokoni-web|admin-web|typing-web|hotspot-web|portfolio-web)$ {
+  location ~ ^/api/deploy/app/(?<product>changed|forge-web|forge-api-host|sokoni-web|admin-web|typing-web|hotspot-web|portfolio-web|cards-web)$ {
     limit_except POST { deny all; }
     if ($http_origin != "https://activity.eduuh.com") { return 403; }
     if ($deploy_branch = "!") { return 400; }

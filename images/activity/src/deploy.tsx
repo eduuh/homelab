@@ -11,7 +11,7 @@ import {Card, Empty, Glyph, Long, type IconName} from "./ui";
 export {PROMOTED, loadBuilds, loadJobs, loadRuns} from "./sources";
 
 const CHANGED = "changed";
-export const APPS: Record<string, string> = {"forge-web":"Forge", "forge-api-host":"Forge API", "sokoni-web":"Sokoni", "admin-web":"Admin", "typing-web":"Typing", "hotspot-web":"Hotspot", "portfolio-web":"Portfolio"};
+export const APPS: Record<string, string> = {"forge-web":"Forge", "forge-api-host":"Forge API", "sokoni-web":"Sokoni", "admin-web":"Admin", "typing-web":"Typing", "hotspot-web":"Hotspot", "portfolio-web":"Portfolio", "cards-web":"Cards"};
 export const SITES: Record<string, string> = {"blog-web":"Blog", "dsa-web":"Byte Safari", "personal-web":"Work", "docs-web":"Docs"};
 // Content Release also uploads these to Cloudflare, where the public reads them.
 const PUBLIC = ["blog-web", "dsa-web"];
