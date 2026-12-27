@@ -85,6 +85,10 @@ spec:
   ingress:
     - from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+        # The dashboard's up/down check (cluster/apps/activity/apps.json). Without
+        # this the page works and the dashboard still shows it as down.
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: glance } }
+          podSelector: { matchLabels: { app: blackbox } }
       ports:
         - { port: 8080, protocol: TCP }
 ---
