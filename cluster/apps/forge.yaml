@@ -189,6 +189,24 @@ spec:
                 secretKeyRef:
                   name: forge-secret
                   key: MCP_OAUTH_CLIENT_SECRET
+            # Sokoni's own OAuth server, behind /sokoni/mcp. Local AI tools (Claude
+            # Code and the like) on the LAN or the tailnet reach it on this host;
+            # it is not on the public tunnel, so claude.ai cannot. The secret is
+            # optional: until 1Password has the item, api-host starts without it
+            # and /sokoni/oauth/authorize answers "not configured".
+            - { name: Auth__McpRedirects__sokoni, value: "https://forge-api.eduuh.com/sokoni/oauth/authorize/continue" }
+            - name: Sokoni__Mcp__OAuth__ClientId
+              valueFrom:
+                secretKeyRef:
+                  name: sokoni-mcp-secret
+                  key: CLIENT_ID
+                  optional: true
+            - name: Sokoni__Mcp__OAuth__ClientSecret
+              valueFrom:
+                secretKeyRef:
+                  name: sokoni-mcp-secret
+                  key: CLIENT_SECRET
+                  optional: true
             - { name: Auth__AllowedApps__forge, value: "https://forge.eduuh.com" }
             - { name: Auth__AllowedApps__sokoni, value: "https://sokoni.eduuh.com" }
             - { name: Auth__AllowedApps__admin, value: "https://admin.eduuh.com" }
