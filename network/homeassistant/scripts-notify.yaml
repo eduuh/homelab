@@ -3,25 +3,23 @@
 # Paste into scripts.yaml, or Settings -> Automations & Scenes -> Scripts ->
 # Edit in YAML.
 #
-# Why a script rather than notifying directly from each automation: the phone
-# does not exist yet. When the companion app is installed, exactly one file
-# changes and every alert starts arriving on the phone. Without this, the
-# upgrade means editing every automation and getting the platform-specific
-# push payload right in each one.
+# Only `critical` reaches a phone, through the ntfy app (rest-command.yaml).
+# Everything is still written to Home Assistant's own notification list, so
+# `warning` and `info` are a record to look at, not an interruption. Until
+# 2026-12-27 they were pushed too: 2,577 of 2,621 alerts in 30 days, which
+# buried the 44 that mattered.
 #
-# It degrades on purpose. `notify.notify` fans out to whatever notify platforms
-# are registered; with no companion app that is nothing, so the call errors and
-# `continue_on_error` swallows it. The persistent_notification always runs, so
-# the UI keeps a record either way and nothing silently vanishes.
+# If ntfy does not take the message (no internet, ntfy.sh down), it goes to the
+# companion apps instead. They can be reached over the LAN alone.
 
 power_notify:
   alias: Power notify
   mode: parallel
   max: 10
   description: >-
-    Single delivery point for power alerts. severity: critical | warning | info.
-    critical is the only one that should ever break through a silenced phone —
-    reserve it for "act now or the servers go down".
+    Single delivery point for alerts. severity: critical | warning | info.
+    Only critical is pushed to the phone (ntfy); the rest is recorded in Home
+    Assistant. Reserve critical for "act now".
   fields:
     title:
       description: Short headline
@@ -47,54 +45,48 @@ power_notify:
       selector: { text: }
 
   sequence:
-    # Always recorded in the UI, whether or not push works.
+    # Always recorded in the UI, whatever the severity.
     - action: persistent_notification.create
       data:
         notification_id: "{{ tag | default('power') }}"
         title: "{{ title }}"
         message: "{{ message }}"
 
-    # Who gets it, by severity.
-    #
-    # `notify.notify` fans out to EVERY registered companion app. That is the
-    # right behaviour for critical and the wrong behaviour for everything else:
-    # the moment a second person signs in, they would start receiving the daily
-    # solar summary and every 50%-battery notice — and the 20% critical alert is
-    # deliberately built to break through a silenced phone at 3am.
-    #
-    # So critical keeps the fan-out, and anything routine goes to one device.
-    # Expressed this way round on purpose: a phone added later is automatically
-    # included in "wake everybody" and automatically excluded from the noise,
-    # with no edit here. Adding a household member should never be the reason
-    # someone gets woken at 3am about nothing.
-    - variables:
-        delivery: >-
-          {{ 'notify.notify' if severity == 'critical'
-             else 'notify.mobile_app_sm_s918b' }}
+    - if:
+        - condition: template
+          value_template: "{{ severity | default('warning') == 'critical' }}"
+      then:
+        - action: rest_command.ntfy_critical
+          continue_on_error: true
+          response_variable: ntfy
+          data:
+            title: "{{ title }}"
+            message: "{{ message }}"
 
-    # Push. Keys for both platforms are sent together; each ignores the other's.
-    #   Android — channel/importance/ttl/priority
-    #   iOS     — push.interruption-level, push.sound.critical
-    - action: "{{ delivery }}"
-      continue_on_error: true
-      data:
-        title: "{{ title }}"
-        message: "{{ message }}"
-        data:
-          tag: "{{ tag | default('power') }}"
-          channel: "{{ 'Power critical' if severity == 'critical' else 'Power' }}"
-          importance: "{{ 'high' if severity in ['critical', 'warning'] else 'default' }}"
-          # ttl 0 means "deliver now or drop". At normal priority a dozing phone
-          # is not woken, so a warning could be dropped; hence high for both.
-          priority: "{{ 'high' if severity in ['critical', 'warning'] else 'normal' }}"
-          ttl: 0
-          # Android: keep a critical alert on screen until acknowledged.
-          persistent: "{{ severity == 'critical' }}"
-          sticky: "{{ severity == 'critical' }}"
-          push:
-            interruption-level: >-
-              {{ 'critical' if severity == 'critical'
-                 else ('active' if severity == 'warning' else 'passive') }}
-            sound: >-
-              {{ {'name': 'default', 'critical': 1, 'volume': 0.8}
-                 if severity == 'critical' else 'default' }}
+        # `ntfy` is undefined when the request itself failed (timeout, no DNS).
+        - if:
+            - condition: template
+              value_template: "{{ ntfy is not defined or ntfy.status != 200 }}"
+          then:
+            # notify.notify fans out to every registered companion app.
+            #   Android — channel/importance/ttl/priority/persistent/sticky
+            #   iOS     — push.interruption-level, push.sound.critical
+            - action: notify.notify
+              continue_on_error: true
+              data:
+                title: "{{ title }}"
+                message: "{{ message }}"
+                data:
+                  tag: "{{ tag | default('power') }}"
+                  channel: Power critical
+                  importance: high
+                  priority: high
+                  ttl: 0
+                  persistent: true
+                  sticky: true
+                  push:
+                    interruption-level: critical
+                    sound:
+                      name: default
+                      critical: 1
+                      volume: 0.8

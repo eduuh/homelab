@@ -33,6 +33,7 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `helpers.yaml` | episode state (booleans, datetime, number) | split per domain into `homelab/` + `!include` |
 | `templates.yaml` | usable kWh, runtime remaining, grid status | `homelab/templates.yaml` + `!include` |
 | `scripts-notify.yaml` | `script.power_notify` — the single delivery path | `scripts.yaml` |
+| `rest-command.yaml` | the push to ntfy, critical alerts only | `homelab/rest_command.yaml` + `!include` |
 | `automations-power.yaml` | 4 automations: episode, tiers, shedding, startup | merged into `automations.yaml` |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
 | `automations-zigbee.yaml` | 1 automation: unusual usage on the Zigbee plugs | same |
@@ -57,16 +58,28 @@ app existed, and every alert landed only in the UI. When the app was installed
 the script found `notify.mobile_app_sm_s918b` through `notify.notify` and all
 seven started reaching the phone with **no change to any of them**.
 
-It still degrades: `notify.notify` fans out to whatever platforms exist, and
-`continue_on_error` swallows the call if there are none. The
+Since 2026-12-27 only `critical` leaves Home Assistant, and it goes to the
+**ntfy app**, not the companion app. Before that everything was pushed: 2,621
+alerts in 30 days, 44 of them critical.
+
+- `critical` — pushed to ntfy at urgent priority. Outage start, battery at 20%
+  in an outage, the water pump running for 40 minutes, and Alertmanager alerts
+  labelled `critical` while firing.
+- `warning`, `info` — recorded in Home Assistant's notification list only.
+  Outage end, 50%/30%, load shedding, plugs switched off, a quiet
+  phone, and every cluster warning or "resolved".
+
+To move an alert onto the phone, raise its severity where it is raised, not in
+the script.
+
+It publishes to ntfy.sh on nethealth's topic, not to our own `ntfy.eduuh.com`:
+that server runs in the cluster and goes down with it. The topic is in the
+appliance's `secrets.yaml` as `ntfy_critical_url`. If ntfy.sh does not accept
+the message, it falls back to `notify.notify`, every companion app. The
 `persistent_notification` always runs, so the UI keeps a record either way.
 
-Severity maps to how hard the phone is allowed to interrupt:
-
-- `critical` — breaks through silent/DND. Reserved for "act now or the servers
-  go down": battery at 20%.
-- `warning` — normal push. Outage start, 50%/30%, TV shed.
-- `info` — silent. Outage over, startup reconciliation.
+Whether an ntfy alert sounds during Do Not Disturb is up to the phone: allow
+the ntfy app through in Android's Do Not Disturb settings.
 
 ## The battery constants
 
