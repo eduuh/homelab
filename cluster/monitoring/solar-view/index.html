@@ -417,7 +417,7 @@ function flow(p) {
 }
 function describe(p) {
   const from = [p.solar > 20 && "solar", p.batt < -20 && "battery", p.grid > 20 && "grid"].filter(Boolean);
-  let head = from.length ? `Running on ${from.join(from.length > 2 ? ", " : " and ").replace(/, (\w+)$/, " and $1")}` : "The house is using no power";
+  let head = from.length ? `Running on ${from.join(from.length > 2 ? ", " : " and ").replace(/, (\w+)$/, " and $1")}` : "Nothing is running through the inverter";
   if (from.length && p.batt > 20) head += ", charging the battery";
   // p.rate is the battery's average over 15 minutes, so a kettle does not move the estimate.
   const pace = "At the rate of the last 15 minutes";
@@ -433,6 +433,8 @@ function describe(p) {
      flows: above the back-to-battery level only Utility first leaves the house on
      the grid (network/homeassistant/automations-inverter.yaml). */
   if (p.up && p.soc > p.back && p.batt > -20 && p.grid > 20 && p.grid > p.load / 2) why += " The grid is carrying the house although the battery is charged: the inverter is putting the grid first, which Home Assistant sets for heavy loads.";
+  // No load at all on a live output is not an idle house: the fridge and the servers never stop.
+  if (!from.length && p.load <= 20) why += p.out > 50 ? ` Its output is on at ${Math.round(p.out)} V but carries no load, so the house is switched off at the inverter or fed past it, as by a bypass or changeover switch. Solar and battery go unused until it is back.` : " Its output is off.";
   if (!p.up) why = "The grid is out. " + why; else if (p.volts < 200) why += ` Grid voltage is low, ${Math.round(p.volts)} V.`;
   return [head, why];
 }
@@ -448,7 +450,7 @@ async function live() {
     $("fresh").className = stopped ? "old" : ""; $("fresh").textContent = stopped ? "Readings have stopped" : `Live, last reading ${ago(age)}`;
     if (m.solar_load_power == null) { badge("No readings", true); $("headline").textContent = "No readings"; $("why").textContent = "Nothing has arrived in the last few minutes."; return; }
     const p = { solar: m.solar_pv_power, load: m.solar_load_power, grid: m.solar_grid_power, batt: m.solar_battery_power, soc: m.solar_state_of_charge,
-      volts: m.solar_grid_voltage, up: m.solar_grid_voltage > 50, cap: m.solar_capacity ?? 5.1, off: m.solar_shutdown_battery_capacity ?? 15, toGrid: m.solar_to_grid_battery_capacity ?? 20, back: m.solar_back_to_battery_capacity ?? 30 };
+      volts: m.solar_grid_voltage, out: m.solar_ac_output_voltage ?? 0, up: m.solar_grid_voltage > 50, cap: m.solar_capacity ?? 5.1, off: m.solar_shutdown_battery_capacity ?? 15, toGrid: m.solar_to_grid_battery_capacity ?? 20, back: m.solar_back_to_battery_capacity ?? 30 };
     // Fall back to this instant when the average points the other way, as just after the battery turns round.
     const avg = steady.length ? +steady[0].value[1] : 0;
     p.rate = Math.abs(avg) > 20 && avg * p.batt > 0 ? avg : p.batt;
@@ -506,19 +508,26 @@ async function day() {
   ]);
 }
 const ENERGY = { used: "solar_load_energy", solar: "solar_pv_energy", grid: "solar_grid_energy_in", into: "solar_battery_energy_in", out: "solar_battery_energy_out" };
+// kWh added over a span, as the sum of five-minute steps rather than increase().
+// A step of MAX_STEP_KWH or more is no reading (the inverter cannot make it): it
+// is the counter changing publisher, as on 2026-12-27 when Solar Assistant's
+// 51 kWh came back over the bridge's 0 and increase() counted it as a day's sun.
+// A step down is a restart from 0. Both are left out.
+const MAX_STEP_KWH = 3;
+const added = (selector, over) => `sum_over_time((delta(${selector}[5m]) keep_metric_names >= 0 < ${MAX_STEP_KWH})[${over}:5m])`;
 const TOTALS = [["used", "Used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"], ["into", "Into battery", "battery"], ["out", "Out of battery", "battery"], ["free", "Without grid", "ink-2"]];
 $("multi").innerHTML = TOTALS.map(([key, n, c]) => `<div style="--c:${css(c)}"><dt>${n}</dt><dd id="m-${key}">&nbsp;</dd><p id="m-${key}-s">&nbsp;</p><div class="chart" id="m-${key}-c" style="height:130px"></div></div>`).join("");
 async function today(k) {
   const t = nowS(), start = midnight(t), span = Math.max(60, t - start), names = Object.values(ENERGY).join("|"), step = 900;
   // All five counters in one query: the store answers four requests at a time.
-  const sums = async (over, at) => Object.fromEntries((await instant(`sum by (__name__)(increase({__name__=~"${names}"}[${over}s]) keep_metric_names)`, at)).map(r => [r.metric.__name__, +r.value[1]]));
+  const sums = async (over, at) => Object.fromEntries((await instant(`sum by (__name__)(${added(`{__name__=~"${names}"}`, `${over}s`)} keep_metric_names)`, at)).map(r => [r.metric.__name__, +r.value[1]]));
   const peak = async metric => {
     const [v, at] = await Promise.all([instant(`max(max_over_time(${metric}[${span}s]))`, t), instant(`max(tmax_over_time(${metric}[${span}s]))`, t)]);
     return v.length && at.length && +v[0].value[1] > 0 ? [W(+v[0].value[1]).split(" "), `at ${time(+at[0].value[1], HM)}`] : [["–", ""], "&nbsp;"];
   };
   const [now, then, all, month, load, made, left, raw] = await Promise.all([sums(span, t), sums(span, t - DAY), sums(DAY, start), sums(Math.max(60, t - monthStart(t)), t),
     peak("solar_load_power"), peak("solar_pv_power"), instant("max(solar_pv_energy_remaining_today)"),
-    api("query_range", { query: `sum by (__name__)(increase({__name__=~"${names}"}[${step}s]) keep_metric_names)`, start: start - DAY + step, end: t, step })]);
+    api("query_range", { query: `sum by (__name__)(${added(`{__name__=~"${names}"}`, `${step}s`)} keep_metric_names)`, start: start - DAY + step, end: t, step })]);
   const e = (o, key) => o[ENERGY[key]] ?? null;
   const free = o => e(o, "used") > .05 && e(o, "grid") != null ? Math.max(0, e(o, "used") - e(o, "grid")) : null;   // kWh the grid did not have to supply
   const part = o => free(o) == null ? null : free(o) / e(o, "used") * 100;
@@ -588,7 +597,7 @@ let by = "Days";
 async function totals() {
   const t = nowS(), last = midnight(t), keys = Object.keys(ENERGY);
   const got = await Promise.all(keys.map(async k => {
-    const [past, r] = await Promise.all([range(`sum(increase(${ENERGY[k]}[1d]))`, FIRST + DAY, last, DAY), instant(`sum(increase(${ENERGY[k]}[${Math.max(60, t - last)}s]))`, t)]);
+    const [past, r] = await Promise.all([range(`sum(${added(ENERGY[k], "1d")})`, FIRST + DAY, last, DAY), instant(`sum(${added(ENERGY[k], `${Math.max(60, t - last)}s`)})`, t)]);
     const map = new Map(past.map(([at, v]) => [at - DAY, v])); if (r.length) map.set(last, +r[0].value[1]); return map;
   }));
   const [high, highNow] = await Promise.all([range("max(max_over_time(solar_load_power[1d]))", FIRST + DAY, last, DAY), instant(`max(max_over_time(solar_load_power[${Math.max(60, t - last)}s]))`, t)]);

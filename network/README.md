@@ -334,6 +334,10 @@ Moving the cable from the Pi to Proxmox:
    serial number and hands it to the container within seconds.
 5. `curl -s http://10.10.0.205:9105/metrics | grep inverter_up` says 1.
 
+The container starts at boot with or without the cable: `inverter-detach.service`
+drops the device from its config when the cable is absent, and plugging it in
+puts it back.
+
 Going back: put the cable back in the Pi, then `sudo systemctl start influx-bridge`
 there.
 
