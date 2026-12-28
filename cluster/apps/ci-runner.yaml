@@ -189,7 +189,7 @@ spec:
       initContainers:
         # A sidecar: started before the runner, stopped after it.
         - name: docker
-          image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+          image: docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
           restartPolicy: Always
           command: [/scripts/docker.sh]
           env:
@@ -277,7 +277,7 @@ spec:
       initContainers:
         # A sidecar: started before the runner, stopped after it.
         - name: docker
-          image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+          image: docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
           restartPolicy: Always
           command: [/scripts/docker.sh]
           env:
@@ -366,7 +366,7 @@ spec:
       initContainers:
         # A sidecar: started before the runner, stopped after it.
         - name: docker
-          image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+          image: docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
           restartPolicy: Always
           command: [/scripts/docker.sh]
           env:
@@ -455,7 +455,7 @@ spec:
       initContainers:
         # A sidecar: started before the runner, stopped after it.
         - name: docker
-          image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+          image: docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
           restartPolicy: Always
           command: [/scripts/docker.sh]
           env:
@@ -543,7 +543,7 @@ spec:
       initContainers:
         # A sidecar: started before the runner, stopped after it.
         - name: docker
-          image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+          image: docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
           restartPolicy: Always
           command: [/scripts/docker.sh]
           env:
