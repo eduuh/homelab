@@ -9,13 +9,13 @@
 :root {
   color-scheme: light dark;
   --page: #f4f5f3; --panel: #ffffff; --ink: #191919; --ink-2: #5f6360; --line: #e2e4e0; --axis: #bfc3bd;
-  --house: #257de0; --solar: #f47230; --grid: #00b894; --battery: #6a4ce2;
+  --house: #257de0; --solar: #f47230; --grid: #00b894; --battery: #6a4ce2; --battery-2: #c0368a;
   --bad: #c42f30; --good: #006c10; --track: #eceeea;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #0e100f; --panel: #191919; --ink: #efefef; --ink-2: #a3a7a3; --line: #2c2f2d; --axis: #474b48;
-    --house: #338ced; --solar: #e76624; --grid: #00a888; --battery: #9887ef;
+    --house: #338ced; --solar: #e76624; --grid: #00a888; --battery: #9887ef; --battery-2: #e07ab8;
     --bad: #eb6263; --good: #53c556; --track: #272a28;
   }
 }
@@ -88,6 +88,10 @@ dt { color: var(--ink-2); font-size: 13px; }
 .facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
 .facts { margin-top: 6px; }
 .facts > div:first-child { border: 0; }
+.cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.cells span { background: var(--track); border-radius: 6px; padding: 5px 8px; font-variant-numeric: tabular-nums; }
+.cells small { display: block; color: var(--ink-2); font-size: 12px; }
+.pack .bar { margin-bottom: 8px; }
 .facts dt { font-size: 15px; } .facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 code { font: 13px/1.5 ui-monospace, Consolas, monospace; user-select: all; overflow-wrap: anywhere; }
 a { color: inherit; }
@@ -129,6 +133,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
       <button role="tab" data-tab="now">Now</button>
       <button role="tab" data-tab="charts">Charts</button>
       <button role="tab" data-tab="totals">Totals</button>
+      <button role="tab" data-tab="batteries">Batteries</button>
       <button role="tab" data-tab="inverter">Inverter</button>
     </nav>
     <div id="fresh" role="status">Loading</div>
@@ -185,11 +190,25 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
     </div>
   </main>
 
+  <main id="p-batteries" role="tabpanel" hidden>
+    <p class="note" id="b-none" style="margin-top:20px" hidden>No readings from the batteries. They come over the battery's own USB cable, which has to be plugged into Proxmox.</p>
+    <div class="stack" id="b-all" style="margin-top:20px" hidden>
+      <div class="grid two" id="b-packs"></div>
+      <section class="panel"><h2>Batteries together, against the inverter</h2>
+        <div class="scroll"><table id="b-check"></table></div>
+        <p class="note" id="b-verdict"></p></section>
+      <div class="grid two">
+        <section class="panel"><div class="top"><h2>Current, charging above zero</h2><div class="legend" data-legend="packs"></div></div><div class="chart" id="b-current" style="height:190px"></div></section>
+        <section class="panel"><div class="top"><h2>Charge</h2><div class="legend" data-legend="packs"></div></div><div class="chart" id="b-soc" style="height:190px"></div></section>
+      </div>
+    </div>
+  </main>
+
   <main id="p-inverter" role="tabpanel" hidden>
     <div class="grid two" style="margin-top:20px">
       <section class="panel"><h2>Readings</h2><dl class="facts" id="i-read"></dl></section>
       <section class="panel"><h2>Settings</h2><dl class="facts" id="i-set"></dl>
-        <p class="note">Settings can only be changed in Solar Assistant or Home Assistant.</p></section>
+        <p class="note">Settings can only be changed in Home Assistant, and there only the two priorities.</p></section>
     </div>
     <div class="grid two" style="margin-top:14px">
       <section class="panel"><h2>Connect with MQTT</h2><dl class="facts">
@@ -370,6 +389,7 @@ const LEGEND = {
   power: [["Load", "house"], ["Solar", "solar"], ["Grid", "grid"], ["Battery, below 0 in use", "battery"]],
   energy: [["Used", "house"], ["Solar made", "solar"], ["From grid", "grid"], ["From battery", "battery"]],
 };
+LEGEND.packs = [["Battery 1", "battery"], ["Battery 2", "battery-2", "dash"]];
 LEGEND.now = [...LEGEND.power, ["Solar forecast", "solar", "dash"], ["Night", "ink-2", "band"], ["Grid out", "bad", "band"]];
 const swatch = (c, kind) => kind === "dash" ? `<i style="height:0;border-radius:0;border-top:2px dashed ${css(c)};vertical-align:middle"></i>` : `<i style="background:${css(c)}${kind ? ";opacity:.4" : ""}"></i>`;
 document.querySelectorAll("[data-legend]").forEach(el => el.innerHTML = LEGEND[el.dataset.legend].map(([n, c, kind]) => `<span>${swatch(c, kind)}${n}</span>`).join(""));
@@ -458,7 +478,7 @@ async function live() {
     flow(p);
     const [h, w] = describe(p);
     $("headline").textContent = stopped ? "Readings have stopped" : h;
-    $("why").textContent = stopped ? `The last ones said: ${h.toLowerCase()}, battery at ${p.soc}%. Check Solar Assistant.` : w;
+    $("why").textContent = stopped ? `The last ones said: ${h.toLowerCase()}, battery at ${p.soc}%. Check the inverter container, Proxmox LXC 104.` : w;
     $("soc").textContent = `${p.soc}%`;
     const mark = (v, text, side) => `<span class="${side}" style="left:${v}%"><em>${text}</em></span>`;
     $("bar").innerHTML = `<b style="width:${p.soc}%"></b>` + mark(p.off, `${p.off}% power goes off`, "s") + mark(p.toGrid, `${p.toGrid}% to grid`, "l") + mark(p.back, `${p.back}% back to battery`, "r");
@@ -572,6 +592,51 @@ async function outages() {
     : `Last grid outage: ${time(start, full)} to ${time(end, midnight(start) === midnight(end) ? HM : full)}, ${lasted(end - start)}.`;
 }
 
+/* ---- batteries tab ---- */
+/* Read over the batteries' own USB cable (network/inverter-lxc/battery_reader.py).
+   The inverter measures the same current at its end, so the two should agree. It
+   lags by several seconds after a change, so averages are compared, not readings.
+   On 2026-12-28 they were within 4% discharging and 9% charging. */
+const APART = { state_of_charge: () => 3, current: a => Math.max(3, .15 * Math.abs(a)), voltage: () => .6 };
+async function packs() {
+  const by = async q => { const o = {}; for (const r of await instant(q)) (o[r.metric.__name__.replace(/^(battery_pack|solar)_/, "")] ??= []).push([r.metric, +r.value[1]]); return o; };
+  const [now, five, inv] = await Promise.all([by('{__name__=~"battery_pack_.+"}'),
+    by('avg_over_time({__name__=~"battery_pack_(state_of_charge|current|voltage|power)"}[5m]) keep_metric_names'),
+    by('avg_over_time({__name__=~"solar_(state_of_charge|battery_current|battery_voltage|battery_power)"}[5m]) keep_metric_names')]);
+  const up = (now.up || []).sort((a, b) => a[0].pack - b[0].pack), live = up.filter(u => u[1] === 1);
+  $("b-none").hidden = up.length > 0; $("b-all").hidden = !up.length;
+  if (!up.length) return false;
+  const row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
+  $("b-packs").innerHTML = up.map(([{ pack }, ok], i) => {
+    const title = `<h2>Battery ${esc(pack)}</h2>`;
+    if (!ok) return `<section class="panel pack">${title}<p class="note">It has not answered for over a minute.</p></section>`;
+    const of = name => (now[name] || []).filter(r => r[0].pack === pack), v = name => of(name)[0]?.[1] ?? NaN;
+    const cells = of("cell_voltage").sort((a, b) => a[0].cell - b[0].cell).map(r => r[1]), warm = of("temperature").map(r => r[1]);
+    const amps = v("current"), doing = Math.abs(amps) < .3 ? "Resting" : `${amps > 0 ? "Charging" : "In use"}, ${W(Math.abs(v("power")))}`;
+    return `<section class="panel pack"><div class="top">${title}<span class="unit">${doing}</span></div>
+      <div class="bar"><b style="width:${v("state_of_charge")}%;background:${css(i ? "battery-2" : "battery")}"></b></div>
+      <dl class="facts">${row("Charge", `${v("state_of_charge")}%, ${v("remaining_ah").toFixed(1)} of ${v("full_ah").toFixed(1)} Ah`)}${row("Current", `${Math.abs(amps).toFixed(1)} A${Math.abs(amps) < .3 ? "" : amps > 0 ? " in" : " out"}`)}${row("Voltage", `${v("voltage").toFixed(2)} V`)}${row("Temperature", warm.length ? `${Math.min(...warm).toFixed(0)} to ${Math.max(...warm).toFixed(0)} °C` : "–")}${row("Full cycles", v("cycles"))}${row("Between highest and lowest cell", `${Math.round((Math.max(...cells) - Math.min(...cells)) * 1000)} mV`)}</dl>
+      <div class="cells">${cells.map((c, n) => `<span><small>Cell ${n + 1}</small>${c.toFixed(3)} V</span>`).join("")}</div></section>`;
+  }).join("");
+  const mine = (name, how) => { const a = (five[name] || []).filter(r => live.some(u => u[0].pack === r[0].pack)).map(r => r[1]); return a.length ? a.reduce((x, y) => x + y, 0) / (how === "mean" ? a.length : 1) : NaN; };
+  const pairs = [["Charge", "state_of_charge", mine("state_of_charge", "mean"), inv.state_of_charge, "%", 0], ["Current", "current", mine("current"), inv.battery_current, " A", 1],
+    ["Power", "power", mine("power"), inv.battery_power, " W", 0], ["Voltage", "voltage", mine("voltage", "mean"), inv.battery_voltage, " V", 1]].map(([n, key, a, b, unit, d]) => [n, key, a, b?.[0][1] ?? NaN, unit, d]);
+  const show = (v, unit, d) => Number.isNaN(v) ? "–" : v.toFixed(d) + unit;
+  $("b-check").innerHTML = `<thead><tr><th>Last 5 minutes</th><th>Batteries</th><th>Inverter</th><th>Apart</th></tr></thead><tbody>` + pairs.map(([n, , a, b, unit, d]) => `<tr><td>${n}</td><td>${show(a, unit, d)}</td><td>${show(b, unit, d)}</td><td>${show(Math.abs(a - b), unit, d)}</td></tr>`).join("") + "</tbody>";
+  const off = pairs.filter(([, key, a, b]) => APART[key] && Math.abs(a - b) > APART[key](b)).map(p => p[0].toLowerCase());
+  $("b-verdict").textContent = live.length < up.length ? "A battery is missing, so the two sides cannot be compared." : pairs.some(p => Number.isNaN(p[2] + p[3])) ? "One side has no readings, so they cannot be compared."
+    : off.length ? `They disagree on ${off.join(" and ")}. After a change in load that passes; if it stays, one of the two is wrong or something else is connected to the batteries.` : "They agree. Current is positive when charging.";
+  return true;
+}
+async function batteries() {
+  if (!await packs()) return;
+  const step = 300, t1 = Math.floor(nowS() / step) * step, t0 = t1 - DAY;
+  const both = metric => Promise.all([["Battery 1", "battery", 1], ["Battery 2", "battery-2", 2, true]].map(async ([n, c, pack, dashed]) => [n, c, await range(`avg(avg_over_time(${metric}{pack="${pack}"}[${step}s]))`, t0, t1, step), dashed]));
+  const [amps, charge] = [await both("battery_pack_current"), await both("battery_pack_state_of_charge")];
+  line($("b-current"), amps, { t0, t1, step, fmt: v => `${v.toFixed(1)} A`, axis: v => `${v} A`, zero: true });
+  line($("b-soc"), charge, { t0, t1, step, ...pct, area: false });
+}
+
 /* ---- charts tab ---- */
 const RANGES = { "24 hours": [DAY, 300, "5-minute"], "7 days": [7 * DAY, 1800, "half-hour"], "30 days": [30 * DAY, 7200, "2-hour"], "Since July": [0, DAY, "daily"] };
 let picked = "24 hours";
@@ -627,7 +692,7 @@ async function totals() {
 }
 
 /* ---- tabs ---- */
-const TABS = { now: day, charts, totals, inverter: async () => {} };
+const TABS = { now: day, charts, totals, batteries, inverter: async () => {} };
 let tab = "now";
 const show = () => TABS[tab]();
 const fail = e => { console.error(e); $("fresh").className = "old"; $("fresh").textContent = "Cannot reach the readings"; };
@@ -642,7 +707,7 @@ choices("ranges", Object.keys(RANGES), () => picked, v => picked = v);
 choices("by", ["Days", "Months"], () => by, v => by = v);
 addEventListener("hashchange", open);
 open(); live();
-setInterval(() => document.hidden || live(), 15000);
+setInterval(() => { if (document.hidden) return; live(); if (tab === "batteries") packs().catch(fail); }, 15000);
 setInterval(() => document.hidden || show().catch(fail), 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { live(); show().catch(fail); } });
 </script>

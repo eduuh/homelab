@@ -1,4 +1,4 @@
-# Every solar_* reading, kept for good, where Prometheus drops data after 30 days.
+# Every solar_* and battery_pack_* reading, kept for good, where Prometheus drops data after 30 days.
 # The solar page and dashboard read from here. It scrapes solar-mqtt-exporter itself
 # (solar-history/scrape.yaml): until 2026-12-29 Prometheus sent it a copy, and the
 # page went blank whenever Prometheus was down. Readings from before 2026-12-27 came

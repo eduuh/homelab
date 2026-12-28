@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
-# Create (once) and update the inverter container: network/pi/inverter_bridge.py and
-# the MQTT broker, in Proxmox LXC 104 at 10.10.0.205. Idempotent. It downloads only
-# mosquitto, once. Safe before the cable is moved; the container then waits for it. Moving the cable and going back: network/README.md, "Inverter
-# container".
+# Create (once) and update the inverter container: network/pi/inverter_bridge.py, the
+# batteries' inverter-lxc/battery_reader.py and the MQTT broker, in Proxmox LXC 104 at
+# 10.10.0.205. Idempotent. It downloads only mosquitto, once. Safe before a cable is
+# moved; the container then waits for it. Moving a cable and going back:
+# network/README.md, "Inverter container".
 
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -82,52 +83,67 @@ printf 'BROKER=127.0.0.1\nMETRICS_PORT=%s\n' "$INVERTER_METRICS_PORT" |
   put /dev/stdin /etc/inverter-bridge.env
 pve "pct exec $INVERTER_CTID -- sh -c 'systemctl daemon-reload && systemctl enable -q inverter-bridge && systemctl restart inverter-bridge'"
 
-echo "==> USB cable rule on $PVE_HOST"
+echo "==> battery reader"
+put "$SRC/battery_reader.py" /opt/battery_reader.py
+put "$SRC/battery-reader.service" /etc/systemd/system/battery-reader.service
+printf 'METRICS_PORT=%s\n' "$BATTERY_METRICS_PORT" | put /dev/stdin /etc/battery-reader.env
+pve "pct exec $INVERTER_CTID -- sh -c 'systemctl daemon-reload && systemctl enable -q battery-reader && systemctl restart battery-reader'"
+
+echo "==> USB cable rules on $PVE_HOST"
 pve 'install -m 755 /dev/stdin /usr/local/bin/inverter-attach' <"$SRC/inverter-attach.sh"
-# By serial number: the Zigbee stick has the same USB ID.
+# The inverter by serial number: the Zigbee stick has the same USB ID. The battery's
+# CH340 has no serial number, so any other CH340 plugged in here would be taken for it.
 pve 'cat > /etc/udev/rules.d/99-inverter.rules' <<EOF
 SUBSYSTEM=="tty", ENV{ID_SERIAL_SHORT}=="$INVERTER_USB_SERIAL", SYMLINK+="inverter", TAG+="systemd", ENV{SYSTEMD_WANTS}+="inverter-attach.service"
+SUBSYSTEM=="tty", ENV{ID_VENDOR_ID}=="1a86", ENV{ID_MODEL_ID}=="7523", SYMLINK+="battery", TAG+="systemd", ENV{SYSTEMD_WANTS}+="inverter-attach.service"
 EOF
 # After pve-guests, so that at boot the container is not started twice at once.
 pve 'cat > /etc/systemd/system/inverter-attach.service' <<EOF
 [Unit]
-Description=Give the inverter's USB cable to container $INVERTER_CTID
+Description=Give the inverter's and the battery's USB cables to container $INVERTER_CTID
 After=pve-guests.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/inverter-attach $INVERTER_CTID
 EOF
-# Proxmox refuses to start a container whose dev0 is missing, and the broker is in
-# this one. So at boot, with no cable, dev0 goes; inverter-attach puts it back.
+# Proxmox refuses to start a container with a missing device, and the broker is in
+# this one. So at boot a cable that is not there goes; inverter-attach puts it back.
 pve 'cat > /etc/systemd/system/inverter-detach.service' <<EOF
 [Unit]
-Description=Let container $INVERTER_CTID start without the inverter's USB cable
+Description=Let container $INVERTER_CTID start without its USB cables
 After=pve-cluster.service
 Before=pve-guests.service
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c '[ -c /dev/inverter ] || ! grep -q "^dev0:" /etc/pve/lxc/$INVERTER_CTID.conf || pct set $INVERTER_CTID --delete dev0'
+ExecStart=/usr/local/bin/inverter-attach $INVERTER_CTID drop-missing
 [Install]
 WantedBy=multi-user.target
 EOF
 pve 'systemctl enable -q inverter-detach'
 pve 'systemctl daemon-reload && udevadm control --reload && udevadm trigger -s tty -c add && udevadm settle
-  if [ -c /dev/inverter ]; then systemctl start inverter-attach; fi'
+  if [ -c /dev/inverter ] || [ -c /dev/battery ]; then systemctl start inverter-attach; fi'
 
-echo "==> checking http://$INVERTER_HOST:$INVERTER_METRICS_PORT/metrics"
-pve python3 - "http://$INVERTER_HOST:$INVERTER_METRICS_PORT/metrics" <<'REMOTE'
+check() { # <metrics port> <a line it serves when it is reading> <what it reads>
+  echo "==> checking http://$INVERTER_HOST:$1/metrics"
+  pve python3 - "http://$INVERTER_HOST:$1/metrics" "'$2'" "'$3'" <<'REMOTE'
 import sys, time, urllib.request
+url, reading, what = sys.argv[1:]
+text = None
 for _ in range(30):
     try:
-        text = urllib.request.urlopen(sys.argv[1], timeout=2).read().decode()
-        break
+        text = urllib.request.urlopen(url, timeout=2).read().decode()
     except OSError:
-        time.sleep(1)
-else:
-    sys.exit("the bridge does not answer")
-print("    reading the inverter" if "\ninverter_up 1" in text else "    running, waiting for the inverter")
+        pass
+    if text and "\n" + reading in text:
+        sys.exit(print(f"    reading the {what}"))
+    time.sleep(1)
+if text is None:
+    sys.exit(f"nothing answers on {url}")
+print(f"    running, waiting for the {what}")
 REMOTE
-
+}
+check "$INVERTER_METRICS_PORT" 'inverter_up 1' inverter
+check "$BATTERY_METRICS_PORT" 'battery_pack_up{pack="1"} 1' battery
 if pve "grep -qE '^usb[0-9]+:.*host=10c4:ea60' /etc/pve/qemu-server/*.conf"; then
   echo "==> BEFORE moving the cable: pin Home Assistant's Zigbee stick to its port,"
   echo "    see \"Inverter container\" in network/README.md"
