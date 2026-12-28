@@ -1,6 +1,7 @@
-# Every solar_* reading, kept for good. Prometheus drops data after 30 days, so it
-# sends a copy here (remoteWrite in kube-prometheus-stack.yaml) and the solar
-# dashboard reads from here. Readings from before 2026-12-27 came out of Solar
+# Every solar_* reading, kept for good. Prometheus drops data after 30 days, so
+# this store scrapes solar-mqtt-exporter itself (solar-history/scrape.yml) and the
+# solar page and dashboard read from here. Prometheus is not in that path: its
+# volume has one copy, and it stays down until that node is back. Readings from before 2026-12-27 came out of Solar
 # Assistant's own database with network/solar_backfill.py.
 #
 # The volume has no recurring-job labels on purpose: that puts it in the default
@@ -54,6 +55,7 @@ spec:
             - -storageDataPath=/storage
             - -retentionPeriod=100y
             - -httpListenAddr=:8428
+            - -promscrape.config=/etc/scrape/scrape.yml
             # Refuse a query over everything at once: one ran a 512Mi pod out of
             # memory. A year of one reading is about 3 million samples.
             - -search.maxSamplesPerQuery=20000000
@@ -89,7 +91,11 @@ spec:
           volumeMounts:
             - name: storage
               mountPath: /storage
+            - name: scrape
+              mountPath: /etc/scrape
       volumes:
+        - name: scrape
+          configMap: { name: solar-history-scrape }
         - name: storage
           persistentVolumeClaim:
             claimName: solar-history

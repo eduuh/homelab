@@ -75,6 +75,22 @@ spec:
             seccompProfile:
               type: RuntimeDefault
 ---
+# For solar-history, which scrapes by name. Prometheus uses the PodMonitor.
+apiVersion: v1
+kind: Service
+metadata:
+  name: solar-mqtt-exporter
+  namespace: monitoring
+  labels:
+    app: solar-mqtt-exporter
+spec:
+  selector:
+    app: solar-mqtt-exporter
+  ports:
+    - name: metrics
+      port: 9000
+      targetPort: metrics
+---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:

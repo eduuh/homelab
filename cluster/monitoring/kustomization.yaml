@@ -31,6 +31,10 @@ configMapGenerator:
     files:
       - solar-view/index.html
       - solar-view/default.conf
+  - name: solar-history-scrape
+    namespace: monitoring
+    files:
+      - solar-history/scrape.yml
   - name: device-names
     namespace: monitoring
     files:

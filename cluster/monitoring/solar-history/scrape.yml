@@ -1,0 +1,18 @@
+# The store collects the readings itself. They used to arrive through Prometheus,
+# and every Prometheus outage was a hole in history that cannot be filled.
+scrape_configs:
+  - job_name: solar
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["solar-mqtt-exporter.monitoring.svc.cluster.local:9000"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: solar_.+
+        action: keep
+      - source_labels: [__name__]
+        regex: solar_message_created
+        action: drop
+      # A reading stays one series whatever pod served it, and the same series
+      # Prometheus wrote before 2026-12-29.
+      - regex: job|instance
+        action: labeldrop
