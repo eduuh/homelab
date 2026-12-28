@@ -249,6 +249,30 @@ class Pages(unittest.TestCase):
         self.assertEqual(re.findall(r'<b class="">([^<]*)</b><span class="sub">(Download|Upload|Ping)<', dom),
                          [("99 Mbps", "Download"), ("125 Mbps", "Upload"), ("5 ms", "Ping")])
 
+    def test_the_media_page_lists_every_download(self):
+        slots = [{"nzo_id": f"q{i}", "filename": f"Queued.Show.S01E{i:02}.1080p", "status": "Queued", "percentage": "0", "timeleft": "0:00:00"} for i in range(1, 13)]
+        done = [{"nzo_id": "both", "name": "Filed.Film.2020.1080p", "status": "Completed", "bytes": 1e9, "completed": 1},
+                {"nzo_id": "bad", "name": "Broken.Film.2021.1080p", "status": "Failed", "bytes": 1e9, "completed": 2, "fail_message": "Unpacking failed"}]
+        film = {"date": "2026-12-20T10:00:00Z", "downloadId": "both", "sourceTitle": "Filed.Film.2020.1080p", "data": {"size": "1000000000"},
+                "movie": {"title": "Filed Film", "titleSlug": "1", "year": 2020}}
+        pack = [{"date": "2026-12-21T10:00:00Z", "downloadId": "pack", "sourceTitle": "Packed.Show.S02.1080p", "data": {"size": "1000000000"},
+                 "series": {"title": "Packed Show", "titleSlug": "packed-show"}, "episode": {"seasonNumber": 2, "episodeNumber": n}} for n in (1, 2, 3)]
+        answers = {"/api/downloads": {"queue": {"status": "Paused", "kbpersec": "0", "noofslots": 12, "slots": slots}},
+                   "/api/unpacking": {"history": {"slots": done}}, "/api/filed/films": {"records": [film]}, "/api/filed/shows": {"records": pack}}
+        stub = f"""<script>{{ const quiet = window.fetch, answers = {json.dumps(answers)};
+        window.fetch = async url => answers[url] ? {{ok:true, status:200, type:"basic", json:async () => answers[url]}} : quiet(url);
+        setTimeout(() => [...document.querySelectorAll("#downloads button")].find(b => b.textContent.startsWith("Show all"))?.click(), 4000); }}</script>"""
+        dom = run(standalone().replace("</script>", "</script>" + stub, 1), page="/media")
+        self.assertEqual(problems(dom), [])
+        dom = re.sub(r"<script>.*?</script>", "", dom, flags=re.S)
+        card = dom[dom.index('id="downloads"'):]
+        for i in range(1, 13):
+            self.assertIn(f"Queued Show S01E{i:02}", card)
+        self.assertEqual(card.count('title="Filed.Film.2020.1080p"'), 1)   # in both histories, listed once
+        self.assertEqual(card.count("Packed Show S02, 3 episodes"), 1)
+        self.assertLess(card.index("Broken Film 2021"), card.index("Packed Show S02"))
+        self.assertLess(card.index("Packed Show S02"), card.index("Filed Film 2020"))
+
     def test_merged_pull_requests_are_counted_by_day_and_repo(self):
         # Yesterday has 101, one more than GitHub puts on a page.
         answer = """<script>{ const quiet = window.fetch, day = t => new Date(t + 3 * 36e5).toISOString().slice(0, 10);

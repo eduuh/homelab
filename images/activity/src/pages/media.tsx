@@ -48,6 +48,22 @@ function coming({shows, films}: {shows: Episode[] | null; films: Movie[] | null}
   }
   return Object.entries(out).sort((a,b) => a[1].on.localeCompare(b[1].on)).slice(0, 14).map(([id, f]) => ({...f, id, when:label(f.on), sub:f.more ? `${f.sub} +${f.more}\u00a0more` : f.sub}));
 }
+// What Sonarr and Radarr have filed. They take it out of SABnzbd's history, so without them a finished download is gone from here.
+interface Import { date: string; downloadId?: string; sourceTitle: string; data: {size?: string}; series?: {title: string; titleSlug: string}; episode?: {seasonNumber: number; episodeNumber: number}; movie?: {title: string; titleSlug: string; year?: number} }
+interface Filed { id: string; name: string; full: string; at: number; bytes: number; href: string }
+async function loadFiled(what: "shows" | "films"): Promise<Filed[]>{
+  const {records} = await getJSON<{records?: Import[]}>(`/api/filed/${what}`), out = new Map<string, {of: Import; at: number; bytes: number; files: number}>();
+  if (!records) throw new Error("unexpected answer");
+  // A season pack is one download with a record for each episode.
+  for (const r of records){
+    const id = r.downloadId || `${r.sourceTitle} ${r.date}`, had = out.get(id), bytes = +(r.data.size || 0);
+    if (had){ had.bytes += bytes; had.files++; } else out.set(id, {of:r, at:Date.parse(r.date) / 1000, bytes, files:1});
+  }
+  return [...out].map(([id, {of:r, at, bytes, files}]) => {
+    const e = r.episode, name = r.series ? `${r.series.title}${!e ? "" : files > 1 ? ` S${String(e.seasonNumber).padStart(2,"0")}, ${files} episodes` : ` ${episode(e.seasonNumber, e.episodeNumber)}`}` : r.movie ? `${r.movie.title}${r.movie.year ? ` ${r.movie.year}` : ""}` : release(r.sourceTitle);
+    return {id, name, full:r.sourceTitle, at, bytes, href:r.series ? `https://sonarr.eduuh.com/series/${encodeURIComponent(r.series.titleSlug)}` : r.movie ? `https://radarr.eduuh.com/movie/${encodeURIComponent(r.movie.titleSlug)}` : `https://${what === "shows" ? "sonarr" : "radarr"}.eduuh.com/activity/history`};
+  });
+}
 const net = (dir: string, app: string, w: string) => `sum(rate(container_network_${dir}_bytes_total{namespace="media",pod=~"${app}-.*",interface="eth0"}[${w}])) * 8`;
 const STREAM = net("transmit", "jellyfin", "5m"), FETCH = net("receive", "sabnzbd", "5m");
 const POOLS: Record<string, string> = {"media-storage":"Mini PC", "media-vm":"Desktop", "media-thinkpad":"ThinkPad", "media-bulk":"Big hard drive"};
@@ -75,6 +91,8 @@ export const media = page(["now", "new", "soon", "space"], {
   recent: source("media-recent", "Recently added", loadRecent, 300000),
   shows: source("media-shows", "Sonarr", () => loadDue<Episode>("shows"), 900000),
   films: source("media-films", "Radarr", () => loadDue<Movie>("films"), 900000),
+  filedShows: source("media-filed-shows", "Sonarr's history", () => loadFiled("shows"), 300000),
+  filedFilms: source("media-filed-films", "Radarr's history", () => loadFiled("films"), 300000),
   media: source("media-media", "Media traffic", loadMedia, 60000),
 });
 export type MediaState = Data<typeof media["sources"]>;
@@ -126,14 +144,17 @@ const Watching = ({s}: {s: MediaState}) => <Card title="Watching now" note={(s.w
 function Downloads({s}: {s: MediaState}){
   const d = s.downloads;
   if (!d) return <Card id="downloads" title="Downloads"><Empty>{waiting(s.errors, "SABnzbd")}</Empty></Card>;
-  const {slots, noofslots, status} = d.queue, rest = noofslots - Math.min(4, slots.length), active = d.moving && (slots.find(x => x.status === "Downloading") || slots[0]), order = [...d.done].sort((a, b) => +(b.status === "Failed") - +(a.status === "Failed"));
+  const {slots, noofslots, status} = d.queue, rest = noofslots - slots.length, active = d.moving && (slots.find(x => x.status === "Downloading") || slots[0]), filed = [...(s.filedShows || []), ...(s.filedFilms || [])], ids = new Set(filed.map(f => f.id));
+  // Failures first, then the newest. One that is filed is still in SABnzbd's history for a moment.
+  const order = [...d.done.filter(x => x.status === "Failed" || !ids.has(x.nzo_id || "")).map(x => ({id:x.nzo_id || x.name, name:release(x.name), full:x.name, at:x.completed, bytes:x.bytes, bad:x.status === "Failed", note:x.fail_message, href:undefined as string | undefined})),
+    ...filed.map(f => ({...f, bad:false, note:""}))].sort((a, b) => +b.bad - +a.bad || b.at - a.at), gone = ["Sonarr's history", "Radarr's history"].filter(n => s.errors[n]);
   return <Card id="downloads" title="Downloads" note={noofslots > 1 && noofslots} stale={s.errors.SABnzbd}><div className="items">
-      {slots.slice(0, 4).map(x => <Row key={x.nzo_id || x.filename} icon="down" color={x === active ? "#5aa5f5" : "#9aa1ab"} name={release(x.filename)} title={x.filename} working={x === active} pct={+x.percentage || 0} sub={x === active ? `${pace(d.queue)} · ${left(x.timeleft)} left` : [status === "Paused" ? "Paused" : "Waiting its turn", +x.percentage > 0 && `${Math.round(+x.percentage)}% done`].filter(Boolean).join(" · ")}/>)}
-      {!slots.length && <Row icon="check" color="#3ecf6e" name="Nothing is downloading" sub={order.length ? "" : "A finished download leaves this list once Sonarr or Radarr has filed it"}/>}</div>
+      <Long items={slots} first={4} noun="in the queue">{x => <Row key={x.nzo_id || x.filename} icon="down" color={x === active ? "#5aa5f5" : "#9aa1ab"} name={release(x.filename)} title={x.filename} working={x === active} pct={+x.percentage || 0} sub={x === active ? `${pace(d.queue)} · ${left(x.timeleft)} left` : [status === "Paused" ? "Paused" : "Waiting its turn", +x.percentage > 0 && `${Math.round(+x.percentage)}% done`].filter(Boolean).join(" · ")}/>}</Long>
+      {!slots.length && <Row icon="check" color="#3ecf6e" name="Nothing is downloading"/>}</div>
     {rest > 0 && <p className="sub">{rest} more in the queue</p>}
     {d.unpacking.length > 0 && <><h3 className="next">Being unpacked</h3><div className="items">{d.unpacking.map(x => <Row key={x.nzo_id || x.name} icon="box" working name={release(x.name)} title={x.name} sub={`${x.status} · ${big(x.bytes)}`}/>)}</div></>}
-    {order.length > 0 && <><h3 className="next">Finished</h3><div className="items"><Long items={order} first={5} noun="downloads">{x => { const bad = x.status === "Failed";
-      return <Row key={x.nzo_id || x.name} icon={bad ? "alert" : "check"} color={bad ? "#ff8a8a" : "#3ecf6e"} bad={bad} name={release(x.name)} title={x.name} sub={[`${bad ? "Failed" : "Done"} ${ago(x.completed)}`, big(x.bytes), x.fail_message].filter(Boolean).join(" · ")}/>; }}</Long></div></>}</Card>;
+    {order.length > 0 && <><h3 className="next">Finished</h3><div className="items"><Long items={order} first={5} noun="downloads">{x => <Row key={x.id} icon={x.bad ? "alert" : "check"} color={x.bad ? "#ff8a8a" : "#3ecf6e"} bad={x.bad} name={x.name} title={x.full} href={x.href} sub={[`${x.bad ? "Failed" : "Done"} ${ago(x.at)}`, big(x.bytes), x.note].filter(Boolean).join(" · ")}/>}</Long></div></>}
+    {gone.length > 0 && <p className="sub">No answer from {gone.join(" or ")}, so finished downloads may be missing.</p>}</Card>;
 }
 const YouTube = () => <Card title="YouTube"><div className="items"><Row icon="down" name="Save a video with MeTube" sub="Paste a link, pick a quality, press Add. Choose MP4 for editors that dislike WebM" href="https://metube.eduuh.com"/></div>
   <p className="sub where">Saved on station's 2TB hard drive, owned by <b>dush</b>: <code>/srv/k8s-bulk/metube-metube-videos</code></p></Card>;
