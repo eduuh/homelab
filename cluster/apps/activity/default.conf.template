@@ -45,7 +45,7 @@ server {
     set $args "";
     proxy_method POST;
     proxy_set_header Content-Type application/x-www-form-urlencoded;
-    proxy_set_body "mode=queue&limit=10&output=json&apikey=${SABNZBD_API_KEY}";
+    proxy_set_body "mode=queue&limit=100&output=json&apikey=${SABNZBD_API_KEY}";
     proxy_pass http://sabnzbd.media.svc.cluster.local:8080/api;
   }
   location = /api/unpacking {
@@ -53,7 +53,7 @@ server {
     set $args "";
     proxy_method POST;
     proxy_set_header Content-Type application/x-www-form-urlencoded;
-    proxy_set_body "mode=history&limit=10&output=json&apikey=${SABNZBD_API_KEY}";
+    proxy_set_body "mode=history&limit=50&output=json&apikey=${SABNZBD_API_KEY}";
     proxy_pass http://sabnzbd.media.svc.cluster.local:8080/api;
   }
   location = /api/downloaded {
@@ -98,6 +98,19 @@ server {
     set $args "recursive=true&includeItemTypes=Movie,Episode&isMissing=false&sortBy=DateCreated&sortOrder=Descending&fields=DateCreated&enableTotalRecordCount=false&limit=100";
     proxy_set_header Authorization 'MediaBrowser Token="${JELLYFIN_API_KEY}"';
     proxy_pass http://jellyfin.media.svc.cluster.local:8096/Items;
+  }
+  # What Sonarr and Radarr filed (eventType 3 is an import). They take a finished download out of SABnzbd's history.
+  location = /api/filed/shows {
+    limit_except GET { deny all; }
+    set $args "page=1&pageSize=100&sortKey=date&sortDirection=descending&eventType=3&includeSeries=true&includeEpisode=true";
+    proxy_set_header X-Api-Key "${SONARR_API_KEY}";
+    proxy_pass http://sonarr.media.svc.cluster.local:8989/api/v3/history;
+  }
+  location = /api/filed/films {
+    limit_except GET { deny all; }
+    set $args "page=1&pageSize=100&sortKey=date&sortDirection=descending&eventType=3&includeMovie=true";
+    proxy_set_header X-Api-Key "${RADARR_API_KEY}";
+    proxy_pass http://radarr.media.svc.cluster.local:7878/api/v3/history;
   }
   location = /api/upcoming/shows {
     limit_except GET { deny all; }
