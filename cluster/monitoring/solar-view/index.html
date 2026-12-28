@@ -39,7 +39,7 @@ h2 { font-size: 15px; font-weight: 600; margin: 0; }
 .grid { display: grid; gap: 14px; }
 .now { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.now + *, .stack > * + * { margin-top: 14px; }
+.now ~ *, .stack > * + * { margin-top: 14px; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; min-height: 28px; margin-bottom: 8px; }
 .legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--ink-2); }
 .legend i, .tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
@@ -71,12 +71,19 @@ h2 { font-size: 15px; font-weight: 600; margin: 0; }
 dl { margin: 0; }
 /* Each cell draws its left rule; the first column's falls outside the panel and is clipped. */
 .clip { overflow: hidden; }
-.today { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px 0; margin-left: -19px; }
+.today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 0; margin-left: -19px; }
 .today > div { padding: 2px 16px 2px 19px; border-left: 1px solid var(--line); }
 dt { color: var(--ink-2); font-size: 13px; }
 .today dd { margin: 1px 0 0; font-size: 25px; font-weight: 650; letter-spacing: -.02em; }
-.today small, .unit { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.today small, .multi small, .unit { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
 .today p { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+/* today against yesterday: one small chart per total, climbing through the day */
+.multi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 30px; margin-top: 8px; }
+.multi dt { display: flex; align-items: center; gap: 7px; }
+.multi dt::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.multi dd { margin: 1px 0 0; font-size: 25px; font-weight: 650; letter-spacing: -.02em; }
+.multi p { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); min-height: 2.9em; }
 
 .facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
 .facts { margin-top: 6px; }
@@ -104,6 +111,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
 @media (max-width: 820px) {
   .now, .two { grid-template-columns: minmax(0, 1fr); }
   .today { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .multi { grid-template-columns: minmax(0, 1fr); } .multi p { min-height: 0; }
 }
 @media (max-width: 520px) {
   .wrap { padding: 0 14px 32px; } .panel { padding: 14px; }
@@ -143,6 +151,12 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
         <div class="chart" id="c-soc" style="height:130px"></div>
       </section>
     </div>
+    <section class="panel">
+      <div class="top"><h2>Today so far, against yesterday</h2><div class="legend">
+        <span><i style="height:0;border-radius:0;border-top:2px solid var(--ink);vertical-align:middle"></i>Today</span><span><i style="height:0;border-radius:0;border-top:2px dashed var(--ink-2);vertical-align:middle"></i>Yesterday</span></div></div>
+      <dl class="multi" id="multi"></dl>
+    </section>
+    <section class="panel"><div class="top"><h2>Hour by hour today, kWh</h2><div class="legend" data-legend="energy"></div></div><div class="chart" id="c-hours" style="height:200px"></div></section>
     <section class="panel clip"><dl class="today" id="today"></dl></section>
   </main>
 
@@ -165,6 +179,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
     <div class="top" style="margin:20px 0 12px"><div id="by"></div></div>
     <div class="stack">
       <section class="panel"><div class="top"><h2 id="t-title"></h2><div class="legend" data-legend="energy"></div></div><div class="chart" id="t-chart" style="height:270px"></div></section>
+      <section class="panel"><div class="top"><h2>Highest load each day</h2></div><div class="chart" id="t-peak" style="height:190px"></div></section>
       <section class="panel"><div class="scroll" tabindex="0" aria-label="Totals table"><table id="t-table"></table></div>
         <p class="note">Without grid is the share of the power used that did not have to come from the grid. Days marked – have no usable readings: Solar Assistant was off, or stuck repeating one value for more than two hours, as from 22 to 29 November. Months leave those days out.</p></section>
     </div>
@@ -327,7 +342,7 @@ function bars(el, rows, keys, fmt) {
   const draw = () => {
     if (!el.clientWidth) return;
     const fit = Math.max(5, Math.floor((el.clientWidth - 54) / 24)), shown = rows.slice(-fit);
-    const hi = Math.max(1, ...shown.flatMap(r => keys.map(k => r.values[k[0]] || 0))) * 1.05;
+    const hi = Math.max(.2, ...shown.flatMap(r => keys.map(k => r.values[k[0]] || 0))) * 1.05;
     const f = frame(el, 0, hi, v => v, 5), band = (f.w - f.L - f.R) / shown.length;
     const bw = Math.min(16, Math.max(3, (band * .76 - (keys.length - 1) * 2) / keys.length)), group = keys.length * bw + (keys.length - 1) * 2;
     let s = f.s; const every = Math.ceil(62 / band);
@@ -402,7 +417,7 @@ function flow(p) {
 }
 function describe(p) {
   const from = [p.solar > 20 && "solar", p.batt < -20 && "battery", p.grid > 20 && "grid"].filter(Boolean);
-  let head = from.length ? `Running on ${from.join(from.length > 2 ? ", " : " and ").replace(/, (\w+)$/, " and $1")}` : "The house is using no power";
+  let head = from.length ? `Running on ${from.join(from.length > 2 ? ", " : " and ").replace(/, (\w+)$/, " and $1")}` : "Nothing is running through the inverter";
   if (from.length && p.batt > 20) head += ", charging the battery";
   // p.rate is the battery's average over 15 minutes, so a kettle does not move the estimate.
   const pace = "At the rate of the last 15 minutes";
@@ -418,6 +433,8 @@ function describe(p) {
      flows: above the back-to-battery level only Utility first leaves the house on
      the grid (network/homeassistant/automations-inverter.yaml). */
   if (p.up && p.soc > p.back && p.batt > -20 && p.grid > 20 && p.grid > p.load / 2) why += " The grid is carrying the house although the battery is charged: the inverter is putting the grid first, which Home Assistant sets for heavy loads.";
+  // No load at all on a live output is not an idle house: the fridge and the servers never stop.
+  if (!from.length && p.load <= 20) why += p.out > 50 ? ` Its output is on at ${Math.round(p.out)} V but carries no load, so the house is switched off at the inverter or fed past it, as by a bypass or changeover switch. Solar and battery go unused until it is back.` : " Its output is off.";
   if (!p.up) why = "The grid is out. " + why; else if (p.volts < 200) why += ` Grid voltage is low, ${Math.round(p.volts)} V.`;
   return [head, why];
 }
@@ -433,7 +450,7 @@ async function live() {
     $("fresh").className = stopped ? "old" : ""; $("fresh").textContent = stopped ? "Readings have stopped" : `Live, last reading ${ago(age)}`;
     if (m.solar_load_power == null) { badge("No readings", true); $("headline").textContent = "No readings"; $("why").textContent = "Nothing has arrived in the last few minutes."; return; }
     const p = { solar: m.solar_pv_power, load: m.solar_load_power, grid: m.solar_grid_power, batt: m.solar_battery_power, soc: m.solar_state_of_charge,
-      volts: m.solar_grid_voltage, up: m.solar_grid_voltage > 50, cap: m.solar_capacity ?? 5.1, off: m.solar_shutdown_battery_capacity ?? 15, toGrid: m.solar_to_grid_battery_capacity ?? 20, back: m.solar_back_to_battery_capacity ?? 30 };
+      volts: m.solar_grid_voltage, out: m.solar_ac_output_voltage ?? 0, up: m.solar_grid_voltage > 50, cap: m.solar_capacity ?? 5.1, off: m.solar_shutdown_battery_capacity ?? 15, toGrid: m.solar_to_grid_battery_capacity ?? 20, back: m.solar_back_to_battery_capacity ?? 30 };
     // Fall back to this instant when the average points the other way, as just after the battery turns round.
     const avg = steady.length ? +steady[0].value[1] : 0;
     p.rate = Math.abs(avg) > 20 && avg * p.batt > 0 ? avg : p.batt;
@@ -498,28 +515,51 @@ const ENERGY = { used: "solar_load_energy", solar: "solar_pv_energy", grid: "sol
 // A step down is a restart from 0. Both are left out.
 const MAX_STEP_KWH = 3;
 const added = (selector, over) => `sum_over_time((delta(${selector}[5m]) keep_metric_names >= 0 < ${MAX_STEP_KWH})[${over}:5m])`;
+const TOTALS = [["used", "Used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"], ["into", "Into battery", "battery"], ["out", "Out of battery", "battery"], ["free", "Without grid", "ink-2"]];
+$("multi").innerHTML = TOTALS.map(([key, n, c]) => `<div style="--c:${css(c)}"><dt>${n}</dt><dd id="m-${key}">&nbsp;</dd><p id="m-${key}-s">&nbsp;</p><div class="chart" id="m-${key}-c" style="height:130px"></div></div>`).join("");
 async function today(k) {
-  const t = nowS(), start = midnight(t), span = Math.max(60, t - start);
+  const t = nowS(), start = midnight(t), span = Math.max(60, t - start), names = Object.values(ENERGY).join("|"), step = 900;
   // All five counters in one query: the store answers four requests at a time.
-  const sums = async (over, at) => Object.fromEntries((await instant(`sum by (__name__)(${added(`{__name__=~"${Object.values(ENERGY).join("|")}"}`, `${over}s`)} keep_metric_names)`, at)).map(r => [r.metric.__name__, +r.value[1]]));
+  const sums = async (over, at) => Object.fromEntries((await instant(`sum by (__name__)(${added(`{__name__=~"${names}"}`, `${over}s`)} keep_metric_names)`, at)).map(r => [r.metric.__name__, +r.value[1]]));
   const peak = async metric => {
     const [v, at] = await Promise.all([instant(`max(max_over_time(${metric}[${span}s]))`, t), instant(`max(tmax_over_time(${metric}[${span}s]))`, t)]);
     return v.length && at.length && +v[0].value[1] > 0 ? [W(+v[0].value[1]).split(" "), `at ${time(+at[0].value[1], HM)}`] : [["–", ""], "&nbsp;"];
   };
-  const [now, then, all, month, load, made, left] = await Promise.all([sums(span, t), sums(span, t - DAY), sums(DAY, start), sums(Math.max(60, t - monthStart(t)), t),
-    peak("solar_load_power"), peak("solar_pv_power"), instant("max(solar_pv_energy_remaining_today)")]);
+  const [now, then, all, month, load, made, left, raw] = await Promise.all([sums(span, t), sums(span, t - DAY), sums(DAY, start), sums(Math.max(60, t - monthStart(t)), t),
+    peak("solar_load_power"), peak("solar_pv_power"), instant("max(solar_pv_energy_remaining_today)"),
+    api("query_range", { query: `sum by (__name__)(${added(`{__name__=~"${names}"}`, `${step}s`)} keep_metric_names)`, start: start - DAY + step, end: t, step })]);
   const e = (o, key) => o[ENERGY[key]] ?? null;
   const free = o => e(o, "used") > .05 && e(o, "grid") != null ? Math.max(0, e(o, "used") - e(o, "grid")) : null;   // kWh the grid did not have to supply
-  const share = o => free(o) == null ? "–" : `${Math.round(free(o) / e(o, "used") * 100)}%`;
+  const part = o => free(o) == null ? null : free(o) / e(o, "used") * 100;
+  const share = o => part(o) == null ? "–" : `${Math.round(part(o))}%`;
   const ksh = o => free(o) == null ? "–" : Math.round(free(o) * KES_PER_KWH).toLocaleString("en-KE");
   const cell = (name, value, unit, sub) => `<div><dt>${name}</dt><dd>${value} <small>${unit}</small></dd><p>${sub}</p></div>`;
-  const names = [["used", "Used"], ["solar", "Solar made"], ["grid", "From grid"], ["into", "Into battery"], ["out", "Out of battery"]];
-  // Yesterday is given up to this time of day first: against a whole day, today looks poor until evening.
-  $("today").innerHTML = names.map(([key, n]) => cell(`${n} today`, kwh(e(now, key)), "kWh", `Yesterday: ${kwh(e(then, key))} by now, ${kwh(e(all, key))} in all`)).join("") +
-    cell("Without grid today", share(now).replace("%", ""), share(now) === "–" ? "" : "%", `Yesterday: ${share(then)} by now, ${share(all)} in all`) +
+  const coming = k && left.length ? +left[0].value[1] * k : null;
+  /* Quarter-hour increases, both days in one request, added up from each midnight.
+     Yesterday is drawn a day later, so the two lines share the clock. */
+  const inc = Object.fromEntries(raw.map(r => [r.metric.__name__, r.values.map(([ts, v]) => [ts, +v])]));
+  const climb = (key, from) => { let sum = 0; const out = [[from, 0]]; for (const [ts, v] of inc[ENERGY[key]] || []) if (ts > from && ts <= from + DAY) out.push([ts, sum += v]); return out; };
+  const freed = from => { const grid = new Map(climb("grid", from)); return climb("used", from).filter(([ts, u]) => u > .05 && grid.has(ts)).map(([ts, u]) => [ts, Math.max(0, u - grid.get(ts)) / u * 100]); };
+  for (const [key, , colour] of TOTALS) {
+    const pct = key === "free", [a, b, z] = [now, then, all].map(o => pct ? part(o) : e(o, key));
+    const f = v => v == null ? "–" : pct ? `${Math.round(v)}%` : kwh(v), unit = pct ? "%" : "kWh";
+    const d = a == null || b == null ? null : pct ? Math.round(a) - Math.round(b) : +(a.toFixed(1) - b.toFixed(1)).toFixed(1);
+    $(`m-${key}`).innerHTML = `${f(a).replace("%", "")} <small>${pct && a == null ? "" : unit}</small>`;
+    // Yesterday is given up to this time of day first: against a whole day, today looks poor until evening.
+    $(`m-${key}-s`).textContent = (d == null ? "" : d === 0 ? `Level with yesterday by now, ${f(b)}. ` : `${Math.abs(d)}${pct ? " points" : ""} ${d > 0 ? "more" : "less"} than yesterday's ${f(b)} by now. `) + `Yesterday ended on ${f(z)}${pct || z == null ? "" : " kWh"}.`;
+    const mine = pct ? freed(start) : climb(key, start), theirs = (pct ? freed(start - DAY) : climb(key, start - DAY)).map(([ts, v]) => [ts + DAY, v]);
+    if (a != null && mine.at(-1)[0] < t) mine.push([t, a]);
+    line($(`m-${key}-c`), [["Today", colour, mine], ["Yesterday", "ink-2", theirs, true]], { t0: start, t1: start + DAY, step, lo: 0, hi: pct ? 100 : undefined, area: "Today",
+      fmt: v => pct ? `${Math.round(v)}%` : `${v.toFixed(1)} kWh`, axis: v => pct ? `${v}%` : v });
+  }
+  const hourly = [];
+  for (let h = start; h < t; h += 3600) hourly.push({ label: time(h, HM), long: `${time(h, HM)} to ${time(h + 3600, HM)}`,
+    values: Object.fromEntries(Object.keys(ENERGY).map(key => [key, (inc[ENERGY[key]] || []).reduce((sum, [ts, v]) => ts > h && ts <= h + 3600 ? sum + v : sum, 0)])) });
+  bars($("c-hours"), hourly, [["used", "Used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"], ["out", "From battery", "battery"]], v => `${v.toFixed(2)} kWh`);
+  $("today").innerHTML =
     cell("Saved today", `<small>KSh</small> ${ksh(now)}`, "", `KSh ${ksh(month)} this month, at KSh ${KES_PER_KWH} a unit`) +
     cell("Highest load today", ...load[0], load[1]) + cell("Most solar today", ...made[0], made[1]) +
-    cell("Solar still to come today", k && left.length ? kwh(+left[0].value[1] * k) : "–", "kWh", "The forecast, scaled to what the panels really make");
+    cell("Solar still to come today", kwh(coming), "kWh", "The forecast, scaled to what the panels really make");
 }
 /* The last time mains was out, and the last good reading before that. */
 async function outages() {
@@ -560,16 +600,21 @@ async function totals() {
     const [past, r] = await Promise.all([range(`sum(${added(ENERGY[k], "1d")})`, FIRST + DAY, last, DAY), instant(`sum(${added(ENERGY[k], `${Math.max(60, t - last)}s`)})`, t)]);
     const map = new Map(past.map(([at, v]) => [at - DAY, v])); if (r.length) map.set(last, +r[0].value[1]); return map;
   }));
+  const [high, highNow] = await Promise.all([range("max(max_over_time(solar_load_power[1d]))", FIRST + DAY, last, DAY), instant(`max(max_over_time(solar_load_power[${Math.max(60, t - last)}s]))`, t)]);
+  const peak = new Map(high.map(([at, v]) => [at - DAY, v])); if (highNow.length) peak.set(last, +highNow[0].value[1]);
   const bad = new Map((await range(`count_over_time(${stuck(3600)}[1d:1h])`, FIRST + DAY, last, DAY)).map(([at, n]) => [at - DAY, n]));
-  for (const map of got) for (const [d, n] of bad) if (n > 2) map.delete(d);
+  for (const map of [...got, peak]) for (const [d, n] of bad) if (n > 2) map.delete(d);
   let rows = [];
-  for (let d = FIRST; d <= last; d += DAY) rows.push({ at: d, label: time(d, DM), long: time(d, { weekday: "short", ...DM }), values: Object.fromEntries(keys.map((k, i) => [k, got[i].get(d) ?? null])) });
+  for (let d = FIRST; d <= last; d += DAY) rows.push({ at: d, label: time(d, DM), long: time(d, { weekday: "short", ...DM }), values: { ...Object.fromEntries(keys.map((k, i) => [k, got[i].get(d) ?? null])), peak: peak.get(d) ?? null } });
+  // A day's point sits at its end, where the daily charts put theirs.
+  line($("t-peak"), [["Highest load", "house", rows.filter(r => r.values.peak != null).map(r => [r.at + DAY, r.values.peak])]], { t0: FIRST, t1: last + DAY, step: DAY, fmt: W, axis: kw, lo: 0, area: true });
   if (by === "Months") {
     const months = new Map();
     for (const r of rows) {
       const id = time(r.at, { month: "long", year: "numeric" });
       const g = months.get(id) || { label: time(r.at, { month: "short" }), long: id, values: Object.fromEntries(keys.map(k => [k, null])) };
       for (const k of keys) if (r.values[k] != null) g.values[k] = (g.values[k] || 0) + r.values[k];
+      if (r.values.peak != null) g.values.peak = Math.max(g.values.peak ?? 0, r.values.peak);
       months.set(id, g);
     }
     rows = [...months.values()]; rows[0].long += ", from the 9th"; rows.at(-1).long += ", so far";
@@ -577,8 +622,8 @@ async function totals() {
   $("t-title").textContent = by === "Months" ? "Energy by month, kWh" : "Energy by day, last 30 days, kWh";
   bars($("t-chart"), by === "Months" ? rows : rows.slice(-30), [["used", "Used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"], ["out", "From battery", "battery"]], v => `${v.toFixed(1)} kWh`);
   const share = v => v.used > .05 && v.grid != null ? `${Math.round(Math.max(0, 1 - v.grid / v.used) * 100)}%` : "–";
-  $("t-table").innerHTML = `<thead><tr><th>${by === "Months" ? "Month" : "Day"}</th><th>Used</th><th>Solar made</th><th>From grid</th><th>Without grid</th><th>Into battery</th><th>Out of battery</th></tr></thead><tbody>` +
-    rows.slice().reverse().map(({ long, values: v }) => `<tr><td>${long}</td><td>${kwh(v.used)}</td><td>${kwh(v.solar)}</td><td>${kwh(v.grid)}</td><td>${share(v)}</td><td>${kwh(v.into)}</td><td>${kwh(v.out)}</td></tr>`).join("") + "</tbody>";
+  $("t-table").innerHTML = `<thead><tr><th>${by === "Months" ? "Month" : "Day"}</th><th>Used</th><th>Solar made</th><th>From grid</th><th>Without grid</th><th>Into battery</th><th>Out of battery</th><th>Highest load</th></tr></thead><tbody>` +
+    rows.slice().reverse().map(({ long, values: v }) => `<tr><td>${long}</td><td>${kwh(v.used)}</td><td>${kwh(v.solar)}</td><td>${kwh(v.grid)}</td><td>${share(v)}</td><td>${kwh(v.into)}</td><td>${kwh(v.out)}</td><td>${v.peak == null ? "–" : W(v.peak)}</td></tr>`).join("") + "</tbody>";
 }
 
 /* ---- tabs ---- */
