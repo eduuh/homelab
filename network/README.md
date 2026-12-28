@@ -341,6 +341,28 @@ puts it back.
 Going back: put the cable back in the Pi, then `sudo systemctl start influx-bridge`
 there.
 
+**Changing output priority can cut the power.** On 2026-12-28 going from
+`Utility first` back to `Solar/Battery/Utility` rebooted Proxmox, with the firewall
+and Home Assistant on it, and the Pi. The cluster's nodes stayed up.
+
+#### The batteries
+
+`inverter-lxc/battery_reader.py` runs in the same container and reads each SRNE
+SR-EOS02B-24 over the battery's own USB port: charge, current (positive is
+charging), voltage, every cell, temperatures and cycles, as `battery_pack_*` on
+`:9106/metrics`. One cable reads both, over the BAT-OUT to BAT-IN cable between
+them. It can only ask for readings. They are not on MQTT, so that `power_guard.py`
+cannot mistake them for the inverter's. The Batteries tab on sun.eduuh.com shows them
+and compares them with the inverter.
+
+1. Run `deploy-inverter-lxc.sh`. It restarts the broker and the bridge.
+2. Plug the battery's USB cable into Proxmox. The container restarts once, a few
+   seconds without the broker.
+3. `curl -s http://10.10.0.205:9106/metrics | grep battery_pack_up` says 1 twice.
+
+Its USB chip, a CH340 (`1a86:7523`), has no serial number: plug no other CH340 into
+Proxmox.
+
 ### Known gaps
 
 Every device in `hosts.env` is now collected. What is still *not* in here:

@@ -15,6 +15,19 @@ spec:
     - targets: ["10.10.0.205:9105"]
   scrapeInterval: 30s
 ---
+# The same container's second program: each battery by itself, battery_pack_*.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: battery-reader
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  staticConfigs:
+    - targets: ["10.10.0.205:9106"]
+  scrapeInterval: 30s
+---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -37,3 +50,11 @@ spec:
           annotations:
             summary: "The inverter container gets no readings"
             description: "It runs but the inverter does not answer. Check the USB cable on Proxmox, then: pct exec 104 -- journalctl -u inverter-bridge -n 20"
+        - alert: BatteryReadingsStopped
+          expr: battery_pack_up == 0 and max_over_time(battery_pack_up[1d]) == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No readings from battery {{ $labels.pack }}"
+            description: "Its page on sun.eduuh.com is empty; the inverter and the safe shutdown do not depend on it. Both batteries: check the battery's USB cable on Proxmox. One: check the cable from BAT-OUT to BAT-IN between them. Then: pct exec 104 -- journalctl -u battery-reader -n 20"

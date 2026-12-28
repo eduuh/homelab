@@ -16,3 +16,14 @@ scrape_configs:
       # The stored series have only the topic label. Any other would start new ones.
       - regex: instance|job
         action: labeldrop
+  # Each battery by itself, straight from the inverter container on Proxmox
+  # (network/inverter-lxc/battery_reader.py), without MQTT.
+  - job_name: battery-reader
+    static_configs:
+      - targets: ["10.10.0.205:9106"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: battery_pack_.+
+        action: keep
+      - regex: instance|job
+        action: labeldrop
