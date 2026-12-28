@@ -157,6 +157,6 @@ All dashboards are automatically loaded into Grafana via the sidecar mechanism:
 
 - **Prometheus Retention**: 30 days / 45GB (whichever comes first)
 - **Prometheus Storage**: Longhorn PVC, 50Gi
-- **Solar readings**: kept forever. Prometheus copies every `solar_*` series to `solar-history.yaml` (VictoriaMetrics, Longhorn PVC, 5Gi). `network/solar_backfill.py` loads what Solar Assistant recorded before that, since 2026-07-08
+- **Solar readings**: kept forever. `solar-history.yaml` (VictoriaMetrics, Longhorn PVC, 5Gi) scrapes `solar-mqtt-exporter` itself, so the solar page does not need Prometheus. `network/solar_backfill.py` loads what Solar Assistant recorded before that, since 2026-07-08
 - **Alertmanager Storage**: Longhorn PVC, 5Gi
 - **Grafana Storage**: Longhorn PVC, 10Gi

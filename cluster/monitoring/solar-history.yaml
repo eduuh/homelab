@@ -1,7 +1,8 @@
-# Every solar_* reading, kept for good. Prometheus drops data after 30 days, so it
-# sends a copy here (remoteWrite in kube-prometheus-stack.yaml) and the solar
-# dashboard reads from here. Readings from before 2026-12-27 came out of Solar
-# Assistant's own database with network/solar_backfill.py.
+# Every solar_* reading, kept for good, where Prometheus drops data after 30 days.
+# The solar page and dashboard read from here. It scrapes solar-mqtt-exporter itself
+# (solar-history/scrape.yaml): until 2026-12-29 Prometheus sent it a copy, and the
+# page went blank whenever Prometheus was down. Readings from before 2026-12-27 came
+# out of Solar Assistant's own database with network/solar_backfill.py.
 #
 # The volume has no recurring-job labels on purpose: that puts it in the default
 # backup group. This data cannot be collected again.
@@ -54,6 +55,7 @@ spec:
             - -storageDataPath=/storage
             - -retentionPeriod=100y
             - -httpListenAddr=:8428
+            - -promscrape.config=/etc/victoria-metrics/scrape.yaml
             # Refuse a query over everything at once: one ran a 512Mi pod out of
             # memory. A year of one reading is about 3 million samples.
             - -search.maxSamplesPerQuery=20000000
@@ -89,10 +91,16 @@ spec:
           volumeMounts:
             - name: storage
               mountPath: /storage
+            - name: scrape
+              mountPath: /etc/victoria-metrics
+              readOnly: true
       volumes:
         - name: storage
           persistentVolumeClaim:
             claimName: solar-history
+        - name: scrape
+          configMap:
+            name: solar-history-scrape
 ---
 apiVersion: v1
 kind: Service
