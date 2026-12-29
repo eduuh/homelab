@@ -29,7 +29,6 @@ configMapGenerator:
   - name: solar-view
     namespace: monitoring
     files:
-      - solar-view/index.html
       - solar-view/default.conf
   - name: solar-history-scrape
     namespace: monitoring
