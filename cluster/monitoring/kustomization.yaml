@@ -30,6 +30,7 @@ configMapGenerator:
     namespace: monitoring
     files:
       - solar-view/default.conf
+      - solar-view/config.json
   - name: solar-history-scrape
     namespace: monitoring
     files:

@@ -1,8 +1,9 @@
 # Solar view: battery, solar, grid and house load as a page of our own, in the
 # spirit of Solar Assistant's. The page itself is in github.com/eduuh/growatt_exporter,
-# folder solar-view/: Flux pulls it from there, and a merge to its master deploys it.
+# folder web/. A merge to its master builds it onto the branch web-dist, which Flux pulls.
 # Here is what runs it: an nginx (solar-view/default.conf) that serves the page and
-# passes two read-only query paths to the solar-history store.
+# passes two read-only query paths to the solar-history store, and what the page says
+# about this house (solar-view/config.json).
 #
 # No login yet: anyone on the LAN or the tailnet can open it, as with
 # solar.eduuh.com. To add one, copy the auth annotations from
@@ -16,10 +17,7 @@ spec:
   interval: 1m0s
   url: https://github.com/eduuh/growatt_exporter.git
   ref:
-    branch: master
-  ignore: |
-    /*
-    !/solar-view
+    branch: web-dist
 ---
 # Makes the ConfigMap solar-page out of the page.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -30,7 +28,7 @@ metadata:
 spec:
   interval: 10m0s
   retryInterval: 1m0s
-  path: ./solar-view
+  path: ./
   prune: true
   targetNamespace: monitoring
   serviceAccountName: solar-page

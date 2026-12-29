@@ -1,0 +1,45 @@
+{
+  "title": "Solar",
+  "timeZone": "Africa/Nairobi",
+  "place": [-1.29, 36.82],
+  "tariff": { "symbol": "KSh", "perKwh": 28 },
+  "systems": [
+    {
+      "id": "house",
+      "name": "House",
+      "driver": "growatt-spf",
+      "source": { "type": "victoria-metrics" },
+      "batteries": "battery-pack",
+      "since": "2026-07-09",
+      "fullAt": 97,
+      "wrongClock": [["2026-09-11", "2026-11-30"]],
+      "defaults": { "capacity": 5.1 },
+      "stoppedHint": "Check the inverter container, Proxmox LXC 104.",
+      "totalsNote": "Solar Assistant was off, or stuck repeating one value, as from 22 to 29 November.",
+      "connect": [
+        {
+          "title": "Connect with MQTT",
+          "facts": [
+            { "label": "Broker", "value": "10.10.0.205", "code": true },
+            { "label": "Port", "value": "1883", "code": true },
+            { "label": "User", "value": "homeassistant", "code": true },
+            { "label": "Password", "value": "1Password, monitoring.solar-mqtt-exporter-secret" },
+            { "label": "Readings", "value": "solar_assistant/#", "code": true }
+          ],
+          "note": "The password is not shown because this page has no login, and with it anyone could change the inverter's settings."
+        },
+        {
+          "title": "Connect with Prometheus",
+          "facts": [
+            { "label": "Solar history, since July", "value": "https://sun.eduuh.com", "code": true },
+            { "label": "Password", "value": "None, read only" },
+            { "label": "Everything, last 30 days", "value": "https://prometheus.eduuh.com" },
+            { "label": "Password", "value": "Your eduuh.com sign-in" },
+            { "label": "Readings", "value": "{__name__=~\"solar_.+\"}", "code": true }
+          ],
+          "note": "Use the first address as a Prometheus data source, with the HTTP method set to GET."
+        }
+      ]
+    }
+  ]
+}

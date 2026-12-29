@@ -65,7 +65,7 @@ This document describes the comprehensive monitoring setup for the Kubernetes cl
 
 ### Solar page
 
-`https://sun.eduuh.com`: the same readings as a page in the style of Solar Assistant, read from `solar-history`. It has no login yet. The page is in [eduuh/growatt_exporter](https://github.com/eduuh/growatt_exporter/tree/master/solar-view), whose README says which of its numbers are worked out; a merge there deploys it. What runs it is here, in `cluster/monitoring/solar-view.yaml`.
+`https://sun.eduuh.com`: the same readings as a page in the style of Solar Assistant, read from `solar-history`. It has no login yet. The page is in [eduuh/growatt_exporter](https://github.com/eduuh/growatt_exporter/tree/master/web); a merge there deploys it. What runs it is here, in `cluster/monitoring/solar-view.yaml`, and the tariff, dates and addresses it shows are in `solar-view/config.json`. Three things on its Now tab are worked out, not read: the forecast is scaled by what the panels really made against it over 14 days, "the inverter is putting the grid first" is read off the power flows, and the battery got full at the first moment of the day at 97% or more after an hour below it. Times of day from 11 September to 29 November 2026 are left out: they were stored with a clock about 12 hours wrong, in Grafana too.
 
 ### Alerting Rules
 
