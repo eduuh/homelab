@@ -31,9 +31,30 @@ button:hover { color: var(--ink); background: var(--track); }
 button[aria-selected=true], button[aria-pressed=true] { color: var(--ink); background: var(--track); font-weight: 600; }
 :focus-visible { outline: 2px solid var(--house); outline-offset: 2px; }
 #fresh { margin-left: auto; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+#fresh::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: currentColor; }
+#fresh.live::before { background: var(--good); animation: beat 2s ease-in-out infinite; }
+@keyframes beat { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { #fresh.live::before { animation: none; } }
 #fresh.old { color: var(--bad); font-weight: 600; }
 h1 { font-size: clamp(25px, 4vw, 36px); line-height: 1.15; letter-spacing: -.02em; font-weight: 650; margin: 30px 0 6px; text-wrap: balance; }
 #why { color: var(--ink-2); font-size: 17px; margin: 0 0 26px; max-width: 62ch; }
+#why:empty { display: none; }
+#headline.sr + #why { margin: 20px 0 0; padding: 11px 16px; max-width: none; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--bad); border-radius: 8px; font-size: 15px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* the headline as a picture: how full the battery is, and where it is heading */
+#hero { margin: 20px 0 14px; padding: 22px 24px 20px; }
+.heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.heading b { display: block; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; font-weight: 650; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.heading small { display: block; font-size: 14px; color: var(--ink-2); }
+#h-next { text-align: right; }
+#hero .bar { height: 30px; border-radius: 9px; margin: 14px 0 18px; }
+#hero .bar > b { border-radius: 9px; transition: width .6s; }
+#hero .bar > span { height: 38px; }
+#hero .levels { justify-content: start; gap: 8px 36px; margin: 0; }
+.bar svg { position: absolute; top: 0; height: 100%; overflow: hidden; }
+.bar path { fill: none; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1 13; animation: run 6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .bar path { animation: none; } #hero .bar > b { transition: none; } }
 h2 { font-size: 15px; font-weight: 600; margin: 0; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
 .grid { display: grid; gap: 14px; }
@@ -76,7 +97,7 @@ h2 { font-size: 15px; font-weight: 600; margin: 0; }
 dl { margin: 0; }
 /* Each cell draws its left rule; the first column's falls outside the panel and is clipped. */
 .clip { overflow: hidden; }
-.today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 0; margin-left: -19px; }
+.today { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 0; margin-left: -19px; }
 .today > div { padding: 2px 16px 2px 19px; border-left: 1px solid var(--line); }
 dt { color: var(--ink-2); font-size: 13px; }
 .today dd { margin: 1px 0 0; font-size: 25px; font-weight: 650; letter-spacing: -.02em; }
@@ -88,7 +109,16 @@ dt { color: var(--ink-2); font-size: 13px; }
 .multi dt { display: flex; align-items: center; gap: 7px; }
 .multi dt::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
 .multi dd { margin: 1px 0 0; font-size: 25px; font-weight: 650; letter-spacing: -.02em; }
-.multi p { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); min-height: 2.9em; }
+.multi p { margin: 2px 0 10px; font-size: 13px; color: var(--ink-2); min-height: 22px; }
+.chip { display: inline-block; border-radius: 6px; padding: 1px 7px; margin-right: 5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+/* one column a day: how much of it the grid was out */
+.month { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 3px; height: 26px; margin: 8px 0 6px; }
+.month i { position: relative; border-radius: 3px; background: color-mix(in srgb, var(--grid) 45%, var(--track)); overflow: hidden; }
+.month i b { position: absolute; inset: auto 0 0; background: var(--bad); }
+.month i.none { background: var(--track); }
+.part { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin: 6px 0 3px; } .part b { display: block; height: 100%; background: var(--c); border-radius: 4px; }
+td .part { display: inline-block; vertical-align: middle; width: 54px; margin: 0 8px 0 0; } td .part b { margin-left: 0; }
+.cells .part { height: 4px; margin: 4px 0 2px; background: var(--line); }
 
 .facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
 .facts { margin-top: 6px; }
@@ -123,7 +153,8 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
   .multi { grid-template-columns: minmax(0, 1fr); } .multi p { min-height: 0; }
 }
 @media (max-width: 520px) {
-  .wrap { padding: 0 14px 32px; } .panel { padding: 14px; }
+  .wrap { padding: 0 14px 32px; } .panel, #hero { padding: 14px; } #hero { margin-top: 16px; }
+  #hero .levels { justify-content: space-between; gap: 8px; }
   nav { order: 3; width: 100%; } nav button { flex: 1; padding: 7px 4px; }
   h1 { margin-top: 20px; } #why { font-size: 16px; margin-bottom: 18px; }
   th, td { padding: 8px 7px; }
@@ -147,12 +178,16 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
   <main id="p-now" role="tabpanel">
     <h1 id="headline">&nbsp;</h1>
     <p id="why">&nbsp;</p>
+    <section class="panel" id="hero">
+      <div class="heading"><div id="h-now"></div><div id="h-next"></div></div>
+      <div class="bar" id="bar"></div>
+      <div class="levels" id="levels"></div>
+    </section>
     <div class="grid now">
       <section class="panel flowing">
         <svg id="flow" viewBox="0 0 440 336" role="img" aria-label="Where power is flowing"></svg>
-        <h2>Battery <span id="soc"></span></h2>
-        <div class="bar" id="bar"></div>
-        <div class="levels" id="levels"></div>
+        <h2>Grid, last 30 days</h2>
+        <div class="month" id="month" role="img"></div>
         <p class="note" id="outage" style="margin-top:0"></p>
       </section>
       <section class="panel">
@@ -191,7 +226,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
       <section class="panel"><div class="top"><h2 id="t-title"></h2><div class="legend" data-legend="energy"></div></div><div class="chart" id="t-chart" style="height:270px"></div></section>
       <section class="panel"><div class="top"><h2>Highest load each day</h2></div><div class="chart" id="t-peak" style="height:190px"></div></section>
       <section class="panel"><div class="top"><h2>When the battery got full each day</h2></div><div class="chart" id="t-full" style="height:190px"></div>
-        <p class="note">Full is 97% or more, after at least an hour below that. A day without a dot did not get there, or has no known time: from 11 September to 29 November the readings were saved with a clock about 12 hours wrong. The table marks those days Yes.</p></section>
+        <p class="note">Full is 97% or more. In the shaded part the clock was wrong, so there are no times; the table marks its full days Yes.</p></section>
       <section class="panel"><div class="scroll" tabindex="0" aria-label="Totals table"><table id="t-table"></table></div>
         <p class="note">Without grid is the share of the power used that did not have to come from the grid. Days marked – have no usable readings: Solar Assistant was off, or stuck repeating one value for more than two hours, as from 22 to 29 November. Months leave those days out.</p></section>
     </div>
@@ -349,7 +384,7 @@ function hover(el, at) {
 
 /* series: [name, colour, [[t, v], ...], dashed]; a gap longer than 2.5 steps breaks the line.
    dots: one dot per point and no line. count: about how many lines across.
-   legend: whose switches apply. marks: draws the battery levels across. */
+   legend: whose switches apply. marks: draws the battery levels across, and when the battery got full. */
 function line(el, every, { t0, t1, step, fmt, axis, lo, hi, area, zero, bands, dots, count, legend, marks }) {
   const draw = () => {
     if (!el.clientWidth) return;
@@ -380,6 +415,7 @@ function line(el, every, { t0, t1, step, fmt, axis, lo, hi, area, zero, bands, d
         s += `<path d="${d}" fill="none" stroke="${css(colour)}" ${dashed ? `stroke-width="1.5" stroke-dasharray="5 4"` : `stroke-width="2"`} stroke-linejoin="round" stroke-linecap="round"/>`;
       }
     }
+    if (marks) for (const at of FILLED) if (at > t0 && at < t1) s += `<circle cx="${x(at)}" cy="${f.y(FULL)}" r="5" fill="${css("battery")}" stroke="${css("panel")}" stroke-width="2"/><text x="${x(at)}" y="${f.y(FULL) + 20}" text-anchor="${x(at) > f.w - 60 ? "end" : x(at) < f.L + 40 ? "start" : "middle"}" style="fill:var(--ink);font-weight:600">Full ${time(at, HM)}</text>`;
     s += `<line class="cross" y1="${f.T}" y2="${f.h - f.B}" stroke="${css("axis")}" opacity="0"/>`;
     el.innerHTML = `<svg height="${f.h}" viewBox="0 0 ${f.w} ${f.h}">${s}</svg>`;
     hover(el, px => {
@@ -483,20 +519,17 @@ function flow(p) {
   const power = { solar: p.solar, grid: p.grid, house: p.load, battery: Math.abs(p.batt) };
   el.querySelectorAll(".run").forEach(r => r.style.animationDuration = `${Math.min(14, Math.max(2.5, 3500 / power[r.dataset.run])).toFixed(1)}s`);
 }
+/* -> [headline, warnings in words, whether nothing runs, the battery's next change or null] */
 function describe(p) {
   const from = [p.solar > 20 && "solar", p.batt < -20 && "battery", p.grid > 20 && "grid"].filter(Boolean);
   let head = from.length ? `Running on ${from.join(from.length > 2 ? ", " : " and ").replace(/, (\w+)$/, " and $1")}` : "Nothing is running through the inverter";
   if (from.length && p.batt > 20) head += ", charging the battery";
   // p.rate is the battery's average over 15 minutes, so a kettle does not move the estimate.
-  const pace = "At the rate of the last 15 minutes";
-  const full = p.batt > 20 && p.soc < 99 ? ` ${pace} it is full in about ${hours((100 - p.soc) / 100 * p.cap * 1000 / p.rate)}.` : "";
-  const left = floor => hours((p.soc - floor) / 100 * p.cap * 1000 / -p.rate);
-  let why = `The battery is at ${p.soc}%.`;
-  if (p.batt < -20) {
-    const floor = p.up ? p.toGrid : p.off;
-    if (p.soc > floor) why += p.up ? ` ${pace} it reaches ${floor}% in about ${left(floor)}, and the house moves to the grid.` : ` ${pace} it lasts about ${left(floor)}, then the power goes off at ${floor}%.`;
-  } else if (full) why += full;
-  else if (p.up && p.grid > 20 && p.soc < p.back) why += ` The house can go back to it at ${p.back}%.`;
+  const reach = to => (to - p.soc) / 100 * p.cap * 1000 / p.rate, floor = p.up ? p.toGrid : p.off;
+  const next = p.batt > 20 && p.soc < 99 ? { h: reach(100), to: 100, what: "Full" }
+    : p.batt < -20 && p.soc > floor ? { h: reach(floor), to: floor, what: p.up ? "Moves to grid" : "Power goes off" } : null;
+  let why = "";
+  if (p.up && p.grid > 20 && p.soc < p.back) why += ` The house can go back to the battery at ${p.back}%.`;
   /* The inverter's mode is text, which the exporter drops, so this is read off the
      flows: above the back-to-battery level only Utility first leaves the house on
      the grid (network/homeassistant/automations-inverter.yaml). */
@@ -504,13 +537,23 @@ function describe(p) {
   // No load at all on a live output is not an idle house: the fridge and the servers never stop.
   if (!from.length && p.load <= 20) why += p.out > 50 ? ` Its output is on at ${Math.round(p.out)} V but carries no load, so the house is switched off at the inverter or fed past it, as by a bypass or changeover switch. Solar and battery go unused until it is back.` : " Its output is off.";
   if (!p.up) why = "The grid is out. " + why; else if (p.volts < 200) why += ` Grid voltage is low, ${Math.round(p.volts)} V.`;
-  return [head, why];
+  return [head, why.trim(), !from.length, next];
+}
+function hero(p, next) {
+  const end = next && nowS() + next.h * 3600, about = next && Math.round(end / 900) * 900;   // no better than a quarter of an hour
+  $("h-now").innerHTML = `<b>${p.soc}%</b><small>${p.soc >= 99 ? "Full" : p.batt > 20 ? "Charging" : p.batt < -20 ? "In use" : "Resting"}</small>`;
+  $("h-next").innerHTML = next ? `<b title="At the rate of the last 15 minutes">${time(about, midnight(about) === midnight(nowS()) ? HM : { weekday: "short", ...HM })}</b><small>${next.what} in about ${hours(next.h)}</small>` : "";
+  NEXT = next; levels();
 }
 /* The charge at which the inverter changes over: [%, name, colour], from its settings. */
-let LEVELS = [], levelsDrawn = "";
+let LEVELS = [], levelsDrawn = "", NEXT = null, barDrawn = "";
 function levels() {
-  $("bar").innerHTML = `<b style="width:${m.solar_state_of_charge ?? 0}%"></b>` + LEVELS.filter(l => isOn("level", l[1])).map(([v, , c]) => `<span style="left:${v}%;--c:${css(c)}"></span>`).join("");
-  if (levelsDrawn === (levelsDrawn = JSON.stringify(LEVELS))) return;   // only when they change, so a switch keeps the keyboard focus
+  const soc = m.solar_state_of_charge ?? 0;
+  // Dots run from the charge to where it is heading: on through the empty part, or back through the full one.
+  const way = NEXT ? `<svg style="left:${Math.min(soc, NEXT.to)}%;width:${Math.abs(NEXT.to - soc)}%"><path d="${NEXT.to > soc ? "M9 15H3000" : "M3000 15H6"}" stroke="${css(NEXT.to > soc ? "battery" : "panel")}"/></svg>` : "";
+  const bar = `<b style="width:${soc}%"></b>${way}` + LEVELS.filter(l => isOn("level", l[1])).map(([v, , c]) => `<span style="left:${v}%;--c:${css(c)}"></span>`).join("");
+  if (barDrawn !== bar) $("bar").innerHTML = barDrawn = bar;   // only when it changes, so the dots do not jump
+  if (levelsDrawn === (levelsDrawn = JSON.stringify(LEVELS))) return;   // so a switch keeps the keyboard focus
   $("levels").innerHTML = LEVELS.map(([v, name, c]) => toggle("level", name, `${name}<b>${v}%</b>`, `--c:${css(c)}`)).join("");
   drawn.get($("c-soc"))?.();
 }
@@ -523,8 +566,8 @@ async function live() {
     const [moving, frozen, steady] = await Promise.all([instant('sum(increase(solar_message_total{topic="solar_assistant_inverter_1"}[3m]))'), instant(stuck(1200)), instant("avg(avg_over_time(solar_battery_power[15m]))")]);
     m = {}; for (const r of all) m[r.metric.__name__] = +r.value[1];
     const age = seen.length ? +seen[0].value[1] : 1e9, stopped = age > 180 || !(moving.length && +moving[0].value[1] > 0) || frozen.length > 0 || m.solar_load_power == null;
-    $("fresh").className = stopped ? "old" : ""; $("fresh").textContent = stopped ? "Readings have stopped" : `Live, last reading ${ago(age)}`;
-    if (m.solar_load_power == null) { badge("No readings", true); $("headline").textContent = "No readings"; $("why").textContent = "Nothing has arrived in the last few minutes."; return; }
+    $("fresh").className = stopped ? "old" : "live"; $("fresh").textContent = stopped ? "Readings have stopped" : `Live, ${ago(age)}`;
+    if (m.solar_load_power == null) { badge("No readings", true); $("headline").textContent = "No readings"; $("headline").className = ""; $("why").textContent = "Nothing has arrived in the last few minutes."; return; }
     const p = { solar: m.solar_pv_power, load: m.solar_load_power, grid: m.solar_grid_power, batt: m.solar_battery_power, soc: m.solar_state_of_charge,
       volts: m.solar_grid_voltage, out: m.solar_ac_output_voltage ?? 0, up: m.solar_grid_voltage > 50, cap: m.solar_capacity ?? 5.1, off: m.solar_shutdown_battery_capacity ?? 15, toGrid: m.solar_to_grid_battery_capacity ?? 20, back: m.solar_back_to_battery_capacity ?? 30 };
     // Fall back to this instant when the average points the other way, as just after the battery turns round.
@@ -532,12 +575,12 @@ async function live() {
     p.rate = Math.abs(avg) > 20 && avg * p.batt > 0 ? avg : p.batt;
     badge(stopped ? "Stopped" : `${p.soc}%${p.up ? "" : ", grid out"}`, stopped || !p.up);
     flow(p);
-    const [h, w] = describe(p);
+    const [h, w, idle, next] = describe(p);
+    $("headline").className = stopped || idle ? "" : "sr";   // a fault is said in words
     $("headline").textContent = stopped ? "Readings have stopped" : h;
     $("why").textContent = stopped ? `The last ones said: ${h.toLowerCase()}, battery at ${p.soc}%. Check the inverter container, Proxmox LXC 104.` : w;
-    $("soc").textContent = `${p.soc}%`;
     LEVELS = [[p.off, "Power goes off", "bad"], [p.toGrid, "Moves to grid", "grid"], [p.back, "Back to battery", "ink"]].sort((a, b) => a[0] - b[0]);
-    levels();
+    hero(p, stopped ? null : next);
     facts();
   } catch (e) { $("fresh").className = "old"; $("fresh").textContent = "Cannot reach the readings"; console.error(e); }
 }
@@ -622,7 +665,10 @@ async function today(k) {
     const d = a == null || b == null ? null : pct ? Math.round(a) - Math.round(b) : +(a.toFixed(1) - b.toFixed(1)).toFixed(1);
     $(`m-${key}`).innerHTML = `${f(a).replace("%", "")} <small>${pct && a == null ? "" : unit}</small>`;
     // Yesterday is given up to this time of day first: against a whole day, today looks poor until evening.
-    $(`m-${key}-s`).textContent = (d == null ? "" : d === 0 ? `Level with yesterday by now, ${f(b)}. ` : `${Math.abs(d)}${pct ? " points" : ""} ${d > 0 ? "more" : "less"} than yesterday's ${f(b)} by now. `) + `Yesterday ended on ${f(z)}${pct || z == null ? "" : " kWh"}.`;
+    // More sun and less grid are good; what goes through the battery is neither.
+    const good = { solar: 1, free: 1, used: -1, grid: -1 }[key] || 0, tone = !d || !good ? "ink-2" : d * good > 0 ? "good" : "bad";
+    $(`m-${key}-s`).innerHTML = d == null ? "" : `<span class="chip" style="--c:${css(tone)}">${d > 0 ? "▲" : d < 0 ? "▼" : "="} ${d ? Math.abs(d) + (pct ? " points" : "") : "level"}</span>on yesterday by now`;
+    $(`m-${key}-s`).title = `Yesterday: ${f(b)} by now, ${f(z)} by midnight`;
     const mine = pct ? freed(start) : climb(key, start), theirs = (pct ? freed(start - DAY) : climb(key, start - DAY)).map(([ts, v]) => [ts + DAY, v]);
     if (a != null && mine.at(-1)[0] < t) mine.push([t, a]);
     line($(`m-${key}-c`), [["Today", colour, mine], ["Yesterday", "ink-2", theirs, true]], { t0: start, t1: start + DAY, step, lo: 0, hi: pct ? 100 : undefined, area: "Today", legend: "today",
@@ -635,23 +681,33 @@ async function today(k) {
   $("today").innerHTML =
     cell("Saved today", `<small>KSh</small> ${ksh(now)}`, "", `KSh ${ksh(month)} this month, at KSh ${KES_PER_KWH} a unit`) +
     cell("Highest load today", ...load[0], load[1]) + cell("Most solar today", ...made[0], made[1]) +
-    cell("Solar still to come today", kwh(coming), "kWh", "The forecast, scaled to what the panels really make");
+    // No forecast has come since Solar Assistant stopped reading the inverter, on 2026-12-27.
+    (coming == null ? "" : cell("Solar still to come today", kwh(coming), "kWh", e(now, "solar") == null ? "" : `<div class="part" style="--c:${css("solar")}" title="The forecast, scaled to what the panels really make"><b style="width:${Math.round(100 * e(now, "solar") / Math.max(.01, e(now, "solar") + coming))}%"></b></div>${kwh(e(now, "solar"))} of ${kwh(e(now, "solar") + coming)} kWh made`));
 }
-/* When the battery got full today and yesterday. */
+/* When the battery got full today and yesterday: marked on the chart, in words only when neither is on it. */
+let FILLED = [];
 async function filled() {
   const t = nowS(), start = midnight(t), span = `${Math.max(300, t - start)}s`;
   const [got, was, before] = (await Promise.all([instant(gotFull(span), t), instant(wasFull(span), t), instant(gotFull("1d"), start)])).map(r => r.length ? +r[0].value[1] : null);
-  $("full").textContent = (got ? `Got full today at ${time(got, HM)}.` : was ? "Still full from yesterday." : "Not full yet today.") + (before ? ` Yesterday at ${time(before, HM)}.` : "");
+  FILLED = [before, got].filter(Boolean); drawn.get($("c-soc"))?.();
+  $("full").textContent = FILLED.some(at => at > t - DAY) ? "" : (got ? `Got full today at ${time(got, HM)}.` : was ? "Still full from yesterday." : "Not full yet today.") + (before ? ` Yesterday at ${time(before, HM)}.` : "");
 }
 /* The last time mains was out, and the last good reading before that. */
 async function outages() {
+  const today = midnight(nowS()), out = new Map((await range(`sum_over_time((max(solar_grid_voltage) < bool 50)[1d:5m]) / 12`, today - 28 * DAY, today + DAY, DAY)).map(([at, h]) => [at - DAY, h]));
+  let cells = "", days = 0;
+  for (let d = today - 29 * DAY; d <= today; d += DAY) {
+    const h = out.get(d); if (h > 0) days++;
+    cells += `<i class="${h == null ? "none" : ""}" title="${time(d, DM)}: ${h == null ? "no readings" : h > 0 ? `out ${lasted(h * 3600)}` : "on all day"}">${h > 0 ? `<b style="height:${Math.max(15, Math.min(100, h / 24 * 100))}%"></b>` : ""}</i>`;
+  }
+  $("month").innerHTML = cells; $("month").setAttribute("aria-label", `The grid was out on ${days} of the last 30 days`);
   const t = nowS(), last = async (cmp, at) => { const r = await instant(`max(tlast_over_time((solar_grid_voltage ${cmp} 50)[30d:1m]))`, at); return r.length ? +r[0].value[1] : null; };
   const end = await last("<", t), full = { weekday: "short", ...DM, ...HM };
   if (end == null) { $("outage").textContent = "No grid outage in the last 30 days."; return; }
   const start = await last(">", end), on = t - end < 180;
-  if (start == null) $("outage").textContent = on ? "The grid has been out for more than 30 days." : `Last grid outage ended ${time(end, full)}.`;
+  if (start == null) $("outage").textContent = on ? "The grid has been out for more than 30 days." : `Last outage ended ${time(end, full)}.`;
   else $("outage").textContent = on ? `Grid out since ${time(start, full)}, ${lasted(t - start)} so far.`
-    : `Last grid outage: ${time(start, full)} to ${time(end, midnight(start) === midnight(end) ? HM : full)}, ${lasted(end - start)}.`;
+    : `Last out ${time(start, full)} to ${time(end, midnight(start) === midnight(end) ? HM : full)}, ${lasted(end - start)}.`;
 }
 
 /* ---- batteries tab ---- */
@@ -678,16 +734,16 @@ async function packs() {
     return `<section class="panel pack"><div class="top">${title}<span class="unit">${doing}</span></div>
       <div class="bar"><b style="width:${v("state_of_charge")}%;background:${css(i ? "battery-2" : "battery")}"></b></div>
       <dl class="facts">${row("Charge", `${v("state_of_charge")}%, ${v("remaining_ah").toFixed(1)} of ${v("full_ah").toFixed(1)} Ah`)}${row("Current", `${Math.abs(amps).toFixed(1)} A${Math.abs(amps) < .3 ? "" : amps > 0 ? " in" : " out"}`)}${row("Voltage", `${v("voltage").toFixed(2)} V`)}${row("Temperature", warm.length ? `${Math.min(...warm).toFixed(0)} to ${Math.max(...warm).toFixed(0)} °C` : "–")}${row("Full cycles", v("cycles"))}${row("Between highest and lowest cell", `${Math.round((Math.max(...cells) - Math.min(...cells)) * 1000)} mV`)}</dl>
-      <div class="cells">${cells.map((c, n) => `<span><small>Cell ${n + 1}</small>${c.toFixed(3)} V</span>`).join("")}</div></section>`;
+      <div class="cells">${cells.map((c, n) => `<span><small>Cell ${n + 1}</small>${c.toFixed(3)} V<div class="part" style="--c:${css(i ? "battery-2" : "battery")}"><b style="width:${Math.round(8 + 92 * (c - Math.min(...cells)) / Math.max(.02, Math.max(...cells) - Math.min(...cells)))}%"></b></div></span>`).join("")}</div></section>`;
   }).join("");
   const mine = (name, how) => { const a = (five[name] || []).filter(r => live.some(u => u[0].pack === r[0].pack)).map(r => r[1]); return a.length ? a.reduce((x, y) => x + y, 0) / (how === "mean" ? a.length : 1) : NaN; };
   const pairs = [["Charge", "state_of_charge", mine("state_of_charge", "mean"), inv.state_of_charge, "%", 0], ["Current", "current", mine("current"), inv.battery_current, " A", 1],
     ["Power", "power", mine("power"), inv.battery_power, " W", 0], ["Voltage", "voltage", mine("voltage", "mean"), inv.battery_voltage, " V", 1]].map(([n, key, a, b, unit, d]) => [n, key, a, b?.[0][1] ?? NaN, unit, d]);
   const show = (v, unit, d) => Number.isNaN(v) ? "–" : v.toFixed(d) + unit;
-  $("b-check").innerHTML = `<thead><tr><th>Last 5 minutes</th><th>Batteries</th><th>Inverter</th><th>Apart</th></tr></thead><tbody>` + pairs.map(([n, , a, b, unit, d]) => `<tr><td>${n}</td><td>${show(a, unit, d)}</td><td>${show(b, unit, d)}</td><td>${show(Math.abs(a - b), unit, d)}</td></tr>`).join("") + "</tbody>";
+  $("b-check").innerHTML = `<thead><tr><th>Last 5 minutes</th><th>Batteries</th><th>Inverter</th><th>Apart</th></tr></thead><tbody>` + pairs.map(([n, key, a, b, unit, d]) => `<tr><td>${n}</td><td>${show(a, unit, d)}</td><td>${show(b, unit, d)}</td><td>${APART[key] && !Number.isNaN(a - b) ? (([c, s]) => `<span class="chip" style="--c:${css(c)}">${s}</span>`)(Math.abs(a - b) > APART[key](b) ? ["bad", "✕"] : ["good", "✓"]) : ""}${show(Math.abs(a - b), unit, d)}</td></tr>`).join("") + "</tbody>";
   const off = pairs.filter(([, key, a, b]) => APART[key] && Math.abs(a - b) > APART[key](b)).map(p => p[0].toLowerCase());
   $("b-verdict").textContent = live.length < up.length ? "A battery is missing, so the two sides cannot be compared." : pairs.some(p => Number.isNaN(p[2] + p[3])) ? "One side has no readings, so they cannot be compared."
-    : off.length ? `They disagree on ${off.join(" and ")}. After a change in load that passes; if it stays, one of the two is wrong or something else is connected to the batteries.` : "They agree. Current is positive when charging.";
+    : off.length ? `They disagree on ${off.join(" and ")}. After a change in load that passes; if it stays, one of the two is wrong or something else is connected to the batteries.` : "They agree.";
   return true;
 }
 async function batteries() {
@@ -742,7 +798,7 @@ async function totals() {
   line($("t-peak"), [["Highest load", "house", rows.filter(r => r.values.peak != null).map(r => [r.at + DAY, r.values.peak])]], { t0: FIRST, t1: last + DAY, step: DAY, fmt: W, axis: kw, lo: 0, area: true });
   const at = h => time(FIRST + h * 3600, HM), dots = rows.filter(r => r.values.full != null).map(r => [r.at + DAY, r.values.full]);
   const lo = Math.min(8, ...dots.map(p => Math.floor(p[1]))), hi = Math.max(18, ...dots.map(p => Math.ceil(p[1])));
-  line($("t-full"), [["Got full", "battery", dots]], { t0: FIRST, t1: last + DAY, step: DAY, fmt: at, lo, hi, dots: true, count: (hi - lo) / (hi - lo > 14 ? 5 : 2) });
+  line($("t-full"), [["Got full", "battery", dots]], { t0: FIRST, t1: last + DAY, step: DAY, fmt: at, lo, hi, dots: true, bands: [[...WRONG_CLOCK, "ink-2", .12]], count: (hi - lo) / (hi - lo > 14 ? 5 : 2) });
   if (by === "Months") {
     const months = new Map();
     for (const r of rows) {
@@ -757,7 +813,7 @@ async function totals() {
   }
   $("t-title").textContent = by === "Months" ? "Energy by month, kWh" : "Energy by day, last 30 days, kWh";
   bars($("t-chart"), by === "Months" ? rows : rows.slice(-30), [["used", "Used", "house"], ["solar", "Solar made", "solar"], ["grid", "From grid", "grid"], ["out", "From battery", "battery"]], v => `${v.toFixed(1)} kWh`);
-  const share = v => v.used > .05 && v.grid != null ? `${Math.round(Math.max(0, 1 - v.grid / v.used) * 100)}%` : "–";
+  const share = v => { if (!(v.used > .05) || v.grid == null) return "–"; const n = Math.round(Math.max(0, 1 - v.grid / v.used) * 100); return `<span class="part" style="--c:${css("good")}"><b style="width:${n}%"></b></span>${n}%`; };
   const when = v => by === "Months" ? (v.days ? `${v.days} ${v.days === 1 ? "day" : "days"}` : "–") : v.full === undefined ? "–" : v.full === null ? "Yes" : at(v.full);
   $("t-table").innerHTML = `<thead><tr><th>${by === "Months" ? "Month" : "Day"}</th><th>Used</th><th>Solar made</th><th>From grid</th><th>Without grid</th><th>Into battery</th><th>Out of battery</th><th>Battery full</th><th>Highest load</th></tr></thead><tbody>` +
     rows.slice().reverse().map(({ long, values: v }) => `<tr><td>${long}</td><td>${kwh(v.used)}</td><td>${kwh(v.solar)}</td><td>${kwh(v.grid)}</td><td>${share(v)}</td><td>${kwh(v.into)}</td><td>${kwh(v.out)}</td><td>${when(v)}</td><td>${v.peak == null ? "–" : W(v.peak)}</td></tr>`).join("") + "</tbody>";
