@@ -21,8 +21,21 @@ metadata:
   namespace: ci-runner
 spec:
   serviceName: repo-runner
-  replicas: 6
+  replicas: 7
   podManagementPolicy: Parallel
+  # Temporary. Appending mt5 to REPOS changes the pod template, which would restart every
+  # runner and kill jobs over 5 minutes from done. Pods below the partition keep the old
+  # template, also when they are re-created, and the old REPOS is still right for them.
+  # (`Parallel` only affects creating and scaling pods, not this.)
+  #
+  # Delete this block once mt5, workspan, homelab and keyflow have no job running: pods 5
+  # to 0 then restart one at a time. Do it before any other change here, such as an image
+  # update or an edit to repo-runners/ or ci-runner/. Until then that reaches only pod 6,
+  # and an edited script's old ConfigMap is pruned, so an old pod could not start again.
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      partition: 6
   selector:
     matchLabels:
       app: repo-runner
@@ -74,7 +87,7 @@ spec:
             # Position is identity: append, raise `replicas` to match, and update
             # CI_REPOS in images/activity/src/sources.ts. To hand a slot to another repo, run
             # `config.sh remove` in its pod, then register it again.
-            - { name: REPOS, value: workspan workspan homelab mt5 keyflow homelab }
+            - { name: REPOS, value: workspan workspan homelab mt5 keyflow homelab mt5 }
             # The gitleaks action fails unless the workspace is inside it.
             - { name: HOME, value: /data }
             - { name: DOCKER_HOST, value: unix:///docker/docker.sock }
