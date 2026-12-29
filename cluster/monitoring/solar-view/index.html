@@ -41,7 +41,11 @@ h2 { font-size: 15px; font-weight: 600; margin: 0; }
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .now ~ *, .stack > * + * { margin-top: 14px; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; min-height: 28px; margin-bottom: 8px; }
-.legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--ink-2); }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 4px; font-size: 13px; margin: 0 -6px; }
+.legend button { padding: 3px 6px; min-height: 28px; }
+.legend button[aria-pressed], .levels button[aria-pressed] { background: none; font-weight: inherit; color: var(--ink-2); }
+.legend button:hover, .levels button:hover { background: var(--track); color: var(--ink); }
+[data-toggle][aria-pressed=false] { opacity: .5; text-decoration: line-through; }
 .legend i, .tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 
 /* flow */
@@ -60,12 +64,13 @@ h2 { font-size: 15px; font-weight: 600; margin: 0; }
 .flowing { display: flex; flex-direction: column; }
 
 /* battery bar */
-.bar { position: relative; height: 16px; border-radius: 5px; background: var(--track); margin: 10px 0 42px; flex: none; }
+.bar { position: relative; height: 16px; border-radius: 5px; background: var(--track); margin: 12px 0 16px; flex: none; }
 .bar > b { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--battery); min-width: 3px; }
-.bar > span { position: absolute; top: -3px; height: 22px; width: 2px; background: var(--ink); }
-.bar em { position: absolute; top: 25px; font: 12px/1.2 system-ui, sans-serif; color: var(--ink-2); white-space: nowrap; }
-.bar .l em { right: -1px; } .bar .m em { left: 50%; transform: translateX(-50%); } .bar .r em { left: -1px; }
-.bar .s { background: var(--bad); } .bar .s em { left: -1px; top: 41px; }
+/* The marks can stand 5% apart, too close for words, so the key below names them, in the same order. */
+.bar > span { position: absolute; top: -4px; height: 24px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--c); box-shadow: 0 0 0 2px var(--panel); }
+.levels { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 12px; margin-bottom: 16px; }
+.levels button { border-left: 4px solid var(--c); border-radius: 2px; padding: 0 6px 0 9px; line-height: 1.3; font-size: 13px; text-align: left; }
+.levels b { display: block; font-size: 15px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* today */
 dl { margin: 0; }
@@ -147,6 +152,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
         <svg id="flow" viewBox="0 0 440 336" role="img" aria-label="Where power is flowing"></svg>
         <h2>Battery <span id="soc"></span></h2>
         <div class="bar" id="bar"></div>
+        <div class="levels" id="levels"></div>
         <p class="note" id="outage" style="margin-top:0"></p>
       </section>
       <section class="panel">
@@ -157,8 +163,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
       </section>
     </div>
     <section class="panel">
-      <div class="top"><h2>Today so far, against yesterday</h2><div class="legend">
-        <span><i style="height:0;border-radius:0;border-top:2px solid var(--ink);vertical-align:middle"></i>Today</span><span><i style="height:0;border-radius:0;border-top:2px dashed var(--ink-2);vertical-align:middle"></i>Yesterday</span></div></div>
+      <div class="top"><h2>Today so far, against yesterday</h2><div class="legend" data-legend="today"></div></div>
       <dl class="multi" id="multi"></dl>
     </section>
     <section class="panel"><div class="top"><h2>Hour by hour today, kWh</h2><div class="legend" data-legend="energy"></div></div><div class="chart" id="c-hours" style="height:200px"></div></section>
@@ -292,6 +297,21 @@ const stuck = span => `(sum(changes(solar_load_power[${span}s])) == 0 and sum(ma
 const gotFull = over => `min(tfirst_over_time((max(solar_state_of_charge) >= ${FULL} and max(max_over_time(solar_state_of_charge[1h] offset 5m)) < ${FULL})[${over}:5m]))`;
 const wasFull = over => `min(tfirst_over_time((max(solar_state_of_charge) >= ${FULL})[${over}:5m]))`;
 
+/* ---- legend switches ---- */
+/* Each legend entry shows or hides its part of every chart with that legend. The
+   choice is kept in this browser, as "legend:name". */
+const off = new Set((() => { try { return JSON.parse(localStorage.getItem("off")) || []; } catch { return []; } })());
+const isOn = (legend, name) => !off.has(`${legend}:${name}`);
+const toggle = (legend, name, html, style = "") => `<button data-toggle="${legend}:${name}" aria-pressed="${isOn(legend, name)}" title="Show or hide" style="${style}">${html}</button>`;
+document.addEventListener("click", e => {
+  const id = e.target.closest("[data-toggle]")?.dataset.toggle;
+  if (!id) return;
+  off.has(id) ? off.delete(id) : off.add(id);
+  try { localStorage.setItem("off", JSON.stringify([...off])); } catch { /* private window: lasts until reload */ }
+  document.querySelectorAll("[data-toggle]").forEach(b => b.dataset.toggle === id && b.setAttribute("aria-pressed", !off.has(id)));
+  levels(); drawn.forEach(d => d());
+});
+
 /* ---- charts ---- */
 const drawn = new Map();   // element -> redraw, for resizing
 function ticks(lo, hi, n) {
@@ -328,10 +348,13 @@ function hover(el, at) {
 }
 
 /* series: [name, colour, [[t, v], ...], dashed]; a gap longer than 2.5 steps breaks the line.
-   dots: one dot per point and no line. count: about how many lines across. */
-function line(el, series, { t0, t1, step, fmt, axis, lo, hi, area, zero, bands, dots, count }) {
+   dots: one dot per point and no line. count: about how many lines across.
+   legend: whose switches apply. marks: draws the battery levels across. */
+function line(el, every, { t0, t1, step, fmt, axis, lo, hi, area, zero, bands, dots, count, legend, marks }) {
   const draw = () => {
     if (!el.clientWidth) return;
+    const series = every.filter(s => isOn(legend, s[0]));
+    if (!series.length) return nothing(el);
     const all = series.flatMap(s => s[2].map(p => p[1]));
     if (!all.length) { el.innerHTML = `<div class="empty" style="height:100%">No readings in this period</div>`; return; }
     if (zero) all.push(0);
@@ -340,10 +363,12 @@ function line(el, series, { t0, t1, step, fmt, axis, lo, hi, area, zero, bands, 
     const f = frame(el, a, b, axis || fmt, count || f_h(el) + (zero ? 2 : 0)), x = t => f.L + (t - t0) / (t1 - t0) * (f.w - f.L - f.R);
     let s = "";
     for (const [from, to, colour, opacity] of bands || []) {
+      if (!isOn(legend, colour === "bad" ? "Grid out" : "Night")) continue;
       const xa = x(Math.max(t0, from)), xb = x(Math.min(t1, to));
       if (xb > xa) s += `<rect x="${xa.toFixed(1)}" y="${f.T}" width="${(xb - xa).toFixed(1)}" height="${f.h - f.T - f.B}" fill="${css(colour)}" opacity="${opacity}"/>`;
     }
     s += f.s;
+    if (marks) for (const [v, name, c] of LEVELS) if (isOn("level", name)) s += `<line x1="${f.L}" x2="${f.w - f.R}" y1="${f.y(v)}" y2="${f.y(v)}" stroke="${css(c)}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
     for (const [t, label] of timeTicks(t0, t1, f.w - f.L)) if (x(t) < f.w - 18) s += `<text x="${x(t)}" y="${f.h - 5}" text-anchor="middle">${label}</text>`;
     for (const [name, colour, pts, dashed] of series) {
       if (dots) { for (const [t, v] of pts) s += `<circle cx="${x(t).toFixed(1)}" cy="${f.y(v).toFixed(1)}" r="3" fill="${css(colour)}"/>`; continue; }
@@ -372,17 +397,20 @@ function line(el, series, { t0, t1, step, fmt, axis, lo, hi, area, zero, bands, 
   };
   drawn.set(el, draw); draw();
 }
+function nothing(el) { el.onpointermove = el.onpointerdown = el.onpointerleave = null; el.innerHTML = `<div class="empty" style="height:100%">Everything is switched off in the legend</div>`; }
 const f_h = el => parseInt(el.style.height) > 200 ? 5 : 4;
 
 /* rows: [{label, long, values: {key: number|null}}] */
-function bars(el, rows, keys, fmt) {
+function bars(el, rows, every, fmt, legend = "energy") {
   const draw = () => {
     if (!el.clientWidth) return;
+    const keys = every.filter(k => isOn(legend, k[1]));
+    if (!keys.length) return nothing(el);
     const fit = Math.max(5, Math.floor((el.clientWidth - 54) / 24)), shown = rows.slice(-fit);
     const hi = Math.max(.2, ...shown.flatMap(r => keys.map(k => r.values[k[0]] || 0))) * 1.05;
     const f = frame(el, 0, hi, v => v, 5), band = (f.w - f.L - f.R) / shown.length;
     const bw = Math.min(16, Math.max(3, (band * .76 - (keys.length - 1) * 2) / keys.length)), group = keys.length * bw + (keys.length - 1) * 2;
-    let s = f.s; const every = Math.ceil(62 / band);
+    let s = f.s; const nth = Math.ceil(62 / band);
     shown.forEach((r, i) => {
       const mid = f.L + (i + .5) * band;
       keys.forEach(([k, , c], j) => {
@@ -390,7 +418,7 @@ function bars(el, rows, keys, fmt) {
         const x = mid - group / 2 + j * (bw + 2), y = f.y(v), z = f.y(0), q = Math.min(3, bw / 2, z - y);
         s += `<path d="M${x} ${z}V${y + q}q0 ${-q} ${q} ${-q}h${bw - 2 * q}q${q} 0 ${q} ${q}V${z}Z" fill="${css(c)}"/>`;
       });
-      if ((shown.length - 1 - i) % every === 0) s += `<text x="${mid}" y="${f.h - 5}" text-anchor="middle">${r.label}</text>`;
+      if ((shown.length - 1 - i) % nth === 0) s += `<text x="${mid}" y="${f.h - 5}" text-anchor="middle">${r.label}</text>`;
     });
     el.innerHTML = `<svg height="${f.h}" viewBox="0 0 ${f.w} ${f.h}">${s}</svg>`;
     hover(el, px => {
@@ -408,9 +436,10 @@ const LEGEND = {
   energy: [["Used", "house"], ["Solar made", "solar"], ["From grid", "grid"], ["From battery", "battery"]],
 };
 LEGEND.packs = [["Battery 1", "battery"], ["Battery 2", "battery-2", "dash"]];
+LEGEND.today = [["Today", "ink", "line"], ["Yesterday", "ink-2", "dash"]];
 LEGEND.now = [...LEGEND.power, ["Solar forecast", "solar", "dash"], ["Night", "ink-2", "band"], ["Grid out", "bad", "band"]];
-const swatch = (c, kind) => kind === "dash" ? `<i style="height:0;border-radius:0;border-top:2px dashed ${css(c)};vertical-align:middle"></i>` : `<i style="background:${css(c)}${kind ? ";opacity:.4" : ""}"></i>`;
-document.querySelectorAll("[data-legend]").forEach(el => el.innerHTML = LEGEND[el.dataset.legend].map(([n, c, kind]) => `<span>${swatch(c, kind)}${n}</span>`).join(""));
+const swatch = (c, kind) => kind === "dash" || kind === "line" ? `<i style="height:0;border-radius:0;border-top:2px ${kind === "dash" ? "dashed" : "solid"} ${css(c)};vertical-align:middle"></i>` : `<i style="background:${css(c)}${kind ? ";opacity:.4" : ""}"></i>`;
+document.querySelectorAll("[data-legend]").forEach(el => el.innerHTML = LEGEND[el.dataset.legend].map(([n, c, kind]) => toggle(el.dataset.legend, n.split(",")[0], swatch(c, kind) + n)).join(""));
 
 /* ---- now ---- */
 let m = {};
@@ -477,6 +506,14 @@ function describe(p) {
   if (!p.up) why = "The grid is out. " + why; else if (p.volts < 200) why += ` Grid voltage is low, ${Math.round(p.volts)} V.`;
   return [head, why];
 }
+/* The charge at which the inverter changes over: [%, name, colour], from its settings. */
+let LEVELS = [], levelsDrawn = "";
+function levels() {
+  $("bar").innerHTML = `<b style="width:${m.solar_state_of_charge ?? 0}%"></b>` + LEVELS.filter(l => isOn("level", l[1])).map(([v, , c]) => `<span style="left:${v}%;--c:${css(c)}"></span>`).join("");
+  if (levelsDrawn === (levelsDrawn = JSON.stringify(LEVELS))) return;   // only when they change, so a switch keeps the keyboard focus
+  $("levels").innerHTML = LEVELS.map(([v, name, c]) => toggle("level", name, `${name}<b>${v}%</b>`, `--c:${css(c)}`)).join("");
+  drawn.get($("c-soc"))?.();
+}
 async function live() {
   try {
     const [all, seen] = await Promise.all([
@@ -499,8 +536,8 @@ async function live() {
     $("headline").textContent = stopped ? "Readings have stopped" : h;
     $("why").textContent = stopped ? `The last ones said: ${h.toLowerCase()}, battery at ${p.soc}%. Check the inverter container, Proxmox LXC 104.` : w;
     $("soc").textContent = `${p.soc}%`;
-    const mark = (v, text, side) => `<span class="${side}" style="left:${v}%"><em>${text}</em></span>`;
-    $("bar").innerHTML = `<b style="width:${p.soc}%"></b>` + mark(p.off, `${p.off}% power goes off`, "s") + mark(p.toGrid, `${p.toGrid}% to grid`, "l") + mark(p.back, `${p.back}% back to battery`, "r");
+    LEVELS = [[p.off, "Power goes off", "bad"], [p.toGrid, "Moves to grid", "grid"], [p.back, "Back to battery", "ink"]].sort((a, b) => a[0] - b[0]);
+    levels();
     facts();
   } catch (e) { $("fresh").className = "old"; $("fresh").textContent = "Cannot reach the readings"; console.error(e); }
 }
@@ -542,8 +579,8 @@ async function day() {
   const bands = [...nights(t0, t1), ...runs(out, step)];
   const forecast = k ? [["Solar forecast", "solar", "solar_pv_power_predicted", { scale: k, dashed: true }]] : [];
   await Promise.all([
-    plot("c-power", [...POWER, ...forecast], t0, t1, step, { fmt: powerTip, axis: kw, zero: true, area: "Battery", bands }),
-    plot("c-soc", [["Battery", "battery", "solar_state_of_charge"]], t0, t1, step, { ...pct, bands }), today(k), outages(), filled(),
+    plot("c-power", [...POWER, ...forecast], t0, t1, step, { fmt: powerTip, axis: kw, zero: true, area: "Battery", bands, legend: "now" }),
+    plot("c-soc", [["Charge", "battery", "solar_state_of_charge"]], t0, t1, step, { ...pct, bands, legend: "now", marks: true }), today(k), outages(), filled(),
   ]);
 }
 const ENERGY = { used: "solar_load_energy", solar: "solar_pv_energy", grid: "solar_grid_energy_in", into: "solar_battery_energy_in", out: "solar_battery_energy_out" };
@@ -588,7 +625,7 @@ async function today(k) {
     $(`m-${key}-s`).textContent = (d == null ? "" : d === 0 ? `Level with yesterday by now, ${f(b)}. ` : `${Math.abs(d)}${pct ? " points" : ""} ${d > 0 ? "more" : "less"} than yesterday's ${f(b)} by now. `) + `Yesterday ended on ${f(z)}${pct || z == null ? "" : " kWh"}.`;
     const mine = pct ? freed(start) : climb(key, start), theirs = (pct ? freed(start - DAY) : climb(key, start - DAY)).map(([ts, v]) => [ts + DAY, v]);
     if (a != null && mine.at(-1)[0] < t) mine.push([t, a]);
-    line($(`m-${key}-c`), [["Today", colour, mine], ["Yesterday", "ink-2", theirs, true]], { t0: start, t1: start + DAY, step, lo: 0, hi: pct ? 100 : undefined, area: "Today",
+    line($(`m-${key}-c`), [["Today", colour, mine], ["Yesterday", "ink-2", theirs, true]], { t0: start, t1: start + DAY, step, lo: 0, hi: pct ? 100 : undefined, area: "Today", legend: "today",
       fmt: v => pct ? `${Math.round(v)}%` : `${v.toFixed(1)} kWh`, axis: v => pct ? `${v}%` : v });
   }
   const hourly = [];
@@ -658,8 +695,8 @@ async function batteries() {
   const step = 300, t1 = Math.floor(nowS() / step) * step, t0 = t1 - DAY;
   const both = metric => Promise.all([["Battery 1", "battery", 1], ["Battery 2", "battery-2", 2, true]].map(async ([n, c, pack, dashed]) => [n, c, await range(`avg(avg_over_time(${metric}{pack="${pack}"}[${step}s]))`, t0, t1, step), dashed]));
   const [amps, charge] = [await both("battery_pack_current"), await both("battery_pack_state_of_charge")];
-  line($("b-current"), amps, { t0, t1, step, fmt: v => `${v.toFixed(1)} A`, axis: v => `${v} A`, zero: true });
-  line($("b-soc"), charge, { t0, t1, step, ...pct, area: false });
+  line($("b-current"), amps, { t0, t1, step, fmt: v => `${v.toFixed(1)} A`, axis: v => `${v} A`, zero: true, legend: "packs" });
+  line($("b-soc"), charge, { t0, t1, step, ...pct, area: false, legend: "packs" });
 }
 
 /* ---- charts tab ---- */
@@ -674,7 +711,7 @@ async function charts() {
   const t1 = daily ? midnight(nowS()) : Math.floor(nowS() / step) * step, t0 = daily ? FIRST + DAY : t1 - span;
   $("step").textContent = `${name} averages`;
   await Promise.all([
-    plot("r-power", POWER, t0, t1, step, { fmt: powerTip, axis: kw, zero: true, area: "Battery" }),
+    plot("r-power", POWER, t0, t1, step, { fmt: powerTip, axis: kw, zero: true, area: "Battery", legend: "power" }),
     plot("r-soc", [["Battery", "battery", "solar_state_of_charge"]], t0, t1, step, pct),
     plot("r-batt", [["Battery", "battery", "solar_battery_power"]], t0, t1, step, { fmt: W, axis: kw, area: true }),
     plot("r-volt", [["Grid", "grid", "solar_grid_voltage"]], t0, t1, step, { fmt: v => `${Math.round(v)} V`, lo: 0 }),
