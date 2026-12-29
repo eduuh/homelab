@@ -65,7 +65,7 @@ This document describes the comprehensive monitoring setup for the Kubernetes cl
 
 ### Solar page
 
-`https://sun.eduuh.com` (`cluster/monitoring/solar-view.yaml`): the same readings as a page in the style of Solar Assistant, read from `solar-history`. It has no login yet. It leaves out hours in which Solar Assistant was stuck repeating one value, which Grafana still shows. Three things on its Now tab are worked out, not read: the solar forecast is Solar Assistant's scaled by what the panels really made against it over 14 days (about a third), "the inverter is putting the grid first" is read off the power flows because the exporter drops text readings such as the inverter's mode, and money saved uses `KES_PER_KWH` at the top of the page's script.
+`https://sun.eduuh.com` (`cluster/monitoring/solar-view.yaml`): the same readings as a page in the style of Solar Assistant, read from `solar-history`. It has no login yet. It leaves out hours in which Solar Assistant was stuck repeating one value, which Grafana still shows. Three things on its Now tab are worked out, not read: the solar forecast is Solar Assistant's scaled by what the panels really made against it over 14 days (about a third), "the inverter is putting the grid first" is read off the power flows because the exporter drops text readings such as the inverter's mode, and money saved uses `KES_PER_KWH` at the top of the page's script. The time the battery got full is the first moment of the day at `FULL` (97%) or more after an hour below it. It is left out from 11 September to 29 November 2026, when the readings were stored with a clock about 12 hours wrong (`WRONG_CLOCK`); every other time of day in that stretch, in Grafana too, is wrong as well.
 
 ### Alerting Rules
 
