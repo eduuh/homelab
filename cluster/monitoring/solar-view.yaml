@@ -181,3 +181,144 @@ spec:
                 name: solar-view
                 port:
                   name: http
+---
+# The next home of the page: a namespace of its own, where eduuh/inverter-view also brings the
+# web server (its folder install/), not only the page. It has no Secrets, and never may: that
+# repo can run a pod here, and a pod can read every Secret of its namespace. So the
+# certificate, and with it the Ingress, stays in monitoring.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: solar
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: inverter-view
+  namespace: solar
+automountServiceAccountToken: false
+---
+# All that eduuh/inverter-view can change in the cluster.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: inverter-view
+  namespace: solar
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, services]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # Only to see whether the server has started.
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: inverter-view
+  namespace: solar
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: inverter-view
+subjects:
+  - kind: ServiceAccount
+    name: inverter-view
+    namespace: solar
+---
+# The built page: the ConfigMap solar-page.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: page
+  namespace: solar
+spec:
+  interval: 1m0s
+  url: https://github.com/eduuh/inverter-view.git
+  ref:
+    branch: web-dist
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: page
+  namespace: solar
+spec:
+  interval: 10m0s
+  retryInterval: 1m0s
+  path: ./
+  prune: true
+  targetNamespace: solar
+  serviceAccountName: inverter-view
+  sourceRef:
+    kind: GitRepository
+    name: page
+---
+# Its web server: the Deployment and Service solar-view.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: server
+  namespace: solar
+spec:
+  interval: 1m0s
+  url: https://github.com/eduuh/inverter-view.git
+  ref:
+    branch: master
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: server
+  namespace: solar
+spec:
+  interval: 10m0s
+  retryInterval: 1m0s
+  path: ./install
+  prune: true
+  wait: true
+  timeout: 3m0s
+  targetNamespace: solar
+  serviceAccountName: inverter-view
+  sourceRef:
+    kind: GitRepository
+    name: server
+---
+# What the web server calls the store.
+apiVersion: v1
+kind: Service
+metadata:
+  name: history
+  namespace: solar
+spec:
+  type: ExternalName
+  externalName: solar-history.monitoring.svc.cluster.local
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: solar-view
+  namespace: solar
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+        # The dashboard's up/down check (cluster/apps/activity/apps.json). Without
+        # this the page works and the dashboard still shows it as down.
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: glance } }
+          podSelector: { matchLabels: { app: blackbox } }
+      ports:
+        - { port: 8080, protocol: TCP }
