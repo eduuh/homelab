@@ -1,164 +1,16 @@
-# Solar view: battery, solar, grid and house load as a page of our own, in the
-# spirit of Solar Assistant's. The page itself is in github.com/eduuh/inverter-view,
-# folder web/. A merge to its master builds it onto the branch web-dist, which Flux pulls.
-# Here is what runs it: an nginx (solar-view/default.conf) that serves the page and
-# passes two read-only query paths to the solar-history store, and what the page says
-# about this house (solar-view/config.json).
+# sun.eduuh.com: battery, solar, grid and house load as a page of our own, in the spirit of
+# Solar Assistant's. The page and its web server are in github.com/eduuh/inverter-view,
+# folders web/ and install/, and Flux follows its master: a merge there deploys. Here is what
+# is this house's: the address, the settings (solar-view/config.json) and the way to the
+# readings (solar-history.yaml).
+#
+# They run in a namespace of their own without Secrets, and it may never have any: that repo
+# can run a pod there, and a pod can read every Secret of its namespace. So the certificate,
+# and with it the Ingress, is here in monitoring.
 #
 # No login yet: anyone on the LAN or the tailnet can open it, as with
 # solar.eduuh.com. To add one, copy the auth annotations from
 # cluster/apps/network-view.yaml.
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: GitRepository
-metadata:
-  name: growatt-exporter
-  namespace: monitoring
-spec:
-  interval: 1m0s
-  url: https://github.com/eduuh/inverter-view.git
-  ref:
-    branch: web-dist
----
-# Makes the ConfigMap solar-page out of the page.
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: solar-page
-  namespace: monitoring
-spec:
-  interval: 10m0s
-  retryInterval: 1m0s
-  path: ./
-  prune: true
-  targetNamespace: monitoring
-  serviceAccountName: solar-page
-  sourceRef:
-    kind: GitRepository
-    name: growatt-exporter
----
-# Without an account of its own that repo, a fork that takes in upstream's changes,
-# could apply anything to the cluster. This one can only write ConfigMaps here.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: solar-page
-  namespace: monitoring
-automountServiceAccountToken: false
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: solar-page
-  namespace: monitoring
-rules:
-  - apiGroups: [""]
-    resources: [configmaps]
-    verbs: [get, list, watch, create, update, patch, delete]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: solar-page
-  namespace: monitoring
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: solar-page
-subjects:
-  - kind: ServiceAccount
-    name: solar-page
-    namespace: monitoring
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: solar-view
-  namespace: monitoring
-  labels:
-    app: solar-view
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: solar-view
-  template:
-    metadata:
-      labels:
-        app: solar-view
-    spec:
-      automountServiceAccountToken: false
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 101
-        runAsGroup: 101
-        seccompProfile:
-          type: RuntimeDefault
-      containers:
-        - name: web
-          image: nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
-          ports:
-            - { containerPort: 8080, name: http }
-          readinessProbe:
-            httpGet: { path: /healthz, port: http }
-            periodSeconds: 10
-          livenessProbe:
-            httpGet: { path: /healthz, port: http }
-            periodSeconds: 30
-          resources:
-            requests: { cpu: 5m, memory: 16Mi }
-            limits: { memory: 64Mi }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: [ALL]
-          volumeMounts:
-            # The whole folder, not a subPath: a subPath never sees a new page.
-            - { name: page, mountPath: /usr/share/nginx/html, readOnly: true }
-            - { name: config, mountPath: /etc/nginx/conf.d, readOnly: true }
-            - { name: cache, mountPath: /var/cache/nginx }
-            - { name: run, mountPath: /run }
-      volumes:
-        - name: page
-          configMap: { name: solar-page }
-        - name: config
-          configMap: { name: solar-view }
-        - { name: cache, emptyDir: {} }
-        - { name: run, emptyDir: {} }
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: solar-view
-  namespace: monitoring
-  labels:
-    app: solar-view
-spec:
-  selector:
-    app: solar-view
-  ports:
-    - { name: http, port: 80, targetPort: http }
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: solar-view
-  namespace: monitoring
-spec:
-  podSelector:
-    matchLabels:
-      app: solar-view
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
-        # The dashboard's up/down check (cluster/apps/activity/apps.json). Without
-        # this the page works and the dashboard still shows it as down.
-        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: glance } }
-          podSelector: { matchLabels: { app: blackbox } }
-      ports:
-        - { port: 8080, protocol: TCP }
----
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -178,14 +30,22 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: solar-view
+                name: sun
                 port:
                   name: http
 ---
-# The next home of the page: a namespace of its own, where eduuh/inverter-view also brings the
-# web server (its folder install/), not only the page. It has no Secrets, and never may: that
-# repo can run a pod here, and a pod can read every Secret of its namespace. So the
-# certificate, and with it the Ingress, stays in monitoring.
+# To the other namespace: an Ingress can only name a Service of its own.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sun
+  namespace: monitoring
+spec:
+  type: ExternalName
+  externalName: solar-view.solar.svc.cluster.local
+  ports:
+    - { name: http, port: 80 }
+---
 apiVersion: v1
 kind: Namespace
 metadata:
