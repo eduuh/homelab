@@ -45,7 +45,7 @@ services:
     depends_on: [history]
     ports: ["${PAGE_PORT:-8080}:8080"]
     volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro", "./config.json:/etc/solar/config.json:ro"]
-    tmpfs: [/var/cache/nginx, /run]
+    tmpfs: ["/var/cache/nginx:mode=1777", "/run:mode=1777"]
 
 volumes:
   history:
