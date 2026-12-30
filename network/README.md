@@ -371,10 +371,11 @@ because that battery answers only Modbus. `deploy-pi.sh` installs it. It serves
 `http://10.10.0.105:9106/metrics`. Keep its cable in the same USB port of the Pi. Whether
 its current is positive while charging, like the others', is still to be checked under load.
 
-The SRNE inverter itself, HF2440S130-H, is `srne` in `solar-view/config.json`. Nothing
-reads it yet, as it has no cable: sun.eduuh.com shows its battery and says the inverter is
-not reporting. `inverter_bridge.py --make srne --number 2` can read it. Compare its `--once`
-with the inverter's screen first, as inverter-view's `install/README.md` says.
+The SRNE inverter itself, HF2440S130-H, is `srne` in `solar-view/config.json`.
+The Pi reads it too: `pi/srne-inverter.service`, on `http://10.10.0.105:9105/metrics`. Its USB
+cable may go in any free port of the Pi (`pi/99-srne-inverter.rules`), and the reader waits for
+it. Until its readings have been compared with the inverter's screen, as inverter-view's
+`install/README.md` says, they are on sun.eduuh.com and in Prometheus only, not on MQTT.
 
 #### More inverters and batteries
 
