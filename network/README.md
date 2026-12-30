@@ -381,8 +381,10 @@ SRNE batteries can be read.
      `cluster/monitoring/inverter-bridge.yaml`. `battery_kwh` is 0 when it shares the
      batteries of another. `feeds_servers` is true when the servers run on it.
    - A `[[battery]]` says which `inverter` it is on, and how many `packs` its cable reads.
-4. For a second inverter, set `"parallel": true` on the house in
-   `cluster/monitoring/solar-view/config.json`. sun.eduuh.com then adds them up.
+4. For another inverter, add an entry to `systems` in
+   `cluster/monitoring/solar-view/config.json`: a copy of the house's with its own `id` and
+   `name`, its number as `inverter`, and as `since` its first full day. sun.eduuh.com then
+   shows each by itself, and all of them added up.
 5. Run `deploy-inverter-lxc.sh`. The broker restarts.
 6. If its `feeds_servers` is true, once it is read: `deploy-power-guard.sh --stage`, then
    without `--stage`. It does not switch unless it can read every inverter it watches.
@@ -390,7 +392,7 @@ SRNE batteries can be read.
 Inverter 2 is `inverter_2`, `battery_2` and `total_2` on MQTT, and a device of its own in
 Home Assistant. `power_guard.py` watches each inverter with `feeds_servers`, and shuts the
 servers down when any one of them has no grid and a nearly flat battery. If inverter 2 stops,
-`InverterReadingsStopped` fires, but sun.eduuh.com goes on adding its last readings.
+`InverterReadingsStopped` fires, and sun.eduuh.com says so and leaves it out of the power now.
 
 Its output may only be joined to the first one's when Growatt says both models can run in
 parallel. Otherwise give each its own circuits.
