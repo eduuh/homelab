@@ -384,6 +384,54 @@ class Control(unittest.TestCase):
         self.assertIn("test/total/pv_energy/state", dict(broker.published))
 
 
+class SecondInverter(unittest.TestCase):
+    """Another in the same house. Above all it must not touch what the first one says."""
+
+    def run_it(self, *commands, capacity=5.1):
+        broker, port, metrics = FakeBroker(send=commands), FakePort(), ib.Metrics("test", 2)
+        bridge = ib.MetricsBridge(lambda: port, lambda: ib.Mqtt("127.0.0.1", broker.port, "u", "p", "test", number=2),
+                                  capacity, metrics, control=True)
+        self.assertEqual(bridge.step(0), 1)
+        time.sleep(0.2)
+        bridge.step(1)
+        time.sleep(0.2)
+        bridge.mqtt.collect()  # closing with an answer unread can lose the goodbye
+        bridge.mqtt.close()
+        broker.join(5)
+        return broker, port, metrics.render()
+
+    def test_everything_it_publishes_is_its_own(self):
+        broker, _, metrics = self.run_it()
+        topics = {topic for topic, _ in broker.published if topic.startswith("test/")}
+        self.assertEqual({topic.split("/")[1] for topic in topics}, {"inverter_2", "battery_2", "total_2"})
+        self.assertIn("test/battery_2/state_of_charge/state", topics)
+        self.assertIn("test/total_2/load_energy/state", topics)
+        self.assertEqual(broker.published[-1], ("test/inverter_2/status", "offline"))
+        self.assertIn(b"test/inverter_2/status\0\x07offline", broker.connect)
+        self.assertIn('inverter_grid_voltage{topic="test_inverter_2"} 238.8', metrics)
+        self.assertNotIn("inverter_1", metrics)
+
+    def test_a_device_of_its_own_in_home_assistant(self):
+        broker, _, _ = self.run_it()
+        configs = [json.loads(value) for topic, value in broker.published if topic.startswith("homeassistant/")]
+        self.assertTrue(configs)
+        for config in configs:
+            self.assertRegex(config["unique_id"], r"^test_(inverter|battery|total)_2_")
+            self.assertEqual(config["device"]["identifiers"], ["test_2"])
+            self.assertEqual(config["availability_topic"], "test/inverter_2/status")
+
+    def test_only_its_own_commands(self):
+        _, port, _ = self.run_it((0x30, f"test/{OUTPUT}/set", "Solar first"))
+        self.assertEqual(port.written, [])
+        _, port, _ = self.run_it((0x30, "test/inverter_2/output_source_priority/set", "Solar first"))
+        self.assertEqual(port.written, [(1, 1)])
+
+    def test_shared_batteries_are_not_counted_twice(self):
+        capacity = "test/battery_2/capacity/state"
+        self.assertEqual(dict(self.run_it()[0].published)[capacity], "5.1")
+        self.assertNotIn(capacity, dict(self.run_it(capacity=0)[0].published))
+
+
 class Ask(unittest.TestCase):
     def ask(self, option, status="online", reply=True):
         broker = FakeBroker(send=((0x31, "test/status", status), (0x31, f"test/{OUTPUT}/state", "Solar first")))

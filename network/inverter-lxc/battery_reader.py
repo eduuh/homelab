@@ -13,6 +13,9 @@ there, so a second set of battery readings stays off the broker.
   battery_reader.py --once   print the readings once and exit
   battery_reader.py          serve them forever
 
+Several cables, each with batteries of its own, are read side by side. The packs are
+numbered through, in the order of the cables: 1 and 2 on the first, 3 on the next.
+
 One cable is enough for both SR-EOS02B-24: they are linked BAT-OUT to BAT-IN, and
 the one with the cable answers for the other. Protocol: 9600 8N1, ASCII frames in
 the style of Pace. The fields were worked out from the answers and checked against
@@ -157,7 +160,9 @@ class Metrics:
     LISTS = {"cell_voltage": "cell", "temperature": "sensor"}
 
     def __init__(self, packs):
+        """packs: pack -> the inverter it is connected to."""
         self.lock = threading.Lock()
+        self.inverters = dict(packs)
         self.readings = dict.fromkeys(packs)  # pack -> (when, values)
 
     def update(self, pack, values):
@@ -167,7 +172,9 @@ class Metrics:
     def render(self):
         with self.lock:
             readings = dict(self.readings)
-        samples = {"up": []}
+        # The inverter is not a label on the readings: that would start new series for the
+        # batteries already in solar-history.
+        samples = {"up": [], "info": [f'{{pack="{p}",inverter="{i}"}} 1' for p, i in self.inverters.items()]}
         for pack, reading in readings.items():
             fresh = reading is not None and time.monotonic() - reading[0] < self.STALE
             samples["up"].append(f'{{pack="{pack}"}} {int(fresh)}')
@@ -206,12 +213,14 @@ class Metrics:
 
 
 class Reader:
-    """Never gives up: it waits for a missing cable and a silent battery."""
+    """One cable. Never gives up: it waits for a missing cable and a silent battery.
+
+    `packs` is what the batteries on it are called: pack -> its number on this cable."""
 
     INTERVAL = 10  # seconds between readings
 
-    def __init__(self, open_port, packs, metrics):
-        self.open_port, self.packs, self.metrics = open_port, packs, metrics
+    def __init__(self, open_port, packs, metrics, name="serial port"):
+        self.open_port, self.packs, self.metrics, self.name = open_port, packs, metrics, name
         self.port = None
         self.said = {}
 
@@ -225,15 +234,15 @@ class Reader:
         try:
             if self.port is None:
                 self.port = self.open_port()
-                self.say("serial port", "open")
-            for pack in self.packs:
+                self.say(self.name, "open")
+            for pack, address in self.packs.items():
                 try:
-                    self.metrics.update(pack, read(self.port, pack))
+                    self.metrics.update(pack, read(self.port, address))
                     self.say(f"battery {pack}", "reading")
                 except BatteryError as exc:
                     self.say(f"battery {pack}", str(exc))
         except OSError as exc:
-            self.say("serial port", str(exc))
+            self.say(self.name, str(exc))
             if self.port is not None:
                 self.port.close()
                 self.port = None
@@ -245,28 +254,45 @@ class Reader:
             time.sleep(max(0.0, started + self.INTERVAL - time.monotonic()))
 
 
+def number_packs(cables):
+    """[(path, packs, inverter)] -> [(path, {pack: its number on that cable})], {pack: inverter}"""
+    numbered, inverters = [], {}
+    for path, count, inverter in cables:
+        first = len(inverters) + 1
+        numbered.append((path, {first + i: i + 1 for i in range(int(count))}))
+        inverters.update(dict.fromkeys(numbered[-1][1], int(inverter)))
+    return numbered, inverters
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--port", default="/dev/battery")
-    parser.add_argument("--packs", type=int, default=2, help="how many batteries are linked together")
+    parser.add_argument("--cable", nargs=3, action="append", default=[], metavar=("PATH", "PACKS", "INVERTER"),
+                        help="a cable, how many batteries are linked on it, and the inverter they are on; repeatable")
     parser.add_argument("--metrics-port", type=int, default=9106)
     parser.add_argument("--once", action="store_true", help="print the readings once and exit")
     args = parser.parse_args(argv)
-    packs = range(1, args.packs + 1)
+    cables, inverters = number_packs(args.cable)
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    metrics = Metrics(packs)
+    metrics = Metrics(inverters)
     if args.once:
-        port = Port(args.port)
-        try:
-            for pack in packs:
-                metrics.update(pack, read(port, pack))
-        finally:
-            port.close()
+        for path, packs in cables:
+            port = Port(path)
+            try:
+                for pack, address in packs.items():
+                    metrics.update(pack, read(port, address))
+            finally:
+                port.close()
         print(metrics.render(), end="")
         return 0
     metrics.serve(args.metrics_port)
-    Reader(lambda: Port(args.port), packs, metrics).run()
+    readers = [threading.Thread(target=Reader(lambda path=path: Port(path), packs, metrics, path).run, daemon=True)
+               for path, packs in cables]
+    for reader in readers:
+        reader.start()
+    while all(reader.is_alive() for reader in readers):
+        time.sleep(5)
+    return 1  # one crashed: systemd starts them all again
 
 
 if __name__ == "__main__":

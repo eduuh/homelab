@@ -1,0 +1,39 @@
+# Everything about this house that the inverter container needs: network/README.md,
+# "Inverter container". For another house start from solar.example.toml, which explains
+# each setting. No secrets here.
+
+battery_metrics_port = 9106
+
+[mqtt]
+broker = "127.0.0.1"       # the container's own
+port = 1883
+user = "homeassistant"
+password_file = "/etc/power-guard.pass"
+prefix = "solar_assistant" # also in power_guard.py, solar-mqtt-exporter.yaml and Home Assistant
+discovery = "homeassistant"
+
+[container]
+id = 104
+address = "10.10.0.205/24"
+gateway = "10.10.0.1"
+nameserver = "10.10.0.106"
+bridge = "vmbr0"
+storage = "local-lvm"
+
+# The USB cables. To add one: plug it in, run `network/deploy-inverter-lxc.sh --list`, add
+# it here, deploy.
+# usb, how a cable is told from the others:
+#   serial:<serial>    its own serial number, in whichever port it is
+#   port:<ID_PATH>     the port it is in, for a cable without a serial number of its own
+#   chip:<vid>:<pid>   any cable with this chip that no other line here asks for
+
+[[inverter]]
+number = 1                 # inverter_1, battery_1: what power_guard.py and Home Assistant read
+usb = "serial:ca59b787ce8eed11822f15f3b86ce6f8"
+metrics_port = 9105        # also a target in cluster/monitoring/inverter-bridge.yaml
+battery_kwh = 5.1
+
+[[battery]]
+inverter = 1
+usb = "chip:1a86:7523"
+packs = 2

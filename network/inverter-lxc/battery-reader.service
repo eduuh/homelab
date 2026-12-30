@@ -7,7 +7,7 @@ StartLimitIntervalSec=0
 
 [Service]
 EnvironmentFile=/etc/battery-reader.env
-ExecStart=/usr/bin/python3 -I /opt/battery_reader.py --port /dev/battery --metrics-port ${METRICS_PORT}
+ExecStart=/usr/bin/python3 -I /opt/battery_reader.py --metrics-port ${METRICS_PORT} $CABLES
 Restart=always
 RestartSec=5
 DynamicUser=yes

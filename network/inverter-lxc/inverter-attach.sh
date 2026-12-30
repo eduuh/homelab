@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
-# On Proxmox, as /usr/local/bin/inverter-attach. Gives the inverter's and the
-# battery's USB cables to their container. udev runs it whenever one of them
-# appears, at boot or plugged in.
+# On Proxmox, as /usr/local/bin/inverter-attach. Gives the inverters' and the
+# batteries' USB cables to their container. udev runs it whenever one of them
+# appears, at boot or plugged in. Their names are in /etc/inverter-cables, one a
+# line: the first is the container's dev0, the next its dev1.
 #
 #   inverter-attach <ctid>                attach the cables that are plugged in
 #   inverter-attach <ctid> drop-missing   at boot, before the guests start
@@ -24,13 +25,13 @@ claimed() { # a VM that asks for this USB ID, not for a port, can take the cable
 number() { # of a cable on this host, empty when it is not plugged in
   if [ -c "/dev/$1" ]; then stat -Lc '%t:%T' "/dev/$1"; fi
 }
-drop() { # <dev0|dev1>
+drop() { # <dev0|dev1|...>
   if grep -q "^$1:" "$conf"; then pct set "$ctid" --delete "$1"; fi
 }
 up_to_date() { # the container already has every cable that is plugged in
   [ "$(pct status "$ctid")" = "status: running" ] || return 1
   local slot name want
-  for slot in 0 1; do
+  for slot in "${!cables[@]}"; do
     name=${cables[$slot]} want=$(number "${cables[$slot]}")
     [ -z "$want" ] && continue
     grep -q "^dev$slot:" "$conf" || return 1
@@ -38,30 +39,44 @@ up_to_date() { # the container already has every cable that is plugged in
   done
 }
 
-cables=(inverter battery)
+drop_unlisted() { # what is left of a cable that is no longer in the list
+  local dev
+  for dev in $(grep -oE '^dev[0-9]+' "$conf"); do
+    if [ "${dev#dev}" -ge "${#cables[@]}" ]; then drop "$dev"; fi
+  done
+}
+
+mapfile -t cables </etc/inverter-cables
+[ "${#cables[@]}" -gt 0 ] || { echo "/etc/inverter-cables is empty" >&2; exit 1; }
 
 if [ "$mode" = drop-missing ]; then
-  for slot in 0 1; do
+  for slot in "${!cables[@]}"; do
     if [ -z "$(number "${cables[$slot]}")" ]; then drop "dev$slot"; fi
   done
+  drop_unlisted
   exit 0
 fi
 
-# Home Assistant's Zigbee stick has the inverter cable's USB ID.
-if claimed 10c4:ea60; then
-  echo "that VM claims USB devices by ID and could take the inverter; pin it to a port first" >&2
-  exit 1
-fi
-if claimed 1a86:7523; then
-  echo "that VM claims USB devices by ID and could take the battery; pin it to a port first" >&2
-  exit 1
-fi
+# Home Assistant's Zigbee stick has the first inverter cable's USB ID.
+ids=(10c4:ea60 1a86:7523)
+for name in "${cables[@]}"; do
+  [ -n "$(number "$name")" ] || continue
+  ids+=("$(udevadm info -q property -n "/dev/$name" |
+    awk -F= '$1 == "ID_VENDOR_ID" {v = $2} $1 == "ID_MODEL_ID" {m = $2} END {print v ":" m}')")
+done
+for id in "${ids[@]}"; do
+  if claimed "$id"; then
+    echo "that VM claims USB devices by the ID $id and could take a cable; pin it to a port first" >&2
+    exit 1
+  fi
+done
 
 # Again if the other cable appeared meanwhile: udev does not start this twice at once.
 for _ in 1 2 3; do
   if up_to_date; then echo "container $ctid has its cables"; exit 0; fi
   if [ "$(pct status "$ctid")" = "status: running" ]; then pct shutdown "$ctid" --forceStop 1 --timeout 20; fi
-  for slot in 0 1; do
+  drop_unlisted
+  for slot in "${!cables[@]}"; do
     name=${cables[$slot]}
     if [ -n "$(number "$name")" ]; then
       pct set "$ctid" "--dev$slot" "/dev/$name,gid=20" # dialout

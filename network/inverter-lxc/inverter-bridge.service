@@ -1,4 +1,5 @@
-# In the container. Installed by network/deploy-inverter-lxc.sh.
+# In the container. Installed by network/deploy-inverter-lxc.sh, once for each inverter in
+# network/solar.toml: inverter-bridge, inverter-bridge-2, ... %p is that name.
 [Unit]
 Description=Growatt inverter to MQTT and Prometheus, and its two modes back
 Wants=network-online.target
@@ -6,8 +7,8 @@ After=network-online.target mosquitto.service
 StartLimitIntervalSec=0
 
 [Service]
-EnvironmentFile=/etc/inverter-bridge.env
-ExecStart=/usr/bin/python3 -I /opt/inverter_bridge.py --control --port /dev/inverter --metrics-port ${METRICS_PORT} --broker ${BROKER} --password-file ${CREDENTIALS_DIRECTORY}/mqtt
+EnvironmentFile=/etc/%p.env
+ExecStart=/usr/bin/python3 -I /opt/inverter_bridge.py --control --port ${PORT} --number ${NUMBER} --capacity ${CAPACITY} --metrics-port ${METRICS_PORT} --broker ${BROKER} --broker-port ${BROKER_PORT} --user ${MQTT_USER} --prefix ${PREFIX} --discovery ${DISCOVERY} --password-file ${CREDENTIALS_DIRECTORY}/mqtt
 LoadCredential=mqtt:/etc/inverter-bridge.pass
 Restart=always
 RestartSec=5

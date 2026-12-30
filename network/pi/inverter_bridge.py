@@ -33,6 +33,10 @@ came from the grid. They start at 0 with the program. Home Assistant
 restart loses only what was used while it was down. /metrics also has the
 inverter's own lifetime counters.
 
+One program reads one inverter. For a second one in the same house run it again with
+--number 2: it is then inverter_2, battery_2 and total_2 on every topic, and its own
+device in Home Assistant, so power_guard.py goes on reading the first.
+
 It announces its readings to Home Assistant itself, with Solar Assistant's unique
 ids, so the entities stay the same and no longer need Solar Assistant to have run.
 With --control it announces those two settings as well. The other settings are
@@ -314,6 +318,14 @@ class Energy:
         return {**values, **{topic: round(kwh, 3) for topic, kwh in self.kwh.items()}}
 
 
+def place(suffix, number):
+    """The topic suffix for this inverter. The code calls each one inverter_1."""
+    if number == 1:
+        return suffix
+    device, slash, name = suffix.partition("/")
+    return f"{device.removesuffix('_1')}_{number}{slash}{name}"
+
+
 # -------------------------------------------------------------------- mqtt --
 
 # Home Assistant discovery: the first of these found in a topic's name says what it
@@ -336,13 +348,15 @@ class Mqtt:
 
     KEEPALIVE = 30
 
-    def __init__(self, host, port, user, password, prefix, will=True):
+    def __init__(self, host, port, user, password, prefix, will=True, number=1, discovery="homeassistant"):
         """Without `will` it is a guest: it never touches the status topic."""
-        self.prefix, self.will = prefix, will
+        self.prefix, self.will, self.number, self.discovery = prefix, will, number, discovery
+        # Each its own, or one inverter going away would mark them all offline.
+        self.status = f"{prefix}/status" if number == 1 else f"{prefix}/inverter_{number}/status"
         self.sock = socket.create_connection((host, port), timeout=10)
         self.buffer = b""
         self.commands = {}  # topic suffix -> the last value asked for
-        last_words = self.text(f"{prefix}/status") + self.text("offline") if will else b""
+        last_words = self.text(self.status) + self.text("offline") if will else b""
         payload = (self.text("MQTT") + bytes([4, 0b11100110 if will else 0b11000010])
                    + struct.pack(">H", self.KEEPALIVE)
                    + self.text(f"inverter-{'bridge' if will else 'ask'}-{os.getpid()}") + last_words
@@ -397,8 +411,11 @@ class Mqtt:
             self.buffer += data
         return found
 
+    def topic(self, suffix):
+        return f"{self.prefix}/{place(suffix, self.number)}"
+
     def publish(self, suffix, value):
-        self.publish_to(f"{self.prefix}/{suffix}", value)
+        self.publish_to(self.topic(suffix), value)
 
     def publish_to(self, topic, value):
         self.send(0x31, self.text(topic) + str(value).encode())
@@ -406,15 +423,18 @@ class Mqtt:
     def announce(self, domain, suffix, **extra):
         """Tell Home Assistant about one topic, with Solar Assistant's own unique id
         and device, so the entity stays the same."""
-        unique_id = f"{self.prefix}_{suffix.replace('/', '_')}"
+        unique_id = self.topic(suffix).replace("/", "_")
+        device, model = self.prefix, "Growatt SPF/SPE"
+        label = model
+        if self.number != 1:
+            device, label = f"{device}_{self.number}", f"{model} {self.number}"
         name = suffix.split("/")[1].replace("_", " ").capitalize()
-        self.publish_to(f"homeassistant/{domain}/{unique_id}/config", json.dumps({
+        self.publish_to(f"{self.discovery}/{domain}/{unique_id}/config", json.dumps({
             "name": name.replace("Pv ", "PV ").replace("Ac ", "AC "),
             "unique_id": unique_id,
-            "state_topic": f"{self.prefix}/{suffix}/state",
-            "availability_topic": f"{self.prefix}/status",
-            "device": {"identifiers": [self.prefix], "name": "Growatt SPF/SPE",
-                       "manufacturer": "Growatt", "model": "Growatt SPF/SPE"},
+            "state_topic": f"{self.topic(suffix)}/state",
+            "availability_topic": self.status,
+            "device": {"identifiers": [device], "name": label, "manufacturer": "Growatt", "model": model},
             **extra,
         }))
 
@@ -428,13 +448,14 @@ class Mqtt:
     def accept_commands(self):
         """Announce the WRITABLE settings to Home Assistant and listen for changes."""
         for suffix, (_, options) in WRITABLE.items():
-            self.announce("select", suffix, command_topic=f"{self.prefix}/{suffix}/set",
+            self.announce("select", suffix, command_topic=f"{self.topic(suffix)}/set",
                           options=list(options.values()), entity_category="config")
         self.send(0x82, struct.pack(">H", 1) + b"".join(
-            self.text(f"{self.prefix}/{suffix}/set") + b"\0" for suffix in WRITABLE))
+            self.text(f"{self.topic(suffix)}/set") + b"\0" for suffix in WRITABLE))
 
     def collect(self):
         """Take in what the broker sent, keeping commands. Raises once it has gone."""
+        settings = {f"{self.topic(suffix)}/set": suffix for suffix in WRITABLE}
         while (packet := self.receive(0))[0] is not None:
             kind, body = packet
             if kind == 0x90 and 0x80 in body[2:]:
@@ -443,9 +464,8 @@ class Mqtt:
             if kind == 0x30:
                 size = struct.unpack(">H", body[:2])[0]
                 topic = body[2:2 + size].decode("utf-8", "replace")
-                suffix = topic.removeprefix(f"{self.prefix}/").removesuffix("/set")
-                if suffix in WRITABLE:
-                    self.commands[suffix] = body[2 + size:].decode("utf-8", "replace")
+                if topic in settings:
+                    self.commands[settings[topic]] = body[2 + size:].decode("utf-8", "replace")
 
     def keep_alive(self):
         self.send(0xC0)
@@ -453,7 +473,7 @@ class Mqtt:
 
     def close(self):
         if self.will:
-            self.publish("status", "offline")
+            self.publish_to(self.status, "offline")
         self.send(0xE0)
         self.sock.close()
 
@@ -463,7 +483,7 @@ def ask(mqtt, suffix, option, timeout=30):
     if option not in WRITABLE[suffix][1].values():
         print(f"options: {', '.join(WRITABLE[suffix][1].values())}")
         return 2
-    status, state = f"{mqtt.prefix}/status", f"{mqtt.prefix}/{suffix}/state"
+    status, state = mqtt.status, f"{mqtt.topic(suffix)}/state"
     seen, asked, deadline = {}, False, time.monotonic() + timeout
     mqtt.send(0x82, struct.pack(">H", 1) + b"".join(mqtt.text(topic) + b"\0" for topic in (status, state)))
     while (left := deadline - time.monotonic()) > 0:
@@ -481,7 +501,7 @@ def ask(mqtt, suffix, option, timeout=30):
             return 0
         if not asked:
             print(f"{suffix}: {seen[state]}, asking for {option}", flush=True)
-            mqtt.send(0x30, mqtt.text(f"{mqtt.prefix}/{suffix}/set") + option.encode())  # not retained
+            mqtt.send(0x30, mqtt.text(f"{mqtt.topic(suffix)}/set") + option.encode())  # not retained
             asked = True
     print(f"failed: status {seen.get(status)}, {suffix} {seen.get(state)}")
     return 1
@@ -500,8 +520,8 @@ class Metrics:
     STALE = 60  # seconds after which old readings are withheld, not repeated
     HIDDEN = ("inverter_1/serial_number",)
 
-    def __init__(self, prefix="solar_assistant"):
-        self.prefix = prefix
+    def __init__(self, prefix="solar_assistant", number=1):
+        self.prefix, self.number = prefix, number
         self.lock = threading.Lock()
         self.values, self.counters, self.read_at = {}, {}, None
 
@@ -522,7 +542,7 @@ class Metrics:
             for suffix, value in values.items():
                 if suffix in self.HIDDEN:
                     continue
-                device, name = suffix.split("/")
+                device, name = place(suffix, self.number).split("/")
                 label = f'topic="{self.prefix}_{device}"'
                 if isinstance(value, str):
                     key, sample = f"inverter_{name}_info", f'{{{label},value="{value}"}} 1'
@@ -618,9 +638,10 @@ class Bridge:
         try:
             if self.mqtt is None:
                 self.mqtt = self.connect()
-                self.mqtt.publish("status", "online")
+                self.mqtt.publish_to(self.mqtt.status, "online")
                 self.mqtt.announce_sensors(values)
-                self.mqtt.publish("battery_1/capacity/state", self.capacity)
+                if self.capacity:
+                    self.mqtt.publish("battery_1/capacity/state", self.capacity)
                 if self.control:
                     self.mqtt.accept_commands()
                 print("connected to the broker", flush=True)
@@ -697,10 +718,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", default="/dev/ttyUSB0")
     parser.add_argument("--broker", default="127.0.0.1")
+    parser.add_argument("--broker-port", type=int, default=1883)
+    parser.add_argument("--discovery", default="homeassistant", help="where Home Assistant looks for new devices")
     parser.add_argument("--user", default="homeassistant")
     parser.add_argument("--password-file", type=Path)
     parser.add_argument("--prefix", default="solar_assistant", help="first element of every topic")
-    parser.add_argument("--capacity", type=float, default=5.1, help="battery size in kWh")
+    parser.add_argument("--capacity", type=float, default=5.1,
+                        help="battery size in kWh, 0 when another inverter reports the same batteries")
+    parser.add_argument("--number", type=int, default=1, help="which inverter of the house this is")
     parser.add_argument("--metrics-port", type=int, help="serve Prometheus here; MQTT is then optional")
     parser.add_argument("--control", action="store_true",
                         help="let Home Assistant change output and charger source priority")
@@ -710,6 +735,8 @@ def main(argv=None):
     mode.add_argument("--ask", nargs=2, metavar=("output|charger", "OPTION"),
                       help="change a setting over MQTT, through whoever has the inverter")
     args = parser.parse_args(argv)
+    if args.number < 1:
+        parser.error("--number starts at 1")
     if args.ask and args.ask[0] not in ("output", "charger"):
         parser.error("--ask changes output or charger")
     if args.ask and not args.password_file:
@@ -725,7 +752,8 @@ def main(argv=None):
         password = args.password_file.read_text(encoding="utf-8").strip()
 
         def connect():
-            return Mqtt(args.broker, 1883, args.user, password, args.prefix, will=not args.ask)
+            return Mqtt(args.broker, args.broker_port, args.user, password, args.prefix,
+                        will=not args.ask, number=args.number, discovery=args.discovery)
 
     if args.ask:
         mqtt = connect()
@@ -735,7 +763,7 @@ def main(argv=None):
             mqtt.close()
 
     if args.metrics_port and not (args.dump or args.once):
-        metrics = Metrics(args.prefix)
+        metrics = Metrics(args.prefix, args.number)
         metrics.serve(args.metrics_port)
         bridge = MetricsBridge(lambda: Port(args.port), connect, args.capacity, metrics, args.control)
         try:
