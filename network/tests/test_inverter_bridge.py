@@ -463,6 +463,7 @@ class Prometheus(unittest.TestCase):
         lines = metrics.render().splitlines()
         for line in (
             "inverter_up 1",
+            'inverter_message_total{topic="solar_assistant_inverter_1"} 1',
             'inverter_grid_voltage{topic="solar_assistant_inverter_1"} 238.8',
             'inverter_state_of_charge{topic="solar_assistant_battery_1"} 19',
             'inverter_output_source_priority_info{topic="solar_assistant_inverter_1",value="Utility first"} 1',
