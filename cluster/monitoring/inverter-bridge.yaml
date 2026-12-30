@@ -15,7 +15,8 @@ spec:
     - targets: ["10.10.0.205:9105"]
   scrapeInterval: 30s
 ---
-# The same container's second program: each battery by itself, battery_pack_*.
+# The same container's second program: each battery by itself, battery_pack_*. The house
+# battery, 3, is read on the Solar Assistant Pi.
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: ScrapeConfig
 metadata:
@@ -25,7 +26,7 @@ metadata:
     release: kube-prometheus-stack
 spec:
   staticConfigs:
-    - targets: ["10.10.0.205:9106"]
+    - targets: ["10.10.0.205:9106", "10.10.0.105:9106"]
   scrapeInterval: 30s
 ---
 apiVersion: monitoring.coreos.com/v1
@@ -57,4 +58,4 @@ spec:
             severity: warning
           annotations:
             summary: "No readings from battery {{ $labels.pack }}"
-            description: "Its page on sun.eduuh.com is empty; the inverter and the safe shutdown do not depend on it. Both batteries: check the battery's USB cable on Proxmox. One: check the cable from BAT-OUT to BAT-IN between them. Then: pct exec 104 -- journalctl -u battery-reader -n 20"
+            description: "Its page on sun.eduuh.com is empty; the inverter and the safe shutdown do not depend on it. Battery 3: check its USB cable on the Solar Assistant Pi, then there: journalctl -u battery-reader -n 20. Batteries 1 and 2 both: check the battery's USB cable on Proxmox. One: check the cable from BAT-OUT to BAT-IN between them. Then: pct exec 104 -- journalctl -u battery-reader -n 20"

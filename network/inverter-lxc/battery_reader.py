@@ -5,7 +5,8 @@ Runs in Proxmox LXC 104 next to inverter_bridge.py; network/deploy-inverter-lxc.
 installs it. The inverter sees the batteries as one. This sees each of them: its
 share of the current, its cells and its temperatures.
 
-Read only: request() can build one command, 0x42, "get analog data".
+Read only: request() can build one command, 0x42, "get analog data", and
+modbus_request() one, function 3, "read registers".
 
 Not over MQTT, on purpose. power_guard.py shuts servers down on what it reads
 there, so a second set of battery readings stays off the broker.
@@ -21,6 +22,11 @@ the one with the cable answers for the other. Protocol: 9600 8N1, ASCII frames i
 the style of Pace. The fields were worked out from the answers and checked against
 the inverter on 2026-12-28: charge within a point, current within 4% discharging and
 9% charging. Positive current is charging.
+
+The SR-EOS08B-24 (280 Ah) does not answer that. It speaks Modbus RTU at 9600 8N1, and
+its electronics call themselves BM24100: --protocol modbus. On the Solar Assistant Pi
+(network/pi/battery-reader.service). Its registers were read on 2026-12-30 with the
+battery at rest, so the sign of its current is still to be checked under load.
 
 Standard library only.
 """
@@ -105,6 +111,73 @@ def parse_response(frame, pack):
     }
 
 
+MODBUS_REGISTERS = 37  # 0 to 36
+
+
+def crc16(data):
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = crc >> 1 ^ 0xA001 if crc & 1 else crc >> 1
+    return crc.to_bytes(2, "little")
+
+
+def modbus_request(address):
+    body = bytes([address, 3, 0, 0, 0, MODBUS_REGISTERS])
+    return body + crc16(body)
+
+
+def modbus_complete(frame):
+    """A refusal is five bytes long. Any byte may occur inside an answer, so only its length ends it."""
+    return len(frame) >= (5 if len(frame) > 1 and frame[1] & 0x80 else 5 + 2 * MODBUS_REGISTERS)
+
+
+def parse_modbus(frame, address):
+    """The same names and units as parse_response."""
+    if len(frame) < 5:
+        raise BatteryError(f"incomplete answer ({len(frame)} bytes)")
+    if crc16(frame[:-2]) != frame[-2:]:
+        raise BatteryError("bad checksum")
+    if frame[0] != address:
+        raise BatteryError(f"answer from battery {frame[0]}")
+    if frame[1] != 3:
+        raise BatteryError(f"refused, code {frame[2]:02X}")
+    if frame[2] != 2 * MODBUS_REGISTERS or len(frame) != 5 + frame[2]:
+        raise BatteryError("wrong length")
+
+    def number(register, signed=False):
+        return int.from_bytes(frame[3 + 2 * register:5 + 2 * register], "big", signed=signed)
+
+    # Room for 16 cells; those it does not have are 0.
+    cells = [number(r) / 1000 for r in range(15, 31) if number(r)]
+    current, voltage, charge = number(0, True) / 100, number(1) / 100, number(2)
+    if charge > 100 or not cells:
+        raise BatteryError(f"{charge}% and {len(cells)} cells make no sense")
+    return {
+        "voltage": voltage,
+        "current": current,
+        "power": round(voltage * current, 1),
+        "state_of_charge": charge,
+        "remaining_ah": number(4) / 100,
+        "full_ah": number(5) / 100,
+        "design_ah": number(6) / 100,
+        "cycles": number(7),
+        "cell_voltage": cells,
+        "temperature": [number(r, True) / 10 for r in range(31, 37)],
+    }
+
+
+def pace_complete(frame):
+    return frame.endswith(b"\r")
+
+
+PROTOCOLS = {  # name -> how to ask, when the answer is complete, how to read it
+    "pace": (request, pace_complete, parse_response),
+    "modbus": (modbus_request, modbus_complete, parse_modbus),
+}
+
+
 class Port:
     """The serial line: 9600 baud, 8N1, raw."""
 
@@ -127,7 +200,7 @@ class Port:
     def close(self):
         os.close(self.fd)
 
-    def exchange(self, message, timeout=1.5):
+    def exchange(self, message, complete=pace_complete, timeout=1.5):
         try:
             self.termios.tcflush(self.fd, self.termios.TCIOFLUSH)
         except self.termios.error as exc:
@@ -135,7 +208,7 @@ class Port:
         os.write(self.fd, message)
         frame = b""
         deadline = time.monotonic() + timeout
-        while not frame.endswith(b"\r") and (left := deadline - time.monotonic()) > 0:
+        while not complete(frame) and (left := deadline - time.monotonic()) > 0:
             if select.select([self.fd], [], [], left)[0]:
                 data = os.read(self.fd, 1024)
                 if not data:
@@ -144,10 +217,11 @@ class Port:
         return frame
 
 
-def read(port, pack, tries=3):
+def read(port, pack, protocol="pace", tries=3):
+    ask, complete, parse = PROTOCOLS[protocol]
     for attempt in range(tries):
         try:
-            return parse_response(port.exchange(request(pack)), pack)
+            return parse(port.exchange(ask(pack), complete), pack)
         except BatteryError:
             if attempt == tries - 1:
                 raise
@@ -219,8 +293,8 @@ class Reader:
 
     INTERVAL = 10  # seconds between readings
 
-    def __init__(self, open_port, packs, metrics, name="serial port"):
-        self.open_port, self.packs, self.metrics, self.name = open_port, packs, metrics, name
+    def __init__(self, open_port, packs, metrics, name="serial port", protocol="pace"):
+        self.open_port, self.packs, self.metrics, self.name, self.protocol = open_port, packs, metrics, name, protocol
         self.port = None
         self.said = {}
 
@@ -237,7 +311,7 @@ class Reader:
                 self.say(self.name, "open")
             for pack, address in self.packs.items():
                 try:
-                    self.metrics.update(pack, read(self.port, address))
+                    self.metrics.update(pack, read(self.port, address, self.protocol))
                     self.say(f"battery {pack}", "reading")
                 except BatteryError as exc:
                     self.say(f"battery {pack}", str(exc))
@@ -254,11 +328,11 @@ class Reader:
             time.sleep(max(0.0, started + self.INTERVAL - time.monotonic()))
 
 
-def number_packs(cables):
+def number_packs(cables, start=1):
     """[(path, packs, inverter)] -> [(path, {pack: its number on that cable})], {pack: inverter}"""
     numbered, inverters = [], {}
     for path, count, inverter in cables:
-        first = len(inverters) + 1
+        first = start + len(inverters)
         numbered.append((path, {first + i: i + 1 for i in range(int(count))}))
         inverters.update(dict.fromkeys(numbered[-1][1], int(inverter)))
     return numbered, inverters
@@ -268,10 +342,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cable", nargs=3, action="append", default=[], metavar=("PATH", "PACKS", "INVERTER"),
                         help="a cable, how many batteries are linked on it, and the inverter they are on; repeatable")
+    parser.add_argument("--protocol", choices=PROTOCOLS, default="pace", help="what the batteries on these cables speak")
+    parser.add_argument("--first-pack", type=int, default=1,
+                        help="number of the first battery, when another reader has the ones before it")
     parser.add_argument("--metrics-port", type=int, default=9106)
     parser.add_argument("--once", action="store_true", help="print the readings once and exit")
     args = parser.parse_args(argv)
-    cables, inverters = number_packs(args.cable)
+    cables, inverters = number_packs(args.cable, args.first_pack)
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     metrics = Metrics(inverters)
@@ -280,13 +357,13 @@ def main(argv=None):
             port = Port(path)
             try:
                 for pack, address in packs.items():
-                    metrics.update(pack, read(port, address))
+                    metrics.update(pack, read(port, address, args.protocol))
             finally:
                 port.close()
         print(metrics.render(), end="")
         return 0
     metrics.serve(args.metrics_port)
-    readers = [threading.Thread(target=Reader(lambda path=path: Port(path), packs, metrics, path).run, daemon=True)
+    readers = [threading.Thread(target=Reader(lambda path=path: Port(path), packs, metrics, path, args.protocol).run, daemon=True)
                for path, packs in cables]
     for reader in readers:
         reader.start()

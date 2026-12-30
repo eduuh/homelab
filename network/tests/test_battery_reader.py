@@ -21,6 +21,20 @@ ANSWER = {
 }
 
 
+# The 280 Ah SR-EOS08B-24 on the Pi, 2026-12-30 06:30 UTC, at rest.
+MODBUS = bytes.fromhex(
+    "01034a00000a4d0030006435c96f546d6000000000000000000c000000000200020cdd0cdd0cdc0cdc0cdd0cdd0cdd0cde"
+    "0000000000000000000000000000000000f000f500f300f000fc010f4d06")
+
+
+def registers(changes):
+    """The Modbus answer with some registers changed and the checksum made right again."""
+    frame = bytearray(MODBUS[:-2])
+    for register, value in changes.items():
+        frame[3 + 2 * register:5 + 2 * register] = (value & 0xFFFF).to_bytes(2, "big")
+    return bytes(frame) + br.crc16(frame)
+
+
 def reframe(frame, old, new):
     """The answer with one part changed and the checksum made right again."""
     body = frame[1:-5].decode().replace(old, new, 1)
@@ -31,9 +45,9 @@ class FakePort:
     def __init__(self, answers):
         self.answers, self.asked, self.closed = answers, [], False
 
-    def exchange(self, message):
+    def exchange(self, message, complete=br.pace_complete):
         self.asked.append(message)
-        answer = self.answers[int(message[13:15], 16)]
+        answer = self.answers[int(message[13:15], 16) if complete is br.pace_complete else message[0]]
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -76,6 +90,46 @@ class Protocol(unittest.TestCase):
         with self.assertRaises(br.BatteryError):
             br.read(port, 1)
         self.assertEqual(len(port.asked), 3)
+
+
+class Modbus(unittest.TestCase):
+    def test_only_ever_reads_registers(self):
+        self.assertEqual(br.modbus_request(1), bytes.fromhex("010300000025") + br.crc16(bytes.fromhex("010300000025")))
+        self.assertEqual({br.modbus_request(address)[1] for address in range(1, 17)}, {3})
+
+    def test_readings(self):
+        self.assertEqual(br.parse_modbus(MODBUS, 1), {
+            "voltage": 26.37, "current": 0.0, "power": 0.0, "state_of_charge": 48,
+            "remaining_ah": 137.69, "full_ah": 285.0, "design_ah": 280.0, "cycles": 0,
+            "cell_voltage": [3.293, 3.293, 3.292, 3.292, 3.293, 3.293, 3.293, 3.294],
+            "temperature": [24.0, 24.5, 24.3, 24.0, 25.2, 27.1],
+        })
+
+    def test_below_zero(self):
+        got = br.parse_modbus(registers({0: -1050, 31: -15}), 1)
+        self.assertEqual((got["current"], got["power"], got["temperature"][0]), (-10.5, -276.9, -1.5))
+
+    def test_bad_answers(self):
+        refusal = bytes([1, 0x83, 2])
+        for bad in (b"", MODBUS[:4], MODBUS[:-1], MODBUS[:20] + b"\xff" + MODBUS[21:], refusal + br.crc16(refusal),
+                    b"\x02" + MODBUS[1:-2] + br.crc16(b"\x02" + MODBUS[1:-2]), registers({2: 101}),
+                    registers(dict.fromkeys(range(15, 31), 0)), ANSWER[1]):
+            with self.subTest(bad), self.assertRaises(br.BatteryError):
+                br.parse_modbus(bad, 1)
+
+    def test_a_carriage_return_does_not_end_it(self):
+        frame = registers({7: 0x0D0D})
+        self.assertFalse(any(br.modbus_complete(frame[:n]) for n in range(len(frame))))
+        self.assertTrue(br.modbus_complete(frame))
+        self.assertTrue(br.modbus_complete(bytes([1, 0x83, 2, 0, 0])))
+
+    def test_numbered_after_the_other_readers_batteries(self):
+        cables, inverters = br.number_packs([("/dev/ttyUSB0", "1", "2")], 3)
+        self.assertEqual((cables, inverters), ([("/dev/ttyUSB0", {3: 1})], {3: 2}))
+        metrics, port = br.Metrics(inverters), FakePort({1: MODBUS})
+        br.Reader(lambda: port, cables[0][1], metrics, protocol="modbus").step()
+        self.assertEqual(port.asked, [br.modbus_request(1)])
+        self.assertIn('battery_pack_state_of_charge{pack="3"} 48\n', metrics.render())
 
 
 class Prometheus(unittest.TestCase):

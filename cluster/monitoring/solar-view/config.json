@@ -41,6 +41,17 @@
           "note": "Use the first address as a Prometheus data source, with the HTTP method set to GET."
         }
       ]
+    },
+    {
+      "id": "srne",
+      "name": "SRNE",
+      "driver": "srne",
+      "source": { "type": "victoria-metrics" },
+      "inverter": 2,
+      "batteries": "battery-pack",
+      "since": "2026-12-31",
+      "defaults": { "capacity": 7.2 },
+      "stoppedHint": "Check the inverter's USB cable on the Solar Assistant Pi."
     }
   ]
 }

@@ -4,7 +4,8 @@
 # Assistant Pi. Idempotent: re-run after editing anything in network/pi/, or to
 # rebuild the Pi after a Solar Assistant reflash.
 #
-# Touches only /etc/docker, the Docker apt source and /opt/homelab - never
+# Touches only /etc/docker, the Docker apt source, /opt/homelab and one unit,
+# battery-reader.service - never
 # Solar Assistant's own files, services or ports.
 
 set -euo pipefail
@@ -54,6 +55,10 @@ echo "==> shipping network/pi/ to /opt/homelab"
 pi 'sudo mkdir -p /opt/homelab/gatus-data && sudo chown "$(id -u):$(id -g)" /opt/homelab'
 tar -C "$REPO_ROOT/network/pi" --exclude=gatus.env --exclude=gatus-data -cf - . \
   | pi 'tar -C /opt/homelab -xf -'
+
+echo "==> battery reader"
+pi 'cat > /opt/homelab/battery_reader.py' < "$REPO_ROOT/network/inverter-lxc/battery_reader.py"
+pi 'sudo install -m 644 /opt/homelab/battery-reader.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable -q battery-reader && sudo systemctl restart battery-reader'
 
 # The ntfy topic is the only secret. Copy it from nethealth's file on Proxmox,
 # straight across, never printed.

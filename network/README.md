@@ -363,6 +363,16 @@ and compares them with the inverter.
 Its USB chip, a CH340 (`1a86:7523`), has no serial number, so it is found by its chip:
 any other CH340 plugged into Proxmox that is not in `solar.toml` is taken for it.
 
+The 280 Ah SR-EOS08B-24, battery 3, is on the SRNE inverter and is read on the Solar
+Assistant Pi: `pi/battery-reader.service` runs the same program with `--protocol modbus`,
+because that battery answers only Modbus. `deploy-pi.sh` installs it. It serves
+`http://10.10.0.105:9106/metrics`. Keep its cable in the same USB port of the Pi. Whether
+its current is positive while charging, like the others', is still to be checked under load.
+
+The SRNE inverter itself, HF2440S130-H, is `srne` in `solar-view/config.json`. Nothing
+reads it yet: until something publishes it as `inverter_2`, sun.eduuh.com shows its battery
+and says the inverter is not reporting.
+
 #### More inverters and batteries
 
 `solar.toml` holds what is particular to this house: the broker, the container's address,

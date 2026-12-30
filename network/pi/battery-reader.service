@@ -1,0 +1,25 @@
+# The new house battery, SR-EOS08B-24 on the SRNE inverter, to Prometheus. Read only.
+# On the Solar Assistant Pi; installed by network/deploy-pi.sh.
+# The cable's chip, a CH340, has no serial number, so it is found by the USB port it is
+# in: keep it there. Pack 3: the inverter container on Proxmox has 1 and 2.
+[Unit]
+Description=The SRNE house battery to Prometheus, read only
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/homelab/battery_reader.py --protocol modbus --first-pack 3 --metrics-port 9106 --cable /dev/serial/by-path/platform-xhci-hcd.1-usb-0:1:1.0-port0 1 2
+Restart=always
+RestartSec=5
+DynamicUser=yes
+SupplementaryGroups=dialout
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=40M
+
+[Install]
+WantedBy=multi-user.target
