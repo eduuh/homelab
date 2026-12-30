@@ -37,12 +37,16 @@ number = 1
 usb = "serial:0123456789abcdef"
 metrics_port = 9105
 battery_kwh = 5.1
+# Whether the servers run on it. They are shut down safely when the grid is gone and the
+# battery of any inverter with true here is nearly flat.
+feeds_servers = true
 
 # [[inverter]]
 # number = 2
 # usb = "port:pci-0000:00:14.0-usb-0:3:1.0"
 # metrics_port = 9107
 # battery_kwh = 0          # it shares the batteries of another inverter
+# feeds_servers = false
 
 # One [[battery]] for each battery cable: SRNE batteries. An inverter can have any number,
 # or none. packs: how many batteries are linked together and read over this cable.

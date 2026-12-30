@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What network/deploy-inverter-lxc.sh needs to know from network/solar.toml.
+"""What deploy-inverter-lxc.sh and deploy-power-guard.sh need to know from network/solar.toml.
 
   solar_config.py shell          the container's and the broker's settings, for eval
   solar_config.py names          the cables' names under /dev, one a line
@@ -7,6 +7,7 @@
   solar_config.py env <unit>     that unit's settings
   solar_config.py ports          the bridges' metrics ports, one a line
   solar_config.py battery-env    the battery reader's settings
+  solar_config.py guard-env      where power_guard.py finds the inverters it watches
   solar_config.py udev           udev rules that name the cables and start inverter-attach
   solar_config.py choices        reads `udevadm info -q property` of each serial device on
                                  stdin, blank lines between them, and says what to put in usb
@@ -29,7 +30,7 @@ USB = {  # how usb starts -> what may follow, and the udev match
     "chip": (r"[0-9a-f]{4}:[0-9a-f]{4}", 'ENV{{ID_VENDOR_ID}}=="{1}", ENV{{ID_MODEL_ID}}=="{2}"'),
 }
 KEYS = {
-    "inverter": {"number": int, "usb": str, "metrics_port": int, "battery_kwh": (int, float)},
+    "inverter": {"number": int, "usb": str, "metrics_port": int, "battery_kwh": (int, float), "feeds_servers": bool},
     "battery": {"inverter": int, "usb": str, "packs": int},
 }
 
@@ -105,7 +106,7 @@ def load(text):
             if set(entry) != set(keys):
                 raise Mistake(f"{kind}: wants exactly {', '.join(keys)}, not {', '.join(entry)}")
             for key, wanted in keys.items():
-                if not isinstance(entry[key], wanted) or isinstance(entry[key], bool):
+                if not isinstance(entry[key], wanted) or isinstance(entry[key], bool) != (wanted is bool):
                     raise Mistake(f"{kind}: {key} = {entry[key]!r}")
             how, _, what = entry["usb"].partition(":")
             if how not in USB or not re.fullmatch(USB[how][0], what):
@@ -114,7 +115,9 @@ def load(text):
 
     numbers = [i["number"] for i in inverters]
     if 1 not in numbers:
-        raise Mistake("there must be an inverter 1: the safe shutdown reads it")
+        raise Mistake("there must be an inverter 1: Home Assistant reads it")
+    if not any(i["feeds_servers"] for i in inverters):
+        raise Mistake("no inverter has feeds_servers = true, so nothing would shut the servers down safely")
     for what, values in (("inverter number", numbers), ("metrics_port", [i["metrics_port"] for i in inverters]),
                          ("usb", [e["usb"] for e in inverters + batteries])):
         if twice := [v for v, count in Counter(values).items() if count > 1]:
@@ -145,6 +148,14 @@ def env(inverter, mqtt):
             f"PREFIX={mqtt['prefix']}\nDISCOVERY={mqtt['discovery']}\n"
             f"PORT=/dev/{inverter['name']}\nNUMBER={inverter['number']}\n"
             f"METRICS_PORT={inverter['metrics_port']}\nCAPACITY={inverter['battery_kwh']}\n")
+
+
+def guard_env(inverters, mqtt, container):
+    broker = mqtt["broker"]
+    if broker == "127.0.0.1":  # as seen from Proxmox
+        broker = container["address"].partition("/")[0]
+    watched = " ".join(str(i["number"]) for i in inverters if i["feeds_servers"])
+    return f"MQTT_HOST={broker}\nMQTT_PORT={mqtt['port']}\nMQTT_USER={mqtt['user']}\nPREFIX={mqtt['prefix']}\nINVERTERS={watched}\n"
 
 
 def battery_env(batteries, port):
@@ -201,6 +212,8 @@ def main(argv):
             out = "".join(f"{i['metrics_port']}\n" for i in inverters)
         case ["env", unit] if unit in (i["unit"] for i in inverters):
             out = env(next(i for i in inverters if i["unit"] == unit), mqtt)
+        case ["guard-env"]:
+            out = guard_env(inverters, mqtt, container)
         case ["battery-env"]:
             out = battery_env(batteries, port)
         case ["udev"]:
