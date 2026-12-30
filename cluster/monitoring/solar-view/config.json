@@ -47,6 +47,8 @@
       "name": "SRNE",
       "driver": "srne",
       "source": { "type": "victoria-metrics" },
+      "names": { "metrics": "inverter_" },
+      "settingsNote": "Settings are changed on the inverter.",
       "inverter": 2,
       "batteries": "battery-pack",
       "since": "2026-12-31",

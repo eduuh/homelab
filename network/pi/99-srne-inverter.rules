@@ -1,0 +1,4 @@
+# The SRNE inverter's cable is /dev/srne-inverter: any USB serial cable on this Pi that is
+# not in the battery's port, which battery-reader.service names too. So it may go in any
+# free port, but a third serial cable needs a line of its own here first.
+SUBSYSTEM=="tty", KERNEL=="ttyUSB*|ttyACM*", ENV{ID_PATH}!="platform-xhci-hcd.1-usb-0:1:1.0", SYMLINK+="srne-inverter", ENV{ID_MM_DEVICE_IGNORE}="1"
