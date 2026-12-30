@@ -16,7 +16,7 @@ scrape_configs:
       # The stored series have only the topic label. Any other would start new ones.
       - regex: instance|job
         action: labeldrop
-  # Each battery by itself (network/inverter-lxc/battery_reader.py), without MQTT: 1 and 2
+  # Each battery by itself (battery_reader.py in eduuh/inverter-view), without MQTT: 1 and 2
   # from the inverter container on Proxmox, 3 from the Solar Assistant Pi.
   - job_name: battery-reader
     static_configs:

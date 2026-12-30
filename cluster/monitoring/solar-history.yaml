@@ -2,7 +2,7 @@
 # The solar page and dashboard read from here. It scrapes solar-mqtt-exporter itself
 # (solar-history/scrape.yaml): until 2026-12-29 Prometheus sent it a copy, and the
 # page went blank whenever Prometheus was down. Readings from before 2026-12-27 came
-# out of Solar Assistant's own database with network/solar_backfill.py.
+# out of Solar Assistant's own database with a script that is now only in this repo's history.
 #
 # The volume has no recurring-job labels on purpose: that puts it in the default
 # backup group. This data cannot be collected again.

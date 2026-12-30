@@ -180,7 +180,7 @@ entity: ZHA cluster 0x0006 attribute 0x0000 (on/off) and 0x8000 (child lock).
 
 ## Energy
 
-Energy comes from the inverter alone, through `network/pi/inverter_bridge.py`
+Energy comes from the inverter alone, through `inverter_bridge.py`
 in Proxmox LXC 104, not from Solar Assistant and not from plugs. The bridge
 reads the inverter over USB, announces its sensors to Home Assistant itself
 under Solar Assistant's unique ids (so every `*.growatt_spf_spe_*` entity id is

@@ -69,7 +69,7 @@ actions:
 # 2. The inverter stopped reporting
 # ---------------------------------------------------------------------------
 # This is the one that stops the rest from lying. If the inverter bridge
-# (network/pi/inverter_bridge.py, Proxmox LXC 104) dies, every solar figure
+# (inverter_bridge.py, Proxmox LXC 104) dies, every solar figure
 # would freeze at its last value — and a frozen battery percentage during an
 # outage is worse than no percentage, because the shutdown guard and every
 # alert above are reading it.

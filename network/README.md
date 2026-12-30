@@ -301,7 +301,9 @@ Its nftables rules let in only the nodes and Proxmox. It serves private
 ### Inverter container
 
 Proxmox LXC 104 (`10.10.0.205`) can read the inverter over USB instead of Solar
-Assistant. `deploy-inverter-lxc.sh` creates and updates it. It
+Assistant. `deploy-inverter-lxc.sh` creates and updates it. The programs that read the
+inverter and the batteries are in [eduuh/inverter-view](https://github.com/eduuh/inverter-view/tree/master/reader);
+`inverter-view.sh` says which commit of them is installed. It
 serves Prometheus on `:9105/metrics` (`inverter_*`) and publishes Solar
 Assistant's MQTT topics to the broker, mosquitto in the same container
 (`10.10.0.205:1883`, user `homeassistant`, moved off the Pi on 2026-12-27).
@@ -347,7 +349,7 @@ and Home Assistant on it, and the Pi. The cluster's nodes stayed up.
 
 #### The batteries
 
-`inverter-lxc/battery_reader.py` runs in the same container and reads each SRNE
+`battery_reader.py` runs in the same container and reads each SRNE
 SR-EOS02B-24 over the battery's own USB port: charge, current (positive is
 charging), voltage, every cell, temperatures and cycles, as `battery_pack_*` on
 `:9106/metrics`. One cable reads both, over the BAT-OUT to BAT-IN cable between
@@ -370,16 +372,17 @@ because that battery answers only Modbus. `deploy-pi.sh` installs it. It serves
 its current is positive while charging, like the others', is still to be checked under load.
 
 The SRNE inverter itself, HF2440S130-H, is `srne` in `solar-view/config.json`. Nothing
-reads it yet: until something publishes it as `inverter_2`, sun.eduuh.com shows its battery
-and says the inverter is not reporting.
+reads it yet, as it has no cable: sun.eduuh.com shows its battery and says the inverter is
+not reporting. `inverter_bridge.py --make srne --number 2` can read it. Compare its `--once`
+with the inverter's screen first, as inverter-view's `install/README.md` says.
 
 #### More inverters and batteries
 
 `solar.toml` holds what is particular to this house: the broker, the container's address,
 and every USB cable. To set up a solar page without the rest of this repo, on Docker, Linux
-or Proxmox, see [solar/README.md](solar/README.md). For another house with this repo, copy `solar.example.toml`. It lists any number of inverters in the house, and any number
+or Proxmox, see [inverter-view's guide](https://github.com/eduuh/inverter-view/blob/master/install/README.md). For another house with this repo, copy `solar.example.toml`. It lists any number of inverters in the house, and any number
 of battery cables on each. The rest follows from it. Only Growatt SPF inverters and
-SRNE batteries can be read.
+SRNE batteries can be set up in it.
 
 1. **Before plugging in** a second battery, or anything else with a CH340: run
    `deploy-inverter-lxc.sh --list` and change the first battery's `usb` from `chip:` to the
@@ -601,7 +604,7 @@ Gatus names the Pi by IP. Its reservation was missing, so it moved to
 `.110` and was recorded as removed (2026-12-24) while still running; readings
 and the guard were blind until it was reserved again on 2026-12-27.
 
-`deploy-inverter-bridge.sh` installs `pi/inverter_bridge.py` on the same Pi: a
+`deploy-inverter-bridge.sh` installs `inverter_bridge.py` on the same Pi: a
 stand-in for Solar Assistant that publishes the same readings on the same topics,
 and lets Home Assistant change output and charger source priority. It installs, it does not switch:
 
