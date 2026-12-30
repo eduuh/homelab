@@ -10,6 +10,8 @@ from pathlib import Path
 
 NETWORK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(NETWORK / "inverter-lxc"))
+sys.path.insert(0, str(NETWORK))
+import power_guard  # noqa: E402
 import solar_config as sc  # noqa: E402
 
 REAL = (NETWORK / "solar.toml").read_text(encoding="utf-8")
@@ -19,6 +21,7 @@ number = 2
 usb = "serial:0f1e2d3c"
 metrics_port = 9107
 battery_kwh = 0
+feeds_servers = false
 
 [[battery]]
 inverter = 2
@@ -72,6 +75,15 @@ class TheHouse(unittest.TestCase):
         choices = re.sub(r"^# (?=\[\[|\w+ = )", "", example, flags=re.M)  # with the second ones switched on
         self.assertEqual([len(cables) for cables in sc.load(choices)], [2, 2])
 
+    def test_the_guard_watches_what_the_servers_run_on(self):
+        mqtt, container, _ = sc.settings(REAL)
+        for second, watched in ((SECOND, "1"), (SECOND.replace("feeds_servers = false", "feeds_servers = true"), "1 2")):
+            self.assertIn(f"INVERTERS={watched}\n", sc.guard_env(sc.load(REAL + second)[0], mqtt, container))
+        self.assertIn("MQTT_HOST=broker.lan\n", sc.guard_env(sc.load(REAL)[0], {**mqtt, "broker": "broker.lan"}, container))
+        for wrong in ("false", "1"):
+            with self.assertRaises(sc.Mistake):
+                sc.load(REAL.replace("feeds_servers = true", f"feeds_servers = {wrong}"))
+
     def test_shell(self):
         lines = sc.shell(*sc.settings(REAL)).splitlines()
         for line in ("INVERTER_CTID=104", "INVERTER_HOST=10.10.0.205", "INVERTER_ADDRESS=10.10.0.205/24", "MQTT_USER=homeassistant"):
@@ -86,16 +98,14 @@ class TheHouse(unittest.TestCase):
                 sc.settings(REAL.replace(old, new, 1))
 
     def test_the_rest_of_the_homelab_agrees(self):
-        """These cannot read solar.toml. The guard shuts the servers down on what it hears."""
+        """The manifests cannot read solar.toml. The guard's own defaults, used when its settings
+        file is missing, must be right as well: it shuts the servers down on what it hears."""
         mqtt, container, port = sc.settings(REAL)
         host = container["address"].partition("/")[0]
-        guard = (NETWORK / "power_guard.py").read_text(encoding="utf-8")
+        env = dict(line.split("=", 1) for line in sc.guard_env(sc.load(REAL)[0], mqtt, container).splitlines())
+        self.assertEqual(power_guard.Config.from_env(env), power_guard.Config())
         monitoring = NETWORK.parent / "cluster/monitoring"
         exporter = (monitoring / "solar-mqtt-exporter.yaml").read_text(encoding="utf-8")
-        self.assertIn(f'SOC_TOPIC = "{mqtt["prefix"]}/battery_1/', guard)
-        self.assertIn(f'GRID_TOPIC = "{mqtt["prefix"]}/inverter_1/', guard)
-        self.assertIn(f'mqtt_host: str = "{host}"', guard)
-        self.assertIn(f'mqtt_user: str = "{mqtt["user"]}"', guard)
         self.assertIn(f'value: {mqtt["prefix"]}/+/+/state', exporter)
         self.assertRegex(exporter, rf"MQTT_ADDRESS\n +value: {re.escape(host)}\n")
         for file in ("inverter-bridge.yaml", "solar-history/scrape.yaml"):

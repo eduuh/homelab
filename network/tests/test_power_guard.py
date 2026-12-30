@@ -13,11 +13,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import power_guard as pg  # noqa: E402
 
 
+SOC_TOPIC, GRID_TOPIC = pg.Config().topics(1)
+
+
 class FakeHost:
     """Stands in for every command the guard runs, and records them."""
 
     def __init__(self, soc="10", grid="0"):
         self.soc, self.grid = soc, grid
+        self.more = {}  # topic -> value, from other inverters
         self.calls = []
         self.published = []
         self.down = set()  # nodes and guests that have stopped
@@ -33,7 +37,8 @@ class FakeHost:
             topic, body = cmd[cmd.index("-t") + 1], cmd[cmd.index("-m") + 1]
             self.published.append((topic, json.loads(body)))
         elif tool == "mosquitto_sub":
-            lines = [(pg.SOC_TOPIC, self.soc), (pg.GRID_TOPIC, self.grid)]
+            lines = [(SOC_TOPIC, self.soc), (GRID_TOPIC, self.grid), *self.more.items()]
+            lines = [(topic, value) for topic, value in lines if topic in cmd]
             return 27, "".join(f"{t} {v}\n" for t, v in lines if v is not None)
         elif tool == "ping":
             return (1 if cmd[-1] in self.down else 0), ""
@@ -237,6 +242,49 @@ class GuardTest(unittest.TestCase):
         self.assertIn("will lose power uncleanly", self.out)
         self.assertEqual(self.host.actions()[0][:3], ["qm", "shutdown", "102"])
 
+    # -- several inverters --
+
+    def two(self, first, second):
+        """(charge, grid voltage) of each. Both power the servers."""
+        self.cfg.inverters = (1, 2)
+        self.host = FakeHost(*first)
+        self.host.more = dict(zip(self.cfg.topics(2), second))
+
+    def test_either_battery_running_flat_shuts_down(self):
+        for first, second, flat in [(("90", "0"), ("15", "0"), 2), (("15", "0"), ("90", "0"), 1),
+                                    (("90", "230"), ("15", "0"), 2), (("10", "230"), ("15", "0"), 2)]:
+            with self.subTest(first=first, second=second):
+                self.two(first, second)
+                self.guard().set_count(0)
+                self.poll(3)
+                self.assertEqual((self.host.states()[-1]["status"], self.host.states()[-1]["inverter"]), ("shutting_down", flat))
+                self.assertIn(["systemctl", "poweroff"], self.host.calls)
+
+    def test_one_flat_on_mains_and_the_other_full_without_is_no_reason(self):
+        """Neither is both low and without a grid."""
+        self.two(("10", "230"), ("90", "0"))
+        self.poll(10)
+        self.assertEqual(self.host.states()[-1]["status"], "on_battery")
+        self.assertEqual(self.host.actions(), [])
+
+    def test_a_silent_one_is_reported_and_does_not_hide_a_flat_one(self):
+        self.two(("90", "0"), (None, None))
+        self.poll(5)
+        self.assertEqual(self.host.states()[-1], {"status": "blind", "reason": "no reading of inverter 2"})
+        self.assertEqual(self.host.actions(), [])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.guard(status_only=True).status(), 1)
+        self.host.soc = "15"
+        self.poll(3)
+        self.assertIn(["systemctl", "poweroff"], self.host.calls)
+
+    def test_one_that_does_not_power_the_servers_is_not_read(self):
+        self.two(("90", "0"), ("5", "0"))
+        self.cfg.inverters = (1,)
+        self.poll(5)
+        self.assertEqual(self.host.states()[-1]["status"], "on_battery")
+        self.assertEqual(self.host.actions(), [])
+
     # -- Home Assistant --
 
     def test_discovery_is_announced_on_every_live_poll(self):
@@ -271,6 +319,18 @@ class MainTest(unittest.TestCase):
         cfg = pg.Config.from_env({"SOC_TRIGGER": "25.5", "CONFIRMATIONS": "2", "CLUSTER_NODES": "a b", "MQTT_HOST": ""})
         self.assertEqual((cfg.soc_trigger, cfg.confirmations, cfg.cluster_nodes, cfg.mqtt_host),
                          (25.5, 2, ("a", "b"), "10.10.0.205"))
+
+    def test_settings_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "env"
+            self.assertEqual(pg.read_env(file), {})
+            file.write_text("# made by a script\nMQTT_HOST=10.0.0.9\nMQTT_PORT=1884\nPREFIX=pv\nINVERTERS=1 3\n", encoding="utf-8")
+            seen = []
+            with mock.patch.object(pg.Guard, "poll", autospec=True, side_effect=lambda guard: seen.append(guard.cfg) or 0):
+                self.assertEqual(pg.main(["--dry-run"], {"POWER_GUARD_ENV": str(file), "MQTT_HOST": "10.0.0.8"}), 0)
+        cfg = seen[0]
+        self.assertEqual((cfg.mqtt_host, cfg.mqtt_port, cfg.inverters), ("10.0.0.8", 1884, (1, 3)))
+        self.assertEqual(cfg.topics(3), ("pv/battery_3/state_of_charge/state", "pv/inverter_3/grid_voltage/state"))
 
     @unittest.skipUnless(sys.platform == "linux", "flock is Linux-only")
     def test_second_live_guard_stands_aside(self):

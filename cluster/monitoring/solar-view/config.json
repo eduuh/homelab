@@ -9,6 +9,7 @@
       "name": "House",
       "driver": "growatt-spf",
       "source": { "type": "victoria-metrics" },
+      "inverter": 1,
       "batteries": "battery-pack",
       "since": "2026-07-09",
       "fullAt": 97,

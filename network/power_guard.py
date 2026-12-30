@@ -10,6 +10,10 @@ straight off the MQTT broker instead.
   power-guard --dry-run    # decide and print; touches nothing the live guard uses
   power-guard --status     # print what it currently sees and exit
 
+Which inverters it watches and where the broker is come from /etc/power-guard.env, which
+the deploy script makes from network/solar.toml. Each inverter is judged by itself: any
+one of them on a nearly flat battery with its grid gone is enough.
+
 Disable without uninstalling:  touch /etc/power-guard.disabled
 Standard library only. Deploy: ./network/deploy-power-guard.sh
 """
@@ -27,16 +31,18 @@ import time
 import traceback
 from pathlib import Path
 
-SOC_TOPIC = "solar_assistant/battery_1/state_of_charge/state"
-GRID_TOPIC = "solar_assistant/inverter_1/grid_voltage/state"
+ENV_FILE = "/etc/power-guard.env"
 STATE_TOPIC = "homelab/power_guard/state"
 
 
 @dataclasses.dataclass
 class Config:
     mqtt_host: str = "10.10.0.205"
+    mqtt_port: int = 1883
     mqtt_user: str = "homeassistant"
     mqtt_pass_file: Path = Path("/etc/power-guard.pass")
+    prefix: str = "solar_assistant"
+    inverters: tuple = (1,)  # those that power the servers
 
     # This guard deliberately knows nothing about kilowatt-hours. It acts on
     # state of charge alone, so the battery's nameplate and depth-of-discharge -
@@ -69,7 +75,10 @@ class Config:
         """Defaults, overridden by the same variables the shell version took."""
         readers = {
             "MQTT_HOST": ("mqtt_host", str),
+            "MQTT_PORT": ("mqtt_port", int),
             "MQTT_USER": ("mqtt_user", str),
+            "PREFIX": ("prefix", str),
+            "INVERTERS": ("inverters", lambda v: tuple(int(n) for n in v.split())),
             "MQTT_PASS_FILE": ("mqtt_pass_file", Path),
             "SOC_TRIGGER": ("soc_trigger", number),
             "GRID_ABSENT_V": ("grid_absent_v", number),
@@ -80,11 +89,26 @@ class Config:
         }
         return cls(**{field: read(env[name]) for name, (field, read) in readers.items() if env.get(name)})
 
+    def topics(self, inverter):
+        """Its battery's charge, and its grid voltage."""
+        return (f"{self.prefix}/battery_{inverter}/state_of_charge/state",
+                f"{self.prefix}/inverter_{inverter}/grid_voltage/state")
+
+
+def read_env(path):
+    """NAME=value lines. Without the file the defaults above hold."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return {}
+    return dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+
 
 @dataclasses.dataclass
 class Reading:
     soc: float
     grid_v: float
+    inverter: int = 1
 
 
 def number(text):
@@ -139,7 +163,7 @@ class Guard:
             return None
 
     def mqtt_args(self, tool, password):
-        return [tool, "-h", self.cfg.mqtt_host, "-u", self.cfg.mqtt_user, "-P", password]
+        return [tool, "-h", self.cfg.mqtt_host, "-p", str(self.cfg.mqtt_port), "-u", self.cfg.mqtt_user, "-P", password]
 
     def publish_json(self, topic, payload):
         password = self.password()
@@ -215,10 +239,10 @@ class Guard:
 
     # ----------------------------------------------------------- read state --
 
-    def read_inverter(self):
-        """Return a Reading, or None when there is no trustworthy one.
+    def read_inverters(self):
+        """A Reading of each watched inverter that gives a trustworthy one.
 
-        One subscription for both topics. -W bounds the wait so a dead broker
+        One subscription for all topics. -W bounds the wait so a dead broker
         cannot wedge a cron job forever. -R drops retained messages: the broker
         keeps the bridge's last values, also across its own restart, and a
         bridge that has lost the inverter must read as no reading, not as the
@@ -226,33 +250,52 @@ class Guard:
         """
         password = self.password()
         if password is None:
-            return None
-        _, out = self.run(
-            self.mqtt_args("mosquitto_sub", password) + ["-t", SOC_TOPIC, "-t", GRID_TOPIC, "-v", "-R", "-W", "15"], 25
-        )
+            return []
+        wanted = [arg for n in self.cfg.inverters for topic in self.cfg.topics(n) for arg in ("-t", topic)]
+        _, out = self.run(self.mqtt_args("mosquitto_sub", password) + [*wanted, "-v", "-R", "-W", "15"], 25)
         latest = {}
         for line in out.splitlines():
             topic, _, value = line.partition(" ")
             latest[topic] = value.strip()
-        try:
-            reading = Reading(number(latest[SOC_TOPIC]), number(latest[GRID_TOPIC]))
-        except (KeyError, ValueError):
-            return None
-        return reading if 0 < reading.soc <= 100 else None
+        readings = []
+        for n in self.cfg.inverters:
+            soc, grid = self.cfg.topics(n)
+            try:
+                reading = Reading(number(latest[soc]), number(latest[grid]), n)
+            except (KeyError, ValueError):
+                continue
+            if 0 < reading.soc <= 100:
+                readings.append(reading)
+        return readings
 
     def on_battery(self, reading):
         return reading.grid_v < self.cfg.grid_absent_v
 
+    def low(self, reading):
+        return self.on_battery(reading) and reading.soc <= self.cfg.soc_trigger
+
+    def missing(self, readings):
+        """The watched inverters without a reading, as words."""
+        seen = {r.inverter for r in readings}
+        return " or ".join(f"inverter {n}" for n in self.cfg.inverters if n not in seen)
+
+    def which(self, reading):
+        """Which battery, once there is more than one."""
+        return f"battery {reading.inverter} at" if len(self.cfg.inverters) > 1 else "battery"
+
     # --------------------------------------------------------------- decide --
 
     def status(self):
-        reading = self.read_inverter()
-        if reading is None:
-            print(f"  no usable reading from {self.cfg.mqtt_host}")
+        readings = self.read_inverters()
+        for reading in readings:
+            where = "(absent - running on battery)" if self.on_battery(reading) else "(present)"
+            print(f"  inverter {reading.inverter}")
+            print(f"  battery      {reading.soc}%")
+            print(f"  grid         {reading.grid_v} V {where}")
+        # A guard that cannot see all of them must not be switched to.
+        if missing := self.missing(readings):
+            print(f"  no usable reading of {missing} from {self.cfg.mqtt_host}")
             return 1
-        where = "(absent - running on battery)" if self.on_battery(reading) else "(present)"
-        print(f"  battery      {reading.soc}%")
-        print(f"  grid         {reading.grid_v} V {where}")
         print(f"  trigger at   {self.cfg.soc_trigger}% and grid < {self.cfg.grid_absent_v} V, "
               f"after {self.cfg.confirmations} consecutive minutes")
         print(f"  consecutive  {self.count()}")
@@ -262,15 +305,19 @@ class Guard:
     def poll(self):
         if self.live:
             self.announce()
-        reading = self.read_inverter()
+        readings = self.read_inverters()
+        missing = self.missing(readings)
+        # The one that matters most: about to run flat, else on battery, else the lowest.
+        reading = min(readings, key=lambda r: (not self.low(r), not self.on_battery(r), r.soc), default=None)
 
         # A missing or nonsensical reading must never be treated as "battery
         # empty". Failing open here is correct: the worst case is the
         # pre-existing behaviour (a hard cut at 15%), whereas failing closed
         # would power the house's router off because a Raspberry Pi rebooted.
-        if reading is None:
-            self.log(f"no usable reading from {self.cfg.mqtt_host} - taking no action")
-            self.publish({"status": "blind", "reason": "no inverter reading"})
+        # It does not hide another inverter that is seen running flat, though.
+        if reading is None or missing and not self.low(reading):
+            self.log(f"no usable reading of {missing} from {self.cfg.mqtt_host} - taking no action")
+            self.publish({"status": "blind", "reason": f"no reading of {missing}" if readings else "no inverter reading"})
             self.set_count(0)
             return 0
 
@@ -279,13 +326,14 @@ class Guard:
                 "status": status,
                 "soc": reading.soc,
                 "grid_v": reading.grid_v,
-                "on_battery": self.on_battery(reading),
+                "on_battery": any(map(self.on_battery, readings)),
                 "confirmations": n,
                 "trigger_soc": self.cfg.soc_trigger,
                 "armed": self.armed(),
+                **({"inverter": reading.inverter} if len(self.cfg.inverters) > 1 else {}),
             })
 
-        if reading.soc > self.cfg.soc_trigger or not self.on_battery(reading):
+        if not self.low(reading):
             if self.count():
                 self.log(f"cleared (soc {reading.soc}%, grid {reading.grid_v} V)")
             self.set_count(0)
@@ -294,7 +342,7 @@ class Guard:
 
         n = self.count() + 1
         self.set_count(n)
-        self.log(f"battery {reading.soc}% with grid at {reading.grid_v} V - "
+        self.log(f"{self.which(reading)} {reading.soc}% with grid at {reading.grid_v} V - "
                  f"confirmation {n}/{self.cfg.confirmations}")
         report("counting", n)
         if n < self.cfg.confirmations:
@@ -305,7 +353,7 @@ class Guard:
             report("disabled", n)
             return 0
 
-        self.log(f"CRITICAL: battery {reading.soc}% on battery power - beginning graceful shutdown")
+        self.log(f"CRITICAL: {self.which(reading)} {reading.soc}% on battery power - beginning graceful shutdown")
         report("shutting_down", n)
         if self.dry_run:
             self.rehearse()
@@ -439,6 +487,7 @@ def main(argv=None, env=os.environ):
 
     guard = Guard(Config(), dry_run=args.dry_run, status_only=args.status)
     try:
+        env = {**read_env(env.get("POWER_GUARD_ENV", ENV_FILE)), **env}
         guard = Guard(Config.from_env(env), dry_run=args.dry_run, status_only=args.status)
         if args.status:
             return guard.status()
