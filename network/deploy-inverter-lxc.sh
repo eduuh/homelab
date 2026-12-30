@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 #
-# Create (once) and update the inverter container: network/pi/inverter_bridge.py, the
-# batteries' inverter-lxc/battery_reader.py and the MQTT broker, in Proxmox LXC 104 at
-# 10.10.0.205. Idempotent. It downloads only mosquitto, once. Safe before a cable is
+#   deploy-inverter-lxc.sh          create or update the container
+#   deploy-inverter-lxc.sh --list   the serial cables plugged into Proxmox, and what to
+#                                   put in solar.toml for each; changes nothing
+#
+# Create (once) and update the inverter container: network/pi/inverter_bridge.py for each
+# inverter in solar.toml, the batteries' inverter-lxc/battery_reader.py and the MQTT
+# broker, in a Proxmox LXC. Which one, and everything else about this house, is in
+# solar.toml. Idempotent. It downloads only mosquitto, once. Safe before a cable is
 # moved; the container then waits for it. Moving a cable and going back:
 # network/README.md, "Inverter container".
 
@@ -20,10 +25,29 @@ put() { # put <local file> <path in the container>
   pve "pct exec $INVERTER_CTID -- sh -c 'cat > $2'" <"$1"
 }
 
+solar() { python3 "$SRC/solar_config.py" "$@"; }
+
+if [ "${1:-}" = --list ]; then
+  pve 'for dev in /dev/ttyUSB* /dev/ttyACM*; do
+    [ -c "$dev" ] && udevadm info -q property -n "$dev" && echo
+  done; true' | solar choices
+  exit
+elif [ $# -gt 0 ]; then
+  echo "usage: ${0##*/} [--list]" >&2; exit 2
+fi
+
+# First, so that a mistake in solar.toml stops it before anything is touched.
+settings=$(solar shell)
+eval "$settings"
+names=$(solar names)
+units=$(solar units)
+ports=$(solar ports)
+
 echo "==> container $INVERTER_CTID"
-pve bash -s -- "$INVERTER_CTID" "$INVERTER_HOST" <<'REMOTE'
+pve bash -s -- "$INVERTER_CTID" "$INVERTER_HOST" "$INVERTER_ADDRESS" "$INVERTER_GATEWAY" \
+  "$INVERTER_NAMESERVER" "$INVERTER_BRIDGE" "$INVERTER_STORAGE" <<'REMOTE'
 set -euo pipefail
-ctid=$1 ip=$2
+ctid=$1 ip=$2 address=$3 gateway=$4 nameserver=$5 bridge=$6 storage=$7
 if pct config "$ctid" >/dev/null 2>&1; then
   pct config "$ctid" | grep -qx 'hostname: inverter' ||
     { echo "guest $ctid exists and is not the inverter container" >&2; exit 1; }
@@ -36,8 +60,8 @@ else
   [ -n "$template" ] || { echo "no debian-12-standard template in local" >&2; exit 1; }
   # nesting: systemd needs it for DynamicUser and LoadCredential.
   pct create "$ctid" "$template" --hostname inverter --unprivileged 1 --features nesting=1 \
-    --cores 1 --memory 128 --swap 128 --rootfs local-lvm:2 \
-    --net0 "name=eth0,bridge=vmbr0,ip=$ip/24,gw=10.10.0.1" --nameserver 10.10.0.106 \
+    --cores 1 --memory 128 --swap 128 --rootfs "$storage:2" \
+    --net0 "name=eth0,bridge=$bridge,ip=$address,gw=$gateway" --nameserver "$nameserver" \
     --onboot 1 --startup order=3 --start 1
 fi
 for _ in $(seq 30); do
@@ -48,59 +72,72 @@ echo "the container did not boot" >&2; exit 1
 REMOTE
 
 # From Proxmox straight into the container; it never reaches this machine.
-pve "pct exec $INVERTER_CTID -- sh -c 'umask 077; cat > /etc/inverter-bridge.pass' < /etc/power-guard.pass"
+pve "pct exec $INVERTER_CTID -- sh -c 'umask 077; cat > /etc/inverter-bridge.pass' < $MQTT_PASS_FILE"
 
 # The broker Home Assistant, power_guard.py, net-mqtt.sh and the cluster's exporter
 # use, with the one user and password they already have. It was on the Solar
 # Assistant Pi until 2026-12-27. Here it is up whenever the guard on this host is.
+if [ "$MQTT_BROKER" = 127.0.0.1 ]; then
 echo "==> broker"
-put "$SRC/mosquitto.conf" /etc/mosquitto-homelab.conf
-pve "pct exec $INVERTER_CTID -- bash -s" <<'REMOTE'
+sed "s/^listener .*/listener $MQTT_PORT/" "$SRC/mosquitto.conf" | put /dev/stdin /etc/mosquitto-homelab.conf
+pve "pct exec $INVERTER_CTID -- bash -s -- $MQTT_USER" <<'REMOTE'
 set -euo pipefail
+user=$1
 command -v mosquitto >/dev/null || {
   apt-get update -qq
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mosquitto >/dev/null
 }
 install -m 644 /etc/mosquitto-homelab.conf /etc/mosquitto/conf.d/homelab.conf
 rm /etc/mosquitto-homelab.conf
-# Rewritten only when the password changed: a new hash would restart the broker.
+# Rewritten only when the user or password changed.
 old=$(cat /etc/mosquitto/passwd.from 2>/dev/null || true)
-new=$(sha256sum < /etc/inverter-bridge.pass)
+new=$({ echo "$user"; cat /etc/inverter-bridge.pass; } | sha256sum)
 if [ "$old" != "$new" ]; then
-  touch /etc/mosquitto/passwd
-  mosquitto_passwd -b /etc/mosquitto/passwd homeassistant "$(cat /etc/inverter-bridge.pass)"
+  : > /etc/mosquitto/passwd
+  mosquitto_passwd -b /etc/mosquitto/passwd "$user" "$(cat /etc/inverter-bridge.pass)"
   chown mosquitto: /etc/mosquitto/passwd && chmod 600 /etc/mosquitto/passwd
   printf '%s' "$new" > /etc/mosquitto/passwd.from
 fi
 systemctl enable -q mosquitto
 systemctl restart mosquitto
 REMOTE
+fi
 
-echo "==> bridge"
+echo "==> bridges"
 put "$REPO_ROOT/network/pi/inverter_bridge.py" /opt/inverter_bridge.py
-put "$SRC/inverter-bridge.service" /etc/systemd/system/inverter-bridge.service
-printf 'BROKER=127.0.0.1\nMETRICS_PORT=%s\n' "$INVERTER_METRICS_PORT" |
-  put /dev/stdin /etc/inverter-bridge.env
-pve "pct exec $INVERTER_CTID -- sh -c 'systemctl daemon-reload && systemctl enable -q inverter-bridge && systemctl restart inverter-bridge'"
+for unit in $units; do
+  put "$SRC/inverter-bridge.service" "/etc/systemd/system/$unit.service"
+  solar env "$unit" | put /dev/stdin "/etc/$unit.env"
+done
+# Those of inverters that are no longer listed go. The others start again.
+# shellcheck disable=SC2086 # one argument for each unit
+pve "pct exec $INVERTER_CTID -- bash -s --" $units <<'REMOTE'
+set -euo pipefail
+for file in /etc/systemd/system/inverter-bridge*.service; do
+  unit=$(basename "$file" .service)
+  [[ " $* " == *" $unit "* ]] && continue
+  systemctl disable -q --now "$unit"
+  rm -f "$file" "/etc/$unit.env"
+done
+systemctl daemon-reload
+systemctl enable -q "$@"
+systemctl restart "$@"
+REMOTE
 
 echo "==> battery reader"
 put "$SRC/battery_reader.py" /opt/battery_reader.py
 put "$SRC/battery-reader.service" /etc/systemd/system/battery-reader.service
-printf 'METRICS_PORT=%s\n' "$BATTERY_METRICS_PORT" | put /dev/stdin /etc/battery-reader.env
+solar battery-env | put /dev/stdin /etc/battery-reader.env
 pve "pct exec $INVERTER_CTID -- sh -c 'systemctl daemon-reload && systemctl enable -q battery-reader && systemctl restart battery-reader'"
 
 echo "==> USB cable rules on $PVE_HOST"
+printf '%s\n' "$names" | pve 'cat > /etc/inverter-cables'
 pve 'install -m 755 /dev/stdin /usr/local/bin/inverter-attach' <"$SRC/inverter-attach.sh"
-# The inverter by serial number: the Zigbee stick has the same USB ID. The battery's
-# CH340 has no serial number, so any other CH340 plugged in here would be taken for it.
-pve 'cat > /etc/udev/rules.d/99-inverter.rules' <<EOF
-SUBSYSTEM=="tty", ENV{ID_SERIAL_SHORT}=="$INVERTER_USB_SERIAL", SYMLINK+="inverter", TAG+="systemd", ENV{SYSTEMD_WANTS}+="inverter-attach.service"
-SUBSYSTEM=="tty", ENV{ID_VENDOR_ID}=="1a86", ENV{ID_MODEL_ID}=="7523", SYMLINK+="battery", TAG+="systemd", ENV{SYSTEMD_WANTS}+="inverter-attach.service"
-EOF
+solar udev | pve 'cat > /etc/udev/rules.d/99-inverter.rules'
 # After pve-guests, so that at boot the container is not started twice at once.
 pve 'cat > /etc/systemd/system/inverter-attach.service' <<EOF
 [Unit]
-Description=Give the inverter's and the battery's USB cables to container $INVERTER_CTID
+Description=Give the inverters' and batteries' USB cables to container $INVERTER_CTID
 After=pve-guests.service
 [Service]
 Type=oneshot
@@ -121,7 +158,9 @@ WantedBy=multi-user.target
 EOF
 pve 'systemctl enable -q inverter-detach'
 pve 'systemctl daemon-reload && udevadm control --reload && udevadm trigger -s tty -c add && udevadm settle
-  if [ -c /dev/inverter ] || [ -c /dev/battery ]; then systemctl start inverter-attach; fi'
+  while read -r name; do
+    if [ -c "/dev/$name" ]; then systemctl start inverter-attach; break; fi
+  done </etc/inverter-cables'
 
 check() { # <metrics port> <a line it serves when it is reading> <what it reads>
   echo "==> checking http://$INVERTER_HOST:$1/metrics"
@@ -142,8 +181,8 @@ if text is None:
 print(f"    running, waiting for the {what}")
 REMOTE
 }
-check "$INVERTER_METRICS_PORT" 'inverter_up 1' inverter
-check "$BATTERY_METRICS_PORT" 'battery_pack_up{pack="1"} 1' battery
+for port in $ports; do check "$port" 'inverter_up 1' "inverter"; done
+check "$BATTERY_METRICS_PORT" 'battery_pack_up{pack="1"} 1' 'first battery'
 if pve "grep -qE '^usb[0-9]+:.*host=10c4:ea60' /etc/pve/qemu-server/*.conf"; then
   echo "==> BEFORE moving the cable: pin Home Assistant's Zigbee stick to its port,"
   echo "    see \"Inverter container\" in network/README.md"

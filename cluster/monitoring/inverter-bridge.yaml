@@ -1,5 +1,5 @@
 # The inverter container on Proxmox (network/deploy-inverter-lxc.sh), which reads
-# the inverter over USB itself.
+# the inverters over USB itself. One target for each metrics_port in network/solar.toml.
 #
 # Its metrics are inverter_*, not solar_*, so that while both exist the two can be
 # compared: inverter_grid_voltage and solar_grid_voltage have the same topic label.
@@ -48,8 +48,8 @@ spec:
           labels:
             severity: warning
           annotations:
-            summary: "The inverter container gets no readings"
-            description: "It runs but the inverter does not answer. Check the USB cable on Proxmox, then: pct exec 104 -- journalctl -u inverter-bridge -n 20"
+            summary: "The inverter container gets no readings on {{ $labels.instance }}"
+            description: "It runs but that inverter does not answer; network/solar.toml says which one has this port. Check its USB cable on Proxmox, then: pct exec 104 -- journalctl -u 'inverter-bridge*' -n 20"
         - alert: BatteryReadingsStopped
           expr: battery_pack_up == 0 and max_over_time(battery_pack_up[1d]) == 1
           for: 15m

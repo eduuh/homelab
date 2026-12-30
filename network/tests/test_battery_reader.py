@@ -80,11 +80,13 @@ class Protocol(unittest.TestCase):
 
 class Prometheus(unittest.TestCase):
     def setUp(self):
-        self.metrics = br.Metrics((1, 2))
+        self.metrics = br.Metrics({1: 1, 2: 1})
 
     def test_waiting(self):
         self.assertEqual(self.metrics.render(), "# TYPE battery_pack_up gauge\n"
-                         'battery_pack_up{pack="1"} 0\nbattery_pack_up{pack="2"} 0\n')
+                         'battery_pack_up{pack="1"} 0\nbattery_pack_up{pack="2"} 0\n'
+                         "# TYPE battery_pack_info gauge\n"
+                         'battery_pack_info{pack="1",inverter="1"} 1\nbattery_pack_info{pack="2",inverter="1"} 1\n')
 
     def test_each_battery_on_its_own(self):
         for pack in (1, 2):
@@ -94,7 +96,7 @@ class Prometheus(unittest.TestCase):
                      'battery_pack_cell_voltage{pack="1",cell="8"} 3.301',
                      'battery_pack_temperature{pack="2",sensor="5"} 23.8'):
             self.assertIn(line, lines)
-        self.assertEqual(sum(line.startswith("# TYPE") for line in lines), 11)
+        self.assertEqual(sum(line.startswith("# TYPE") for line in lines), 12)
         self.assertEqual(len(lines), len(set(lines)))
 
     def test_old_readings_are_withheld(self):
@@ -120,9 +122,23 @@ class Prometheus(unittest.TestCase):
 
 class Reading(unittest.TestCase):
     def test_one_silent_battery_does_not_hide_the_other(self):
-        metrics = br.Metrics((1, 2))
-        br.Reader(lambda: FakePort({1: b"", 2: ANSWER[2]}), (1, 2), metrics).step()
+        metrics = br.Metrics({1: 1, 2: 1})
+        br.Reader(lambda: FakePort({1: b"", 2: ANSWER[2]}), {1: 1, 2: 2}, metrics).step()
         self.assertIn('battery_pack_up{pack="1"} 0\nbattery_pack_up{pack="2"} 1', metrics.render())
+
+    def test_packs_are_numbered_through_the_cables(self):
+        cables, inverters = br.number_packs([("/dev/battery", "2", "1"), ("/dev/battery-2", "1", "2")])
+        self.assertEqual(cables, [("/dev/battery", {1: 1, 2: 2}), ("/dev/battery-2", {3: 1})])
+        self.assertEqual(inverters, {1: 1, 2: 1, 3: 2})
+
+        metrics = br.Metrics(inverters)
+        port = FakePort(ANSWER)
+        br.Reader(lambda: port, cables[1][1], metrics).step()
+        self.assertEqual(port.asked, [br.request(1)])  # it is the first on its own cable
+        lines = metrics.render().splitlines()
+        for line in ('battery_pack_up{pack="1"} 0', 'battery_pack_up{pack="3"} 1',
+                     'battery_pack_state_of_charge{pack="3"} 71', 'battery_pack_info{pack="3",inverter="2"} 1'):
+            self.assertIn(line, lines)
 
     def test_waits_for_the_cable_and_survives_losing_it(self):
         lost = FakePort({1: OSError("gone")})
@@ -134,8 +150,8 @@ class Reading(unittest.TestCase):
                 raise port
             return port
 
-        metrics = br.Metrics((1, 2))
-        reader = br.Reader(open_port, (1, 2), metrics)
+        metrics = br.Metrics({1: 1, 2: 1})
+        reader = br.Reader(open_port, {1: 1, 2: 2}, metrics)
         reader.step()
         reader.step()
         self.assertTrue(lost.closed)

@@ -358,10 +358,40 @@ and compares them with the inverter.
 1. Run `deploy-inverter-lxc.sh`. It restarts the broker and the bridge.
 2. Plug the battery's USB cable into Proxmox. The container restarts once, a few
    seconds without the broker.
-3. `curl -s http://10.10.0.205:9106/metrics | grep battery_pack_up` says 1 twice.
+3. `curl -s http://10.10.0.205:9106/metrics | grep 'battery_pack_up{'` says 1 twice.
 
-Its USB chip, a CH340 (`1a86:7523`), has no serial number: plug no other CH340 into
-Proxmox.
+Its USB chip, a CH340 (`1a86:7523`), has no serial number, so it is found by its chip:
+any other CH340 plugged into Proxmox that is not in `solar.toml` is taken for it.
+
+#### More inverters and batteries
+
+`solar.toml` holds what is particular to this house: the broker, the container's address,
+and every USB cable. For another house, copy `solar.example.toml`. It lists any number of inverters in the house, and any number
+of battery cables on each. The rest follows from it. Only Growatt SPF inverters and
+SRNE batteries can be read.
+
+1. **Before plugging in** a second battery, or anything else with a CH340: run
+   `deploy-inverter-lxc.sh --list` and change the first battery's `usb` from `chip:` to the
+   `port:` it shows. Deploy. From then on that cable stays in that port.
+2. Plug the new cable in and run `--list` again. It shows each cable, what it is used as
+   now, and the `usb` line for it.
+3. Add it to `solar.toml`, at the end: batteries are numbered in this order, and their
+   history goes by that number.
+   - An `[[inverter]]` gets the next `number` and a free `metrics_port`. Add that port in
+     `cluster/monitoring/inverter-bridge.yaml`. `battery_kwh` is 0 when it shares the
+     batteries of another.
+   - A `[[battery]]` says which `inverter` it is on, and how many `packs` its cable reads.
+4. For a second inverter, set `"parallel": true` on the house in
+   `cluster/monitoring/solar-view/config.json`. sun.eduuh.com then adds them up.
+5. Run `deploy-inverter-lxc.sh`. The broker restarts.
+
+Inverter 2 is `inverter_2`, `battery_2` and `total_2` on MQTT, and a device of its own in
+Home Assistant. `power_guard.py` still reads `inverter_1` and `battery_1` only: with
+separate batteries, it does not see the second one run low. If inverter 2 stops,
+`InverterReadingsStopped` fires, but sun.eduuh.com goes on adding its last readings.
+
+Its output may only be joined to the first one's when Growatt says both models can run in
+parallel. Otherwise give each its own circuits.
 
 ### Known gaps
 
