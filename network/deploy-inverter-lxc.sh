@@ -4,10 +4,11 @@
 #   deploy-inverter-lxc.sh --list   the serial cables plugged into Proxmox, and what to
 #                                   put in solar.toml for each; changes nothing
 #
-# Create (once) and update the inverter container: network/pi/inverter_bridge.py for each
-# inverter in solar.toml, the batteries' inverter-lxc/battery_reader.py and the MQTT
+# Create (once) and update the inverter container: inverter_bridge.py for each inverter
+# in solar.toml, the batteries' battery_reader.py (both from inverter-view.sh) and the MQTT
 # broker, in a Proxmox LXC. Which one, and everything else about this house, is in
-# solar.toml. Idempotent. It downloads only mosquitto, once. Safe before a cable is
+# solar.toml. Idempotent. It downloads
+# those two, and mosquitto once. Safe before a cable is
 # moved; the container then waits for it. Moving a cable and going back:
 # network/README.md, "Inverter container".
 
@@ -16,6 +17,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$REPO_ROOT/network/inverter-lxc"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/hosts.env"
+# shellcheck source=/dev/null
+source "$REPO_ROOT/network/inverter-view.sh"
 
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=8 -o LogLevel=ERROR
           -o "UserKnownHostsFile=$REPO_ROOT/network/keys/known_hosts"
@@ -42,6 +45,7 @@ eval "$settings"
 names=$(solar names)
 units=$(solar units)
 ports=$(solar ports)
+fetch_readers inverter_bridge.py battery_reader.py
 
 echo "==> container $INVERTER_CTID"
 pve bash -s -- "$INVERTER_CTID" "$INVERTER_HOST" "$INVERTER_ADDRESS" "$INVERTER_GATEWAY" \
@@ -104,7 +108,7 @@ REMOTE
 fi
 
 echo "==> bridges"
-put "$REPO_ROOT/network/pi/inverter_bridge.py" /opt/inverter_bridge.py
+put "$READERS/inverter_bridge.py" /opt/inverter_bridge.py
 for unit in $units; do
   put "$SRC/inverter-bridge.service" "/etc/systemd/system/$unit.service"
   solar env "$unit" | put /dev/stdin "/etc/$unit.env"
@@ -125,7 +129,7 @@ systemctl restart "$@"
 REMOTE
 
 echo "==> battery reader"
-put "$SRC/battery_reader.py" /opt/battery_reader.py
+put "$READERS/battery_reader.py" /opt/battery_reader.py
 put "$SRC/battery-reader.service" /etc/systemd/system/battery-reader.service
 solar battery-env | put /dev/stdin /etc/battery-reader.env
 pve "pct exec $INVERTER_CTID -- sh -c 'systemctl daemon-reload && systemctl enable -q battery-reader && systemctl restart battery-reader'"
