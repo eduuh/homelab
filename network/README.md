@@ -366,7 +366,8 @@ any other CH340 plugged into Proxmox that is not in `solar.toml` is taken for it
 #### More inverters and batteries
 
 `solar.toml` holds what is particular to this house: the broker, the container's address,
-and every USB cable. For another house, copy `solar.example.toml`. It lists any number of inverters in the house, and any number
+and every USB cable. To set up a solar page without the rest of this repo, on Docker, Linux
+or Proxmox, see [solar/README.md](solar/README.md). For another house with this repo, copy `solar.example.toml`. It lists any number of inverters in the house, and any number
 of battery cables on each. The rest follows from it. Only Growatt SPF inverters and
 SRNE batteries can be read.
 

@@ -44,7 +44,7 @@ published but not announced: Home Assistant holds them as selects and numbers th
 cannot be written from here.
 
 Standard library only. Protocol: "Growatt OffGrid SPF5000 Modbus RS485 RTU
-Protocol" V0.11, a copy of which is in github.com/eduuh/growatt_exporter.
+Protocol" V0.11, a copy of which is in github.com/eduuh/inverter-view.
 """
 
 import argparse
@@ -524,11 +524,13 @@ class Metrics:
         self.prefix, self.number = prefix, number
         self.lock = threading.Lock()
         self.values, self.counters, self.read_at = {}, {}, None
+        self.messages = 0
 
     def update(self, values, counters):
         with self.lock:
             self.values = {**self.values, **values}
             self.counters = counters
+            self.messages += 1
             self.read_at = time.monotonic()
 
     def render(self):
@@ -537,6 +539,9 @@ class Metrics:
         fresh = read_at is not None and time.monotonic() - read_at < self.STALE
         samples = {("inverter_up", "gauge"): [f" {int(fresh)}"]}
         if fresh:
+            # The solar page takes readings for old when this stops, as it does solar_message_total.
+            topic = f"{self.prefix}_inverter_{self.number}"
+            samples["inverter_message_total", "counter"] = [f'{{topic="{topic}"}} {self.messages}']
             for name, value in counters.items():
                 samples["inverter_" + name, "counter"] = [f" {value}"]
             for suffix, value in values.items():
