@@ -26,11 +26,6 @@ resources:
   - solar-history.yaml
   - solar-view.yaml
 configMapGenerator:
-  - name: solar-view
-    namespace: monitoring
-    files:
-      - solar-view/default.conf
-      - solar-view/config.json
   # Read by a Deployment that eduuh/inverter-view brings, so its name cannot change.
   - name: solar-config
     namespace: solar
