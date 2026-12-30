@@ -44,7 +44,7 @@ published but not announced: Home Assistant holds them as selects and numbers th
 cannot be written from here.
 
 Standard library only. Protocol: "Growatt OffGrid SPF5000 Modbus RS485 RTU
-Protocol" V0.11, a copy of which is in github.com/eduuh/growatt_exporter.
+Protocol" V0.11, a copy of which is in github.com/eduuh/inverter-view.
 """
 
 import argparse

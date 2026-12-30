@@ -37,7 +37,7 @@ services:
     build:
       dockerfile_inline: |
         FROM nginx:1.30-alpine
-        ADD --chmod=755 https://github.com/eduuh/growatt_exporter.git#web-dist /usr/share/nginx/html
+        ADD --chmod=755 https://github.com/eduuh/inverter-view.git#web-dist /usr/share/nginx/html
     restart: unless-stopped
     user: "101:101"
     cap_drop: [ALL]

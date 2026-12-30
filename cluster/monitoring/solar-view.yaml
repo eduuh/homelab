@@ -1,5 +1,5 @@
 # Solar view: battery, solar, grid and house load as a page of our own, in the
-# spirit of Solar Assistant's. The page itself is in github.com/eduuh/growatt_exporter,
+# spirit of Solar Assistant's. The page itself is in github.com/eduuh/inverter-view,
 # folder web/. A merge to its master builds it onto the branch web-dist, which Flux pulls.
 # Here is what runs it: an nginx (solar-view/default.conf) that serves the page and
 # passes two read-only query paths to the solar-history store, and what the page says
@@ -15,7 +15,7 @@ metadata:
   namespace: monitoring
 spec:
   interval: 1m0s
-  url: https://github.com/eduuh/growatt_exporter.git
+  url: https://github.com/eduuh/inverter-view.git
   ref:
     branch: web-dist
 ---

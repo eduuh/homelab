@@ -1,6 +1,6 @@
 # Your own solar page
 
-Reads a Growatt SPF inverter over USB, keeps every reading, and shows them on a [web page](https://github.com/eduuh/growatt_exporter#solar-page). It runs on one small machine, such as a Raspberry Pi:
+Reads a Growatt SPF inverter over USB, keeps every reading, and shows them on a [web page](https://github.com/eduuh/inverter-view#solar-page). It runs on one small machine, such as a Raspberry Pi:
 
 ```
 inverter ──USB── inverter_bridge.py ─┐
@@ -51,7 +51,7 @@ As root. This puts the programs in `/opt/solar`, the page in `/opt/solar-page` a
 apt-get update
 apt-get install -y python3 nginx curl git
 git clone --depth 1 https://github.com/eduuh/homelab /opt/solar
-git clone --depth 1 -b web-dist https://github.com/eduuh/growatt_exporter /opt/solar-page
+git clone --depth 1 -b web-dist https://github.com/eduuh/inverter-view /opt/solar-page
 curl -fsSL "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/v1.159.0/victoria-metrics-linux-$(dpkg --print-architecture)-v1.159.0.tar.gz" | tar xz -C /usr/local/bin
 ```
 
@@ -123,7 +123,7 @@ Number them 1, 2, 3. For inverter 2:
 | Show it | Copy the entry in `config.json`, with its own `id` and `name`, and `"inverter": 2` | The same, in `/etc/solar/config.json` |
 | Restart | `docker compose up -d --force-recreate` | `systemctl restart solar-history` |
 
-The page then opens on all of them added up, with a button for each one. Everything else that `config.json` can hold is in the [page's README](https://github.com/eduuh/growatt_exporter/blob/master/web/README.md#configjson).
+The page then opens on all of them added up, with a button for each one. Everything else that `config.json` can hold is in the [page's README](https://github.com/eduuh/inverter-view/blob/master/web/README.md#configjson).
 
 ## Home Assistant
 
