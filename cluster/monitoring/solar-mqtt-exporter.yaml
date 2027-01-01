@@ -4,6 +4,9 @@
 #
 # solar_assistant/battery_1/state_of_charge/state  becomes
 # solar_state_of_charge{topic="solar_assistant_battery_1"}
+#
+# Home Assistant adds the main grid meter (network/homeassistant/automations-meters.yaml):
+# meter_power in the JSON on meters/mains becomes solar_meter_power{topic="meters_mains"}.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -40,7 +43,7 @@ spec:
                   name: solar-mqtt-exporter-secret
                   key: mqtt-password
             - name: MQTT_TOPIC
-              value: solar_assistant/+/+/state
+              value: solar_assistant/+/+/state,meters/+
             # Solar Assistant uses ESPHome's topic layout. Without this every
             # reading would be named after the last element, "state".
             - name: ESPHOME_TOPIC_PREFIXES

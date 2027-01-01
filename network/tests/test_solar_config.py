@@ -1,5 +1,6 @@
 """network/solar.toml, inverter-lxc/solar_config.py and inverter-lxc/inverter-attach.sh."""
 
+import json
 import os
 import re
 import subprocess
@@ -109,6 +110,16 @@ class TheHouse(unittest.TestCase):
         for wrong in ("false", "1"):
             with self.assertRaises(sc.Mistake):
                 sc.load(ONE.replace("feeds_servers = true", f"feeds_servers = {wrong}"))
+
+    def test_the_main_grid_meter_reaches_the_page(self):
+        """Home Assistant publishes it, the exporter names the series after the topic, the page asks for them."""
+        mains = json.loads((NETWORK.parent / "cluster/monitoring/solar-view/config.json").read_text(encoding="utf-8"))["mains"]
+        exporter = (NETWORK.parent / "cluster/monitoring/solar-mqtt-exporter.yaml").read_text(encoding="utf-8")
+        automation = (NETWORK / "homeassistant/automations-meters.yaml").read_text(encoding="utf-8")
+        topics = re.findall(r"^ +topic: (\S+)$", automation, flags=re.M)
+        self.assertEqual([topic.replace("/", "_") for topic in topics], [mains["topic"], mains["part"]["topic"]])
+        self.assertRegex(exporter, r"MQTT_TOPIC\n +value: \S+,meters/\+\n")
+        self.assertFalse(any(topic.startswith("solar_assistant/") for topic in topics))
 
     def test_shell(self):
         lines = sc.shell(*sc.settings(REAL)).splitlines()

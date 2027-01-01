@@ -37,6 +37,7 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `automations-power.yaml` | 4 automations: episode, tiers, startup, SRNE battery | merged into `automations.yaml` |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
 | `automations-inverter.yaml` | 4 automations: which source carries the house | same |
+| `automations-meters.yaml` | 1 automation: sends the main grid meter to sun.eduuh.com over MQTT | same |
 | `automations-phone.yaml` | 1 automation: the phone stopped reporting | same |
 | `recorder.yaml` | history retention: 365 days | `homelab/recorder.yaml` + `recorder: !include` |
 | `exposed-entities.md` | what Assist and MCP can see | `.storage/homeassistant.exposed_entities` |
@@ -218,6 +219,10 @@ unchanged) and counts five kWh totals from the power readings:
 They are `total_increasing` and start at 0 when the bridge starts, which Home
 Assistant reads as a new count. sun.eduuh.com reads the same five from Prometheus.
 The SRNE has the same five as `sensor.srne_2_*`.
+
+House main and cookers and showers are on sun.eduuh.com too, as Main grid, with their
+history from 2027-01-02. `automations-meters.yaml` publishes them every minute to `meters/mains`
+and `meters/cookers`; `solar-mqtt-exporter` and `solar-history` in the cluster keep them.
 
 The Energy dashboard, since 2027-01-01:
 
