@@ -4,6 +4,14 @@
   "place": [-1.29, 36.82],
   "tariff": { "symbol": "KSh", "perKwh": 28 },
   "control": { "url": "settings", "signIn": "/outpost.goauthentik.io/start?rd=" },
+  "mains": {
+    "name": "Main grid",
+    "topic": "meters_mains",
+    "source": { "type": "victoria-metrics" },
+    "since": "2027-01-02",
+    "part": { "name": "Cookers and showers", "topic": "meters_cookers" },
+    "stoppedHint": "Check that Home Assistant is running and that House main is online in it."
+  },
   "systems": [
     {
       "id": "house",

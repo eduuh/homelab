@@ -1,0 +1,75 @@
+# The main grid meter's readings, for sun.eduuh.com.
+#
+# The page reads solar-history, which reads solar-mqtt-exporter, which listens
+# on the broker. So Home Assistant publishes here what only it knows:
+#
+#   meters/mains    House main, everything the house takes from the grid
+#   meters/cookers  the part of it that is cookers and showers
+#
+# Not under solar_assistant/: power_guard.py shuts servers down on what it hears
+# there.
+#
+# Every minute as well as on a change, and never retained: the page counts the
+# messages, and says the meter has stopped when none has come for three minutes.
+#
+# House main has no power in a grid outage, so Home Assistant keeps its last
+# reading for up to two hours. `out` is when the Growatt sees no grid and the
+# meter has been quiet for three minutes as well. The Growatt alone is not
+# enough: it also reads 0 V when its own feed plug is off.
+
+alias: Meters — send the main grid to sun.eduuh.com
+id: mtr_publish
+description: >-
+  Publishes House main and cookers and showers to MQTT, where the solar page's
+  history picks them up. Sends nothing for a reading Home Assistant does not have.
+mode: queued
+max: 5
+max_exceeded: silent
+triggers:
+  - trigger: time_pattern
+    minutes: "/1"
+  - trigger: state
+    entity_id: sensor.house_main_power
+    to:
+conditions: []
+actions:
+  - variables:
+      out: >-
+        {% set v = states.sensor.house_main_voltage %}
+        {{ is_state('sensor.grid_status', 'absent')
+           and (v is none or not is_number(v.state)
+                or (now() - v.last_reported).total_seconds() > 180) }}
+      mains: >-
+        {% set w = states('sensor.house_main_power') %}
+        {% set v = states('sensor.house_main_voltage') %}
+        {% set a = states('sensor.house_main_current') %}
+        {% set e = states('sensor.house_main_summation_delivered') %}
+        {% set ns = namespace(d={}) %}
+        {% if out %}
+          {% set ns.d = {'meter_power': 0, 'meter_volts': 0, 'meter_amps': 0} %}
+        {% elif is_number(w) and is_number(v) %}
+          {% set ns.d = {'meter_power': w | float, 'meter_volts': v | float} %}
+          {% if is_number(a) %}{% set ns.d = dict(ns.d, meter_amps=a | float) %}{% endif %}
+        {% endif %}
+        {% if ns.d and is_number(e) %}{% set ns.d = dict(ns.d, meter_energy=e | float) %}{% endif %}
+        {{ ns.d }}
+      cookers: >-
+        {% set w = states('sensor.cookers_and_showers_power') %}
+        {% set e = states('sensor.cookers_and_showers_energy') %}
+        {% set ns = namespace(d={}) %}
+        {% if out %}{% set ns.d = {'meter_power': 0} %}
+        {% elif is_number(w) %}{% set ns.d = {'meter_power': w | float} %}{% endif %}
+        {% if ns.d and is_number(e) %}{% set ns.d = dict(ns.d, meter_energy=e | float) %}{% endif %}
+        {{ ns.d }}
+  - if: "{{ mains | length > 0 }}"
+    then:
+      - action: mqtt.publish
+        data:
+          topic: meters/mains
+          payload: "{{ mains | to_json }}"
+  - if: "{{ cookers | length > 0 }}"
+    then:
+      - action: mqtt.publish
+        data:
+          topic: meters/cookers
+          payload: "{{ cookers | to_json }}"
