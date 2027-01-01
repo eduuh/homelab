@@ -15,6 +15,7 @@ import power_guard  # noqa: E402
 import solar_config as sc  # noqa: E402
 
 REAL = (NETWORK / "solar.toml").read_text(encoding="utf-8")
+ONE = re.sub(r"\[\[inverter\]\]\nnumber = 2\n.*?\n\n", "", REAL, flags=re.S)  # without the SRNE
 SECOND = """
 [[inverter]]
 number = 2
@@ -47,12 +48,13 @@ class TheList(unittest.TestCase):
             self.assertRegex(manifest, rf'targets: \[.*"[\d.]+:{inverter["metrics_port"]}"')
 
     def test_several(self):
-        inverters, batteries = sc.load(REAL + SECOND)
+        inverters, batteries = sc.load(ONE + SECOND)
         self.assertEqual(sc.names(inverters, batteries), ["inverter", "battery", "inverter-2", "battery-2", "battery-3"])
         self.assertEqual([i["unit"] for i in inverters], ["inverter-bridge", "inverter-bridge-2"])
         self.assertEqual(sc.env(inverters[1], sc.settings(REAL)[0]),
                          "BROKER=127.0.0.1\nBROKER_PORT=1883\nMQTT_USER=homeassistant\nPREFIX=solar_assistant\n"
-                         "DISCOVERY=homeassistant\nPORT=/dev/inverter-2\nNUMBER=2\nMETRICS_PORT=9107\nCAPACITY=0\n")
+                         "DISCOVERY=homeassistant\nPORT=/dev/inverter-2\nNUMBER=2\nMETRICS_PORT=9107\nCAPACITY=0\n"
+                         "MODE=--make growatt-spf --control --password-file /run/credentials/inverter-bridge-2.service/mqtt\n")
         self.assertEqual(sc.battery_env(batteries, 9106),
                          "METRICS_PORT=9106\nCABLES=--cable /dev/battery 2 1 --cable /dev/battery-2 1 2 --cable /dev/battery-3 3 1\n")
 
@@ -62,9 +64,26 @@ class TheList(unittest.TestCase):
                          ("serial:0f1e2d3c", "0f1e2d3c"), ("serial:0f1e2d3c", 'serial:x\\", RUN+=\\"y'),
                          ("0:5:1.0", "0:4:1.0"), ("[[inverter]]", "[[invertor]]"), ("number = 2", "number =")):
             with self.subTest(new), self.assertRaises(sc.Mistake):
-                sc.load(REAL + SECOND.replace(old, new, 1))
+                sc.load(ONE + SECOND.replace(old, new, 1))
         with self.assertRaises(sc.Mistake):
             sc.load("")
+
+
+class Srne(unittest.TestCase):
+    def test_it_is_only_read(self):
+        """Not on MQTT, where the guard would act on a charge that is an estimate."""
+        srne = sc.load(REAL)[0][1]
+        self.assertIn("MODE=--make srne\n", sc.env(srne, sc.settings(REAL)[0]))
+        self.assertIn("INVERTERS=1\n", sc.guard_env(sc.load(REAL)[0], *sc.settings(REAL)[:2]))
+
+    def test_the_page_reads_it(self):
+        history = (NETWORK.parent / "cluster/monitoring/solar-history/scrape.yaml").read_text(encoding="utf-8")
+        self.assertIn(f'"10.10.0.205:{sc.load(REAL)[0][1]["metrics_port"]}"', history)
+
+    def test_mistakes(self):
+        for old, new in (('"srne"', '"other"'), ("feeds_servers = false", "feeds_servers = true")):
+            with self.subTest(new), self.assertRaises(sc.Mistake):
+                sc.load(REAL.replace(old, new, 1))
 
 
 class TheHouse(unittest.TestCase):
@@ -78,11 +97,11 @@ class TheHouse(unittest.TestCase):
     def test_the_guard_watches_what_the_servers_run_on(self):
         mqtt, container, _ = sc.settings(REAL)
         for second, watched in ((SECOND, "1"), (SECOND.replace("feeds_servers = false", "feeds_servers = true"), "1 2")):
-            self.assertIn(f"INVERTERS={watched}\n", sc.guard_env(sc.load(REAL + second)[0], mqtt, container))
+            self.assertIn(f"INVERTERS={watched}\n", sc.guard_env(sc.load(ONE + second)[0], mqtt, container))
         self.assertIn("MQTT_HOST=broker.lan\n", sc.guard_env(sc.load(REAL)[0], {**mqtt, "broker": "broker.lan"}, container))
         for wrong in ("false", "1"):
             with self.assertRaises(sc.Mistake):
-                sc.load(REAL.replace("feeds_servers = true", f"feeds_servers = {wrong}"))
+                sc.load(ONE.replace("feeds_servers = true", f"feeds_servers = {wrong}"))
 
     def test_shell(self):
         lines = sc.shell(*sc.settings(REAL)).splitlines()
@@ -114,7 +133,7 @@ class TheHouse(unittest.TestCase):
 
 class Udev(unittest.TestCase):
     def test_a_chip_never_takes_a_cable_that_is_asked_for(self):
-        rules = sc.udev(*sc.load(REAL + SECOND)).splitlines()
+        rules = sc.udev(*sc.load(ONE + SECOND)).splitlines()
         self.assertEqual(len(rules), 5)
         self.assertIn('ENV{ID_VENDOR_ID}=="1a86", ENV{ID_MODEL_ID}=="7523"', rules[-1])
         for rule in rules:

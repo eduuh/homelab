@@ -53,7 +53,7 @@
       "batteries": "battery-pack",
       "since": "2026-12-31",
       "defaults": { "capacity": 7.2 },
-      "stoppedHint": "Check the inverter's USB cable on the Solar Assistant Pi."
+      "stoppedHint": "Check the inverter's USB cable on Proxmox: it must stay in its port."
     }
   ]
 }

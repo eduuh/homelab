@@ -33,6 +33,7 @@ KEYS = {
     "inverter": {"number": int, "usb": str, "metrics_port": int, "battery_kwh": (int, float), "feeds_servers": bool},
     "battery": {"inverter": int, "usb": str, "packs": int},
 }
+MAKES = ("growatt-spf", "srne")  # inverter_bridge.py --make; the first when an inverter has none
 
 # They end up in shell commands, unit files and MQTT topics, so nothing unusual gets in.
 WORD, TOPIC, PATH = r"[\w.-]+", r"[\w-]+(/[\w-]+)*", r"(/[\w.-]+)+"
@@ -103,6 +104,7 @@ def load(text):
     config = parse(text)
     for kind, keys in KEYS.items():
         for entry in config.setdefault(kind, []):
+            make = entry.pop("make", MAKES[0]) if kind == "inverter" else None
             if set(entry) != set(keys):
                 raise Mistake(f"{kind}: wants exactly {', '.join(keys)}, not {', '.join(entry)}")
             for key, wanted in keys.items():
@@ -111,6 +113,12 @@ def load(text):
             how, _, what = entry["usb"].partition(":")
             if how not in USB or not re.fullmatch(USB[how][0], what):
                 raise Mistake(f"{kind}: usb = {entry['usb']!r}")
+            if kind == "inverter":
+                if make not in MAKES:
+                    raise Mistake(f"inverter: make = {make!r}")
+                if make != MAKES[0] and (entry["number"] == 1 or entry["feeds_servers"]):
+                    raise Mistake(f"inverter: one of make {make} is not on MQTT, so it cannot be inverter 1 or have feeds_servers")
+                entry["make"] = make
     inverters, batteries = config["inverter"], config["battery"]
 
     numbers = [i["number"] for i in inverters]
@@ -144,10 +152,15 @@ def names(inverters, batteries):
 
 
 def env(inverter, mqtt):
+    """MODE: a Growatt is on MQTT and can be controlled. An SRNE is only read, for Prometheus:
+    Home Assistant and the guard act on MQTT, and its charge is an estimate."""
+    mode = f"--make {inverter['make']}"
+    if inverter["make"] == MAKES[0]:
+        mode += f" --control --password-file /run/credentials/{inverter['unit']}.service/mqtt"
     return (f"BROKER={mqtt['broker']}\nBROKER_PORT={mqtt['port']}\nMQTT_USER={mqtt['user']}\n"
             f"PREFIX={mqtt['prefix']}\nDISCOVERY={mqtt['discovery']}\n"
             f"PORT=/dev/{inverter['name']}\nNUMBER={inverter['number']}\n"
-            f"METRICS_PORT={inverter['metrics_port']}\nCAPACITY={inverter['battery_kwh']}\n")
+            f"METRICS_PORT={inverter['metrics_port']}\nCAPACITY={inverter['battery_kwh']}\nMODE={mode}\n")
 
 
 def guard_env(inverters, mqtt, container):

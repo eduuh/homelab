@@ -372,18 +372,19 @@ because that battery answers only Modbus. `deploy-pi.sh` installs it. It serves
 its current is positive while charging, like the others', is still to be checked under load.
 
 The SRNE inverter itself, HF2440S130-H, is `srne` in `solar-view/config.json`.
-The Pi reads it too: `pi/srne-inverter.service`, on `http://10.10.0.105:9105/metrics`. Its USB
-cable may go in any free port of the Pi (`pi/99-srne-inverter.rules`), and the reader waits for
-it. Until its readings have been compared with the inverter's screen, as inverter-view's
-`install/README.md` says, they are on sun.eduuh.com and in Prometheus only, not on MQTT.
+Since 2027-01-01 it is inverter 2 in `solar.toml`, read only, on `http://10.10.0.205:9107/metrics`.
+Its cable has the batteries' chip and no serial number, so keep it in the same USB port of
+Proxmox: in any other it is taken for a battery. About one answer in five is damaged; the
+reader asks again. Its charge is an estimate and falls far too fast: go by battery 3's own
+reading. So it is on sun.eduuh.com and in Prometheus only, not on MQTT.
 
 #### More inverters and batteries
 
 `solar.toml` holds what is particular to this house: the broker, the container's address,
 and every USB cable. To set up a solar page without the rest of this repo, on Docker, Linux
 or Proxmox, see [inverter-view's guide](https://github.com/eduuh/inverter-view/blob/master/install/README.md). For another house with this repo, copy `solar.example.toml`. It lists any number of inverters in the house, and any number
-of battery cables on each. The rest follows from it. Only Growatt SPF inverters and
-SRNE batteries can be set up in it.
+of battery cables on each. The rest follows from it. Only Growatt SPF inverters, SRNE
+inverters of one phase (`make = "srne"`, read only, not on MQTT) and SRNE batteries can be set up in it.
 
 1. **Before plugging in** a second battery, or anything else with a CH340: run
    `deploy-inverter-lxc.sh --list` and change the first battery's `usb` from `chip:` to the
@@ -393,7 +394,7 @@ SRNE batteries can be set up in it.
 3. Add it to `solar.toml`, at the end: batteries are numbered in this order, and their
    history goes by that number.
    - An `[[inverter]]` gets the next `number` and a free `metrics_port`. Add that port in
-     `cluster/monitoring/inverter-bridge.yaml`. `battery_kwh` is 0 when it shares the
+     `cluster/monitoring/inverter-bridge.yaml`, and for an SRNE in `solar-history/scrape.yaml`. `battery_kwh` is 0 when it shares the
      batteries of another. `feeds_servers` is true when the servers run on it.
    - A `[[battery]]` says which `inverter` it is on, and how many `packs` its cable reads.
 4. For another inverter, add an entry to `systems` in
@@ -404,7 +405,7 @@ SRNE batteries can be set up in it.
 6. If its `feeds_servers` is true, once it is read: `deploy-power-guard.sh --stage`, then
    without `--stage`. It does not switch unless it can read every inverter it watches.
 
-Inverter 2 is `inverter_2`, `battery_2` and `total_2` on MQTT, and a device of its own in
+A second Growatt is `inverter_2`, `battery_2` and `total_2` on MQTT, and a device of its own in
 Home Assistant. `power_guard.py` watches each inverter with `feeds_servers`, and shuts the
 servers down when any one of them has no grid and a nearly flat battery. If inverter 2 stops,
 `InverterReadingsStopped` fires, and sun.eduuh.com says so and leaves it out of the power now.

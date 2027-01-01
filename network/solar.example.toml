@@ -25,7 +25,9 @@ nameserver = "192.168.1.1"
 bridge = "vmbr0"
 storage = "local-lvm"
 
-# One [[inverter]] for each inverter: a Growatt SPF.
+# One [[inverter]] for each inverter: a Growatt SPF, or with make = "srne" an SRNE of one
+# phase and one PV input. An SRNE is read only and not on MQTT, so the servers' shutdown
+# cannot watch it.
 # `network/deploy-inverter-lxc.sh --list` shows the usb of every cable plugged in.
 # usb, how a cable is told from the others:
 #   serial:<serial>    its own serial number, in whichever port it is
@@ -43,6 +45,7 @@ feeds_servers = true
 
 # [[inverter]]
 # number = 2
+# make = "srne"
 # usb = "port:pci-0000:00:14.0-usb-0:3:1.0"
 # metrics_port = 9107
 # battery_kwh = 0          # it shares the batteries of another inverter

@@ -4,8 +4,8 @@
 # Assistant Pi. Idempotent: re-run after editing anything in network/pi/, or to
 # rebuild the Pi after a Solar Assistant reflash.
 #
-# Touches only /etc/docker, the Docker apt source, /opt/homelab, one udev rule and two
-# units, battery-reader.service and srne-inverter.service - never
+# Touches only /etc/docker, the Docker apt source, /opt/homelab and one unit,
+# battery-reader.service - never
 # Solar Assistant's own files, services or ports.
 
 set -euo pipefail
@@ -14,7 +14,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$REPO_ROOT/network/hosts.env"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/inverter-view.sh"
-fetch_readers battery_reader.py inverter_bridge.py
+fetch_readers battery_reader.py
 
 # Host keys pinned in network/keys/known_hosts: this script carries the ntfy
 # topic from Proxmox to the Pi, so a key mismatch aborts before it is sent.
@@ -59,21 +59,22 @@ pi 'sudo mkdir -p /opt/homelab/gatus-data && sudo chown "$(id -u):$(id -g)" /opt
 tar -C "$REPO_ROOT/network/pi" --exclude=gatus.env --exclude=gatus-data -cf - . \
   | pi 'tar -C /opt/homelab -xf -'
 
-echo "==> battery and inverter readers"
-for reader in battery_reader.py inverter_bridge.py; do
-  pi "sudo install -m 644 /dev/stdin /opt/homelab/$reader" < "$READERS/$reader"
-done
+echo "==> battery reader"
+pi "sudo install -m 644 /dev/stdin /opt/homelab/battery_reader.py" < "$READERS/battery_reader.py"
 pi 'sudo bash -s' <<'REMOTE'
 set -euo pipefail
 cd /opt/homelab
-install -m 644 99-srne-inverter.rules /etc/udev/rules.d/
-udevadm control --reload
-udevadm trigger -s tty -c add
-udevadm settle
-install -m 644 battery-reader.service srne-inverter.service /etc/systemd/system/
+# The SRNE inverter was read here until 2027-01-01. It is on Proxmox now: solar.toml.
+if [ -e /etc/systemd/system/srne-inverter.service ]; then
+  systemctl disable -q --now srne-inverter
+  rm -f /etc/systemd/system/srne-inverter.service /etc/udev/rules.d/99-srne-inverter.rules \
+    srne-inverter.service 99-srne-inverter.rules
+  udevadm control --reload
+fi
+install -m 644 battery-reader.service /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable -q battery-reader srne-inverter
-systemctl restart battery-reader srne-inverter
+systemctl enable -q battery-reader
+systemctl restart battery-reader
 REMOTE
 
 # The ntfy topic is the only secret. Copy it from nethealth's file on Proxmox,

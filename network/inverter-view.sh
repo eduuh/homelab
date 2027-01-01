@@ -3,7 +3,7 @@
 # programs are in github.com/eduuh/inverter-view, folder reader/, with their tests.
 #
 # To deploy a newer one: put its commit here, then run the deploy script.
-INVERTER_VIEW_COMMIT=51469013cfec6334fa8850a045db382e0a0489d5
+INVERTER_VIEW_COMMIT=f2a5e4f75a470a424fab506c9532625b28c3d9e2
 
 # Downloads the named readers into $READERS. All of them before anything is installed, so
 # that a failed download stops the script and leaves the running ones as they are.
