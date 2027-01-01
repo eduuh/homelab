@@ -15,6 +15,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/hosts.env"
+# shellcheck source=/dev/null
+source "$REPO_ROOT/network/inverter-view.sh"
 
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no
           -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8)
@@ -30,7 +32,8 @@ case "${1:-}" in
 esac
 
 # On its own line, so that a mistake in solar.toml stops it here.
-settings=$(python3 "$REPO_ROOT/network/inverter-lxc/solar_config.py" guard-env)
+fetch_inverter_view
+settings=$(SOLAR_TOML="$REPO_ROOT/network/solar.toml" python3 "$INVERTER_VIEW/proxmox/solar_config.py" guard-env)
 
 echo "==> shipping power-guard to $PVE_HOST as power-guard.new"
 printf '%s\n' "$settings" | pve 'cat > /etc/power-guard.env.new'
