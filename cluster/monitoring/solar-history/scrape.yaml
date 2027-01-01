@@ -4,6 +4,8 @@ global:
   scrape_interval: 30s
 scrape_configs:
   - job_name: solar-mqtt-exporter
+    # As often as the bridges read the inverters.
+    scrape_interval: 5s
     static_configs:
       - targets: [solar-mqtt-exporter.monitoring.svc.cluster.local:9000]
     metric_relabel_configs:
@@ -23,6 +25,7 @@ scrape_configs:
   # The SRNE inverter, from the inverter container on Proxmox. The Growatt's inverter_* are left out:
   # its readings come from the exporter above.
   - job_name: srne-inverter
+    scrape_interval: 5s
     static_configs:
       - targets: ["10.10.0.205:9107"]
     metric_relabel_configs:

@@ -57,7 +57,7 @@ spec:
             - -httpListenAddr=:8428
             - -promscrape.config=/etc/victoria-metrics/scrape.yaml
             # Refuse a query over everything at once: one ran a 512Mi pod out of
-            # memory. A year of one reading is about 3 million samples.
+            # memory. A year of one reading is about 6 million samples.
             - -search.maxSamplesPerQuery=20000000
             - -search.maxConcurrentRequests=4
           ports:
