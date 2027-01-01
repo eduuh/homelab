@@ -52,7 +52,7 @@ spec:
                     values: [intel-w-desktop]
       containers:
         - name: valkey
-          image: docker.io/valkey/valkey:9.0-alpine
+          image: docker.io/valkey/valkey:9.2-alpine
           imagePullPolicy: IfNotPresent
           resources:
             requests:
