@@ -12,7 +12,8 @@ straight off the MQTT broker instead.
 
 Which inverters it watches and where the broker is come from /etc/power-guard.env, which
 the deploy script makes from network/solar.toml. Each inverter is judged by itself: any
-one of them on a nearly flat battery with its grid gone is enough.
+one of them on a nearly flat battery with its grid gone is enough, unless it carries
+nothing while another one carries a load: then the servers are not on it.
 
 Disable without uninstalling:  touch /etc/power-guard.disabled
 Standard library only. Deploy: ./network/deploy-power-guard.sh
@@ -42,7 +43,7 @@ class Config:
     mqtt_user: str = "homeassistant"
     mqtt_pass_file: Path = Path("/etc/power-guard.pass")
     prefix: str = "solar_assistant"
-    inverters: tuple = (1,)  # those that power the servers
+    inverters: tuple = (1, 2)  # those that the servers can be on
 
     # This guard deliberately knows nothing about kilowatt-hours. It acts on
     # state of charge alone, so the battery's nameplate and depth-of-discharge -
@@ -56,6 +57,7 @@ class Config:
     # ever changed, revisit both.
     soc_trigger: float = 20  # percent
     grid_absent_v: float = 50  # volts below which utility counts as gone
+    idle_w: float = 30  # watts below which an inverter carries nothing
     confirmations: int = 3  # consecutive minutes before acting
     wake_after_s: int = 1800  # RTC alarm: power back on this long after shutting down
 
@@ -94,6 +96,9 @@ class Config:
         return (f"{self.prefix}/battery_{inverter}/state_of_charge/state",
                 f"{self.prefix}/inverter_{inverter}/grid_voltage/state")
 
+    def load_topic(self, inverter):
+        return f"{self.prefix}/inverter_{inverter}/load_power/state"
+
 
 def read_env(path):
     """NAME=value lines. Without the file the defaults above hold."""
@@ -109,6 +114,7 @@ class Reading:
     soc: float
     grid_v: float
     inverter: int = 1
+    load: float | None = None  # W; None when it is not known
 
 
 def number(text):
@@ -251,7 +257,7 @@ class Guard:
         password = self.password()
         if password is None:
             return []
-        wanted = [arg for n in self.cfg.inverters for topic in self.cfg.topics(n) for arg in ("-t", topic)]
+        wanted = [arg for n in self.cfg.inverters for topic in (*self.cfg.topics(n), self.cfg.load_topic(n)) for arg in ("-t", topic)]
         _, out = self.run(self.mqtt_args("mosquitto_sub", password) + [*wanted, "-v", "-R", "-W", "15"], 25)
         latest = {}
         for line in out.splitlines():
@@ -264,6 +270,8 @@ class Guard:
                 reading = Reading(number(latest[soc]), number(latest[grid]), n)
             except (KeyError, ValueError):
                 continue
+            with contextlib.suppress(KeyError, ValueError):
+                reading.load = number(latest[self.cfg.load_topic(n)])
             if 0 < reading.soc <= 100:
                 readings.append(reading)
         return readings
@@ -273,6 +281,16 @@ class Guard:
 
     def low(self, reading):
         return self.on_battery(reading) and reading.soc <= self.cfg.soc_trigger
+
+    def in_use(self, readings):
+        """Without those that carry nothing while another carries a load. The servers can be
+        moved between inverters, and the battery of the one they left may go flat: that must not
+        shut them down every time they start. In any doubt an inverter counts as in use."""
+        def carries(reading):
+            return reading.load is not None and reading.load >= self.cfg.idle_w
+        if not any(map(carries, readings)):
+            return readings
+        return [r for r in readings if r.load is None or carries(r)]
 
     def missing(self, readings):
         """The watched inverters without a reading, as words."""
@@ -292,6 +310,8 @@ class Guard:
             print(f"  inverter {reading.inverter}")
             print(f"  battery      {reading.soc}%")
             print(f"  grid         {reading.grid_v} V {where}")
+            print(f"  load         {'not known' if reading.load is None else f'{reading.load} W'}"
+                  + ("" if reading in self.in_use(readings) else " (not in use, so not acted on)"))
         # A guard that cannot see all of them must not be switched to.
         if missing := self.missing(readings):
             print(f"  no usable reading of {missing} from {self.cfg.mqtt_host}")
@@ -307,6 +327,7 @@ class Guard:
             self.announce()
         readings = self.read_inverters()
         missing = self.missing(readings)
+        readings = self.in_use(readings)
         # The one that matters most: about to run flat, else on battery, else the lowest.
         reading = min(readings, key=lambda r: (not self.low(r), not self.on_battery(r), r.soc), default=None)
 

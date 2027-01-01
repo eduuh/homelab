@@ -74,6 +74,7 @@ class GuardTest(unittest.TestCase):
         (self.dir / "pass").write_text("secret\n", encoding="utf-8")
         (self.dir / "talosconfig").write_text("x", encoding="utf-8")
         self.cfg = pg.Config(
+            inverters=(1,),
             mqtt_pass_file=self.dir / "pass",
             talosconfig=self.dir / "talosconfig",
             state_dir=self.dir / "state",
@@ -275,6 +276,25 @@ class GuardTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(self.guard(status_only=True).status(), 1)
         self.host.soc = "15"
+        self.poll(3)
+        self.assertIn(["systemctl", "poweroff"], self.host.calls)
+
+    def test_a_flat_one_the_servers_have_left_is_no_reason(self):
+        """They would be shut down again each time they start."""
+        load = self.cfg.load_topic
+        for loads, acts in ((("400", "0"), False), (("0", "400"), True), (("400", "350"), True),
+                            (("0", "0"), True), (("400", None), True), ((None, "0"), True)):
+            with self.subTest(loads=loads):
+                self.two(("90", "230"), ("15", "0"))
+                self.host.more.update(zip((load(1), load(2)), loads))
+                self.guard().set_count(0)
+                self.poll(3)
+                self.assertEqual(["systemctl", "poweroff"] in self.host.calls, acts)
+                self.assertEqual(self.host.states()[-1]["status"], "shutting_down" if acts else "ok")
+
+    def test_the_one_in_use_can_be_silent(self):
+        self.two((None, None), ("15", "0"))
+        self.host.more[self.cfg.load_topic(2)] = "0"
         self.poll(3)
         self.assertIn(["systemctl", "poweroff"], self.host.calls)
 

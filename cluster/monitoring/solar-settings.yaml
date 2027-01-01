@@ -1,0 +1,168 @@
+# Changing the inverters' everyday settings from sun.eduuh.com: solar_settings.py, next to
+# this file, asks over MQTT and waits until the inverter reports the change. It has the
+# broker's password, so it is here and not in the namespace solar.
+#
+# Looking is open, like the page. Changing goes through Authentik, without auth-signin: the
+# page asks with fetch(), which needs a 401 and not a redirect, and then offers the sign-in.
+# The outpost and who may sign in: cluster/apps/authentik-dashboards.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: solar-settings
+  namespace: monitoring
+  labels:
+    app: solar-settings
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: solar-settings
+  template:
+    metadata:
+      labels:
+        app: solar-settings
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: solar-settings
+          image: python:3.13-alpine
+          command: [python3, -I, /app/solar_settings.py]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: ORIGIN
+              value: https://sun.eduuh.com
+            - name: MQTT_ADDRESS
+              value: 10.10.0.205
+            - name: MQTT_USERNAME
+              value: homeassistant
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: solar-mqtt-exporter-secret
+                  key: mqtt-password
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+          resources:
+            requests:
+              cpu: 5m
+              memory: 24Mi
+            limits:
+              memory: 64Mi
+          # It answers without the broker too, and then says so.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: app
+          configMap:
+            name: solar-settings
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: solar-settings
+  namespace: monitoring
+  labels:
+    app: solar-settings
+spec:
+  selector:
+    app: solar-settings
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Any other pod could claim to be signed in, so only the ingress may reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: solar-settings
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app: solar-settings
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+          podSelector: { matchLabels: { app.kubernetes.io/component: controller } }
+      ports:
+        - { port: 8080, protocol: TCP }
+  egress:
+    - to:
+        - ipBlock: { cidr: 10.10.0.205/32 }
+      ports:
+        - { port: 1883, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: solar-settings
+  namespace: monitoring
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [sun.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: sun.eduuh.com
+      http:
+        paths:
+          - path: /settings
+            pathType: Exact
+            backend:
+              service:
+                name: solar-settings
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: solar-settings-change
+  namespace: monitoring
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: http://authentik-server.authentik.svc.cluster.local/outpost.goauthentik.io/auth/nginx
+    nginx.ingress.kubernetes.io/auth-proxy-set-headers: monitoring/authentik-headers
+    nginx.ingress.kubernetes.io/auth-response-headers: X-authentik-username
+    nginx.ingress.kubernetes.io/auth-always-set-cookie: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [sun.eduuh.com]
+      secretName: eduuh-wildcard-tls
+  rules:
+    - host: sun.eduuh.com
+      http:
+        paths:
+          - path: /settings/change
+            pathType: Exact
+            backend:
+              service:
+                name: solar-settings
+                port:
+                  name: http
