@@ -33,7 +33,7 @@
 #     and the user lands on a fallback with no error shown anywhere.
 #
 # Five views:
-#   Home          battery, the water pump switch, presence, guard and
+#   Home          battery, presence, guard and
 #                 network tiles, and the automations list
 #   Power detail  energy distribution, history graphs, live draw
 #   Inverters     the Growatt and the SRNE side by side, their loads added up,
@@ -131,15 +131,6 @@ views:
       vertical: false
       name: SRNE 2 runtime left
   - type: grid
-    title: Sockets
-    cards:
-    - type: tile
-      entity: switch.water_pump
-      vertical: false
-      name: Water pump
-      features:
-      - type: toggle
-  - type: grid
     title: Presence
     cards:
     - type: tile
@@ -203,6 +194,8 @@ views:
         name: Battery level alerts
       - entity: automation.power_srne_2_battery_low
         name: SRNE 2 battery low
+      - entity: automation.power_suggest_switching_inverter
+        name: Suggest switching inverter
       - entity: automation.power_reconcile_state_on_startup
         name: Reconcile on startup
       - type: section
