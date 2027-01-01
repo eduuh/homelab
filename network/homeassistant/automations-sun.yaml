@@ -1,0 +1,24 @@
+# Alerts of the automations on sun.eduuh.com (cluster/monitoring/solar-settings/automations.py).
+#
+# That service has the broker's password and no other, so it says them on MQTT and the phone is
+# reached from here, along the same path as every other alert. `urgent` is an alert somebody
+# put in an automation; the rest is one that did not work.
+
+alias: Sun — pass on its alerts
+id: sun_alert
+description: >-
+  Sends what the automations on sun.eduuh.com say on sun/alert through power_notify.
+mode: queued
+max: 10
+triggers:
+  - trigger: mqtt
+    topic: sun/alert
+conditions:
+  - "{{ trigger.payload_json is mapping and trigger.payload_json.title is defined and trigger.payload_json.message is defined }}"
+actions:
+  - action: script.power_notify
+    data:
+      severity: "{{ 'critical' if trigger.payload_json.urgent | default(false) else 'warning' }}"
+      tag: "sun_{{ trigger.payload_json.title | slugify }}"
+      title: "{{ trigger.payload_json.title }}"
+      message: "{{ trigger.payload_json.message }}"

@@ -3,6 +3,11 @@
   GET  /settings          what each setting is, and what it can be. Open, like the page.
   GET  /settings/change   {"user": ...}: whether you are signed in. Behind Authentik.
   POST /settings/change   {"inverter": 2, "setting": "...", "value": "..."}. Behind Authentik.
+                          Or {"automations": {"version": 3, "flows": [...]}}: all of them.
+
+It also runs the automations made on the page: automations.py. GET /settings has them, with what
+they did. An alert goes to the topic sun/alert, and Home Assistant sends it on
+(network/homeassistant/automations-sun.yaml).
 
 It asks over MQTT, as Home Assistant does, and answers only once the inverter itself reports
 the new value. What can be changed, and to what, is decided by inverter_bridge.py (--control)
@@ -19,9 +24,14 @@ import re
 import select
 import socket
 import struct
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves it out
+import automations  # noqa: E402
 
 NAMES = ("output_source_priority", "charger_source_priority", "shutdown_battery_capacity",
          "to_grid_battery_capacity", "back_to_battery_capacity")
@@ -39,8 +49,9 @@ class Failed(Exception):
 class House:
     """What the broker says about the inverters."""
 
-    def __init__(self, prefix="solar_assistant", discovery="homeassistant"):
+    def __init__(self, prefix="solar_assistant", discovery="homeassistant", readings=None):
         self.prefix, self.discovery = prefix, discovery
+        self.readings = readings or automations.Readings(prefix)
         self.changed = threading.Condition()
         self.names = "|".join(NAMES)
         self.forget()
@@ -54,7 +65,7 @@ class House:
     def topics(self):
         return [*(f"{self.prefix}/+/{name}/state" for name in NAMES),
                 f"{self.prefix}/status", f"{self.prefix}/+/status", f"{self.prefix}/+/setting_failed",
-                *(f"{self.discovery}/{kind}/+/config" for kind in ("select", "number"))]
+                *(f"{self.discovery}/{kind}/+/config" for kind in ("select", "number")), *self.readings.topics()]
 
     def hear(self, topic, text):
         prefix = re.escape(self.prefix)
@@ -101,6 +112,25 @@ class House:
                 shown["settings"].append({"name": name, "value": self.values.get((inverter, name)), **self.limits[inverter, name]})
             return {"inverters": inverters}
 
+    def known(self):
+        with self.changed:
+            return sorted({inverter for inverter, _ in self.limits})
+
+    def current(self, inverter, name):
+        with self.changed:
+            return self.values.get((inverter, name))
+
+    @staticmethod
+    def fits(limit, value):
+        if "options" in limit:
+            return value in limit["options"]
+        return bool(re.fullmatch(r"[0-9]{1,3}", value)) and limit["min"] <= int(value) <= limit["max"]
+
+    def allowed(self, inverter, name, value):
+        with self.changed:
+            limit = self.limits.get((inverter, name))
+            return limit is not None and self.fits(limit, value)
+
     def check(self, inverter, name, value):
         """Raises unless this may be asked for now."""
         with self.changed:
@@ -109,11 +139,7 @@ class House:
             limit = self.limits.get((inverter, name))
             if limit is None:
                 raise Failed(400, "That cannot be changed here.")
-            if "options" in limit:
-                good = value in limit["options"]
-            else:
-                good = re.fullmatch(r"[0-9]{1,3}", value) and limit["min"] <= int(value) <= limit["max"]
-            if not good:
+            if not self.fits(limit, value):
                 raise Failed(400, "That value is not allowed.")
             if not self.online.get(inverter):
                 raise Failed(503, "The inverter is not being read at the moment.")
@@ -169,6 +195,9 @@ class Broker:
         except OSError as exc:
             raise Failed(503, "The MQTT broker cannot be reached.") from exc
 
+    def tell(self, title, message, urgent):
+        self.send(0x30, self.text("sun/alert") + json.dumps({"title": title, "message": message, "urgent": urgent}).encode())
+
     def packet(self):
         """Take one whole packet off the buffer, or None."""
         size = shift = 0
@@ -199,7 +228,10 @@ class Broker:
             print("connected to the broker", flush=True)
         elif kind & 0xF0 == 0x30:  # all asked for at QoS 0, so there is no packet id
             size = struct.unpack(">H", body[:2])[0]
-            self.house.hear(body[2:2 + size].decode("utf-8", "replace"), body[2 + size:].decode("utf-8", "replace"))
+            topic, value = body[2:2 + size].decode("utf-8", "replace"), body[2 + size:].decode("utf-8", "replace")
+            self.house.hear(topic, value)
+            if not kind & 1:
+                self.house.readings.hear(topic, value)
 
     def listen(self):
         """One connection, until it is lost."""
@@ -244,9 +276,30 @@ class Broker:
 
 
 class Settings:
-    def __init__(self, house, broker, origin, wait=WAIT):
-        self.house, self.broker, self.origin, self.timeout = house, broker, origin, wait
+    def __init__(self, house, broker, origin, wait=WAIT, store=None):
+        self.house, self.broker, self.origin, self.timeout, self.store = house, broker, origin, wait, store
         self.busy = threading.Lock()
+
+    def show(self):
+        return {**self.house.show(), **({"automations": self.store.show()} if self.store else {})}
+
+    def post(self, user, asked):
+        return self.automate(user, asked["automations"]) if "automations" in asked else self.change(user, asked)
+
+    def automate(self, user, asked):
+        """Keep these automations in place of the ones there are."""
+        if self.store is None or not isinstance(asked, dict):
+            raise Failed(400, "Not understood.")
+        try:
+            flows, known = automations.clean(asked.get("flows")), self.house.known()
+            if any(flow["on"] and not automations.inverters(flow, known) for flow in flows):
+                raise Failed(503, "An inverter is not known at the moment, so what it takes cannot be checked. Try again in a minute.")
+            automations.check_together(flows, known, self.house.allowed)
+            self.store.replace(asked.get("version"), flows)
+        except automations.Wrong as exc:
+            raise Failed(409, str(exc)) from exc
+        print(f"{user!r}: automations, on: {[flow['name'] for flow in flows if flow['on']]}", flush=True)
+        return {"automations": self.store.show()}
 
     def change(self, user, asked):
         inverter, name, value = (asked.get(key) for key in ("inverter", "setting", "value"))
@@ -297,7 +350,7 @@ class Settings:
                 if self.headers.get("Origin") != settings.origin or self.headers.get_content_type() != "application/json":
                     raise Failed(403, "Not from this page.")
                 size = self.headers.get("Content-Length", "")
-                if not re.fullmatch(r"[0-9]{1,4}", size):
+                if not re.fullmatch(r"[0-9]{1,5}", size):
                     raise Failed(400, "Too long.")
                 try:
                     found = json.loads(self.rfile.read(int(size)))
@@ -319,11 +372,11 @@ class Settings:
                 self.reply(status, body)
 
             def do_GET(self):
-                self.answer({"/settings": settings.house.show, "/settings/change": lambda: {"user": self.user()},
+                self.answer({"/settings": settings.show, "/settings/change": lambda: {"user": self.user()},
                              "/healthz": lambda: {}})
 
             def do_POST(self):
-                self.answer({"/settings/change": lambda: settings.change(self.user(), self.asked())})
+                self.answer({"/settings/change": lambda: settings.post(self.user(), self.asked())})
 
             def log_message(self, *_):
                 pass
@@ -332,10 +385,16 @@ class Settings:
 
 
 def main(env=os.environ):
-    house = House()
+    place = tuple(float(x) for x in env["PLACE"].split(",")) if env.get("PLACE") else None
+    house = House(readings=automations.Readings(place=place))
     broker = Broker(house, env["MQTT_ADDRESS"], 1883, env["MQTT_USERNAME"], env["MQTT_PASSWORD"])
+    store = automations.Store(env["AUTOMATIONS"], json.loads(Path(__file__).with_name("automations.json").read_text(encoding="utf-8")))
+    settings = Settings(house, broker, env["ORIGIN"], store=store)
+    engine = automations.Engine(store, house.readings, house.known, house.current,
+                                lambda inverter, setting, value, who: settings.change(who, {"inverter": inverter, "setting": setting, "value": value}), broker.tell)
     threading.Thread(target=broker.run, daemon=True).start()
-    server = ThreadingHTTPServer(("", 8080), Settings(house, broker, env["ORIGIN"]).handler())
+    threading.Thread(target=engine.run, daemon=True).start()
+    server = ThreadingHTTPServer(("", 8080), settings.handler())
     server.daemon_threads = True
     server.serve_forever()
 

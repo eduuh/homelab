@@ -39,6 +39,7 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `automations-inverter.yaml` | 4 automations: which source carries the house | same |
 | `automations-meters.yaml` | 1 automation: sends the main grid meter to sun.eduuh.com over MQTT | same |
 | `automations-phone.yaml` | 1 automation: the phone stopped reporting | same |
+| `automations-sun.yaml` | 1 automation: passes on the alerts of the automations on sun.eduuh.com | same |
 | `recorder.yaml` | history retention: 365 days | `homelab/recorder.yaml` + `recorder: !include` |
 | `exposed-entities.md` | what Assist and MCP can see | `.storage/homeassistant.exposed_entities` |
 
