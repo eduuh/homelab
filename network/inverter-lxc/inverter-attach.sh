@@ -49,10 +49,15 @@ drop_unlisted() { # what is left of a cable that is no longer in the list
 mapfile -t cables </etc/inverter-cables
 [ "${#cables[@]}" -gt 0 ] || { echo "/etc/inverter-cables is empty" >&2; exit 1; }
 
-if [ "$mode" = drop-missing ]; then
+drop_missing() { # Proxmox refuses any other change while a device in the config is missing
+  local slot
   for slot in "${!cables[@]}"; do
     if [ -z "$(number "${cables[$slot]}")" ]; then drop "dev$slot"; fi
   done
+}
+
+if [ "$mode" = drop-missing ]; then
+  drop_missing
   drop_unlisted
   exit 0
 fi
@@ -75,13 +80,12 @@ done
 for _ in 1 2 3; do
   if up_to_date; then echo "container $ctid has its cables"; exit 0; fi
   if [ "$(pct status "$ctid")" = "status: running" ]; then pct shutdown "$ctid" --forceStop 1 --timeout 20; fi
+  drop_missing
   drop_unlisted
   for slot in "${!cables[@]}"; do
     name=${cables[$slot]}
     if [ -n "$(number "$name")" ]; then
       pct set "$ctid" "--dev$slot" "/dev/$name,gid=20" # dialout
-    else
-      drop "dev$slot"
     fi
   done
   pct start "$ctid"

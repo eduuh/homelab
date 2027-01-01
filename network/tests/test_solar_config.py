@@ -188,7 +188,11 @@ case $1 in
   shutdown) echo stopped >ROOT/state ;;
   start) echo running >ROOT/state; cp "$conf" ROOT/started ;;
   set) if [ "$3" = --delete ]; then sed -i "/^$4:/d" "$conf"
-       else sed -i "/^${3#--}:/d" "$conf"; echo "${3#--}: $4" >>"$conf"; fi ;;
+       else
+         for dev in $(grep -oE "^dev[0-9]+: [^,]+" "$conf" | cut -d" " -f2); do
+           [ -e "$dev" ] || { echo "Device $dev does not exist" >&2; exit 2; }
+         done
+         sed -i "/^${3#--}:/d" "$conf"; echo "${3#--}: $4" >>"$conf"; fi ;;
   exec) shift 3; [ "$1" = true ] && exit
         name=${!#}; grep -q ": $name," ROOT/started && stat -Lc '%t:%T' "$name" ;;
 esac
@@ -259,6 +263,17 @@ esac
         self.assertEqual(self.run_it("drop-missing").returncode, 0)
         self.assertEqual(self.devices(), {"dev0": "inverter"})
         self.assertIn("hostname: inverter", self.conf.read_text())
+
+    def test_a_cable_gets_another_name(self):
+        """On 2027-01-01 the battery became inverter 2, and the container stayed off."""
+        self.plug("inverter", "battery")
+        self.run_it()
+        (self.root / "dev/battery").unlink()
+        self.plug("inverter-2")
+        done = self.run_it()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.devices(), {"dev0": "inverter", "dev2": "inverter-2"})
+        self.assertEqual((self.root / "state").read_text(), "running\n")
 
     def test_a_vm_that_could_take_a_cable_stops_it(self):
         self.plug("inverter-2")
