@@ -25,6 +25,7 @@ resources:
   - solar-mqtt-exporter-secret.yaml
   - solar-history.yaml
   - solar-view.yaml
+  - solar-settings.yaml
 configMapGenerator:
   # Read by a Deployment that eduuh/inverter-view brings, so its name cannot change.
   - name: solar-config
@@ -33,6 +34,10 @@ configMapGenerator:
       - solar-view/config.json
     options:
       disableNameSuffixHash: true
+  - name: solar-settings
+    namespace: monitoring
+    files:
+      - solar-settings/solar_settings.py
   - name: solar-history-scrape
     namespace: monitoring
     files:

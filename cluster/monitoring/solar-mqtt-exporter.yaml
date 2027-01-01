@@ -106,6 +106,12 @@ spec:
   podMetricsEndpoints:
     - port: metrics
       interval: 30s
+      # Without the SRNE, which Prometheus has as inverter_*: the Grafana dashboard takes the
+      # most of each solar_*, so it would show a mix of the two.
+      metricRelabelings:
+      - sourceLabels: [topic]
+        regex: solar_assistant_(inverter|battery|total)_2
+        action: drop
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule

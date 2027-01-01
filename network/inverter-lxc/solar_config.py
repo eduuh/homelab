@@ -116,8 +116,6 @@ def load(text):
             if kind == "inverter":
                 if make not in MAKES:
                     raise Mistake(f"inverter: make = {make!r}")
-                if make != MAKES[0] and (entry["number"] == 1 or entry["feeds_servers"]):
-                    raise Mistake(f"inverter: one of make {make} is not on MQTT, so it cannot be inverter 1 or have feeds_servers")
                 entry["make"] = make
     inverters, batteries = config["inverter"], config["battery"]
 
@@ -152,11 +150,8 @@ def names(inverters, batteries):
 
 
 def env(inverter, mqtt):
-    """MODE: a Growatt is on MQTT and can be controlled. An SRNE is only read, for Prometheus:
-    Home Assistant and the guard act on MQTT, and its charge is an estimate."""
-    mode = f"--make {inverter['make']}"
-    if inverter["make"] == MAKES[0]:
-        mode += f" --control --password-file /run/credentials/{inverter['unit']}.service/mqtt"
+    """MODE: on MQTT, where the guard reads it, and with the settings that may be changed."""
+    mode = f"--make {inverter['make']} --control --password-file /run/credentials/{inverter['unit']}.service/mqtt"
     return (f"BROKER={mqtt['broker']}\nBROKER_PORT={mqtt['port']}\nMQTT_USER={mqtt['user']}\n"
             f"PREFIX={mqtt['prefix']}\nDISCOVERY={mqtt['discovery']}\n"
             f"PORT=/dev/{inverter['name']}\nNUMBER={inverter['number']}\n"

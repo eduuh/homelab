@@ -70,20 +70,27 @@ class TheList(unittest.TestCase):
 
 
 class Srne(unittest.TestCase):
-    def test_it_is_only_read(self):
-        """Not on MQTT, where the guard would act on a charge that is an estimate."""
+    def test_the_guard_and_the_page_reach_it_over_mqtt(self):
         srne = sc.load(REAL)[0][1]
-        self.assertIn("MODE=--make srne\n", sc.env(srne, sc.settings(REAL)[0]))
-        self.assertIn("INVERTERS=1\n", sc.guard_env(sc.load(REAL)[0], *sc.settings(REAL)[:2]))
+        self.assertIn("MODE=--make srne --control --password-file /run/credentials/inverter-bridge-2.service/mqtt\n",
+                      sc.env(srne, sc.settings(REAL)[0]))
+        self.assertIn("INVERTERS=1 2\n", sc.guard_env(sc.load(REAL)[0], *sc.settings(REAL)[:2]))
+
+    def test_it_does_not_mix_with_the_growatts_history(self):
+        """solar_* is the Growatt's: Grafana and the alerts take the most of it, without a topic."""
+        number = sc.load(REAL)[0][1]["number"]
+        monitoring = NETWORK.parent / "cluster/monitoring"
+        for file, name in (("solar-mqtt-exporter.yaml", "sourceLabels: [topic]"), ("solar-history/scrape.yaml", "source_labels: [topic]")):
+            self.assertIn(f"- {name}\n        regex: solar_assistant_(inverter|battery|total)_{number}\n        action: drop\n",
+                          (monitoring / file).read_text(encoding="utf-8"))
 
     def test_the_page_reads_it(self):
         history = (NETWORK.parent / "cluster/monitoring/solar-history/scrape.yaml").read_text(encoding="utf-8")
         self.assertIn(f'"10.10.0.205:{sc.load(REAL)[0][1]["metrics_port"]}"', history)
 
     def test_mistakes(self):
-        for old, new in (('"srne"', '"other"'), ("feeds_servers = false", "feeds_servers = true")):
-            with self.subTest(new), self.assertRaises(sc.Mistake):
-                sc.load(REAL.replace(old, new, 1))
+        with self.assertRaises(sc.Mistake):
+            sc.load(REAL.replace('"srne"', '"other"', 1))
 
 
 class TheHouse(unittest.TestCase):

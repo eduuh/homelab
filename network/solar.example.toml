@@ -26,8 +26,7 @@ bridge = "vmbr0"
 storage = "local-lvm"
 
 # One [[inverter]] for each inverter: a Growatt SPF, or with make = "srne" an SRNE of one
-# phase and one PV input. An SRNE is read only and not on MQTT, so the servers' shutdown
-# cannot watch it.
+# phase and one PV input.
 # `network/deploy-inverter-lxc.sh --list` shows the usb of every cable plugged in.
 # usb, how a cable is told from the others:
 #   serial:<serial>    its own serial number, in whichever port it is
@@ -39,8 +38,8 @@ number = 1
 usb = "serial:0123456789abcdef"
 metrics_port = 9105
 battery_kwh = 5.1
-# Whether the servers run on it. They are shut down safely when the grid is gone and the
-# battery of any inverter with true here is nearly flat.
+# Whether the servers can be on it. They are shut down safely when the grid is gone and the
+# battery of any inverter with true here is nearly flat, unless only another one has a load.
 feeds_servers = true
 
 # [[inverter]]

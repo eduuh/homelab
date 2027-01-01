@@ -8,9 +8,8 @@
 # can run a pod there, and a pod can read every Secret of its namespace. So the certificate,
 # and with it the Ingress, is here in monitoring.
 #
-# No login yet: anyone on the LAN or the tailnet can open it, as with
-# solar.eduuh.com. To add one, copy the auth annotations from
-# cluster/apps/network-view.yaml.
+# Anyone on the LAN or the tailnet can look. Changing an inverter's settings from it needs the
+# eduuh.com sign-in: solar-settings.yaml.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

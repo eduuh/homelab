@@ -3,6 +3,7 @@
   "timeZone": "Africa/Nairobi",
   "place": [-1.29, 36.82],
   "tariff": { "symbol": "KSh", "perKwh": 28 },
+  "control": { "url": "settings", "signIn": "/outpost.goauthentik.io/start?rd=" },
   "systems": [
     {
       "id": "house",
@@ -15,6 +16,7 @@
       "fullAt": 97,
       "wrongClock": [["2026-09-11", "2026-11-30"]],
       "defaults": { "capacity": 5.1 },
+      "controlNote": "Home Assistant also changes this inverter's power source. Every 10 minutes it goes back to Solar, battery, then grid while the load is under 400 W, or the grid is out or weak.",
       "stoppedHint": "Check the inverter container, Proxmox LXC 104.",
       "totalsNote": "Solar Assistant was off, or stuck repeating one value, as from 22 to 29 November.",
       "connect": [
@@ -27,7 +29,7 @@
             { "label": "Password", "value": "1Password, monitoring.solar-mqtt-exporter-secret" },
             { "label": "Readings", "value": "solar_assistant/#", "code": true }
           ],
-          "note": "The password is not shown because this page has no login, and with it anyone could change the inverter's settings."
+          "note": "The password is not shown because anyone on the network can see this page, and with it they could change the inverters' settings."
         },
         {
           "title": "Connect with Prometheus",
@@ -48,7 +50,7 @@
       "driver": "srne",
       "source": { "type": "victoria-metrics" },
       "names": { "metrics": "inverter_" },
-      "settingsNote": "Settings are changed on the inverter.",
+      "settingsNote": "",
       "inverter": 2,
       "batteries": "battery-pack",
       "since": "2026-12-31",

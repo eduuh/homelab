@@ -44,6 +44,7 @@ pod could go around Authentik through the Service.
 | `longhorn-system/longhorn-manager-metrics` | `monitoring`, port 9500 only |
 | `monitoring/prometheus` | `monitoring`, ingress-nginx, glance, netalertx, `forge/forge-api`, `n8n/n8n` |
 | `monitoring/alertmanager` | `monitoring`, ingress-nginx, glance |
+| `monitoring/solar-settings` (in `monitoring/solar-settings.yaml`) | the ingress-nginx controller; egress to the MQTT broker only |
 | `media/sonarr` | pods in `media` labelled `sonarr-client: "true"`, the ingress-nginx controller, `glance/{activity,blackbox}` |
 | `forge/docs-web` | ingress-nginx, glance |
 | `forge/mt5-web` | the ingress-nginx controller, `glance/blackbox` |
