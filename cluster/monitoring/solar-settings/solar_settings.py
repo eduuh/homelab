@@ -22,6 +22,7 @@ import json
 import os
 import re
 import select
+import signal
 import socket
 import struct
 import sys
@@ -385,6 +386,8 @@ class Settings:
 
 
 def main(env=os.environ):
+    # As process 1 it would otherwise ignore this, and run on for 30 seconds beside the next one.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     place = tuple(float(x) for x in env["PLACE"].split(",")) if env.get("PLACE") else None
     house = House(readings=automations.Readings(place=place))
     broker = Broker(house, env["MQTT_ADDRESS"], 1883, env["MQTT_USERNAME"], env["MQTT_PASSWORD"])
