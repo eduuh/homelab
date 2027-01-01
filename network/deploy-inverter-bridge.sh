@@ -10,7 +10,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$REPO_ROOT/network/hosts.env"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/inverter-view.sh"
-fetch_readers inverter_bridge.py
+fetch_inverter_view
 
 # Host keys pinned in network/keys/known_hosts: this carries the broker password
 # from Proxmox to the Pi, so a key mismatch aborts before it is sent.
@@ -25,7 +25,7 @@ ssh "${SSH_OPTS[@]}" -i "$REPO_ROOT/$PVE_KEY" "$PVE_USER@$PVE_HOST" 'cat /etc/po
 
 echo "==> program and unit"
 pi 'sudo install -D -m 644 -o root -g root /dev/stdin /opt/homelab/inverter_bridge.py' \
-  < "$READERS/inverter_bridge.py"
+  < "$INVERTER_VIEW/reader/inverter_bridge.py"
 pi 'sudo install -m 644 -o root -g root /dev/stdin /etc/systemd/system/inverter-bridge.service && sudo systemctl daemon-reload' \
   < "$REPO_ROOT/network/pi/inverter-bridge.service"
 

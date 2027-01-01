@@ -1,6 +1,6 @@
 # Everything about this house that the inverter container needs: network/README.md,
-# "Inverter container". For another house start from solar.example.toml, which explains
-# each setting. No secrets here.
+# "Inverter container". proxmox/solar.example.toml in eduuh/inverter-view explains each
+# setting. No secrets here.
 
 battery_metrics_port = 9106
 

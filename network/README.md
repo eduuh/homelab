@@ -301,9 +301,10 @@ Its nftables rules let in only the nodes and Proxmox. It serves private
 ### Inverter container
 
 Proxmox LXC 104 (`10.10.0.205`) can read the inverter over USB instead of Solar
-Assistant. `deploy-inverter-lxc.sh` creates and updates it. The programs that read the
-inverter and the batteries are in [eduuh/inverter-view](https://github.com/eduuh/inverter-view/tree/master/reader);
-`inverter-view.sh` says which commit of them is installed. It
+Assistant. Its programs, and the script that builds it, are in
+[eduuh/inverter-view](https://github.com/eduuh/inverter-view/tree/master/proxmox).
+`deploy-inverter-lxc.sh` creates and updates it with them, at the commit in
+`inverter-view.sh`, for the house in `solar.toml`. It
 serves Prometheus on `:9105/metrics` (`inverter_*`) and publishes Solar
 Assistant's MQTT topics to the broker, mosquitto in the same container
 (`10.10.0.205:1883`, user `homeassistant`, moved off the Pi on 2026-12-27).
@@ -318,8 +319,8 @@ really has. The other inverter controls in Home Assistant do nothing while it ha
 the cable.
 
 The same settings can be changed on sun.eduuh.com, on each inverter's Inverter tab, after the
-eduuh.com sign-in. `cluster/monitoring/solar-settings.yaml` asks over MQTT and answers once the
-inverter reports the change. On the SRNE the charges at which it switches off (5 to 15%), moves
+eduuh.com sign-in. `control/` in eduuh/inverter-view asks over MQTT and answers once the
+inverter reports the change; `cluster/monitoring/solar-settings.yaml` runs it at a pinned commit. On the SRNE the charges at which it switches off (5 to 15%), moves
 to the grid and goes back to the battery can be changed too. The limits are in
 `inverter_bridge.py`. Home Assistant's automations also change the Growatt's output priority, so
 a change there may not stay.
@@ -394,9 +395,8 @@ priority reads 3, which SRNE's documents do not name.
 #### More inverters and batteries
 
 `solar.toml` holds what is particular to this house: the broker, the container's address,
-and every USB cable. To set up a solar page without the rest of this repo, on Docker, Linux
-or Proxmox, see [inverter-view's guide](https://github.com/eduuh/inverter-view/blob/master/install/README.md). For another house with this repo, copy `solar.example.toml`. It lists any number of inverters in the house, and any number
-of battery cables on each. The rest follows from it. Only Growatt SPF inverters, SRNE
+and every USB cable. It lists any number of inverters in the house, and any number
+of battery cables on each. `proxmox/solar.example.toml` in eduuh/inverter-view explains each setting. The rest follows from it. Only Growatt SPF inverters, SRNE
 inverters of one phase (`make = "srne"`) and SRNE batteries can be set up in it.
 
 1. **Before plugging in** a second battery, or anything else with a CH340: run

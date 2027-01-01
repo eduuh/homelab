@@ -120,6 +120,10 @@ talosctl apply-config --insecure --nodes <IP> --file <(sops -d provisioning/work
   (secret-stripped views for diffing, also SOPS-encrypted; `git diff`
   decrypts them via the `sops` textconv). A backup, not GitOps: none of
   it reconciles. See `network/README.md`.
+- **Inverter software is in `eduuh/inverter-view`, not here**: the solar page, the
+  readers, the settings and automations service, and the script that builds the
+  inverter container. Here are only this house's values (`network/solar.toml`,
+  `cluster/monitoring/solar-*`), the pinned commits and Home Assistant's files.
 - **`docs/`**: Operational documentation
   - `operational-gotchas.md`: non-obvious failure modes from the single-node revive (MetalLB exclude-lb, cert-manager DNS-01 vs OPNsense, Pi-hole `dnsmasq_lines`, CRD bootstrap ordering)
 

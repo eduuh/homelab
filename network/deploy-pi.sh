@@ -14,7 +14,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$REPO_ROOT/network/hosts.env"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/network/inverter-view.sh"
-fetch_readers battery_reader.py
+fetch_inverter_view
 
 # Host keys pinned in network/keys/known_hosts: this script carries the ntfy
 # topic from Proxmox to the Pi, so a key mismatch aborts before it is sent.
@@ -60,7 +60,7 @@ tar -C "$REPO_ROOT/network/pi" --exclude=gatus.env --exclude=gatus-data -cf - . 
   | pi 'tar -C /opt/homelab -xf -'
 
 echo "==> battery reader"
-pi "sudo install -m 644 /dev/stdin /opt/homelab/battery_reader.py" < "$READERS/battery_reader.py"
+pi "sudo install -m 644 /dev/stdin /opt/homelab/battery_reader.py" < "$INVERTER_VIEW/reader/battery_reader.py"
 pi 'sudo bash -s' <<'REMOTE'
 set -euo pipefail
 cd /opt/homelab

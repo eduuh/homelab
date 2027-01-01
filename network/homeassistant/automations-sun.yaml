@@ -1,4 +1,4 @@
-# Alerts of the automations on sun.eduuh.com (cluster/monitoring/solar-settings/automations.py).
+# Alerts of the automations on sun.eduuh.com (control/automations.py in eduuh/inverter-view).
 #
 # That service has the broker's password and no other, so it says them on MQTT and the phone is
 # reached from here, along the same path as every other alert. `urgent` is an alert somebody

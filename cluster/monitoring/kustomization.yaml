@@ -34,12 +34,6 @@ configMapGenerator:
       - solar-view/config.json
     options:
       disableNameSuffixHash: true
-  - name: solar-settings
-    namespace: monitoring
-    files:
-      - solar-settings/solar_settings.py
-      - solar-settings/automations.py
-      - solar-settings/automations.json
   - name: solar-history-scrape
     namespace: monitoring
     files:
