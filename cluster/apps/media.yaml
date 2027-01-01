@@ -187,7 +187,7 @@ spec:
         # would not match what media-init and Recyclarr authenticate with.
         # Seeding a minimal config.xml is enough - the app fills in the rest.
         - name: apikey-init
-          image: busybox:1.37
+          image: busybox:1.38
           env:
             - name: API_KEY
               valueFrom:
@@ -223,7 +223,7 @@ spec:
             - name: config
               mountPath: /config
         - name: media-setup
-          image: busybox:1.37
+          image: busybox:1.38
           command:
             - sh
             - -c
@@ -428,7 +428,7 @@ spec:
         # would not match what media-init and Recyclarr authenticate with.
         # Seeding a minimal config.xml is enough - the app fills in the rest.
         - name: apikey-init
-          image: busybox:1.37
+          image: busybox:1.38
           env:
             - name: API_KEY
               valueFrom:
@@ -595,7 +595,7 @@ spec:
         # would not match what media-init and Recyclarr authenticate with.
         # Seeding a minimal config.xml is enough - the app fills in the rest.
         - name: apikey-init
-          image: busybox:1.37
+          image: busybox:1.38
           env:
             - name: API_KEY
               valueFrom:
@@ -1055,7 +1055,7 @@ spec:
         #    sabnzbd-login SOPS secret.
         # Seed all three, and re-assert them on every start.
         - name: config-init
-          image: busybox:1.37
+          image: busybox:1.38
           env:
             - name: SAB_API_KEY
               valueFrom:
