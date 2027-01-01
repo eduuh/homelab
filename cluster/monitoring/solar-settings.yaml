@@ -5,6 +5,22 @@
 # Looking is open, like the page. Changing goes through Authentik, without auth-signin: the
 # page asks with fetch(), which needs a 401 and not a redirect, and then offers the sign-in.
 # The outpost and who may sign in: cluster/apps/authentik-dashboards.yaml.
+#
+# It also runs the automations made on the page (automations.py) and keeps them on the volume.
+# automations.json is only what it starts with, while that is empty.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: solar-settings
+  namespace: monitoring
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -14,6 +30,9 @@ metadata:
     app: solar-settings
 spec:
   replicas: 1
+  # Never two at once: each would run the automations.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: solar-settings
@@ -23,6 +42,8 @@ spec:
         app: solar-settings
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 65534
       containers:
         - name: solar-settings
           image: python:3.13-alpine
@@ -34,6 +55,13 @@ spec:
           env:
             - name: ORIGIN
               value: https://sun.eduuh.com
+            - name: AUTOMATIONS
+              value: /data/automations.json
+            # Nairobi, in the form that needs no time zone files. The place is for sunrise and sunset.
+            - name: TZ
+              value: EAT-3
+            - name: PLACE
+              value: "-1.29,36.82"
             - name: MQTT_ADDRESS
               value: 10.10.0.205
             - name: MQTT_USERNAME
@@ -47,6 +75,8 @@ spec:
             - name: app
               mountPath: /app
               readOnly: true
+            - name: data
+              mountPath: /data
           resources:
             requests:
               cpu: 5m
@@ -79,6 +109,9 @@ spec:
         - name: app
           configMap:
             name: solar-settings
+        - name: data
+          persistentVolumeClaim:
+            claimName: solar-settings
 ---
 apiVersion: v1
 kind: Service

@@ -95,7 +95,7 @@ class Service(unittest.TestCase):
         self.broker = FakeBroker()
         self.addCleanup(self.broker.server.close)
         self.house = ss.House()
-        link = ss.Broker(self.house, *self.broker.server.getsockname(), "u", "p")
+        self.link = link = ss.Broker(self.house, *self.broker.server.getsockname(), "u", "p")
         threading.Thread(target=link.run, daemon=True).start()
         server = ThreadingHTTPServer(("127.0.0.1", 0), ss.Settings(self.house, link, ORIGIN, wait=1).handler())
         server.daemon_threads = True
@@ -183,7 +183,7 @@ class Service(unittest.TestCase):
     def test_a_lost_broker(self):
         self.broker.obey = lambda topic, value: self.broker.sock.shutdown(socket.SHUT_RDWR) or []
         self.assertEqual(self.change()[0], 503)
-        self.assertEqual(self.call("/settings"), (200, {"inverters": {}}))  # not the last it heard
+        self.assertEqual(self.call("/settings")[1]["inverters"], {})  # not the last it heard
         self.assertEqual(self.call("/healthz")[0], 200)
 
     def test_one_at_a_time(self):
