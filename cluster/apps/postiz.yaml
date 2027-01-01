@@ -478,7 +478,7 @@ spec:
       # The image runs as 1000:0, which fsGroup does not cover.
       initContainers:
         - name: chown-data
-          image: busybox:1.37
+          image: busybox:1.38
           command: [chown, -R, "1000:0", /data]
           volumeMounts:
             - {name: data, mountPath: /data}
