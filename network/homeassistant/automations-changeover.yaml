@@ -1,0 +1,66 @@
+# Which inverter should carry the house: advice only.
+#
+# switch.inverter_bypass ("House on Growatt (off = SRNE)") feeds the changeover
+# switch both inverters are wired to. On, the house runs from the Growatt; off,
+# from the SRNE. See "What the plugs carry" in README.md.
+#
+# THIS NEVER TOUCHES THE PLUG. Moving the house on 2027-01-02 rebooted the
+# servers, this Home Assistant among them, so a person decides when to do it.
+# Let it switch only once the servers are on a UPS.
+#
+# The advice is given when all of these have held for 10 minutes:
+#   - the idle inverter's battery is more than 15 points fuller
+#   - both inverters reported in the last 5 minutes. Old values otherwise stay on
+#     show: the Growatt's load read 408 W for hours on 2027-01-01. Output voltage
+#     is the clock, because it never sits still; a battery level is sent only when
+#     it changes, so an idle bank looks old when it is not
+#   - the idle inverter has output voltage, so there is something to move to
+# At most once in 12 hours. `warning`, so it is recorded in Home Assistant and
+# does not reach the phone (scripts-notify.yaml).
+
+alias: Power — suggest switching inverter
+id: pwr_suggest_inverter
+description: >-
+  Says when the idle inverter's battery is much fuller than the one carrying the
+  house. Advice only: it never moves the house.
+mode: single
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set plug = states('switch.inverter_bypass') %}
+      {% set growatt = 'sensor.growatt_spf_spe_' %}
+      {% set srne = 'sensor.srne_2_' %}
+      {% set idle = srne if plug == 'on' else growatt %}
+      {% set busy = growatt if plug == 'on' else srne %}
+      {% set ns = namespace(fresh=true) %}
+      {% for i in [growatt, srne] %}
+        {% set volts = i ~ 'ac_output_voltage' %}
+        {% if not is_number(states(i ~ 'battery_state_of_charge')) or not is_number(states(volts))
+              or (now() - states[volts].last_reported).total_seconds() > 300 %}
+          {% set ns.fresh = false %}
+        {% endif %}
+      {% endfor %}
+      {{ plug in ['on', 'off'] and ns.fresh
+         and states(idle ~ 'ac_output_voltage') | float(0) > 200
+         and states(idle ~ 'battery_state_of_charge') | float(0)
+             - states(busy ~ 'battery_state_of_charge') | float(0) > 15 }}
+    for:
+      minutes: 10
+conditions:
+  - condition: template
+    value_template: >-
+      {% set last = this.attributes.last_triggered %}
+      {{ last is none or (now() - last).total_seconds() > 43200 }}
+actions:
+  - variables:
+      to_srne: "{{ is_state('switch.inverter_bypass', 'on') }}"
+  - action: script.power_notify
+    data:
+      severity: warning
+      tag: inverter_changeover
+      title: "Worth moving the house to the {{ 'SRNE' if to_srne else 'Growatt' }}"
+      message: >-
+        Growatt battery {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%,
+        SRNE {{ states('sensor.srne_2_battery_state_of_charge') | round(0) }}%.
+        To move it, turn "House on Growatt (off = SRNE)"
+        {{ 'off' if to_srne else 'on' }}. That can reboot the servers.

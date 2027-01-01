@@ -35,6 +35,7 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `scripts-notify.yaml` | `script.power_notify` — the single delivery path | `scripts.yaml` |
 | `rest-command.yaml` | the push to ntfy, critical alerts only | `homelab/rest_command.yaml` + `!include` |
 | `automations-power.yaml` | 4 automations: episode, tiers, startup, SRNE battery | merged into `automations.yaml` |
+| `automations-changeover.yaml` | 1 automation: says when to move the house to the other inverter, never does it | same |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
 | `automations-inverter.yaml` | 4 automations: which source carries the house | same |
 | `automations-meters.yaml` | 1 automation: sends the main grid meter to sun.eduuh.com over MQTT | same |
@@ -182,14 +183,32 @@ socket energy totals and the plug sources in the Energy dashboard.
   `switch.house_main` switches the whole grid supply: do not turn it off. It is
   hidden, not exposed to Assist/MCP, and set to come back on after a power cut;
   the button on the device still works.
+- **What the plugs carry since the rewiring of 2027-01-01.** The entity ids are
+  the old ones; the device names say what each does now.
+
+  | Entity | Name | Carries |
+  |---|---|---|
+  | `switch.inverter_grid_feed` | Grid feed, both inverters | House main to both inverters. Off, both read 0 V grid (tested 2027-01-02) |
+  | `switch.water_pump` | SRNE grid feed | The feed above to the SRNE alone. Off, the Growatt keeps its grid |
+  | `switch.inverter_bypass` | House on Growatt (off = SRNE) | The Growatt's output to the changeover switch that both inverters feed. On, the house runs from the Growatt (tested 2027-01-02: the SRNE's load went to 0); off, from the SRNE |
+
+  House main, the grid feed and the SRNE feed are in series, so they meter the
+  same power: never add them up. `switch.inverter_bypass` is safe to use only
+  because of the changeover switch: never wire it straight to the house.
+- **Switching between inverters or grid feeds can reboot the servers.** Home
+  Assistant's VM restarted on 2027-01-02 after `inverter_grid_feed` was turned off
+  and again after `inverter_bypass` was turned on, and just before that night's
+  midnight after `water_pump` was turned on. Other switches of the feeds did not.
+  A script in Home Assistant dies with it, so a plug turned off for a test can
+  stay off: somebody has to be able to press its button.
 - **Cookers and showers** are on the grid and have no meter. They are what is
   left of House main: `sensor.cookers_and_showers_power` is `house_main` -
-  `inverter_grid_feed` - `srne_2_grid` - `water_pump` - `inverter_bypass`, never
-  below 0, and unavailable when any of the five is. Anything else on the grid
-  without a meter is counted in it. `sensor.cookers_and_showers_energy` adds it
-  up in kWh. Both are helpers made in the UI on 2027-01-01 (Template, and
-  Integral: left, 1 minute), not in `templates.yaml`. If the SRNE ever takes its
-  grid through the inverter grid feed, drop `srne_2_grid`: it would come off twice.
+  `inverter_grid_feed`, never below 0, and unavailable when either is. Until
+  2027-01-02 it took the same power off three times and read too low. Anything
+  else on the grid without a meter is counted in it.
+  `sensor.cookers_and_showers_energy` adds it up in kWh. Both are helpers made in
+  the UI on 2027-01-01 (Template, and Integral: left, 1 minute), not in
+  `templates.yaml`.
 
 **Nothing switches the freezer, the inverter feed or the bypass back on any
 more.** A plug that is switched off stays off until somebody switches it on.
@@ -239,8 +258,8 @@ What the bridge does not replace:
   container (`10.10.0.205:1883`) on 2026-12-27. The Pi still runs Gatus.
 - **No solar forecast.** `pv_power_predicted` and `pv_energy_remaining_today`
   came from Solar Assistant's weather feed and are gone with it.
-- **Its grid total misses what bypasses the inverter**: the water pump, cookers,
-  showers, and the house on the bypass. House main counts those.
+- **Its grid total misses what bypasses the inverter**: cookers and showers.
+  House main counts those.
 
 ## Known gaps
 
@@ -249,11 +268,11 @@ What the bridge does not replace:
   Assistant announced. The bridge accepts only output and charger source
   priority; a write to any other is ignored. They are excluded from MCP, but
   still tappable in the UI.
-- **Two plugs that must not be switched off, with no guard.**
-  `switch.inverter_grid_feed` and `switch.inverter_bypass` are hidden in the UI
-  and not exposed to Assist/MCP, but the button on each plug still works, and
-  nothing switches them back on. Move them off the inverter before relying on
-  that.
+- **Plugs that must stay as they are, with no guard.**
+  `switch.inverter_grid_feed` and `switch.water_pump` must stay on, and
+  `switch.inverter_bypass` moves the house between inverters, which can reboot the
+  servers. All three are hidden in the UI and not exposed to
+  Assist/MCP, but the button on each plug still works, and nothing puts them back.
 - **Presence is untested.** The companion app should provide a device_tracker,
   which would make "only when away" and quiet hours possible. Nothing uses it
   yet.
