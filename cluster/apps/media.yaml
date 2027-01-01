@@ -1747,7 +1747,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: init
-          image: curlimages/curl:8.12.0
+          image: curlimages/curl:8.24.0
           command: ["/bin/sh", "/scripts/init.sh"]
           envFrom:
             - secretRef:
