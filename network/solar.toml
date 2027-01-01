@@ -34,6 +34,16 @@ metrics_port = 9105        # also a target in cluster/monitoring/inverter-bridge
 battery_kwh = 5.1
 feeds_servers = true       # power_guard.py shuts them down when this one runs flat
 
+# HF2440S130-H. Its cable has no serial number, so it stays in this port: in any other it is
+# taken for the battery below, which has the same chip.
+[[inverter]]
+number = 2
+make = "srne"              # read only, and not on MQTT
+usb = "port:pci-0000:00:14.0-usb-0:2:1.0"
+metrics_port = 9107        # also in cluster/monitoring: inverter-bridge.yaml, solar-history/scrape.yaml
+battery_kwh = 7.2
+feeds_servers = false
+
 [[battery]]
 inverter = 1
 usb = "chip:1a86:7523"

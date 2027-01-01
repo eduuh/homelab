@@ -1,6 +1,5 @@
 # The inverter container on Proxmox (network/deploy-inverter-lxc.sh), which reads
-# the inverters over USB itself. One target for each metrics_port in network/solar.toml, and
-# the SRNE, which the Solar Assistant Pi reads (network/pi/srne-inverter.service).
+# the inverters over USB itself. One target for each metrics_port in network/solar.toml.
 #
 # Its metrics are inverter_*, not solar_*, so that while both exist the two can be
 # compared: inverter_grid_voltage and solar_grid_voltage have the same topic label.
@@ -13,7 +12,7 @@ metadata:
     release: kube-prometheus-stack
 spec:
   staticConfigs:
-    - targets: ["10.10.0.205:9105", "10.10.0.105:9105"]
+    - targets: ["10.10.0.205:9105", "10.10.0.205:9107"]
   scrapeInterval: 30s
 ---
 # The same container's second program: each battery by itself, battery_pack_*. The house
@@ -51,7 +50,7 @@ spec:
             severity: warning
           annotations:
             summary: "No readings from the inverter on {{ $labels.instance }}"
-            description: "Its reader runs but that inverter does not answer. On 10.10.0.105, the SRNE: check its USB cable on the Solar Assistant Pi, then there: journalctl -u srne-inverter -n 20. On 10.10.0.205, network/solar.toml says which one has this port: check its USB cable on Proxmox, then: pct exec 104 -- journalctl -u 'inverter-bridge*' -n 20"
+            description: "Its reader runs but that inverter does not answer. Port 9105 is the Growatt, 9107 the SRNE: check its USB cable on Proxmox, then: pct exec 104 -- journalctl -u 'inverter-bridge*' -n 20"
         - alert: BatteryReadingsStopped
           expr: battery_pack_up == 0 and max_over_time(battery_pack_up[1d]) == 1
           for: 15m

@@ -16,11 +16,11 @@ scrape_configs:
       # The stored series have only the topic label. Any other would start new ones.
       - regex: instance|job
         action: labeldrop
-  # The SRNE inverter, from the Solar Assistant Pi. The Growatt's inverter_* are left out:
+  # The SRNE inverter, from the inverter container on Proxmox. The Growatt's inverter_* are left out:
   # its readings come from the exporter above.
   - job_name: srne-inverter
     static_configs:
-      - targets: ["10.10.0.105:9105"]
+      - targets: ["10.10.0.205:9107"]
     metric_relabel_configs:
       - source_labels: [__name__]
         regex: inverter_.+
