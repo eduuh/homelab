@@ -7,7 +7,7 @@
   "systems": [
     {
       "id": "house",
-      "name": "House",
+      "name": "Growatt",
       "driver": "growatt-spf",
       "source": { "type": "victoria-metrics" },
       "inverter": 1,
