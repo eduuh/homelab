@@ -30,9 +30,13 @@ metadata:
     app: solar-settings
 spec:
   replicas: 1
-  # Never two at once: each would run the automations.
+  # Never two at once: each would run the automations. Not Recreate, which the cluster refuses
+  # for a Deployment that began as a RollingUpdate.
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: solar-settings
