@@ -24,9 +24,9 @@
       "fullAt": 97,
       "wrongClock": [["2026-09-11", "2026-11-30"]],
       "defaults": { "capacity": 5.1 },
-      "controlNote": "Home Assistant also changes this inverter's power source. Every 10 minutes it goes back to Solar, battery, then grid while the load is under 400 W, or the grid is out or weak.",
+      "controlNote": "Every 10 minutes Home Assistant sets the power source back to Solar, battery, then grid, if the load is under 400 W or the grid is out or weak.",
       "stoppedHint": "Check the inverter container, Proxmox LXC 104.",
-      "totalsNote": "Solar Assistant was off, or stuck repeating one value, as from 22 to 29 November.",
+      "totalsNote": "Solar Assistant was off or stuck, as from 22 to 29 November.",
       "connect": [
         {
           "title": "Connect with MQTT",
@@ -37,7 +37,7 @@
             { "label": "Password", "value": "1Password, monitoring.solar-mqtt-exporter-secret" },
             { "label": "Readings", "value": "solar_assistant/#", "code": true }
           ],
-          "note": "The password is not shown because anyone on the network can see this page, and with it they could change the inverters' settings."
+          "note": "Not shown: with it, anyone could change the inverters' settings."
         },
         {
           "title": "Connect with Prometheus",
@@ -48,7 +48,7 @@
             { "label": "Password", "value": "Your eduuh.com sign-in" },
             { "label": "Readings", "value": "{__name__=~\"solar_.+\"}", "code": true }
           ],
-          "note": "Use the first address as a Prometheus data source, with the HTTP method set to GET."
+          "note": "As a data source, set the HTTP method to GET."
         }
       ]
     },
