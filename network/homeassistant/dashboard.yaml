@@ -21,6 +21,9 @@
 # which is exactly wrong: on this version it is the only sidebar entry that can
 # show these cards.
 #
+# Since 2027-01-01 the classic Overview (url_path "lovelace") holds a copy of this
+# config, so that it is not out of date. Save a layout change to both.
+#
 # Two more traps in the same area:
 #   - a dashboard url_path MUST contain a hyphen, so "house" is rejected and
 #     "my-house" is not
@@ -29,10 +32,12 @@
 #     it, so the profile is left pointing at something that no longer exists
 #     and the user lands on a fallback with no error shown anywhere.
 #
-# Four views:
+# Five views:
 #   Home          battery, the water pump switch, presence, guard and
 #                 network tiles, and the automations list
 #   Power detail  energy distribution, history graphs, live draw
+#   Inverters     the Growatt and the SRNE side by side, their loads added up,
+#                 and the grid supply as metered by House main
 #   Internet      usage per day and per 30-day billing cycle, latency, loss,
 #                 speed tests, DNS. Fed by net-mqtt.sh; the daily bars are the
 #                 per-day "change" of total_increasing sensors, so they only
@@ -58,7 +63,7 @@ views:
     cards:
     - type: gauge
       entity: sensor.growatt_spf_spe_battery_state_of_charge
-      name: Battery
+      name: Growatt battery
       min: 0
       max: 100
       needle: true
@@ -66,26 +71,65 @@ views:
         green: 45
         yellow: 25
         red: 0
+      grid_options:
+        columns: 6
+    - type: gauge
+      entity: sensor.srne_2_battery_state_of_charge
+      name: SRNE 2 battery
+      min: 0
+      max: 100
+      needle: true
+      severity:
+        green: 45
+        yellow: 25
+        red: 0
+      grid_options:
+        columns: 6
     - type: tile
-      entity: sensor.battery_runtime_remaining
+      entity: sensor.growatt_spf_spe_load_power
       vertical: false
-      name: Runtime left
+      name: Growatt load
+    - type: tile
+      entity: sensor.srne_2_load_power
+      vertical: false
+      name: SRNE 2 load
+    - type: tile
+      entity: sensor.growatt_spf_spe_pv_power
+      vertical: false
+      name: Growatt solar
+    - type: tile
+      entity: sensor.srne_2_pv_power
+      vertical: false
+      name: SRNE 2 solar
+    - type: tile
+      entity: sensor.growatt_spf_spe_battery_power
+      vertical: false
+      name: Growatt battery flow
+    - type: tile
+      entity: sensor.srne_2_battery_power
+      vertical: false
+      name: SRNE 2 battery flow
     - type: tile
       entity: sensor.grid_status
       vertical: false
       name: Grid
     - type: tile
-      entity: sensor.growatt_spf_spe_pv_power
+      entity: sensor.house_main_power
       vertical: false
-      name: Solar now
+      name: Grid power
     - type: tile
-      entity: sensor.growatt_spf_spe_load_power
+      entity: sensor.cookers_and_showers_power
       vertical: false
-      name: House load
+      name: Cookers and showers
+    # Worked out from the Growatt's battery and load only (templates.yaml).
     - type: tile
-      entity: sensor.growatt_spf_spe_battery_power
+      entity: sensor.battery_runtime_remaining
       vertical: false
-      name: Battery flow
+      name: Growatt runtime left
+    - type: tile
+      entity: sensor.srne_2_runtime_left
+      vertical: false
+      name: SRNE 2 runtime left
   - type: grid
     title: Sockets
     cards:
@@ -157,6 +201,8 @@ views:
         name: Outage starts / ends
       - entity: automation.power_battery_tiers_during_an_outage
         name: Battery level alerts
+      - entity: automation.power_srne_2_battery_low
+        name: SRNE 2 battery low
       - entity: automation.power_reconcile_state_on_startup
         name: Reconcile on startup
       - type: section
@@ -190,14 +236,171 @@ views:
       hours_to_show: 24
       entities:
       - entity: sensor.growatt_spf_spe_battery_state_of_charge
-        name: Battery %
+        name: Growatt battery %
+      - entity: sensor.srne_2_battery_state_of_charge
+        name: SRNE 2 battery %
     - type: history-graph
       hours_to_show: 12
       entities:
       - entity: sensor.growatt_spf_spe_pv_power
-        name: Solar
+        name: Growatt solar
+      - entity: sensor.srne_2_pv_power
+        name: SRNE 2 solar
       - entity: sensor.growatt_spf_spe_load_power
-        name: Load
+        name: Growatt load
+      - entity: sensor.srne_2_load_power
+        name: SRNE 2 load
+- title: Inverters
+  path: inverters
+  type: sections
+  max_columns: 2
+  icon: mdi:home-battery
+  sections:
+  - type: grid
+    title: Whole house
+    column_span: 2
+    cards:
+    - type: markdown
+      content: |-
+        **Load on both inverters: {{ states('sensor.growatt_spf_spe_load_power')|float(0) + states('sensor.srne_2_load_power')|float(0) }} W**
+
+        An inverter that is not reporting counts as 0.
+  - type: grid
+    title: Grid supply
+    column_span: 2
+    cards:
+    - type: tile
+      entity: sensor.house_main_power
+      name: Grid power
+    - type: tile
+      entity: sensor.house_main_current
+      name: Grid current
+    - type: tile
+      entity: sensor.house_main_voltage
+      name: Grid voltage
+    - type: tile
+      entity: sensor.house_main_summation_delivered
+      name: Grid meter total
+    - type: history-graph
+      hours_to_show: 24
+      entities:
+      - entity: sensor.house_main_power
+        name: Grid power
+      grid_options:
+        columns: full
+  - type: grid
+    title: Cookers and showers
+    column_span: 2
+    cards:
+    - type: tile
+      entity: sensor.cookers_and_showers_power
+      name: Now
+    - type: tile
+      entity: sensor.cookers_and_showers_energy
+      name: Total used
+    - type: statistics-graph
+      chart_type: bar
+      period: day
+      days_to_show: 30
+      stat_types:
+      - change
+      entities:
+      - entity: sensor.cookers_and_showers_energy
+        name: Per day
+      grid_options:
+        columns: full
+  - type: grid
+    title: Growatt
+    cards:
+    - type: gauge
+      entity: sensor.growatt_spf_spe_battery_state_of_charge
+      name: Battery
+      min: 0
+      max: 100
+      needle: true
+      severity:
+        green: 45
+        yellow: 25
+        red: 0
+    - type: tile
+      entity: sensor.growatt_spf_spe_load_power
+      name: Load
+    - type: tile
+      entity: sensor.growatt_spf_spe_pv_power
+      name: Solar
+    - type: tile
+      entity: sensor.growatt_spf_spe_battery_power
+      name: Battery flow
+    - type: tile
+      entity: sensor.growatt_spf_spe_grid_power
+      name: From grid
+    - type: tile
+      entity: sensor.growatt_spf_spe_grid_voltage
+      name: Grid voltage
+    - type: tile
+      entity: sensor.growatt_spf_spe_load_percentage
+      name: Load %
+    - type: tile
+      entity: sensor.growatt_spf_spe_temperature
+      name: Temperature
+  - type: grid
+    title: SRNE 2
+    cards:
+    - type: gauge
+      entity: sensor.srne_2_battery_state_of_charge
+      name: Battery
+      min: 0
+      max: 100
+      needle: true
+      severity:
+        green: 45
+        yellow: 25
+        red: 0
+    - type: tile
+      entity: sensor.srne_2_load_power
+      name: Load
+    - type: tile
+      entity: sensor.srne_2_pv_power
+      name: Solar
+    - type: tile
+      entity: sensor.srne_2_battery_power
+      name: Battery flow
+    - type: tile
+      entity: sensor.srne_2_grid_power
+      name: From grid
+    - type: tile
+      entity: sensor.srne_2_grid_voltage
+      name: Grid voltage
+    - type: tile
+      entity: sensor.srne_2_load_percentage
+      name: Load %
+    - type: tile
+      entity: sensor.srne_2_temperature
+      name: Temperature
+  - type: grid
+    title: Compare
+    column_span: 2
+    cards:
+    - type: history-graph
+      hours_to_show: 12
+      entities:
+      - entity: sensor.growatt_spf_spe_load_power
+        name: Growatt load
+      - entity: sensor.srne_2_load_power
+        name: SRNE 2 load
+      - entity: sensor.house_main_power
+        name: Grid (House main)
+      grid_options:
+        columns: full
+    - type: history-graph
+      hours_to_show: 24
+      entities:
+      - entity: sensor.growatt_spf_spe_battery_state_of_charge
+        name: Growatt battery
+      - entity: sensor.srne_2_battery_state_of_charge
+        name: SRNE 2 battery
+      grid_options:
+        columns: full
 - title: Internet
   path: internet
   type: sections

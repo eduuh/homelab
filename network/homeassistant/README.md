@@ -34,7 +34,7 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `templates.yaml` | usable kWh, runtime remaining, grid status | `homelab/templates.yaml` + `!include` |
 | `scripts-notify.yaml` | `script.power_notify` — the single delivery path | `scripts.yaml` |
 | `rest-command.yaml` | the push to ntfy, critical alerts only | `homelab/rest_command.yaml` + `!include` |
-| `automations-power.yaml` | 3 automations: episode, tiers, startup | merged into `automations.yaml` |
+| `automations-power.yaml` | 4 automations: episode, tiers, startup, SRNE battery | merged into `automations.yaml` |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
 | `automations-inverter.yaml` | 4 automations: which source carries the house | same |
 | `automations-phone.yaml` | 1 automation: the phone stopped reporting | same |
@@ -100,6 +100,11 @@ already reports SoC across the usable range, this under-states what is
 available. Under-stating is the right direction to be wrong when the number
 informs a decision about shutting servers down.
 
+These are the Growatt's bank. The SRNE's own, `sensor.srne_2_runtime_left`, is a
+Template helper made in the UI: 7168 Wh (280 Ah at 25.6 V) above
+`number.srne_2_shutdown_battery_capacity`, over its load now, never under 50 W.
+It does not apply a `dod`, so it is an upper bound.
+
 ## Solar hardware
 
 Read off the labels (Immich: inverter 2025-11-20, panel 2026-08-12), not
@@ -154,18 +159,35 @@ label is the authority.
 ## Plugs are switches
 
 Since 2026-12-27 Home Assistant does no energy management with plugs. A plug is
-a switch: something to turn off when it is not needed. Nothing here meters
-through one, alerts on one, sheds one by battery level or switches one back on.
+a switch: something to turn off when it is not needed. Nothing here alerts on
+one, sheds one by battery level or switches one back on. Since 2027-01-01 the
+Zigbee ones are meters too, for the grid supply and for cookers and showers (below).
 
 Removed that day: the overnight schedules, staged load shedding, the empty-house
 automation, the freezer and Zigbee always-on guards, the usage alerts, the
 socket energy totals and the plug sources in the Energy dashboard.
 
 - **Tuya Wi-Fi sockets** (deep freezer, dispenser, TV, home system, washing
-  machine): cleared from this config, to be added again as plain switches.
+  machine): cleared from this config, to be added again as plain switches. None
+  answers on the network; since 2027-01-01 their Tuya Local entries are disabled,
+  not deleted, so enabling one brings it back with its local key.
 - **Zigbee** (ZHA on a Home Assistant Connect ZBT-1): three Tuya TS011F plugs
   (`_TZ3000_qeuvnohg`), paired 2026-12-18 as `switch.water_pump`,
-  `switch.inverter_grid_feed` and `switch.inverter_bypass`.
+  `switch.inverter_grid_feed` and `switch.inverter_bypass`. A fourth of the same
+  model, **House main**, was paired 2027-01-01. It is on the mains supply and
+  feeds everything that uses the grid, so `sensor.house_main_power` is the
+  house's total grid draw. It reads 0 W while the house runs on battery.
+  `switch.house_main` switches the whole grid supply: do not turn it off. It is
+  hidden, not exposed to Assist/MCP, and set to come back on after a power cut;
+  the button on the device still works.
+- **Cookers and showers** are on the grid and have no meter. They are what is
+  left of House main: `sensor.cookers_and_showers_power` is `house_main` -
+  `inverter_grid_feed` - `srne_2_grid` - `water_pump` - `inverter_bypass`, never
+  below 0, and unavailable when any of the five is. Anything else on the grid
+  without a meter is counted in it. `sensor.cookers_and_showers_energy` adds it
+  up in kWh. Both are helpers made in the UI on 2027-01-01 (Template, and
+  Integral: left, 1 minute), not in `templates.yaml`. If the SRNE ever takes its
+  grid through the inverter grid feed, drop `srne_2_grid`: it would come off twice.
 
 **Nothing switches the freezer, the inverter feed or the bypass back on any
 more.** A plug that is switched off stays off until somebody switches it on.
@@ -194,8 +216,16 @@ unchanged) and counts five kWh totals from the power readings:
 | `sensor.growatt_spf_spe_battery_energy_in` / `_out` | into and out of the battery |
 
 They are `total_increasing` and start at 0 when the bridge starts, which Home
-Assistant reads as a new count. Use them in the Energy dashboard (grid source:
-`grid_energy_in` only); sun.eduuh.com reads the same five from Prometheus.
+Assistant reads as a new count. sun.eduuh.com reads the same five from Prometheus.
+The SRNE has the same five as `sensor.srne_2_*`.
+
+The Energy dashboard, since 2027-01-01:
+
+- **Grid**: `sensor.house_main_summation_delivered` alone, nothing exported. Do not
+  add either inverter's `grid_energy_in` back: House main already counts it. Until
+  then the source was the Growatt's `grid_energy_in`, which still has the older history.
+- **Solar and battery**: `pv_energy` and `battery_energy_in` / `_out` of both inverters.
+- **Individual devices**: `sensor.cookers_and_showers_energy`.
 
 What the bridge does not replace:
 
@@ -203,8 +233,8 @@ What the bridge does not replace:
   container (`10.10.0.205:1883`) on 2026-12-27. The Pi still runs Gatus.
 - **No solar forecast.** `pv_power_predicted` and `pv_energy_remaining_today`
   came from Solar Assistant's weather feed and are gone with it.
-- **Grid use that bypasses the inverter is not counted**: the water pump, and
-  the house on the bypass.
+- **Its grid total misses what bypasses the inverter**: the water pump, cookers,
+  showers, and the house on the bypass. House main counts those.
 
 ## Known gaps
 

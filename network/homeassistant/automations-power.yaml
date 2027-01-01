@@ -232,3 +232,66 @@ actions:
         sequence:
           - action: input_boolean.turn_off
             target: { entity_id: input_boolean.grid_outage }
+
+---
+# ---------------------------------------------------------------------------
+# 5. The SRNE's battery
+# ---------------------------------------------------------------------------
+# The tiers above watch the Growatt, and only in an outage. The SRNE has had no
+# grid input (0 V) since it was first read, so its battery can run flat with
+# mains present. Hence no grid condition here.
+#
+# A restart of Home Assistant below a threshold repeats that alert.
+
+alias: Power — SRNE 2 battery low
+id: pwr_srne_2_battery
+description: >-
+  Warns at 30% and pushes to the phone at 15%, grid or no grid. The outage tiers
+  only watch the Growatt.
+mode: queued
+max: 3
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.srne_2_battery_state_of_charge
+    below: 30
+    for:
+      minutes: 1
+    id: low
+  - trigger: numeric_state
+    entity_id: sensor.srne_2_battery_state_of_charge
+    below: 15
+    for:
+      minutes: 1
+    id: critical
+  - trigger: state
+    entity_id: sensor.srne_2_battery_state_of_charge
+    to: unavailable
+    for:
+      minutes: 5
+    id: quiet
+conditions: []
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: quiet
+        sequence:
+          - action: script.power_notify
+            data:
+              severity: warning
+              tag: srne_2_quiet
+              title: SRNE 2 stopped reporting
+              message: >-
+                No battery level from the SRNE for 5 minutes. Check the inverter
+                container on 10.10.0.205.
+    default:
+      - action: script.power_notify
+        data:
+          severity: "{{ 'critical' if trigger.id == 'critical' else 'warning' }}"
+          tag: srne_2_battery
+          title: "SRNE 2 battery {{ 'critical' if trigger.id == 'critical' else 'low' }}"
+          message: >-
+            {{ states('sensor.srne_2_battery_state_of_charge') | round(0) }}% left, drawing
+            {{ states('sensor.srne_2_load_power') | float(0) | round(0) }} W, about
+            {{ states('sensor.srne_2_runtime_left') }} h at this rate. It switches off at
+            {{ states('number.srne_2_shutdown_battery_capacity') }}%.
