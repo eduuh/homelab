@@ -213,7 +213,7 @@ spec:
     spec:
       containers:
       - name: meilisearch
-        image: getmeili/meilisearch:v1.55.0
+        image: getmeili/meilisearch:v1.60.2
         env:
         - name: MEILI_ENV
           value: production
