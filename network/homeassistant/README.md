@@ -35,7 +35,7 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `scripts-notify.yaml` | `script.power_notify` — the single delivery path | `scripts.yaml` |
 | `rest-command.yaml` | the push to ntfy, critical alerts only | `homelab/rest_command.yaml` + `!include` |
 | `automations-power.yaml` | 4 automations: episode, tiers, startup, SRNE battery | merged into `automations.yaml` |
-| `automations-changeover.yaml` | 1 automation: says when to move the house to the other inverter, never does it | same |
+| `automations-changeover.yaml` | 3 automations: says when to move the house to the other inverter; moves it to the SRNE, the main one, once that has charged to 30%; moves it to the Growatt when the SRNE is at 22% | same |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
 | `automations-inverter.yaml` | 4 automations: which source carries the house | same |
 | `automations-meters.yaml` | 1 automation: sends the main grid meter to sun.eduuh.com over MQTT | same |
@@ -109,6 +109,19 @@ Template helper made in the UI: 7168 Wh (280 Ah at 25.6 V) above
 It does not apply a `dod`, so it is an upper bound.
 
 ## Solar hardware
+
+**The panels were rewired on 2027-01-01. Readings from before 2027-01-02 are of
+another setup: do not judge the panels or the batteries' use by them.** Since then:
+
+- **SRNE**: the four JKM625N panels below, now all in series. Seen: 150-178 V. The
+  string's Voc is ~197 V (STC). Check it against the inverter's label.
+- **Growatt**: new 585 W panels, about 52 V each, in parallel. Seen: 46 V. Two in
+  series would be ~104 V, over its 102 V limit: never do that.
+
+The Growatt moves to the grid at 30% and back to its battery at 40%, set 2027-01-02,
+so that 30% stays in it for an outage. In an outage it goes on below that.
+
+What follows was measured with the four panels on the Growatt as 2S2P.
 
 Read off the labels (Immich: inverter 2025-11-20, panel 2026-08-12), not
 assumed. Solar Assistant's forecast was configured for a ~5 kW array; the real
@@ -271,8 +284,8 @@ What the bridge does not replace:
 - **Plugs that must stay as they are, with no guard.**
   `switch.inverter_grid_feed` and `switch.water_pump` must stay on, and
   `switch.inverter_bypass` moves the house between inverters, which can reboot the
-  servers. All three are hidden in the UI and not exposed to
-  Assist/MCP, but the button on each plug still works, and nothing puts them back.
+  servers. `automations-changeover.yaml` does that by battery level. All three are
+  hidden in the UI and not exposed to Assist/MCP, but the button on each plug still works, and nothing puts them back.
 - **Presence is untested.** The companion app should provide a device_tracker,
   which would make "only when away" and quiet hours possible. Nothing uses it
   yet.
