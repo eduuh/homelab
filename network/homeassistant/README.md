@@ -35,7 +35,7 @@ Both faults are design faults, not bugs. Hence the rewrite.
 | `scripts-notify.yaml` | `script.power_notify` — the single delivery path | `scripts.yaml` |
 | `rest-command.yaml` | the push to ntfy, critical alerts only | `homelab/rest_command.yaml` + `!include` |
 | `automations-power.yaml` | 4 automations: episode, tiers, startup, SRNE battery | merged into `automations.yaml` |
-| `automations-changeover.yaml` | 2 automations: says when to move the house to the other inverter; moves it back to the SRNE once that has charged to 30% (**not applied yet**) | same |
+| `automations-changeover.yaml` | 3 automations: says when to move the house to the other inverter; moves it to the SRNE, the main one, once that has charged to 30%; moves it to the Growatt when the SRNE is at 22% | same |
 | `automations-solar.yaml` | 3 automations: surplus, stale inverter, daily summary | same |
 | `automations-inverter.yaml` | 4 automations: which source carries the house | same |
 | `automations-meters.yaml` | 1 automation: sends the main grid meter to sun.eduuh.com over MQTT | same |
@@ -271,8 +271,8 @@ What the bridge does not replace:
 - **Plugs that must stay as they are, with no guard.**
   `switch.inverter_grid_feed` and `switch.water_pump` must stay on, and
   `switch.inverter_bypass` moves the house between inverters, which can reboot the
-  servers. Only `pwr_back_to_srne` turns it, and only off. All three are hidden in the UI and not exposed to
-  Assist/MCP, but the button on each plug still works, and nothing puts them back.
+  servers. `automations-changeover.yaml` does that by battery level. All three are
+  hidden in the UI and not exposed to Assist/MCP, but the button on each plug still works, and nothing puts them back.
 - **Presence is untested.** The companion app should provide a device_tracker,
   which would make "only when away" and quiet hours possible. Nothing uses it
   yet.
