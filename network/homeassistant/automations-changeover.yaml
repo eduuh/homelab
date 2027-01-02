@@ -1,12 +1,16 @@
-# Which inverter should carry the house: advice only.
+# Which inverter should carry the house.
 #
 # switch.inverter_bypass ("House on Growatt (off = SRNE)") feeds the changeover
 # switch both inverters are wired to. On, the house runs from the Growatt; off,
 # from the SRNE. See "What the plugs carry" in README.md.
 #
-# THIS NEVER TOUCHES THE PLUG. Moving the house on 2027-01-02 rebooted the
+# ---------------------------------------------------------------------------
+# 1. Advice, either way
+# ---------------------------------------------------------------------------
+# THIS ONE NEVER TOUCHES THE PLUG. Moving the house on 2027-01-02 rebooted the
 # servers, this Home Assistant among them, so a person decides when to do it.
-# Let it switch only once the servers are on a UPS.
+# Let it switch only once the servers are on a UPS. The one exception is the
+# way back to the SRNE, in 2 below.
 #
 # The advice is given when all of these have held for 10 minutes:
 #   - the idle inverter's battery is more than 15 points fuller
@@ -64,3 +68,86 @@ actions:
         SRNE {{ states('sensor.srne_2_battery_state_of_charge') | round(0) }}%.
         To move it, turn "House on Growatt (off = SRNE)"
         {{ 'off' if to_srne else 'on' }}. That can reboot the servers.
+
+
+---
+# ---------------------------------------------------------------------------
+# 2. SRNE charged to 30%: move the house back to it
+# ---------------------------------------------------------------------------
+# THIS ONE DOES TURN THE PLUG, off and never on. Moving the house can reboot the
+# servers, this Home Assistant among them.
+#
+# It acts when the SRNE's battery climbs from below 30% to 30% and stays there for
+# 5 minutes, if the house is on the Growatt and the SRNE has output voltage and
+# reported in the last 5 minutes.
+#
+# Climbs, not "is above": otherwise it would undo every move to the Growatt made
+# by hand while the SRNE is fuller than that. So a climb that Home Assistant did
+# not see, because it was down or the charge was unavailable, does not count, and
+# the house then stays on the Growatt.
+#
+# In an outage power_guard.py shuts the servers down at 20% of the inverter that
+# carries the house, so the SRNE then has 10 points to give.
+#
+# The alert goes first, because Home Assistant may not live to send it after.
+
+alias: Power — SRNE charged, move the house back to it
+id: pwr_back_to_srne
+description: >-
+  Turns the Growatt's output off once the SRNE's battery has charged to 30%, so
+  the changeover switch moves the house to the SRNE. Can reboot the servers.
+mode: single
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.srne_2_battery_state_of_charge
+    above: 29.9
+    for:
+      minutes: 5
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and is_number(trigger.from_state.state)
+         and trigger.from_state.state | float < 30 }}
+  - condition: state
+    entity_id: switch.inverter_bypass
+    state: "on"
+  - condition: template
+    value_template: >-
+      {% set volts = 'sensor.srne_2_ac_output_voltage' %}
+      {{ states(volts) | float(0) > 200
+         and (now() - states[volts].last_reported).total_seconds() <= 300 }}
+actions:
+  - action: script.power_notify
+    continue_on_error: true
+    data:
+      severity: critical
+      tag: inverter_changeover
+      title: Moving the house back to the SRNE
+      message: >-
+        Growatt battery {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | round(0) }}%,
+        SRNE {{ states('sensor.srne_2_battery_state_of_charge') | round(0) }}%.
+        The servers may reboot.
+  - action: switch.turn_off
+    continue_on_error: true
+    target: { entity_id: switch.inverter_bypass }
+  # Reached only if Home Assistant kept its power. The load says whether the house
+  # really moved; the plug's own state can be wrong (see "Plugs" in README.md).
+  - wait_template: >-
+      {{ is_state('switch.inverter_bypass', 'off')
+         and states('sensor.growatt_spf_spe_load_power') | float(9999) < 30 }}
+    timeout: { minutes: 2 }
+    continue_on_timeout: true
+  - if:
+      - condition: template
+        value_template: "{{ not wait.completed }}"
+    then:
+      - action: script.power_notify
+        data:
+          severity: critical
+          tag: inverter_changeover
+          title: The house did not move to the SRNE
+          message: >-
+            The Growatt still shows {{ states('sensor.growatt_spf_spe_load_power') }} W
+            at {{ states('sensor.growatt_spf_spe_battery_state_of_charge') }}%, and the plug
+            says {{ states('switch.inverter_bypass') }}. Turn "House on Growatt (off = SRNE)"
+            off by its button.
