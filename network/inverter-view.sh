@@ -4,7 +4,7 @@
 #
 # To deploy a newer one: put its commit here, then run the deploy script. What sun.eduuh.com
 # runs in the cluster has a pin of its own, in cluster/monitoring/solar-settings.yaml.
-INVERTER_VIEW_COMMIT=d704168867bd025f9ad692ec0aca878837bc21ed
+INVERTER_VIEW_COMMIT=77633fd413d980cf8f599942d5965c275b66387a
 
 # Downloads that commit, and sets $INVERTER_VIEW to its folder. All of it before anything is
 # installed, so that a failed download stops the script and leaves what runs as it is.
