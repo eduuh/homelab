@@ -19,7 +19,7 @@ jobs:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install talosctl
         run: |
           curl -fsSLo talosctl https://github.com/siderolabs/talos/releases/download/v1.14.8/talosctl-linux-amd64
