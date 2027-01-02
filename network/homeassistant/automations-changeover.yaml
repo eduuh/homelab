@@ -87,9 +87,13 @@ actions:
 # Climbs, not "is above": otherwise it would undo every move to the Growatt made
 # by hand while the SRNE is fuller than that. So a climb that Home Assistant did
 # not see, because it was down or the charge was unavailable, does not count.
-# The second trigger makes up for that: a Growatt down to 30% hands the house to
-# an SRNE at 30% or more, whichever way it got there. 30% and not less, to keep a
-# reserve in the Growatt. With the SRNE below 30% too, that reserve is used.
+# The second trigger makes up for that. It looks every 2 minutes, because a template
+# trigger does not fire for what is already so when Home Assistant starts (seen on
+# 2027-01-02), and a move can restart it. A move that fails is tried again after 30
+# minutes, so that it does not send an alert every time. A Growatt down to 30%
+# hands the house to an SRNE at 30% or more, whichever way it got there. 30% and
+# not less, to keep a reserve in the Growatt: it goes to the grid itself at that
+# charge, and below it only in an outage.
 #
 # The alert goes first, because Home Assistant may not live to send it after.
 
@@ -106,20 +110,21 @@ triggers:
     for:
       minutes: 5
     id: climbed
-  - trigger: template
-    value_template: >-
-      {{ is_state('switch.inverter_bypass', 'on')
-         and states('sensor.growatt_spf_spe_battery_state_of_charge') | float(100) <= 30
-         and states('sensor.srne_2_battery_state_of_charge') | float(0) >= 30 }}
-    for:
-      minutes: 5
+  - trigger: time_pattern
+    minutes: "/2"
     id: growatt_low
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.id == 'growatt_low'
-         or (trigger.from_state is not none and is_number(trigger.from_state.state)
-             and trigger.from_state.state | float < 30) }}
+      {% if trigger.id == 'growatt_low' %}
+        {% set last = this.attributes.last_triggered %}
+        {{ states('sensor.growatt_spf_spe_battery_state_of_charge') | float(100) <= 30
+           and states('sensor.srne_2_battery_state_of_charge') | float(0) >= 30
+           and (last is none or (now() - last).total_seconds() > 1800) }}
+      {% else %}
+        {{ trigger.from_state is not none and is_number(trigger.from_state.state)
+           and trigger.from_state.state | float < 30 }}
+      {% endif %}
   - condition: state
     entity_id: switch.inverter_bypass
     state: "on"
@@ -173,6 +178,9 @@ actions:
 # after 3 minutes). Only to a Growatt at 50% or more, which reported in the last 5
 # minutes and has output voltage. With less in it the house stays on the SRNE.
 #
+# It looks every 2 minutes, for the reason given in 2 above. With too little in the
+# Growatt the SRNE goes to the grid by itself at 20%, and passes that on.
+#
 # 2 above brings the house back at 30%. The 8 points between are what keeps the
 # two from taking turns.
 
@@ -183,18 +191,20 @@ description: >-
   changeover switch moves the house to the Growatt. Can reboot the servers.
 mode: single
 triggers:
-  - trigger: template
+  - trigger: time_pattern
+    minutes: "/2"
+conditions:
+  - condition: template
     value_template: >-
+      {% set last = this.attributes.last_triggered %}
       {% set growatt = 'sensor.growatt_spf_spe_' %}
       {% set volts = growatt ~ 'ac_output_voltage' %}
       {{ is_state('switch.inverter_bypass', 'off')
          and states('sensor.srne_2_battery_state_of_charge') | float(100) <= 22
          and states(growatt ~ 'battery_state_of_charge') | float(0) >= 50
          and states(volts) | float(0) > 200
-         and (now() - states[volts].last_reported).total_seconds() <= 300 }}
-    for:
-      minutes: 2
-conditions: []
+         and (now() - states[volts].last_reported).total_seconds() <= 300
+         and (last is none or (now() - last).total_seconds() > 1800) }}
 actions:
   - action: script.power_notify
     continue_on_error: true

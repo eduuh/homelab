@@ -118,6 +118,9 @@ another setup: do not judge the panels or the batteries' use by them.** Since th
 - **Growatt**: new 585 W panels, about 52 V each, in parallel. Seen: 46 V. Two in
   series would be ~104 V, over its 102 V limit: never do that.
 
+The Growatt moves to the grid at 30% and back to its battery at 40%, set 2027-01-02,
+so that 30% stays in it for an outage. In an outage it goes on below that.
+
 What follows was measured with the four panels on the Growatt as 2S2P.
 
 Read off the labels (Immich: inverter 2025-11-20, panel 2026-08-12), not
