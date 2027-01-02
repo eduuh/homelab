@@ -20,13 +20,12 @@
       "source": { "type": "victoria-metrics" },
       "inverter": 1,
       "batteries": "battery-pack",
-      "since": "2026-07-09",
+      "since": "2027-01-02",
       "fullAt": 97,
-      "wrongClock": [["2026-09-11", "2026-11-30"]],
       "defaults": { "capacity": 5.1 },
       "controlNote": "Every 10 minutes Home Assistant sets the power source back to Solar, battery, then grid, if the load is under 400 W or the grid is out or weak.",
       "stoppedHint": "Check the inverter container, Proxmox LXC 104.",
-      "totalsNote": "Solar Assistant was off or stuck, as from 22 to 29 November.",
+      "totalsNote": "Counted from 2 January 2027, the first day with the panels as they are now.",
       "connect": [
         {
           "title": "Connect with MQTT",
@@ -61,7 +60,7 @@
       "settingsNote": "",
       "inverter": 2,
       "batteries": "battery-pack",
-      "since": "2026-12-31",
+      "since": "2027-01-02",
       "defaults": { "capacity": 7.2 },
       "stoppedHint": "Check the inverter's USB cable on Proxmox: it must stay in its port."
     }

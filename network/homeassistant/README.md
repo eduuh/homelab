@@ -110,6 +110,16 @@ It does not apply a `dod`, so it is an upper bound.
 
 ## Solar hardware
 
+**The panels were rewired on 2027-01-01. Readings from before 2027-01-02 are of
+another setup: do not judge the panels or the batteries' use by them.** Since then:
+
+- **SRNE**: the four JKM625N panels below, now all in series. Seen: 150-178 V. The
+  string's Voc is ~197 V (STC). Check it against the inverter's label.
+- **Growatt**: new 585 W panels, about 52 V each, in parallel. Seen: 46 V. Two in
+  series would be ~104 V, over its 102 V limit: never do that.
+
+What follows was measured with the four panels on the Growatt as 2S2P.
+
 Read off the labels (Immich: inverter 2025-11-20, panel 2026-08-12), not
 assumed. Solar Assistant's forecast was configured for a ~5 kW array; the real
 array is half that.
