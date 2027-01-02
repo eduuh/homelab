@@ -228,7 +228,7 @@ spec:
             syncthing:
               image:
                 repository: syncthing/syncthing
-                tag: "1.29"
+                tag: "1.30"
                 pullPolicy: IfNotPresent
               securityContext:
                 runAsUser: 1000
