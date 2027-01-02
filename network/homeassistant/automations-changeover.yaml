@@ -87,8 +87,9 @@ actions:
 # Climbs, not "is above": otherwise it would undo every move to the Growatt made
 # by hand while the SRNE is fuller than that. So a climb that Home Assistant did
 # not see, because it was down or the charge was unavailable, does not count.
-# The second trigger makes up for that: a Growatt down to 22% hands the house to
-# an SRNE at 30% or more, whichever way it got there.
+# The second trigger makes up for that: a Growatt down to 30% hands the house to
+# an SRNE at 30% or more, whichever way it got there. 30% and not less, to keep a
+# reserve in the Growatt. With the SRNE below 30% too, that reserve is used.
 #
 # The alert goes first, because Home Assistant may not live to send it after.
 
@@ -108,7 +109,7 @@ triggers:
   - trigger: template
     value_template: >-
       {{ is_state('switch.inverter_bypass', 'on')
-         and states('sensor.growatt_spf_spe_battery_state_of_charge') | float(100) <= 22
+         and states('sensor.growatt_spf_spe_battery_state_of_charge') | float(100) <= 30
          and states('sensor.srne_2_battery_state_of_charge') | float(0) >= 30 }}
     for:
       minutes: 5
@@ -169,7 +170,7 @@ actions:
 # ---------------------------------------------------------------------------
 # THIS ONE TURNS THE PLUG ON. At 22%, so that it comes before the SRNE goes to the
 # grid (20%) and before power_guard.py shuts the servers down in an outage (20%,
-# after 3 minutes). Only to a Growatt at 40% or more, which reported in the last 5
+# after 3 minutes). Only to a Growatt at 50% or more, which reported in the last 5
 # minutes and has output voltage. With less in it the house stays on the SRNE.
 #
 # 2 above brings the house back at 30%. The 8 points between are what keeps the
@@ -188,7 +189,7 @@ triggers:
       {% set volts = growatt ~ 'ac_output_voltage' %}
       {{ is_state('switch.inverter_bypass', 'off')
          and states('sensor.srne_2_battery_state_of_charge') | float(100) <= 22
-         and states(growatt ~ 'battery_state_of_charge') | float(0) >= 40
+         and states(growatt ~ 'battery_state_of_charge') | float(0) >= 50
          and states(volts) | float(0) > 200
          and (now() - states[volts].last_reported).total_seconds() <= 300 }}
     for:
