@@ -12,7 +12,8 @@
 # The outpost and who may sign in: cluster/apps/authentik-dashboards.yaml.
 #
 # It also runs the automations made on the page (automations.py), counts down the units on the
-# prepaid grid meter (tokens.py), and keeps both on the volume.
+# prepaid grid meter (tokens.py), sends an alert when an inverter stops reporting (silence.py),
+# and keeps what it knows of each on the volume.
 # automations.json there is only what it starts with, while that is empty.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
@@ -24,7 +25,7 @@ spec:
   url: https://github.com/eduuh/inverter-view.git
   ref:
     branch: master
-    commit: 5a8078597e661843e2e52e11472b24b2bea114a0
+    commit: c7124cbcdc424970726f71588c2ccdd4d8e882d4
 ---
 # The ConfigMap solar-control-<commit>, with the program.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -38,7 +39,7 @@ spec:
   path: ./control
   prune: true
   targetNamespace: monitoring
-  nameSuffix: -5a80785
+  nameSuffix: -c7124cb
   serviceAccountName: inverter-control
   sourceRef:
     kind: GitRepository
@@ -179,7 +180,7 @@ spec:
       volumes:
         - name: app
           configMap:
-            name: solar-control-5a80785
+            name: solar-control-c7124cb
         - name: data
           persistentVolumeClaim:
             claimName: solar-settings
