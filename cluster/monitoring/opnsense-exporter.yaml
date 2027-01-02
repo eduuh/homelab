@@ -108,7 +108,7 @@ spec:
             failureThreshold: 3
         # Device names from DHCP, which the exporter above cannot read.
         - name: device-names
-          image: python:3.13-alpine
+          image: python:3.15-alpine
           command: [python3, /app/device_names.py]
           ports:
             - name: names

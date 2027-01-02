@@ -118,7 +118,7 @@ spec:
         fsGroup: 65534
       containers:
         - name: solar-settings
-          image: python:3.13-alpine
+          image: python:3.15-alpine
           command: [python3, -I, /app/solar_settings.py]
           ports:
             - name: http
